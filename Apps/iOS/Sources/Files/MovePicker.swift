@@ -317,6 +317,7 @@ private struct PutioMoveLevel: View {
             folder.id == folders.last?.id && !contents.hasMore ? .hidden : .automatic,
             edges: .bottom
           )
+          .putioCompactFilesRowPitch()
           .listRowBackground(Color.clear)
         }
         if contents.hasMore {

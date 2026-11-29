@@ -397,6 +397,7 @@ struct FilesSearchView: View {
     }
     .accessibilityIdentifier("files.search-item.\(item.id.rawValue)")
     .frame(maxWidth: .infinity, alignment: .leading)
+    .putioCompactFilesRowPitch()
     .listRowBackground(PutioTheme.Colors.background)
     .background {
       if let file = share.presented(for: item.id) {

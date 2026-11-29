@@ -65,6 +65,7 @@ struct LoggedInAppsView: View {
           icon: { await model.icon(for: app) },
           retry: retryAction(for: app)
         )
+        .putioAccountCardRow()
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
           if !app.isCurrentClient {
             Button(String(localized: "Revoke"), role: .destructive) {
