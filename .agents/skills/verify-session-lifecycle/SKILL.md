@@ -23,6 +23,9 @@ relaunches, and reinstalls within the bounds below.
   reinstall.
 - **`SessionCheckKeepsCredential`:** session-check recovery keeps the saved
   credential. Harm: "Try again" has nothing to restore.
+- **`UnconfirmedAccountIsItsCredentials`:** an unconfirmed shell shows the
+  account saved under the credential it holds. Harm: a launch that cannot reach
+  put.io opens another account's downloads.
 
 `NoOrphanGrant` allows the drops that [session lifecycle](../../../docs/session.md)
 makes on purpose: the user discards an unrestorable credential, a best-effort
@@ -64,8 +67,9 @@ below, and prints the new digest.
 3. Run `mise run formal-session`.
 4. Show that a property still fails on a broken model, for example
    `-- --variant restoreIgnoresSignOutIntent`,
-   `-- --variant restoreIgnoresKeychainIntent`, or
-   `-- --variant removeBeforeRevoking`.
+   `-- --variant restoreIgnoresKeychainIntent`,
+   `-- --variant removeBeforeRevoking`, or
+   `-- --variant accountSnapshotOutlivesItsCredential`.
 5. Set the sync digest below to the one the script printed.
 
 ## Scope
@@ -74,6 +78,7 @@ below, and prints the new digest.
 - One atomic step per main-actor segment between `await`s.
 - Callers act as the shipped screens do: `cancelSignIn()` only during web
   sign-in, `failSignIn(_:)` during web sign-in or after `beginSignIn()` throws, `restore()` only at launch and from "Try again",
+  `revalidate()` only from an unconfirmed shell,
   `signOut()` only from Account.
 - put.io accepts exactly the grants it issued and has not revoked. A grant
   issued to an abandoned web or device-code sign-in is out of scope.
@@ -82,15 +87,16 @@ below, and prints the new digest.
 
 ## Coverage
 
-Sync digest: `6a284e86cc13d64ce1d0dc829cabc0a6bd9d481521b18fc9ffce901ae8e9d2ee`
+Sync digest: `40b5082ed75fd70b03d151532034f7a9d5266db27d2e8bbf0d2638e5ef4d927a`
 
 - `Packages/PutioCore/Sources/PutioDomain/Session/PutioSessionStore.swift` (all session transitions)
 - `Packages/PutioCore/Sources/PutioDomain/Session/PutioSignOutIntentStore.swift` (persisted sign-out intent)
 - `Packages/PutioCore/Sources/PutioDomain/Session/PutioTokenStore.swift` (token store contract)
+- `Packages/PutioCore/Sources/PutioDomain/Session/PutioAccountSnapshotStore.swift` (saved account)
 - `Packages/PutioCore/Sources/PutioCore/Session/PutioKeychainTokenStore.swift` (sign-out mark on the saved credential)
 - `Packages/PutioCore/Sources/PutioDomain/Runtime/PutioRuntime.swift` (`performAuthenticatedOperation`)
 - `Apps/iOS/Sources/Session/WelcomeScreen.swift` (web sign-in, restore retry, discard)
-- `Apps/iOS/Sources/App/SessionRootView.swift` (launch restore)
+- `Apps/iOS/Sources/App/SessionRootView.swift` (launch restore, revalidation)
 - `Apps/iOS/Sources/Account/AccountView.swift` (sign-out)
 - `Apps/tvOS/Sources/Session/TVSignIn.swift` (device-code sign-in, restore retry, discard)
 - `Apps/tvOS/Sources/App/TVSessionRootView.swift` (launch restore)

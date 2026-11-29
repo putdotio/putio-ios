@@ -19,7 +19,7 @@ struct TVSessionRootView: View {
         TVSignInView(session: runtime.session)
       case .signingOut:
         PutioLoadingStateView(title: String(localized: "Signing out", bundle: .putioCore))
-      case .signedIn(let account):
+      case .signedIn(let account), .signedInUnconfirmed(let account):
         TVSignedInShell(runtime: runtime, account: account)
           .id(account.id)
       }
@@ -33,7 +33,7 @@ struct TVSessionRootView: View {
     #endif
     .onChange(of: runtime.session.state, initial: true) { previous, state in
       PutioDiagnostics.sessionDidChange(state)
-      if case .signedIn(let account) = previous, case .signingOut = state {
+      if let account = previous.account, case .signingOut = state {
         PutioContinueWatchingStore.clear(accountID: account.id)
       }
     }

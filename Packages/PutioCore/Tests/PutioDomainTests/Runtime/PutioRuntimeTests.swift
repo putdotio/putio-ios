@@ -369,7 +369,8 @@ final class PutioRuntimeTests: XCTestCase {
   }
 
   func makeRuntime(
-    token: String?, fixtures: RuntimeMockURLProtocol.Fixtures? = nil
+    token: String?, fixtures: RuntimeMockURLProtocol.Fixtures? = nil,
+    accountSnapshotStore: PutioAccountSnapshotStore? = nil
   ) -> (PutioRuntime, PutioInMemoryTokenStore) {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [RuntimeMockURLProtocol.self]
@@ -380,10 +381,125 @@ final class PutioRuntimeTests: XCTestCase {
       clientName: "tests",
       tokenStore: tokenStore,
       signOutIntentStore: PutioInMemorySignOutIntentStore(),
+      accountSnapshotStore: accountSnapshotStore,
       urlSession: URLSession(configuration: configuration),
       isImageReadable: isTestPNG
     )
     return (runtime, tokenStore)
+  }
+
+  private func makeUnconfirmedRuntime() async -> (
+    PutioRuntime, PutioInMemoryTokenStore, PutioInMemoryAccountSnapshotStore
+  ) {
+    stubSignedInRoutes()
+    let accounts = PutioInMemoryAccountSnapshotStore()
+    let (online, _) = makeRuntime(token: "stored-token", accountSnapshotStore: accounts)
+    await online.session.restore()
+    fixtures.setNetworkFailure(true, for: "GET /v2/oauth2/validate")
+    let (runtime, tokenStore) = makeRuntime(token: "stored-token", accountSnapshotStore: accounts)
+    await runtime.session.restore()
+    guard case .signedInUnconfirmed = runtime.session.state else {
+      XCTFail("fixture restore must open unconfirmed, got \(runtime.session.state)")
+      return (runtime, tokenStore, accounts)
+    }
+    return (runtime, tokenStore, accounts)
+  }
+
+  func testAnUnconfirmedSessionHoldsRequestsUntilPutioConfirmsIt() async throws {
+    let (runtime, _, _) = await makeUnconfirmedRuntime()
+    let route = "GET /v2/files/443"
+    fixtures.setFixture(
+      #"{"file":{"id":443,"parent_id":7,"name":"Movie.mkv","file_type":"VIDEO","size":10,"created_at":"2026-08-28T10:00:00Z","updated_at":"2026-08-29T10:00:00Z"}}"#,
+      for: route)
+    await assertRuntimeError(.transient) {
+      _ = try await runtime.getFile(fileID: PutioFileID(rawValue: 443))
+    }
+    await assertRuntimeError(.transient) {
+      _ = try await runtime.setHistoryEnabled(false)
+    }
+    guard case .signedInUnconfirmed = runtime.session.state else {
+      return XCTFail("an unreachable put.io must keep the shell, got \(runtime.session.state)")
+    }
+    let sent = Set(
+      fixtures.capturedRequests().map { "\($0.httpMethod ?? "GET") \($0.url?.path ?? "")" })
+    XCTAssertFalse(sent.contains(route), "a request left before put.io confirmed the session")
+    XCTAssertFalse(sent.contains("POST /v2/account/settings"))
+
+    fixtures.setNetworkFailure(false, for: "GET /v2/oauth2/validate")
+    _ = try await runtime.getFile(fileID: PutioFileID(rawValue: 443))
+    guard case .signedIn = runtime.session.state else {
+      return XCTFail("the request must confirm the session first, got \(runtime.session.state)")
+    }
+    let source = try await runtime.resolveFileDownloadSource(fileID: PutioFileID(rawValue: 443))
+    XCTAssertFalse(source.url.absoluteString.isEmpty)
+  }
+
+  func testFolderLoadsStayOfflineWhilePutioCannotConfirmTheSession() async {
+    let (runtime, _, _) = await makeUnconfirmedRuntime()
+    fixtures.setFixture(Self.filesList(cursor: nil), for: Self.filesRoute)
+    for load in [
+      { _ = try await runtime.listFiles() },
+      { _ = try await runtime.searchFiles(query: "video") },
+      { _ = try await runtime.listHistory() },
+      { _ = try await runtime.listTrash() },
+    ] as [() async throws -> Void] {
+      do {
+        try await load()
+        XCTFail("a folder load left before put.io confirmed the session")
+      } catch {
+        XCTAssertEqual(error as? PutioFolderLoadError, .offline)
+      }
+    }
+    let sent = fixtures.capturedRequests().compactMap(\.url?.path)
+    XCTAssertFalse(sent.contains("/v2/files/list"))
+  }
+
+  func testARequestWaitingForConfirmationDoesNotRunInANewSession() async throws {
+    let (runtime, _, _) = await makeUnconfirmedRuntime()
+    let validate = "GET /v2/oauth2/validate"
+    let route = "GET /v2/files/443"
+    fixtures.setFixture(#"{"status":"OK"}"#, for: route)
+    let earlier = fixtures.capturedRequests().count { $0.url?.path == "/v2/oauth2/validate" }
+    fixtures.setNetworkFailure(false, for: validate)
+    fixtures.gateFixture(Self.validValidation, for: validate)
+
+    let waiting = Task { try await runtime.getFile(fileID: PutioFileID(rawValue: 443)) }
+    guard await waitForRequest(validate, count: earlier + 1) else {
+      waiting.cancel()
+      return XCTFail("the request did not ask put.io to confirm the session")
+    }
+
+    await runtime.session.signOut()
+    let signInRequest = try runtime.session.beginSignIn()
+    let oauthState = try XCTUnwrap(oauthState(from: signInRequest.url))
+    let callback = try XCTUnwrap(
+      URL(string: "putio://auth#access_token=fresh-token&state=\(oauthState)"))
+    await runtime.session.completeSignIn(callbackURL: callback)
+    guard case .signedIn = runtime.session.state else {
+      fixtures.releaseFixture(for: validate)
+      return XCTFail("fresh session did not sign in, got \(runtime.session.state)")
+    }
+    fixtures.releaseFixture(for: validate)
+
+    await assertRuntimeError(.authenticationRequired) {
+      _ = try await waiting.value
+    }
+    let sent = fixtures.capturedRequests().compactMap(\.url?.path)
+    XCTAssertFalse(sent.contains("/v2/files/443"), "an old request ran in the new session")
+  }
+
+  func testARejectedSessionCheckBeforeARequestExpiresAnUnconfirmedSession() async {
+    let (runtime, tokenStore, accounts) = await makeUnconfirmedRuntime()
+    fixtures.setNetworkFailure(false, for: "GET /v2/oauth2/validate")
+    fixtures.setFixture(
+      #"{"status":"ERROR","error_type":"invalid_grant"}"#, statusCode: 401,
+      for: "GET /v2/oauth2/validate")
+    await assertRuntimeError(.sessionExpired) {
+      _ = try await runtime.searchFiles(query: "video")
+    }
+    XCTAssertEqual(runtime.session.state, .signedOut(.sessionExpired))
+    XCTAssertNil(try? tokenStore.read())
+    XCTAssertNil(accounts.read())
   }
 
   func makeSignedInRuntime() async -> (PutioRuntime, PutioInMemoryTokenStore) {

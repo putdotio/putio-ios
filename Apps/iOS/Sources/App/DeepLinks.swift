@@ -141,7 +141,7 @@ final class PutioDeepLinkModel {
   func updateSession(_ state: PutioSessionState) {
     isSigningOut = false
     switch state {
-    case .signedIn(let account):
+    case .signedIn(let account), .signedInUnconfirmed(let account):
       if let boundAccountID, boundAccountID != account.id { cancel() }
       accountID = account.id
     case .signingOut:

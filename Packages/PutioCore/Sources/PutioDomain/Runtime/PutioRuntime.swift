@@ -15,6 +15,7 @@ public final class PutioRuntime {
     callbackScheme: String = "putio",
     tokenStore: PutioTokenStore,
     signOutIntentStore: PutioSignOutIntentStore = PutioUserDefaultsSignOutIntentStore(),
+    accountSnapshotStore: PutioAccountSnapshotStore? = nil,
     urlSession: URLSession = .shared,
     deviceCodePollInterval: Duration = .seconds(3),
     supportIdentityPlatform: String? = nil,
@@ -30,6 +31,7 @@ public final class PutioRuntime {
       sdk: sdk,
       tokenStore: tokenStore,
       signOutIntentStore: signOutIntentStore,
+      accountSnapshotStore: accountSnapshotStore,
       callbackScheme: callbackScheme,
       deviceCodePollInterval: deviceCodePollInterval,
       supportIdentityPlatform: supportIdentityPlatform,
@@ -69,12 +71,10 @@ public final class PutioRuntime {
   /// it, and callers must reconcile rather than treat it as never sent.
   func performAuthenticatedOperation<Value>(
     commits: Bool = false,
+    loadsFolder: Bool = false,
     _ operation: () async throws -> Value
   ) async throws -> Value {
-    guard case .signedIn = session.state else {
-      throw currentSessionError
-    }
-    let authenticationGeneration = session.authenticationGeneration
+    let authenticationGeneration = try await requireConfirmedSession(loadsFolder: loadsFolder)
 
     do {
       try Task.checkCancellation()
@@ -145,11 +145,26 @@ public final class PutioRuntime {
     return token
   }
 
-  var currentSessionError: PutioRuntimeError {
-    if case .signedOut(let reason) = session.state, reason == .sessionExpired {
-      return .sessionExpired
+  @discardableResult
+  func requireConfirmedSession(loadsFolder: Bool = false) async throws -> UInt64 {
+    let generation = session.authenticationGeneration
+    let failure = await session.revalidate()
+    guard generation == session.authenticationGeneration else { throw currentSessionError }
+    if loadsFolder, let failure = failure as? PutioSDKError,
+      Self.folderLoadError(failure) == .offline
+    {
+      throw PutioFolderLoadError.offline
     }
-    return .authenticationRequired
+    guard case .signedIn = session.state else { throw currentSessionError }
+    return generation
+  }
+
+  var currentSessionError: PutioRuntimeError {
+    switch session.state {
+    case .signedOut(.sessionExpired): .sessionExpired
+    case .signedInUnconfirmed: .transient
+    case .unknown, .signedOut, .authenticating, .signedIn, .signingOut: .authenticationRequired
+    }
   }
 
   func snapshot(_ file: PutioFile) -> PutioFileItem {

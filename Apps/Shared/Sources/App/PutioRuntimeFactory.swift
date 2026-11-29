@@ -46,6 +46,7 @@ enum PutioRuntimeFactory {
         )
         HarnessSeededAPI.isEnabled = true
         HarnessSeededAPI.observeBackgroundChanges()
+        HarnessSeededAPI.observeSessionCutRestore()
         HarnessSeededAPI.observeAccountSettingsRelease()
         let failSignOut = usesSignOutFailureFixture(scenario: scenario)
         HarnessSeededAPI.configureSignOutFailure(failSignOut)
@@ -56,15 +57,18 @@ enum PutioRuntimeFactory {
         configuration.timeoutIntervalForResource = timeout
         let tokenStore: PutioTokenStore
         let signOutIntentStore: PutioSignOutIntentStore
+        var accountSnapshotStore: PutioAccountSnapshotStore?
         if scenario == .filesBrowser || scenario == .deviceSignIn {
           let keychain = PutioKeychainTokenStore(service: harnessKeychainService)
           let arguments = ProcessInfo.processInfo.arguments
+          accountSnapshotStore = harnessAccountSnapshotStore
           if arguments.contains(signedOutAtLaunchArgument) {
             try? keychain.clear()
           }
           if arguments.contains(savedCredentialAtLaunchArgument) {
             try? keychain.write(HarnessSeededAPI.token)
             harnessSignOutIntentStore.setPending(false)
+            accountSnapshotStore?.clear()
           }
           let failsCredentialRead = arguments.contains(credentialReadFailsOnceArgument)
           tokenStore =
@@ -82,6 +86,7 @@ enum PutioRuntimeFactory {
           clientName: clientName,
           tokenStore: tokenStore,
           signOutIntentStore: signOutIntentStore,
+          accountSnapshotStore: accountSnapshotStore,
           urlSession: URLSession(configuration: configuration),
           // The SDK clamps polling to one second; the seeded flow answers
           // pending, expired, and approved in consecutive polls.
@@ -94,8 +99,18 @@ enum PutioRuntimeFactory {
       clientID: clientID,
       clientName: clientName,
       tokenStore: PutioKeychainTokenStore(),
+      accountSnapshotStore: accountSnapshotStore(
+        key: PutioUserDefaultsAccountSnapshotStore.defaultKey),
       supportIdentityPlatform: supportIdentityPlatform
     )
+  }
+
+  private static func accountSnapshotStore(key: String) -> PutioAccountSnapshotStore? {
+    #if os(iOS)
+      PutioUserDefaultsAccountSnapshotStore(key: key)
+    #else
+      nil
+    #endif
   }
 
   /// put.io signs the support-messenger identity per platform; only the iOS
@@ -143,6 +158,10 @@ enum PutioRuntimeFactory {
 
     static let harnessSignOutIntentStore = PutioUserDefaultsSignOutIntentStore(
       key: PutioUserDefaultsSignOutIntentStore.defaultKey + ".harness")
+
+    static var harnessAccountSnapshotStore: PutioAccountSnapshotStore? {
+      accountSnapshotStore(key: PutioUserDefaultsAccountSnapshotStore.defaultKey + ".harness")
+    }
 
     static func runtimeProofCallback(for request: PutioSignInRequest) throws -> URL {
       guard

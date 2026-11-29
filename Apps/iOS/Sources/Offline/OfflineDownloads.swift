@@ -57,6 +57,7 @@ final class PutioOfflineQueue {
   @ObservationIgnored private let notifyFailure:
     @MainActor (PutioOfflineItem, PutioOfflineFailure) -> Void
   @ObservationIgnored private let isLive: @MainActor () -> Bool
+  @ObservationIgnored private let isSessionConfirmed: @MainActor () -> Bool
   @ObservationIgnored private let playbackURL: @MainActor (String) -> URL
   @ObservationIgnored private let deletePackages: PutioOfflinePackageDeletion?
   @ObservationIgnored private let watchedStatus: PutioOfflineWatchedStatus?
@@ -132,6 +133,7 @@ final class PutioOfflineQueue {
     conversionStatus: @escaping PutioOfflineConversionStatus,
     reportPosition: @escaping PutioOfflinePositionReport,
     isLive: @escaping @MainActor () -> Bool = { true },
+    isSessionConfirmed: @escaping @MainActor () -> Bool = { true },
     playbackURL: @escaping @MainActor (String) -> URL = PutioOfflineQueue.localURL(for:),
     deletePackages: PutioOfflinePackageDeletion? = nil,
     watchedChanges: AsyncStream<PutioWatchedChange>? = nil,
@@ -160,6 +162,7 @@ final class PutioOfflineQueue {
     self.conversionStatus = conversionStatus
     self.reportPosition = reportPosition
     self.isLive = isLive
+    self.isSessionConfirmed = isSessionConfirmed
     self.playbackURL = playbackURL
     self.deletePackages = deletePackages
     self.watchedStatus = watchedStatus
@@ -239,6 +242,12 @@ final class PutioOfflineQueue {
     if changed { persist() }
     schedule()
     if online { Task { await syncPendingPositions() } }
+  }
+
+  /// Starts the downloads that waited for put.io to confirm the session.
+  func sessionConfirmed() {
+    guard restored else { return }
+    schedule()
   }
 
   /// Reconnects tasks the system kept alive and re-queues everything else
@@ -839,7 +848,7 @@ final class PutioOfflineQueue {
         slots -= 1
         continue
       }
-      guard isOnline, item.stage == .queued, workers[item.id] == nil,
+      guard isOnline, isSessionConfirmed(), item.stage == .queued, workers[item.id] == nil,
         !removals.contains(where: { $0.item.id == item.id })
       else { continue }
       slots -= 1

@@ -532,6 +532,66 @@ final class DownloadsJourneyTests: XCTestCase {
     XCTAssertTrue(element("auth.sign-in").appears(within: 10))
   }
 
+  func testAColdLaunchThatCannotReachPutioOpensTheShellAndPlaysADownload() throws {
+    app.launchArguments.removeAll { $0 == "--putio-harness-offline-positions-fail" }
+    app.launch()
+    signIn()
+    choosePlaybackMethod("Direct play")
+
+    let movie = element("files.item.412")
+    XCTAssertTrue(movie.appears(within: 10))
+    movie.press(forDuration: 1)
+    app.submenuAction("Download", in: "Download").tap()
+    let item = element("downloads.item.412")
+    XCTAssertTrue(item.appears(within: 10))
+    XCTAssertTrue(
+      waitForValue(item, "completed;watched", timeout: 90),
+      "the download did not complete: \(item.value ?? "")")
+
+    app.terminate()
+    app.launchArguments += ["--putio-harness-network-cut", "--putio-harness-session-cut"]
+    app.launch()
+    let check = element("session.check")
+    XCTAssertTrue(
+      waitForValue(check, "unconfirmed", timeout: 15),
+      "the launch did not open the saved account: \(check.value ?? "")")
+    XCTAssertFalse(element("auth.retry").exists, "the launch stopped at restore recovery")
+    XCTAssertTrue(
+      element("files.retry.0").appears(within: 15), "Files did not show its error state")
+    screenshot("runtime-session-offline-files")
+
+    _ = openDownloadsCut(item)
+    screenshot("runtime-session-offline-downloads")
+    item.tap()
+    _ = playStored(startingOver: true)
+    let position = element("video.current-position")
+    XCTAssertTrue(
+      waitFor(NSPredicate(format: "value.intValue >= 3"), position, timeout: 20),
+      "the download is not playing: \(position.value ?? "")")
+    app.closeVideo()
+    XCTAssertEqual(
+      check.value as? String, "unconfirmed", "the session changed while put.io was unreachable")
+
+    CFNotificationCenterPostNotification(
+      CFNotificationCenterGetDarwinNotifyCenter(),
+      CFNotificationName("io.put.harness.downloads-network-restore" as CFString), nil, nil, true)
+    XCUIDevice.shared.press(.home)
+    app.activate()
+    XCTAssertTrue(
+      waitForValue(check, "confirmed", timeout: 20),
+      "the session was not confirmed once put.io answered: \(check.value ?? "")")
+    app.buttons["Files"].tap()
+    XCTAssertTrue(movie.appears(within: 20), "Files did not load once put.io answered")
+
+    app.buttons["Account"].tap()
+    let signOut = app.revealed("auth.sign-out")
+    XCTAssertTrue(signOut.appears(within: 5))
+    if !signOut.isHittable { app.swipeUp() }
+    signOut.tap()
+    app.confirmSignOut()
+    XCTAssertTrue(element("auth.sign-in").appears(within: 10))
+  }
+
   func testFileRowsControlDownloadsAndFollowTheDownloadsTab() throws {
     app.launchArguments += ["--putio-harness-downloads", "file-states"]
     app.launch()

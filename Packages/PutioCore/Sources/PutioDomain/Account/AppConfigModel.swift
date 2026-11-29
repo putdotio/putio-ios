@@ -42,29 +42,39 @@ public enum PutioAppConfigWrite: Equatable, Sendable {
 @MainActor
 @Observable
 public final class PutioAppConfigModel {
-  public private(set) var config: PutioAppConfig?
+  public private(set) var config: PutioAppConfig? {
+    didSet {
+      if let config { autoRotateMemory?.remember(config.autoRotateVideo) }
+    }
+  }
   public private(set) var isLoading = false
   public private(set) var isSaving = false
   public private(set) var failure: String?
   private(set) var failedWrite: PutioAppConfigWrite?
   @ObservationIgnored private let actions: PutioAppConfigActions
+  @ObservationIgnored private let autoRotateMemory: PutioAutoRotateMemory?
   @ObservationIgnored private var loadGeneration: UInt64 = 0
   @ObservationIgnored private var activeLoad: Task<Void, Never>?
 
-  public init(actions: PutioAppConfigActions) {
+  public init(actions: PutioAppConfigActions, autoRotateMemory: PutioAutoRotateMemory? = nil) {
     self.actions = actions
+    self.autoRotateMemory = autoRotateMemory
   }
 
   /// `false` until the document loads, matching the server default.
   public var autoplayNextVideo: Bool { config?.autoplayNextVideo ?? false }
-  /// `true` until the document loads, matching the server default.
   /// Autoplay is offered once the document loads, and only to accounts
   /// put.io suggests a next video for.
   public func offersAutoplay(suggestsNextVideo: Bool) -> Bool {
     config != nil && suggestsNextVideo
   }
 
-  public var autoRotateVideo: Bool { config?.autoRotateVideo ?? true }
+  /// Until the document loads, the value this device last saw applies, so a
+  /// launch that cannot reach put.io keeps the setting. Without one it is
+  /// `true`, matching the server default.
+  public var autoRotateVideo: Bool {
+    config?.autoRotateVideo ?? autoRotateMemory?.autoRotateVideo ?? true
+  }
   public var playbackMethod: PutioPlaybackMethod { config?.playbackMethod ?? .standard }
   public var usesPutioCastReceiver: Bool { config?.usesPutioCastReceiver ?? false }
   public var isBusy: Bool { isLoading || isSaving }

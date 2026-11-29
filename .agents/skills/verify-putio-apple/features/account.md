@@ -14,6 +14,9 @@ from a sign-out that did not finish.
 - `session-restore-storage` and `session-restore-check` restore through an
   unreadable credential and an offline session check: retry restores, a failed
   reset keeps the screen, and the secondary action lands on the fresh welcome.
+- `session-offline-launch` opens the signed-in shell on a launch that cannot
+  reach put.io, plays a finished download, and confirms the session once
+  put.io answers.
 - `account-security` links a device by code and lists apps; `clear-data`
   clears data.
 - `browser-handoffs` opens Two-factor authentication and Destroy account in
@@ -69,6 +72,14 @@ Preconditions:
   `--putio-harness-restore-seconds` and `--putio-harness-sign-out-seconds` hold
   the progress screens. Screenshots: `runtime-session-storage`,
   `runtime-session-restoring`, `runtime-session-check-failed`.
+  A seeded credential has no saved account, so its offline restore shows
+  recovery.
+- **Offline launch.** Run `--only session-offline-launch`.
+  `--putio-harness-network-cut` with `--putio-harness-session-cut` fails every
+  put.io request, the session check included, until the test posts
+  `io.put.harness.downloads-network-restore`. `session.check` reads
+  `unconfirmed`, then `confirmed`. Screenshots: `runtime-session-offline-files`,
+  `runtime-session-offline-downloads`.
 - **Security.** Run `--only account-security`. Screenshot:
   `runtime-security-apps`. Under `--putio-harness-account-security`, the
   `harness.account-requests` element lists each revoke, device link and

@@ -69,9 +69,8 @@ extension PutioRuntime {
   }
 
   public func resetFolderSorts() async throws -> PutioAccountPreferencesMutationResult {
-    guard case .signedIn = session.state else { throw currentSessionError }
+    let generation = try await requireConfirmedSession()
     guard !session.isUpdatingAccountPreferences else { throw PutioRuntimeError.transient }
-    let generation = session.authenticationGeneration
     session.beginAccountPreferencesUpdate()
     defer {
       session.invalidateFolderSorts(generation: generation)
@@ -88,9 +87,8 @@ extension PutioRuntime {
     _ patch: PutioAccountSettingsPatch, storageChanged: Bool = false,
     defaultSort: PutioFolderSort? = nil
   ) async throws -> PutioAccountPreferencesMutationResult {
-    guard case .signedIn = session.state else { throw currentSessionError }
+    let generation = try await requireConfirmedSession()
     guard !session.isUpdatingAccountPreferences else { throw PutioRuntimeError.transient }
-    let generation = session.authenticationGeneration
     session.beginAccountPreferencesUpdate()
     defer { session.endAccountPreferencesUpdate(generation: generation) }
     let response: PutioOKResponse

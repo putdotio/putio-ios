@@ -7,7 +7,7 @@ extension PutioRuntime {
   public func listFiles(
     parentID: PutioFileID = .root, perPage: Int? = nil
   ) async throws -> PutioFolderContents {
-    let result = try await performAuthenticatedOperation {
+    let result = try await performAuthenticatedOperation(loadsFolder: true) {
       do {
         return try await sdk.getFiles(
           parentID: parentID.rawValue, query: PutioFilesListQuery(perPage: perPage, total: true))
@@ -80,7 +80,7 @@ extension PutioRuntime {
     query: String, filter: PutioFileSearchFilter = .all
   ) async throws -> PutioFileSearchPage {
     let types = Self.searchTypes(filter)
-    let result = try await performAuthenticatedOperation {
+    let result = try await performAuthenticatedOperation(loadsFolder: true) {
       do {
         return try await sdk.searchFiles(query: PutioFileSearchQuery(keyword: query, types: types))
       } catch let error as PutioSDKError where Self.folderLoadError(error) == .offline {
@@ -91,7 +91,7 @@ extension PutioRuntime {
   }
 
   public func continueFileSearch(cursor: String) async throws -> PutioFileSearchPage {
-    let result = try await performAuthenticatedOperation {
+    let result = try await performAuthenticatedOperation(loadsFolder: true) {
       do {
         return try await sdk.continueFileSearch(cursor: cursor)
       } catch let error as PutioSDKError where Self.folderLoadError(error) == .offline {

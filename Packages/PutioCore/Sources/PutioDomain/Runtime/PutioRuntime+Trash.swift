@@ -3,7 +3,7 @@ import PutioSDK
 
 extension PutioRuntime {
   public func listTrash(cursor: String? = nil) async throws -> PutioTrashPage {
-    let result = try await performAuthenticatedOperation {
+    let result = try await performAuthenticatedOperation(loadsFolder: true) {
       do {
         if let cursor {
           return try await sdk.continueListTrash(cursor: cursor)

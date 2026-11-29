@@ -15,7 +15,7 @@ enum TVAudioPlayback {
       speedStore: PutioAudioSpeedStore(),
       positionPipeline: pipeline,
       remembersPlaybackPosition: {
-        guard case .signedIn(let account) = runtime.session.state else { return false }
+        guard let account = runtime.session.state.account else { return false }
         return account.rememberVideoTime
       },
       reportPosition: { fileID, seconds in
