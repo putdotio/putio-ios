@@ -113,6 +113,18 @@ private let supportMicrophoneUsage: Plist.Value =
 private let supportPhotoLibraryUsage: Plist.Value = "Attach photos to support conversations."
 private let supportLocationUsage: Plist.Value =
   "Share your location in a support conversation when you choose to."
+private let versionBuildSettings: SettingsDictionary = [
+  "MARKETING_VERSION": "1.0.0",
+  "CURRENT_PROJECT_VERSION": "1",
+]
+private let releaseInfoPlist: [String: Plist.Value] = [
+  "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+  "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+  "ITSAppUsesNonExemptEncryption": false,
+]
+private func appInfoPlist(_ entries: [String: Plist.Value]) -> InfoPlist {
+  .extendingDefault(with: releaseInfoPlist.merging(entries) { $1 })
+}
 private func sentrySettings(releaseEnvironment: String) -> [Configuration] {
   [
     .debug(name: .debug, settings: ["PUTIO_SENTRY_ENVIRONMENT": "development"]),
@@ -128,6 +140,7 @@ let project = Project(
   packages: [
     .local(path: "Packages/PutioCore")
   ],
+  settings: .settings(base: versionBuildSettings),
   targets: [
     .target(
       name: "Putio",
@@ -135,7 +148,7 @@ let project = Project(
       product: .app,
       bundleId: "io.put.dev.ios",
       deploymentTargets: .iOS("26.0"),
-      infoPlist: .extendingDefault(with: [
+      infoPlist: appInfoPlist([
         "CFBundleDisplayName": "put.io",
         "UIAppFonts": brandFontInfoPlist(for: "ios"),
         "UIBackgroundModes": ["audio"],
@@ -225,7 +238,7 @@ let project = Project(
       product: .app,
       bundleId: "io.put.nightly.ios",
       deploymentTargets: .iOS("26.0"),
-      infoPlist: .extendingDefault(with: [
+      infoPlist: appInfoPlist([
         "CFBundleDisplayName": "put.io Nightly",
         "UIAppFonts": brandFontInfoPlist(for: "ios"),
         "UIBackgroundModes": ["audio"],
@@ -280,7 +293,7 @@ let project = Project(
       product: .app,
       bundleId: "io.put.dev.ios.watchkitapp",
       deploymentTargets: .watchOS("26.0"),
-      infoPlist: .extendingDefault(with: [
+      infoPlist: appInfoPlist([
         "CFBundleDisplayName": "put.io",
         "UIAppFonts": brandFontInfoPlist(for: "watchos"),
         "WKApplication": true,
@@ -374,7 +387,7 @@ let project = Project(
       product: .app,
       bundleId: "io.put.dev.tvos",
       deploymentTargets: .tvOS("26.0"),
-      infoPlist: .extendingDefault(with: [
+      infoPlist: appInfoPlist([
         "CFBundleDisplayName": "put.io",
         "UIAppFonts": brandFontInfoPlist(for: "tvos"),
         "PUTIO_OAUTH_CLIENT_ID": oauthInfoPlist,

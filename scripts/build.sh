@@ -9,17 +9,33 @@ cd "$repo_root"
 # checks that non-Debug code compiles, so one architecture and no optimizer are
 # enough; archives optimize. CI narrows PUTIO_BUILD_SCHEMES to the affected shells.
 read -ra scheme_platforms <<<"${PUTIO_BUILD_SCHEMES:-Putio:iOS PutioNightly:iOS PutioTV:tvOS}"
+probe_version=9.9.9
+probe_build=42
 for scheme_platform in "${scheme_platforms[@]}"; do
   started=$SECONDS
+  scheme="${scheme_platform%%:*}"
+  case "${scheme_platform#*:}" in
+    iOS) products=build/DerivedData/Build/Products/Release-iphonesimulator ;;
+    tvOS) products=build/DerivedData/Build/Products/Release-appletvsimulator ;;
+    *)
+      printf 'build: no products directory for %s\n' "$scheme_platform" >&2
+      exit 64
+      ;;
+  esac
+  apps=("$products/$scheme.app")
+  [[ "$scheme" == Putio ]] && apps+=("$products/Putio.app/Watch/PutioWatch.app")
   xcodebuild build -quiet \
     -workspace Putio.xcworkspace \
-    -scheme "${scheme_platform%%:*}" \
+    -scheme "$scheme" \
     -configuration Release \
     -destination "generic/platform=${scheme_platform#*:} Simulator" \
     -derivedDataPath build/DerivedData \
     'ARCHS=$(NATIVE_ARCH_ACTUAL)' \
     SWIFT_OPTIMIZATION_LEVEL=-Onone \
     SWIFT_COMPILATION_MODE=singlefile \
-    CODE_SIGNING_ALLOWED=NO
-  printf 'build: %s Release took %ss\n' "${scheme_platform%%:*}" "$((SECONDS - started))"
+    CODE_SIGNING_ALLOWED=NO \
+    MARKETING_VERSION="$probe_version" \
+    CURRENT_PROJECT_VERSION="$probe_build"
+  node scripts/release-metadata.ts "$probe_version" "$probe_build" "${apps[@]}"
+  printf 'build: %s Release took %ss\n' "$scheme" "$((SECONDS - started))"
 done
