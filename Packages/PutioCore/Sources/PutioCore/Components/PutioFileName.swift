@@ -15,7 +15,7 @@ public struct PutioFileName: View {
           Text(verbatim: shortening)
             .fixedSize()
         }
-        Text(verbatim: shortenings.last ?? name)
+        Text(verbatim: parts.lead)
           .truncationMode(.head)
       }
       .lineLimit(1)
