@@ -168,7 +168,7 @@ struct TVHistoryView: View {
           .accessibilityAddTraits(.isHeader)
         Spacer(minLength: PutioTheme.TV.Spacing.medium)
         PutioButton(
-          String(localized: "Clear history", bundle: .putioCore), icon: .trash, tier: .secondary
+          String(localized: "Clear history", bundle: .putioCore), icon: .broom, tier: .secondary
         ) { confirmsClear = true }
         .disabled(model.mutation != nil)
         .focused($focus, equals: .clear)
@@ -267,7 +267,7 @@ struct TVHistoryView: View {
         }
         .accessibilityIdentifier("history.panel.play")
         TVDetailAction(
-          title: String(localized: "Go to folder", bundle: .putioCore), icon: .folder
+          title: String(localized: "Go to folder", bundle: .putioCore), icon: .folderOpen
         ) {
           goToFolder(event)
         }

@@ -84,25 +84,15 @@ public struct PutioFileRowModel: Equatable, Sendable {
 
 extension PutioFileRowModel.Kind {
   public var icon: PutioIcon {
-    #if os(tvOS)
-      switch self {
-      case .folder: .folderFill
-      case .video: .fileVideo
-      case .audio: .fileAudio
-      case .image: .image
-      case .pdf, .text, .archive, .file: .file
-      }
-    #else
-      switch self {
-      case .folder: .folderFill
-      case .video: .fileVideoFill
-      case .audio: .fileAudioFill
-      case .image: .fileImageFill
-      case .pdf: .filePdfFill
-      case .text: .fileTextFill
-      case .archive: .fileZipFill
-      case .file: .fileFill
-      }
-    #endif
+    switch self {
+    case .folder: .folderFill
+    case .video: .fileVideoFill
+    case .audio: .fileAudioFill
+    case .image: .fileImageFill
+    case .pdf: .filePdfFill
+    case .text: .fileTextFill
+    case .archive: .fileZipFill
+    case .file: .fileFill
+    }
   }
 }

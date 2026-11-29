@@ -191,7 +191,7 @@ struct TVSignInScreen: View {
       status
       TVSignInCodeTiles(code: phase.deviceCode?.code, isDimmed: phase.isExpired)
       PutioButton(
-        String(localized: "Get a new code", bundle: .putioCore), icon: .arrowCounterClockwise,
+        String(localized: "Get a new code", bundle: .putioCore), icon: .arrowsClockwise,
         tier: .primary, action: requestCode
       )
       .disabled(phase.deviceCode == nil || phase.isSigningIn)

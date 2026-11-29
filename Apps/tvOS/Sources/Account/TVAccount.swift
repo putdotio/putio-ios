@@ -141,7 +141,8 @@ enum TVAccountRow: Hashable, Identifiable {
 
   var icon: TVAccountIcon {
     switch self {
-    case .manageTrash, .trash: .putio(.trash)
+    case .manageTrash: .putio(.trash)
+    case .trash: .putio(.trashSimple)
     case .defaultSort: .putio(.sortAscending)
     case .history: .putio(.clockCounterClockwise)
     case .showHome: .system("house")
@@ -152,9 +153,29 @@ enum TVAccountRow: Hashable, Identifiable {
     case .subtitleSelection: .putio(.listChecks)
     case .privacy: .putio(.shieldCheck)
     case .appInfo: .putio(.info)
-    case .licenses: .putio(.fileText)
+    case .licenses: .putio(.scroll)
     case .manageAccount: .putio(.arrowSquareOut)
     case .signOut: .putio(.userCircleMinus)
+    }
+  }
+
+  var panelIcon: TVAccountIcon {
+    switch self {
+    case .manageTrash: .putio(.trashFill)
+    case .trash: .putio(.trashSimpleFill)
+    case .defaultSort: .putio(.sortAscendingFill)
+    case .history: .putio(.clockCounterClockwiseFill)
+    case .showHome: .system("house.fill")
+    case .resume: .putio(.playCircleFill)
+    case .autoplay: .putio(.skipForwardFill)
+    case .proxy: .putio(.globeFill)
+    case .showSubtitles: .putio(.closedCaptioningFill)
+    case .subtitleSelection: .putio(.listChecksFill)
+    case .privacy: .putio(.shieldCheckFill)
+    case .appInfo: .putio(.infoFill)
+    case .licenses: .putio(.fileTextFill)
+    case .manageAccount: .putio(.arrowSquareOutFill)
+    case .signOut: .putio(.signOutFill)
     }
   }
 
@@ -680,7 +701,7 @@ struct TVAccountProfile: View {
                 ? PutioAccountSnapshot.Storage.fullMessage
                 : PutioAccountSnapshot.Storage.almostFullMessage)
           } icon: {
-            Image(putioIcon: .warningCircle)
+            Image(putioIcon: .warning)
               .resizable()
               .scaledToFit()
               .frame(width: TVAccountLayout.rowIconSize, height: TVAccountLayout.rowIconSize)
@@ -827,7 +848,7 @@ struct TVAccountPanel: View {
         ZStack {
           RoundedRectangle(cornerRadius: PutioTheme.TV.radius * 2, style: .continuous)
             .fill(PutioTheme.Colors.surfaceActive)
-          content.row.icon.image
+          content.row.panelIcon.image
             .resizable()
             .scaledToFit()
             .frame(width: TVAccountLayout.panelIconSize, height: TVAccountLayout.panelIconSize)

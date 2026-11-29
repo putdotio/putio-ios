@@ -88,7 +88,8 @@ struct TVFilePanel: View {
         ForEach(section, id: \.panelSlot) { menuRow in
           if let title = menuRow.title(for: item, style: .panel, trashEnabled: trashEnabled) {
             TVDetailAction(
-              title: title, icon: menuRow.icon, isDestructive: menuRow.isDestructive
+              title: title, icon: menuRow == .play ? .playFill : menuRow.icon,
+              isDestructive: menuRow.isDestructive
             ) {
               perform(menuRow)
             }
