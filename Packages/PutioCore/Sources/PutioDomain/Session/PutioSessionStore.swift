@@ -62,11 +62,8 @@ public enum PutioDeviceCodeSignInState: Equatable, Sendable {
   /// put.io refused another code request, or this device used its budget.
   /// The store requests again on its own once the wait ends.
   case rateLimited
-  /// put.io approved the code; the store saves the token and loads the
-  /// account while the TV keeps the code on screen.
   case signingIn(PutioDeviceCode)
 
-  /// The code on screen, live, expired, or approved.
   public var deviceCode: PutioDeviceCode? {
     switch self {
     case .fetchingCode, .rateLimited: nil
