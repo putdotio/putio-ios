@@ -295,7 +295,6 @@
           x: column.bounds.width - width, y: top, width: width,
           height: max(0, column.bounds.height - top))
         if divider.frame != frame { divider.frame = frame }
-        if column.subviews.last !== divider { column.bringSubviewToFront(divider) }
       }
     }
   }
@@ -307,6 +306,7 @@
       isUserInteractionEnabled = false
       autoresizingMask = [.flexibleLeftMargin, .flexibleHeight]
       accessibilityIdentifier = "putio.list-detail.divider"
+      layer.zPosition = 1
       column.addSubview(self)
     }
 
