@@ -20,7 +20,7 @@ struct PutioDirectPlayerView: UIViewRepresentable {
 
   func makeUIView(context: Context) -> AetherPlayerView {
     let view = AetherPlayerView()
-    view.backgroundColor = .black
+    view.backgroundColor = UIColor(PutioVideoMetrics.background)
     context.coordinator.start(
       fileID: fileID, source: source, transport: transport,
       preferredAudioLanguages: preferredAudioLanguages,

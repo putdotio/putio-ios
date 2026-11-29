@@ -170,7 +170,7 @@ struct PutioVideoPlaybackView: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color.black)
+    .background(PutioVideoMetrics.background)
     .putioVideoResumeAlert(resumePrompter)
     .task {
       await model.loadIfNeeded()
@@ -259,7 +259,7 @@ struct PutioVideoPlaybackView: View {
         .accessibilityIdentifier("video.preparing")
     case .stalled:
       ZStack {
-        Color.black.ignoresSafeArea()
+        PutioVideoMetrics.background.ignoresSafeArea()
         PutioErrorStateView(
           icon: .warningCircle, title: PutioVideoWait.stalledTitle, message: nil,
           retryIdentifier: "video.stalled.retry"
