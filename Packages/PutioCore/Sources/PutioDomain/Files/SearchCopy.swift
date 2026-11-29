@@ -39,7 +39,8 @@ public enum PutioSearchResultPresentation {
         return PutioSearchStateCopy(
           kaomoji: .knockedOut,
           title: String(localized: "Can't connect to put.io", bundle: .module),
-          message: PutioScreenErrorKind.failed.message)
+          message: String(
+            localized: "Check your internet connection and try again.", bundle: .module))
       }
       return PutioSearchStateCopy(
         kaomoji: .knockedOut, title: String(localized: "Couldn’t search", bundle: .module),

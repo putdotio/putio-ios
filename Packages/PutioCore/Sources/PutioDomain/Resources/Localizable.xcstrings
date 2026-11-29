@@ -5333,6 +5333,17 @@
         }
       }
     },
+    "Moved to Trash" : {
+      "comment" : "android: tv_files_trashed",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved to Trash"
+          }
+        }
+      }
+    },
     "Moved to trash" : {
       "comment" : "android: mobile_files_trash_done",
       "localizations" : {

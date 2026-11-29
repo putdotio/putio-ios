@@ -52,6 +52,9 @@ public struct PutioFileRowModel: Equatable, Sendable {
 
   public static func sizeText(bytes: Int64, locale: Locale = .current) -> String {
     guard bytes > 0 else { return "0 B" }
+    #if os(tvOS)
+      if bytes < 1_000 { return "\(bytes.formatted(.number.locale(locale))) B" }
+    #endif
     return oneDecimal(bytes).formatted(ByteCountFormatStyle(style: .file, locale: locale))
   }
 

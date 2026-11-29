@@ -19,7 +19,13 @@ public struct PutioFileDeletionPresentation: Equatable, Sendable {
     String(localized: "Waiting for confirmed trash settings.", bundle: .module)
   }
 
-  public static var trashed: String { String(localized: "Moved to trash", bundle: .module) }
+  public static var trashed: String {
+    #if os(tvOS)
+      String(localized: "Moved to Trash", bundle: .module)
+    #else
+      String(localized: "Moved to trash", bundle: .module)
+    #endif
+  }
 
   public static var deleted: String { String(localized: "Item deleted", bundle: .module) }
 
