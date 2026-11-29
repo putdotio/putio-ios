@@ -107,11 +107,9 @@ public struct PutioFileRow: View {
 
   private var text: some View {
     VStack(alignment: .leading, spacing: textGap) {
-      Text(model.name)
+      name
         .putioFont(PutioFileRowLayout.nameFont)
         .foregroundStyle(PutioFileRowLayout.primaryStyle)
-        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
-        .truncationMode(.middle)
         .fixedSize(horizontal: false, vertical: true)
       #if os(tvOS)
         if let detailText = model.detailText {
@@ -126,6 +124,22 @@ public struct PutioFileRow: View {
     }
     .frame(
       maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
+  }
+
+  @ViewBuilder private var name: some View {
+    #if os(tvOS)
+      Text(model.name)
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+        .truncationMode(.middle)
+    #else
+      if dynamicTypeSize.isAccessibilitySize {
+        Text(model.name)
+          .lineLimit(3)
+          .truncationMode(.middle)
+      } else {
+        PutioFileName(model.name)
+      }
+    #endif
   }
 
   @ViewBuilder private var trailing: some View {
