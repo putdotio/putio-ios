@@ -308,6 +308,7 @@ struct FilesSearchView: View {
           }
         }
         .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, PutioTheme.Spacing.space0)
         .refreshable { await refresh() }
       }
     }
