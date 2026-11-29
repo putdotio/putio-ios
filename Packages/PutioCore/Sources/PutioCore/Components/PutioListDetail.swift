@@ -181,25 +181,27 @@
   }
 
   public struct PutioListDetailColumns: Sendable {
-    let listMinimumWidth: CGFloat
     let listIdealWidth: CGFloat
     let detailMaxWidth: CGFloat?
     let showsDivider: Bool
 
     public static let standard = PutioListDetailColumns(
-      listMinimumWidth: PutioTheme.Spacing.space7 + PutioTheme.Spacing.space6,
       listIdealWidth: PutioTheme.Spacing.space7 + PutioTheme.Spacing.space6
         + PutioTheme.Spacing.space5,
       detailMaxWidth: nil,
       showsDivider: false)
 
     public static let readable = PutioListDetailColumns(
-      listMinimumWidth: PutioTheme.Spacing.space7 + PutioTheme.Spacing.space6,
       listIdealWidth: PutioTheme.Spacing.space7 + PutioTheme.Spacing.space6
         + PutioTheme.Spacing.space4 + PutioTheme.Spacing.space1,
       detailMaxWidth: PutioTheme.Spacing.space8 + PutioTheme.Spacing.space5
         + PutioTheme.Spacing.space3 + PutioTheme.Spacing.space2,
       showsDivider: true)
+
+    func listWidth(in splitWidth: CGFloat) -> CGFloat {
+      guard splitWidth < PutioListDetailLayout.narrowSplitWidth else { return listIdealWidth }
+      return (splitWidth * PutioListDetailLayout.narrowListFraction).rounded()
+    }
   }
 
   private struct PutioListDetailReadableWidth: ViewModifier {
@@ -270,17 +272,25 @@
 
       override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        guard let split = splitViewController,
-          split.minimumPrimaryColumnWidth != columns.listMinimumWidth
-            || split.preferredPrimaryColumnWidth != columns.listIdealWidth
+        guard let split = splitViewController else { return }
+        let containerWidth = split.view.window?.bounds.width ?? split.view.bounds.width
+        guard containerWidth > 0 else { return }
+        let width = columns.listWidth(in: containerWidth)
+        guard
+          split.minimumPrimaryColumnWidth != width
+            || split.maximumPrimaryColumnWidth != width
+            || split.preferredPrimaryColumnWidth != width
         else { return }
-        split.minimumPrimaryColumnWidth = columns.listMinimumWidth
-        split.preferredPrimaryColumnWidth = columns.listIdealWidth
+        split.minimumPrimaryColumnWidth = width
+        split.maximumPrimaryColumnWidth = width
+        split.preferredPrimaryColumnWidth = width
       }
     }
   }
 
   enum PutioListDetailLayout {
+    static let narrowSplitWidth = PutioTheme.Spacing.space8 * 2
+    static let narrowListFraction: CGFloat = 0.35
     static let dividerWidth: CGFloat = 0.5
     static let selectedRowTint = PutioTheme.Colors.accent.opacity(0.14)
     static let selectedRowRadius = PutioTheme.Radius.large
