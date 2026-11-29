@@ -100,14 +100,14 @@ struct TVDetailAction: View {
           .frame(width: TVRowLayout.iconSize, height: TVRowLayout.iconSize)
           .foregroundStyle(
             isDestructive
-              ? AnyShapeStyle(PutioTheme.Colors.destructiveText) : AnyShapeStyle(.putioRowPrimary)
+              ? AnyShapeStyle(.putioRowDestructive) : AnyShapeStyle(.putioRowPrimary)
           )
           .accessibilityHidden(true)
         Text(title)
           .putioFont(PutioTheme.TV.Typography.body)
           .foregroundStyle(
             isDestructive
-              ? AnyShapeStyle(PutioTheme.Colors.destructiveText) : AnyShapeStyle(.putioRowPrimary)
+              ? AnyShapeStyle(.putioRowDestructive) : AnyShapeStyle(.putioRowPrimary)
           )
       }
       .padding(.horizontal, PutioTheme.TV.Spacing.small)

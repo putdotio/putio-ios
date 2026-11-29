@@ -219,7 +219,8 @@ struct TVHistoryView: View {
     ) {
       TVHistoryEventLine(
         event: event, presentation: presentation, locale: locale,
-        secondary: AnyShapeStyle(PutioTheme.TV.Colors.textSecondary))
+        secondary: AnyShapeStyle(PutioTheme.TV.Colors.textSecondary),
+        destructive: AnyShapeStyle(PutioTheme.Colors.destructiveText))
     } facts: {
       if let size = presentation.sizeBytes, size > 0, event.fileID != nil {
         TVDetailFact(
@@ -332,13 +333,13 @@ private struct TVHistoryEventLine: View {
   let presentation: PutioHistoryEventPresentation
   let locale: Locale
   var secondary: AnyShapeStyle = AnyShapeStyle(.putioRowSecondary)
+  var destructive: AnyShapeStyle = AnyShapeStyle(.putioRowDestructive)
 
   var body: some View {
     HStack(spacing: PutioTheme.TV.Spacing.xs) {
       Text(presentation.kind)
         .foregroundStyle(
-          presentation.tone == .destructive
-            ? AnyShapeStyle(PutioTheme.Colors.destructiveText) : secondary)
+          presentation.tone == .destructive ? destructive : secondary)
       Text(verbatim: "·")
         .foregroundStyle(secondary)
         .accessibilityHidden(true)
