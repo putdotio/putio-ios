@@ -436,3 +436,87 @@ import Testing
   #expect(BrowserJourneyContract.simulatorCount(requested: 3, preflights: 2) == 2)
   #expect(BrowserJourneyContract.simulatorCount(requested: 4, preflights: 0) == 1)
 }
+
+@Test func tvBoardsRunEachNeededTestOnceAndExportOnlyTheRequestedBoards() throws {
+  let tests = try TVBoardCaptureContract.resolve([
+    "rd-tvos-acc-13-storage-full", "rd-tvos-files-04-sort", "rd-tvos-files-01-root",
+  ])
+  #expect(
+    tests == [
+      TVBoardCaptureTest(
+        "PutioTVUITests/TVFilesBoardCaptureTests/testFilesListPanelSortAndTrashBoards",
+        ["rd-tvos-files-04-sort", "rd-tvos-files-01-root"]),
+      TVBoardCaptureTest(
+        "PutioTVUITests/AccountBoardCaptureTests/testAlmostFullStorage",
+        ["rd-tvos-acc-13-storage-full"]),
+    ])
+  #expect(tests[0].name == "TVFilesBoardCaptureTests-testFilesListPanelSortAndTrashBoards")
+  #expect(throws: HarnessFailure.self) { try TVBoardCaptureContract.resolve([]) }
+  #expect(throws: HarnessFailure.self) {
+    try TVBoardCaptureContract.resolve(["rd-tvos-home-06-empty", "rd-tvos-home-06-empty"])
+  }
+  #expect {
+    try TVBoardCaptureContract.resolve(["rd-tvos-home-06-empty", "rd-ios-02-folder"])
+  } throws: { error in
+    (error as? HarnessFailure)?.message.hasPrefix(
+      "no board table entry for rd-ios-02-folder; known boards: rd-tvos-home-01-launch, ") == true
+  }
+}
+
+@Test func tvBoardTableMatchesTheBoardsItsTestsCapture() throws {
+  let sources = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent()
+    .appending(path: "Tests/tvOSUITests/Sources")
+  var captured: [String: [String]] = [:]
+  for file in try FileManager.default.contentsOfDirectory(atPath: sources.path).sorted()
+  where file.hasSuffix("BoardCaptureTests.swift") {
+    var test = ""
+    for line in try String(contentsOf: sources.appending(path: file), encoding: .utf8)
+      .split(separator: "\n")
+    {
+      if let method = line.firstMatch(of: /func (test\w+)\(/) {
+        test = "PutioTVUITests/\(file.dropLast(6))/\(method.1)"
+      }
+      for board in line.matches(of: /"(rd-tvos-[a-z0-9-]+)"/) {
+        captured[test, default: []].append(String(board.1))
+      }
+    }
+  }
+  #expect(
+    Dictionary(
+      uniqueKeysWithValues: TVBoardCaptureContract.tests.map { ($0.testIdentifier, $0.boards) })
+      == captured)
+  #expect(Set(TVBoardCaptureContract.boards).count == TVBoardCaptureContract.boards.count)
+  #expect(TVBoardCaptureContract.boards.count == 67)
+}
+
+@Test func boardRunFailsNamingEveryBoardWithoutACapture() throws {
+  try requireBoardCaptures([], requested: 3)
+  #expect {
+    try requireBoardCaptures(
+      [
+        BoardCaptureFailure(
+          boards: ["rd-tvos-hist-05-clear", "rd-tvos-hist-10-clear-failed"],
+          error: HarnessFailure("test failed"))
+      ], requested: 3)
+  } throws: { error in
+    (error as? HarnessFailure)?.message
+      == "2 of 3 boards produced no capture: rd-tvos-hist-05-clear, rd-tvos-hist-10-clear-failed"
+      + "\n\n[rd-tvos-hist-05-clear, rd-tvos-hist-10-clear-failed] test failed"
+  }
+}
+
+@Test func tvBoardArtifactsOmitTheIOSOnlyManifestFields() throws {
+  let artifact = BoardArtifact(
+    board: "rd-tvos-files-01-root", device: nil, orientation: nil, textSize: .standard,
+    deviceType: "Apple TV 4K (3rd generation)", pointWidth: nil, pointHeight: nil,
+    path: "build/proof/run/tvos/rd-tvos-files-01-root.png", sha256: "digest")
+  let encoder = JSONEncoder()
+  encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+  #expect(
+    String(decoding: try encoder.encode(artifact), as: UTF8.self)
+      == #"{"board":"rd-tvos-files-01-root","deviceType":"Apple TV 4K (3rd generation)","#
+      + #""path":"build/proof/run/tvos/rd-tvos-files-01-root.png","sha256":"digest","#
+      + #""textSize":"standard"}"#)
+}

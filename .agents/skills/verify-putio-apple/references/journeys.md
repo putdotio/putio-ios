@@ -134,6 +134,26 @@ A board state needs one row there and one seeded test step.
   remove action on `rd-ios-ses-24-ipad-sign-out`, a stock clip. Check those in
   the capture yourself.
 
+### tvOS boards
+
+```bash
+mise run harness -- journey --platform tvos --boards rd-tvos-files-01-root,rd-tvos-acc-13-storage-full
+```
+
+[TVBoardCaptureContract](../../../../Tools/PutioHarness/Sources/PutioHarnessKit/Models.swift)
+maps each test in the `*BoardCaptureTests` classes under
+[tvOSUITests](../../../../Tests/tvOSUITests/Sources) to the `rd-tvos-*` boards
+it attaches. A new board state needs its id on a row there and a screenshot
+attachment named with the id.
+
+- One test attaches several boards. The run executes each needed test once and
+  exports only the listed boards.
+- Captures go to `build/proof/<run-id>/tvos/<board-id>.png`. The manifest lists
+  each board with its device type and digest.
+- The run fails on an id with no table row. A failed test costs every listed
+  board it attaches.
+- `--device`, `--orientation`, and `--xxl` are iOS only; the run refuses them.
+
 ## tvOS
 
 ```bash

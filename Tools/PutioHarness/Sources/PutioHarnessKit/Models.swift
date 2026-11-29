@@ -184,7 +184,8 @@ public enum HarnessInvocation: Equatable, Sendable {
     output: OutputFormat
   )
   case boards(
-    ids: [String], xxl: Bool = false, device: BoardDevice? = nil,
+    platform: HarnessPlatform = .ios, ids: [String], xxl: Bool = false,
+    device: BoardDevice? = nil,
     orientation: BoardOrientation? = nil, runID: String?, output: OutputFormat)
   case authStatus(output: OutputFormat)
   case liveFixture(output: OutputFormat)
@@ -1111,16 +1112,7 @@ enum BoardCaptureContract {
   static func resolve(
     _ ids: [String], device: BoardDevice? = nil, orientation: BoardOrientation? = nil
   ) throws -> [BoardCapture] {
-    guard !ids.isEmpty else { throw HarnessFailure("--boards needs at least one board id") }
-    let unknown = ids.filter { id in !boards.contains { $0.id == id } }
-    guard unknown.isEmpty else {
-      throw HarnessFailure(
-        "no board table entry for \(unknown.joined(separator: ", ")); known boards: "
-          + boards.map(\.id).joined(separator: ", "))
-    }
-    guard Set(ids).count == ids.count else {
-      throw HarnessFailure("--boards lists a board id twice")
-    }
+    try requireListed(ids, in: boards.map(\.id))
     let resolved = ids.compactMap { id in boards.first { $0.id == id } }.map { capture in
       device.map(capture.on) ?? capture
     }
@@ -1137,6 +1129,125 @@ enum BoardCaptureContract {
           + "the folded iPhone Duo needs a compact width")
     }
     return resolved.map { $0.held(orientation) }
+  }
+
+  static func requireListed(_ ids: [String], in known: [String]) throws {
+    guard !ids.isEmpty else { throw HarnessFailure("--boards needs at least one board id") }
+    let unknown = ids.filter { !known.contains($0) }
+    guard unknown.isEmpty else {
+      throw HarnessFailure(
+        "no board table entry for \(unknown.joined(separator: ", ")); known boards: "
+          + known.joined(separator: ", "))
+    }
+    guard Set(ids).count == ids.count else {
+      throw HarnessFailure("--boards lists a board id twice")
+    }
+  }
+}
+
+struct TVBoardCaptureTest: Equatable, Sendable {
+  let testIdentifier: String
+  let boards: [String]
+
+  init(_ testIdentifier: String, _ boards: [String]) {
+    self.testIdentifier = testIdentifier
+    self.boards = boards
+  }
+
+  var name: String {
+    testIdentifier.split(separator: "/").dropFirst().joined(separator: "-")
+  }
+}
+
+enum TVBoardCaptureContract {
+  static let fixtureSet = JourneyScenario.deviceSignIn.fixtureSet
+  static let allowance = (default: 300, maximum: 420)
+
+  static let tests = [
+    test(
+      "TVHomeBoardCaptureTests/testCardBoards",
+      [
+        "rd-tvos-home-01-launch", "rd-tvos-home-02-card", "rd-tvos-home-03-card-menu",
+        "rd-tvos-home-04-pinned-menu",
+      ]),
+    test("TVHomeBoardCaptureTests/testNothingPinnedBoard", ["rd-tvos-home-05-nothing-pinned"]),
+    test("TVHomeBoardCaptureTests/testEmptyBoard", ["rd-tvos-home-06-empty"]),
+    test("TVHomeBoardCaptureTests/testHistoryOffBoard", ["rd-tvos-home-07-history-off"]),
+    test(
+      "TVFilesBoardCaptureTests/testFilesListPanelSortAndTrashBoards",
+      [
+        "rd-tvos-files-01-root", "rd-tvos-files-03-panel-focus", "rd-tvos-files-08-more-failed",
+        "rd-tvos-files-04-sort", "rd-tvos-files-09-trashed", "rd-tvos-files-02-folder",
+        "rd-tvos-files-06-empty", "rd-tvos-files-07-error",
+      ]),
+    test("TVFilesBoardCaptureTests/testFilesLoadingBoard", ["rd-tvos-files-05-loading"]),
+    test("TVFilesBoardCaptureTests/testFilesPermanentDeleteBoard", ["rd-tvos-files-10-delete"]),
+    test(
+      "TVFilesBoardCaptureTests/testFilesMoveBoards",
+      [
+        "rd-tvos-files-11-move", "rd-tvos-files-14-move-error", "rd-tvos-files-12-move-inside",
+        "rd-tvos-files-13-move-empty", "rd-tvos-files-15-moved",
+      ]),
+    test(
+      "TVSearchBoardCaptureTests/testSearchStartBoard",
+      ["rd-tvos-srch-01-start", "rd-tvos-srch-07-none", "rd-tvos-srch-09-long-query"]),
+    test(
+      "TVSearchBoardCaptureTests/testSearchRecentAndResultBoards",
+      [
+        "rd-tvos-srch-02-recent", "rd-tvos-srch-03-recent-menu", "rd-tvos-srch-05-results",
+        "rd-tvos-srch-06-result-actions",
+      ]),
+    test("TVSearchBoardCaptureTests/testSearchingBoard", ["rd-tvos-srch-04-searching"]),
+    test("TVSearchBoardCaptureTests/testOfflineBoard", ["rd-tvos-srch-08-offline"]),
+    test(
+      "TVHistoryBoardCaptureTests/testHistoryListPanelAndFileGoneBoards",
+      [
+        "rd-tvos-hist-01-list", "rd-tvos-hist-02-panel-focus", "rd-tvos-hist-03-transfer",
+        "rd-tvos-hist-04-failed-event", "rd-tvos-hist-11-file-gone",
+      ]),
+    test(
+      "TVHistoryBoardCaptureTests/testHistoryClearBoards",
+      ["rd-tvos-hist-05-clear", "rd-tvos-hist-10-clear-failed"]),
+    test("TVHistoryBoardCaptureTests/testHistoryEmptyBoard", ["rd-tvos-hist-06-empty"]),
+    test("TVHistoryBoardCaptureTests/testHistoryLoadingBoard", ["rd-tvos-hist-07-loading"]),
+    test("TVHistoryBoardCaptureTests/testHistoryErrorBoard", ["rd-tvos-hist-08-error"]),
+    test("TVHistoryBoardCaptureTests/testHistoryMoreFailedBoard", ["rd-tvos-hist-09-more-failed"]),
+    test(
+      "TVTrashBoardCaptureTests/testTrashListPanelAndDeleteBoards",
+      ["rd-tvos-trash-01-list", "rd-tvos-trash-02-panel-focus", "rd-tvos-trash-04-delete"]),
+    test("TVTrashBoardCaptureTests/testTrashRestoredBoard", ["rd-tvos-trash-03-restored"]),
+    test("TVTrashBoardCaptureTests/testTrashEmptyConfirmBoard", ["rd-tvos-trash-05-empty-confirm"]),
+    test("TVTrashBoardCaptureTests/testTrashRestoreAllBoard", ["rd-tvos-trash-06-restore-all"]),
+    test("TVTrashBoardCaptureTests/testTrashEmptyBoard", ["rd-tvos-trash-07-empty"]),
+    test("TVTrashBoardCaptureTests/testTrashLoadingBoard", ["rd-tvos-trash-08-loading"]),
+    test("TVTrashBoardCaptureTests/testTrashErrorBoard", ["rd-tvos-trash-09-error"]),
+    test(
+      "TVTrashBoardCaptureTests/testTrashRestoreFailedBoard", ["rd-tvos-trash-10-restore-failed"]),
+    test("TVTrashBoardCaptureTests/testTrashMoreFailedBoard", ["rd-tvos-trash-11-more-failed"]),
+    test(
+      "AccountBoardCaptureTests/testAccountBoards",
+      [
+        "rd-tvos-acc-01-account", "rd-tvos-acc-02-trash-toggle", "rd-tvos-acc-03-default-sort",
+        "rd-tvos-acc-04-playback", "rd-tvos-acc-05-resume-off", "rd-tvos-acc-06-proxy",
+        "rd-tvos-acc-07-subtitles", "rd-tvos-acc-08-privacy", "rd-tvos-acc-09-app-info",
+        "rd-tvos-acc-10-manage", "rd-tvos-acc-11-sign-out", "rd-tvos-acc-14-show-home-off",
+      ]),
+    test("AccountBoardCaptureTests/testSaveFailure", ["rd-tvos-acc-12-save-failed"]),
+    test("AccountBoardCaptureTests/testAlmostFullStorage", ["rd-tvos-acc-13-storage-full"]),
+  ]
+
+  static var boards: [String] { tests.flatMap(\.boards) }
+
+  static func resolve(_ ids: [String]) throws -> [TVBoardCaptureTest] {
+    try BoardCaptureContract.requireListed(ids, in: boards)
+    return tests.compactMap { test in
+      let requested = ids.filter(test.boards.contains)
+      return requested.isEmpty ? nil : TVBoardCaptureTest(test.testIdentifier, requested)
+    }
+  }
+
+  private static func test(_ testIdentifier: String, _ boards: [String]) -> TVBoardCaptureTest {
+    TVBoardCaptureTest("PutioTVUITests/" + testIdentifier, boards)
   }
 }
 
@@ -1160,12 +1271,12 @@ public enum BoardTextSize: String, Codable, Sendable {
 
 public struct BoardArtifact: Codable, Equatable, Sendable {
   public let board: String
-  public let device: BoardDevice
+  public let device: BoardDevice?
   public let orientation: BoardOrientation?
   public let textSize: BoardTextSize
   public let deviceType: String
-  public let pointWidth: Double
-  public let pointHeight: Double
+  public let pointWidth: Double?
+  public let pointHeight: Double?
   public let path: String
   public let sha256: String
 }
