@@ -175,6 +175,33 @@ final class AppConfigModelTests: XCTestCase {
     XCTAssertFalse(stored.autoRotateVideo)
   }
 
+  func testAutoRotateKeepsTheValueThisDeviceLastSawWhenTheDocumentCannotLoad() async throws {
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: "auto-rotate-\(UUID())"))
+    func launch(
+      accountID: Int = 7, load: @escaping @MainActor @Sendable () async throws -> PutioAppConfig
+    ) -> PutioAppConfigModel {
+      PutioAppConfigModel(
+        actions: .init(load: load, save: { _ in }),
+        autoRotateMemory: PutioAutoRotateMemory(defaults: defaults, accountID: accountID))
+    }
+    let online = launch(load: { PutioAppConfig(autoRotateVideo: false) })
+    XCTAssertTrue(online.autoRotateVideo)
+    await online.loadIfNeeded()
+    XCTAssertFalse(online.autoRotateVideo)
+
+    let offline = launch(load: { throw PutioRuntimeError.transient })
+    XCTAssertFalse(offline.autoRotateVideo, "a launch that cannot reach put.io lost the setting")
+    await offline.loadIfNeeded()
+    XCTAssertNil(offline.config)
+    XCTAssertFalse(offline.autoRotateVideo)
+
+    let otherAccount = launch(accountID: 8, load: { throw PutioRuntimeError.transient })
+    XCTAssertTrue(otherAccount.autoRotateVideo)
+
+    PutioAutoRotateMemory.clear(defaults: defaults, accountID: 7)
+    XCTAssertTrue(launch(load: { throw PutioRuntimeError.transient }).autoRotateVideo)
+  }
+
   func testPlaybackMethodDefaultsToStandardAndAppliesOnlyAfterTheServerSaves() async throws {
     var writes: [PutioAppConfigWrite] = []
     let model = PutioAppConfigModel(

@@ -38,7 +38,10 @@ struct MainTabView: View {
       initialValue: PutioOfflineQueueHolder {
         PutioOfflineQueueFactory.make(runtime: runtime, accountID: account.id, scenario: scenario)
       })
-    _appConfig = State(initialValue: PutioAppConfigModel(actions: .init(runtime: runtime)))
+    _appConfig = State(
+      initialValue: PutioAppConfigModel(
+        actions: .init(runtime: runtime),
+        autoRotateMemory: PutioAutoRotateMemory(accountID: account.id)))
     _pins = State(
       initialValue: PutioPinnedFilesModel(
         actions: PutioPinnedFilesActions(runtime: runtime), rootName: PutioFolderRoute.root.title))
@@ -239,9 +242,10 @@ struct MainTabView: View {
     // Shrink-on-scroll is opt-in on iOS 26.
     .tabBarMinimizeBehavior(.onScrollDown)
     .tabViewSearchActivation(.searchTabSelection)
-    .task {
+    .task(id: runtime.session.state.isConfirmed) {
       externalPlayback.refreshInstallation()
       await appConfig.loadIfNeeded()
+      guard !Task.isCancelled else { return }
       askProductAnalyticsIfNeeded()
     }
     .onChange(of: runtime.session.state.isConfirmed) { _, confirmed in

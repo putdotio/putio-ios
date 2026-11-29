@@ -62,6 +62,7 @@ struct SessionRootView: View {
         if case .signingOut = state {
           PutioContinueWatchingStore.clear(accountID: previousAccount.id)
           PutioConvertedFallbacks.clear(accountID: previousAccount.id)
+          PutioAutoRotateMemory.clear(accountID: previousAccount.id)
         }
       }
       if state.account != nil {
