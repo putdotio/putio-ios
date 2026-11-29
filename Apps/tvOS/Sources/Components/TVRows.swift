@@ -12,7 +12,7 @@ struct TVRowList<Content: View>: View {
   var body: some View {
     GeometryReader { proxy in
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xxs) {
+        LazyVStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.small) {
           Group(subviews: content) { subviews in
             ForEach(subviews) { row in
               row
