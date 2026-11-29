@@ -4,6 +4,7 @@ import SwiftUI
 struct TVSessionRootView: View {
   private let scenario: HarnessScenario
   @State private var runtime: PutioRuntime
+  @Environment(\.scenePhase) private var scenePhase
 
   init(scenario: HarnessScenario) {
     self.scenario = scenario
@@ -35,6 +36,16 @@ struct TVSessionRootView: View {
       PutioDiagnostics.sessionDidChange(state)
       if let account = previous.account, case .signingOut = state {
         PutioContinueWatchingStore.clear(accountID: account.id)
+      }
+    }
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .active { Task { await runtime.session.retryUnreadableRestore() } }
+    }
+    .task {
+      let available = NotificationCenter.default.notifications(
+        named: UIApplication.protectedDataDidBecomeAvailableNotification)
+      for await _ in available {
+        await runtime.session.retryUnreadableRestore()
       }
     }
     .task {

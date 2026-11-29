@@ -54,7 +54,7 @@ extension PutioRuntime {
     case nil: break
     }
     guard let statusCode = error.statusCode, (400..<500).contains(statusCode),
-      !error.isAuthenticationFailure, !error.isRateLimited, !error.isNotFound
+      !error.rejectsToken, !error.isRateLimited, !error.isNotFound
     else { return nil }
     return .rejected
   }

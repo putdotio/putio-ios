@@ -112,8 +112,10 @@ HoldUnconfirmed ==
        THEN state' = "signedInUnconfirmed" /\ UNCHANGED sdkTok
        ELSE state' = "restoreCheck" /\ sdkTok' = None
 
-(* restore(): at launch (state .unknown) and from the restore-failed       *)
-(* screen's "Try again". The state does not change while it validates.     *)
+(* restore(): at launch (state .unknown), from the restore-failed screen's *)
+(* "Try again", and from retryUnreadableRestore() after a keychain failure *)
+(* on scene activation or protected data. The state does not change while  *)
+(* it validates.                                                           *)
 (* checkSavedSession(token:generation:) takes the validateToken answer,    *)
 (* for restore() and for revalidate().                                     *)
 (* With the sign-out intent set, or the saved credential marked, it runs   *)

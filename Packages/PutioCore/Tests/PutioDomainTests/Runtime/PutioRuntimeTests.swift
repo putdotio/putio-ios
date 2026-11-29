@@ -140,6 +140,27 @@ final class PutioRuntimeTests: XCTestCase {
     }
   }
 
+  func testAForbiddenResponseThatKeepsTheTokenLeavesTheSessionSignedIn() async {
+    for errorType in [#""error_type":"PUBLIC_SHARE_NOT_FOUND","#, ""] {
+      fixtures.reset()
+      let (runtime, tokenStore) = await makeSignedInRuntime()
+      fixtures.setFixture(
+        #"{"status":"ERROR",\#(errorType)"status_code":403}"#,
+        statusCode: 403,
+        for: Self.searchProbeRoute
+      )
+
+      await assertRuntimeError(.unknown) {
+        _ = try await runtime.searchFiles(query: "video")
+      }
+
+      guard case .signedIn = runtime.session.state else {
+        return XCTFail("a 403 that keeps the token ended the session: \(errorType)")
+      }
+      XCTAssertEqual(try? tokenStore.read(), "stored-token")
+    }
+  }
+
   func testRuntimeClassifiesExpectedSDKFailures() async {
     let (runtime, _) = await makeSignedInRuntime()
 

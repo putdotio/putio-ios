@@ -891,6 +891,27 @@ final class PutioSessionStoreTests: XCTestCase {
     }
   }
 
+  func testAnUnreadableKeychainRestoresWithoutATapOnceReadable() async {
+    stubSignedInRoutes()
+    let tokenStore = KeychainFailureTokenStore(token: "stored-token", failingReads: true)
+    let (store, _) = makeStore(tokenStore: tokenStore)
+    await store.restore()
+
+    await store.retryUnreadableRestore()
+    XCTAssertEqual(store.state, Self.secureStorageFailed)
+    XCTAssertTrue(fixtures.requests.isEmpty)
+
+    tokenStore.allowReads()
+    await store.retryUnreadableRestore()
+    guard case .signedIn = store.state else {
+      return XCTFail("a readable keychain must restore on activation, got \(store.state)")
+    }
+
+    let requests = fixtures.requests.count
+    await store.retryUnreadableRestore()
+    XCTAssertEqual(fixtures.requests.count, requests)
+  }
+
   func testRestoreFailureBlocksFreshSignInUntilRetrySucceeds() async {
     stubSignedInRoutes()
     let tokenStore = KeychainFailureTokenStore(token: "stored-token", failingReads: true)

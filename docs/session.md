@@ -18,7 +18,8 @@ the signed-in shell disappears. A new sign-in gets fresh Cast preferences.
 Restore recovery names its cause: `secureStorage` when the keychain cannot read
 or remove the credential, `sessionCheck` when put.io cannot confirm the session
 for a reason other than rejecting it. A rejection still ends in the expired
-state.
+state. put.io rejects the token with a 401, or a 403 whose error type is
+`invalid_grant` or `invalid_token`; any other 403 keeps the session.
 
 If the keychain cannot be read at launch, restore fails with a retry and keeps
 the saved token; both web and device-code sign-in are blocked until restore
@@ -26,7 +27,9 @@ succeeds or rejects the credential. A network failure during restore keeps the
 token the same way; with a saved account it opens an
 [unconfirmed session](#unconfirmed-sessions) instead of recovery. The recovery
 screens' retry re-runs restore with the saved
-token and never starts a browser sign-in. Only the user can abandon the saved
+token and never starts a browser sign-in. After a keychain failure, the shells
+also run `retryUnreadableRestore()` when the scene activates and when protected
+data becomes available, so an unlock restores without a tap. Only the user can abandon the saved
 credential: the secondary action calls `discardUnrestoredCredential()`, which
 removes it from the keychain; iOS then opens sign-in. The abandoned grant is
 not revoked; it stays listed under "Logged-in apps" until revoked

@@ -7,6 +7,7 @@ struct SessionRootView: View {
   @State private var runtime: PutioRuntime
   @State private var cast: PutioCastModel
   @State private var deepLinks = PutioDeepLinkModel()
+  @Environment(\.scenePhase) private var scenePhase
 
   init(scenario: HarnessScenario) {
     self.scenario = scenario
@@ -137,6 +138,16 @@ struct SessionRootView: View {
         }
       }
       .preferredColorScheme(.dark)
+    }
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .active { Task { await runtime.session.retryUnreadableRestore() } }
+    }
+    .task {
+      let available = NotificationCenter.default.notifications(
+        named: UIApplication.protectedDataDidBecomeAvailableNotification)
+      for await _ in available {
+        await runtime.session.retryUnreadableRestore()
+      }
     }
     .task {
       await runtime.session.restore()

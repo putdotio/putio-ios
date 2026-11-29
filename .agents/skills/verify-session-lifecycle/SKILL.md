@@ -77,7 +77,8 @@ below, and prints the new digest.
 - Bounds: 10 generation changes, 3 grants.
 - One atomic step per main-actor segment between `await`s.
 - Callers act as the shipped screens do: `cancelSignIn()` only during web
-  sign-in, `failSignIn(_:)` during web sign-in or after `beginSignIn()` throws, `restore()` only at launch and from "Try again",
+  sign-in, `failSignIn(_:)` during web sign-in or after `beginSignIn()` throws, `restore()` only at launch, from "Try again", and from
+  `retryUnreadableRestore()` in `restoreStorage`,
   `revalidate()` only from an unconfirmed shell,
   `signOut()` only from Account.
 - put.io accepts exactly the grants it issued and has not revoked. A grant
@@ -87,7 +88,7 @@ below, and prints the new digest.
 
 ## Coverage
 
-Sync digest: `46fb94fd3fd41180c14ec8c09af935ea6de86fe42dbb2adffa57b055a4a28ade`
+Sync digest: `edfb0012a5c740c3d6bf91df444cfe01031cfa99f694a0aabed6979b0dd09b2e`
 
 - `Packages/PutioCore/Sources/PutioDomain/Session/PutioSessionStore.swift` (all session transitions)
 - `Packages/PutioCore/Sources/PutioDomain/Session/PutioSignOutIntentStore.swift` (persisted sign-out intent)
