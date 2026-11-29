@@ -109,7 +109,7 @@ private let intercomBuildSettings: SettingsDictionary = [
 // for the system APIs the SDK links, as the 3.x app declares them.
 private let supportCameraUsage: Plist.Value = "Take photos to attach to support conversations."
 private let supportMicrophoneUsage: Plist.Value =
-  "Record audio for videos you attach to support conversations."
+  "Record audio for videos and voice messages you send to put.io support."
 private let supportPhotoLibraryUsage: Plist.Value = "Attach photos to support conversations."
 private let supportLocationUsage: Plist.Value =
   "Share your location in a support conversation when you choose to."
