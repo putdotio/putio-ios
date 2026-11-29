@@ -370,6 +370,24 @@ final class ChromecastTests: XCTestCase {
     try await expect({ controller.commands.last == "stop" })
   }
 
+  func testAResumedCastThatFailsToResolveTriesAgainInTheForeground() async throws {
+    let controller = CastControllerStub()
+    let (model, box) = makeModel(
+      controller: controller,
+      resolutions: [.failure(.transient), .success(.ready(media(start: 0)))])
+    model.resumesSessions(saving: box.saves)
+    controller.onMediaResumed?(route.id)
+    try await expect({ box.resolveRequests.count == 1 })
+    try await Task.sleep(for: .milliseconds(30))
+    XCTAssertNil(model.castingRoute)
+
+    NotificationCenter.default.post(
+      name: UIApplication.willEnterForegroundNotification, object: nil)
+    let fileID = route.id
+    try await expect({ model.castingRoute?.id == fileID }, "the resumed cast never came back")
+    XCTAssertEqual(box.resolveRequests, [route.id, route.id])
+  }
+
   func testAResumedCastIsDroppedWhenTheConnectionEndsFirst() async throws {
     let controller = CastControllerStub()
     let (model, box) = makeModel(

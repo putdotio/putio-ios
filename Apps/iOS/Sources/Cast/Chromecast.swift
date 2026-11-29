@@ -256,7 +256,8 @@ final class PutioCastModel {
       forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
     ) { [weak self] _ in
       MainActor.assumeIsolated {
-        guard let self, self.media != nil else { return }
+        guard let self else { return }
+        guard self.media != nil else { return self.adoptResumedMedia() }
         self.controller.refreshStatus()
       }
     }
@@ -526,6 +527,11 @@ final class PutioCastModel {
     adoptResumedMedia()
   }
 
+  func stopsResumingSessions() {
+    resumeSaves = nil
+    resumedFileID = nil
+  }
+
   private func mediaResumed(_ fileID: PutioFileID) {
     resumedFileID = fileID
     adoptResumedMedia()
@@ -547,9 +553,12 @@ final class PutioCastModel {
   private func adopt(
     _ fileID: PutioFileID, saves: PutioCastPositionSaves, generation request: UInt64
   ) async {
-    guard case .ready(let media)? = try? await resolve(fileID), case .video = media.kind,
-      request == generation, castsVideo, route == nil
-    else { return }
+    let resolution = try? await resolve(fileID)
+    guard request == generation, castsVideo, route == nil else { return }
+    guard case .ready(let media)? = resolution, case .video = media.kind else {
+      if resolution == nil { resumedFileID = fileID }
+      return
+    }
     route = PutioVideoRoute(id: media.id, parentID: media.parentID, title: media.title)
     self.saves = saves
     self.media = media
