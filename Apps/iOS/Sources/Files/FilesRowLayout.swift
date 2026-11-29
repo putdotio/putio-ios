@@ -72,6 +72,7 @@ private struct PutioFilesRowPitch: ViewModifier {
       content
         .listRowInsets(.vertical, PutioTheme.Spacing.space0)
         .alignmentGuide(.listRowSeparatorLeading) { -$0.width }
+        .alignmentGuide(.listRowSeparatorTrailing) { $0.width * 2 }
     } else {
       content
         .listRowInsets(.vertical, PutioTheme.Spacing.space0)
