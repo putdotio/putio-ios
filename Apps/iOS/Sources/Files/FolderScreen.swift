@@ -415,6 +415,7 @@ struct PutioFolderScreen: View {
       }
     }
     .listStyle(.plain)
+    .putioFilesListMargins()
     .refreshable {
       _ = await model.refresh()
       await pinnedSectionContext?.model.load()

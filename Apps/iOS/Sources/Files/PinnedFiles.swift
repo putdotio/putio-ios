@@ -248,6 +248,7 @@ struct PutioPinnedListScreen: View {
         onLink: linkAction)
     }
     .listStyle(.plain)
+    .putioFilesListMargins()
     .refreshable { await model.load() }
     .navigationTitle(PutioFolderRoute.pinnedList.title)
     .navigationBarTitleDisplayMode(.inline)
