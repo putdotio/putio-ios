@@ -2,7 +2,11 @@ import Foundation
 
 public enum PutioKaomoji: String, CaseIterable, Sendable {
   case shrug = "¯\\_(ツ)_/¯"
-  case knockedOut = "(×_×)"
+  #if os(tvOS)
+    case knockedOut = "(x_x)"
+  #else
+    case knockedOut = "(×_×)"
+  #endif
   case uneasy = "(・_・;)"
   case nothingYet = "( ˘▽˘)っ"
   case wave = "(￣▽￣)ノ"

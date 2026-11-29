@@ -146,6 +146,14 @@ public struct PutioEmptyStateView: View {
         PutioCompactScreenStateContent(title: title, message: message, action: action) {
           glyphView
         }
+      } else if case .kaomoji(let kaomoji) = glyph {
+        PutioTVErrorLayout(
+          kaomoji: kaomoji, title: title, attributedMessage: message, anchor: .container
+        ) {
+          if let action {
+            PutioScreenStateButton(action: action, size: PutioScreenStateLayout.actionSize)
+          }
+        }
       } else {
         content
       }
@@ -564,7 +572,7 @@ private struct PutioScreenStateContent<Glyph: View>: View {
 
     private let kaomoji: PutioKaomoji
     private let title: String
-    private let message: String?
+    private let message: AttributedString?
     private let messageIdentifier: String?
     private let anchor: Anchor
     private let actions: Actions
@@ -577,8 +585,20 @@ private struct PutioScreenStateContent<Glyph: View>: View {
       self.kaomoji = kaomoji
       self.anchor = anchor
       self.title = title
-      self.message = message
+      self.message = message.map(AttributedString.init)
       self.messageIdentifier = messageIdentifier
+      self.actions = actions()
+    }
+
+    init(
+      kaomoji: PutioKaomoji, title: String, attributedMessage: AttributedString?,
+      anchor: Anchor, @ViewBuilder actions: () -> Actions
+    ) {
+      self.kaomoji = kaomoji
+      self.anchor = anchor
+      self.title = title
+      self.message = attributedMessage
+      self.messageIdentifier = nil
       self.actions = actions()
     }
 
