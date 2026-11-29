@@ -391,8 +391,8 @@ struct TVVideoPlaybackView: View {
     playerFailureTask?.cancel()
     let handled = model.handlePlayerFailure(failure, platform: .tvos) {
       [probes, showsProbes] report in
-      SentryTelemetry.report(report)
-      if report.outcome == .failed { failureReference = report.reference }
+      let sent = SentryTelemetry.report(report)
+      if report.outcome == .failed { failureReference = sent ? report.reference : nil }
       if showsProbes { probes.failureReport = report }
     }
     switchesToStream = handled.fellBack
@@ -614,7 +614,7 @@ private struct TVResumeProgress: View {
     .frame(width: TVResumePromptLayout.progressWidth, height: TVResumePromptLayout.progressHeight)
     .animation(.easeOut(duration: 0.1), value: fraction)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Watched")
+    .accessibilityLabel(Text("Watched", bundle: .putioCore))
     .accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(0))))
     .accessibilityIdentifier("video.resume.progress")
   }
@@ -657,17 +657,21 @@ private struct TVNextVideoStage: View {
     case .failed,
       .idle where model.lookupFailed:
       PutioErrorStateView(
-        icon: .warningCircle, title: String(localized: "Couldn’t find the next video"),
+        icon: .warningCircle,
+        title: String(localized: "Couldn’t find the next video", bundle: .putioCore),
         message: nil, retryIdentifier: "video.next-error.retry", retry: retry
       )
       .secondaryAction(
-        String(localized: "Cancel"), identifier: "video.next-error.cancel", perform: close
+        String(localized: "Cancel", bundle: .putioCore), identifier: "video.next-error.cancel",
+        perform: close
       )
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier("video.next-error")
     case .idle, .finding, .playing:
-      PutioLoadingStateView(title: "Finding the next video")
-        .accessibilityIdentifier("video.next-loading")
+      PutioLoadingStateView(
+        title: String(localized: "Finding the next video", bundle: .putioCore)
+      )
+      .accessibilityIdentifier("video.next-loading")
     }
   }
 }
@@ -683,7 +687,7 @@ struct TVUpNextView: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Text("Up next")
+      Text("Up next", bundle: .putioCore)
         .putioFont(PutioTheme.TV.Typography.label)
         .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
         .accessibilityAddTraits(.isHeader)
@@ -693,11 +697,12 @@ struct TVUpNextView: View {
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, TVResumePromptLayout.titleGap)
-        .accessibilityLabel("Up next, \(nextVideo.name)")
+        .accessibilityLabel(Text("Up next, \(nextVideo.name)", bundle: .putioCore))
         .accessibilityIdentifier("video.next-title")
       if let autoplaySecondsRemaining {
         Text(
-          "Playing in \(Duration.seconds(autoplaySecondsRemaining).formatted(.units(allowed: [.seconds], width: .wide)))"
+          "Playing in \(Duration.seconds(autoplaySecondsRemaining).formatted(.units(allowed: [.seconds], width: .wide)))",
+          bundle: .putioCore
         )
         .putioFont(PutioTheme.TV.Typography.caption)
         .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
@@ -706,12 +711,16 @@ struct TVUpNextView: View {
         .accessibilityIdentifier("video.next-countdown")
       }
       VStack(spacing: TVResumePromptLayout.buttonGap) {
-        actionButton("Play next", action: .play, perform: onPlay)
-          .accessibilityLabel("Play next, \(nextVideo.name)")
-          .accessibilityIdentifier("video.play-next")
-        actionButton("Cancel", action: .cancel, perform: onCancel)
-          .accessibilityLabel("Cancel playing \(nextVideo.name)")
-          .accessibilityIdentifier("video.cancel-next")
+        actionButton(
+          String(localized: "Play next", bundle: .putioCore), action: .play, perform: onPlay
+        )
+        .accessibilityLabel(Text("Play next, \(nextVideo.name)", bundle: .putioCore))
+        .accessibilityIdentifier("video.play-next")
+        actionButton(
+          String(localized: "Cancel", bundle: .putioCore), action: .cancel, perform: onCancel
+        )
+        .accessibilityLabel(Text("Cancel playing \(nextVideo.name)", bundle: .putioCore))
+        .accessibilityIdentifier("video.cancel-next")
       }
       .frame(width: TVResumePromptLayout.buttonWidth)
       .padding(.top, TVResumePromptLayout.buttonsGap)

@@ -56,6 +56,50 @@
         }
       }
     },
+    "Cancel playing %@" : {
+      "comment" : "ios-only: VoiceOver label for the Up next cancel action",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel playing %@"
+          }
+        }
+      }
+    },
+    "Couldn’t find the next video" : {
+      "comment" : "android: mobile_playback_next_error_title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t find the next video"
+          }
+        }
+      }
+    },
+    "Finding the next video" : {
+      "comment" : "android: mobile_playback_finding_next | differs: shipped tvOS wording",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finding the next video"
+          }
+        }
+      }
+    },
+    "Go back" : {
+      "comment" : "android: tv_files_go_back",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go back"
+          }
+        }
+      }
+    },
     "%lld channels" : {
       "comment" : "android: playback_audio_channels",
       "localizations" : {
@@ -2403,6 +2447,17 @@
         }
       }
     },
+    "Loading more results" : {
+      "comment" : "android: tv_search_loading_more",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading more results"
+          }
+        }
+      }
+    },
     "Loading proxies…" : {
       "comment" : "android: mobile_settings_tunnel_route_loading",
       "localizations" : {
@@ -2568,6 +2623,17 @@
         }
       }
     },
+    "Play next, %@" : {
+      "comment" : "ios-only: VoiceOver label for the Up next play action",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play next, %@"
+          }
+        }
+      }
+    },
     "Play now" : {
       "comment" : "android: tv_player_play_now",
       "localizations" : {
@@ -2630,6 +2696,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Playback starts when it’s done. It keeps going if you leave."
+          }
+        }
+      }
+    },
+    "Playing in %@" : {
+      "comment" : "android: tv_player_up_next_countdown",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playing in %@"
           }
         }
       }
@@ -2707,6 +2784,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Security and sessions live on the web. Scan with your phone."
+          }
+        }
+      }
+    },
+    "Signing you in" : {
+      "comment" : "android: tv_link_validating",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing you in"
           }
         }
       }
@@ -2876,6 +2964,17 @@
         }
       }
     },
+    "Unsupported file type" : {
+      "comment" : "android: tv_files_unsupported_title | differs: the tvOS app opens only video files",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsupported file type"
+          }
+        }
+      }
+    },
     "Up next" : {
       "comment" : "android: tv_player_up_next",
       "localizations" : {
@@ -2916,6 +3015,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VLC is not installed"
+          }
+        }
+      }
+    },
+    "We currently only support video files in this app (for now)." : {
+      "comment" : "android: tv_files_unsupported_message | differs: the tvOS app opens only video files",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We currently only support video files in this app (for now)."
           }
         }
       }

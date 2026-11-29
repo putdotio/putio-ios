@@ -190,7 +190,8 @@ BootstrapAnswer(f) ==
         /\ IF f.g = gen \/ Variant = "noBootstrapGenerationGuard"
            THEN state' = "signedIn" /\ snapshot' = f.t   \* confirm(_:) saves the account
            ELSE UNCHANGED <<state, snapshot>>
-        /\ UNCHANGED <<gen, keychain, sdkTok, intent, mark, oauthGen, device,
+        /\ device' = IF f.g = gen THEN "none" ELSE device
+        /\ UNCHANGED <<gen, keychain, sdkTok, intent, mark, oauthGen,
                        live, issued, excused, launched>>
      \/ /\ f.t \notin live                       \* rejected: expireSession()
         /\ flows' = rest
@@ -203,7 +204,8 @@ BootstrapAnswer(f) ==
         /\ IF f.g = gen
            THEN HoldUnconfirmed
            ELSE UNCHANGED <<sdkTok, state>>
-        /\ UNCHANGED <<gen, keychain, intent, mark, snapshot, oauthGen, device,
+        /\ device' = IF f.g = gen THEN "none" ELSE device
+        /\ UNCHANGED <<gen, keychain, intent, mark, snapshot, oauthGen,
                        live, issued, excused, launched>>
 
 (* revalidate(): the scene activates, the network returns, or a request    *)
@@ -336,7 +338,7 @@ ApprovalAnswer(f) ==
              /\ state' = "authFailed"
              /\ UNCHANGED <<keychain, intent, mark, snapshot, live, issued, excused>>
           \/ /\ CanIssue
-             /\ device' = "none"
+             /\ device' = "signingIn"
              /\ LET t == NewGrant IN
                 /\ issued' = issued \cup {t}
                 /\ live' = live \cup {t}
@@ -350,7 +352,8 @@ RevokeNewAnswer(f) ==
   /\ live' \in {live \ {f.t}, live}           \* logout succeeds or fails
   /\ sdkTok' = IF sdkTok = f.t THEN None ELSE sdkTok
   /\ state' = IF f.g = gen THEN "authFailed" ELSE state
-  /\ UNCHANGED <<gen, keychain, intent, mark, snapshot, oauthGen, device, issued, excused, launched>>
+  /\ device' = IF f.g = gen THEN "none" ELSE device
+  /\ UNCHANGED <<gen, keychain, intent, mark, snapshot, oauthGen, issued, excused, launched>>
 
 -----------------------------------------------------------------------------
 (* signOut(): from Account in the shell. The intent persists before        *)
@@ -513,6 +516,6 @@ TypeOK ==
   /\ mark \in BOOLEAN
   /\ mark => keychain # None
   /\ snapshot \in Grants \cup {None}
-  /\ device \in {"none", "fetching", "awaiting", "expired", "rateLimited"}
+  /\ device \in {"none", "fetching", "awaiting", "expired", "rateLimited", "signingIn"}
   /\ live \subseteq issued
 =============================================================================
