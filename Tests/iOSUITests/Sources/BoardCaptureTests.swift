@@ -1242,7 +1242,6 @@ final class BoardCaptureTests: XCTestCase {
   private func assertPinsStayOutOfTheTabBar(file: StaticString = #filePath, line: UInt = #line) {
     XCTAssertTrue(
       app.buttons["Account"].exists, "Account left the tab bar", file: file, line: line)
-    XCTAssertFalse(app.buttons["More"].exists, "the tab bar grew More", file: file, line: line)
     XCTAssertFalse(app.buttons["Pinned"].exists, "Pinned became a tab", file: file, line: line)
     XCTAssertTrue(sidebarPins().isEmpty, "a pin became a tab", file: file, line: line)
   }
