@@ -41,8 +41,8 @@ struct TVRowList<Content: View>: View {
       } action: {
         viewport = $1
       }
-      .onScrollPhaseChange { _, phase in
-        guard phase == .idle else { return }
+      .task(id: viewport) {
+        guard (try? await Task.sleep(for: TVRowLayout.settleDelay)) != nil else { return }
         settle()
       }
       .padding(
@@ -189,6 +189,7 @@ enum TVRowLayout {
   static let disclosureSize = PutioTheme.TV.Typography.caption.size
   static let bottomClearance: CGFloat = 60
   static let settleRoom: CGFloat = 140
+  static let settleDelay = Duration.milliseconds(300)
   static let shadowOpacity = 0.45
   static let shadowRadius: CGFloat = 15
   static let shadowOffset: CGFloat = 12
