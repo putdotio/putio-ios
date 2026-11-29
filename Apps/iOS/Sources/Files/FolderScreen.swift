@@ -379,7 +379,7 @@ struct PutioFolderScreen: View {
       }
       let items = contents.items.filter { !trashingIDs.contains($0.id) }
       let prefetchIDs = contents.hasMore ? Set(items.suffix(Self.prefetchDistance).map(\.id)) : []
-      let joinedIDs = separatorlessIDs(items.map(\.id), endsList: !contents.hasMore)
+      let lastID = contents.hasMore ? nil : items.last?.id
       ForEach(items) { item in
         row(
           PutioBrowserItemPresentation(
@@ -391,8 +391,7 @@ struct PutioFolderScreen: View {
           in: contents.folder
         )
         .putioFilesRowPitch()
-        .listRowSeparator(joinedIDs.bottom.contains(item.id) ? .hidden : .automatic, edges: .bottom)
-        .listRowSeparator(joinedIDs.top.contains(item.id) ? .hidden : .automatic, edges: .top)
+        .listRowSeparator(item.id == lastID ? .hidden : .automatic, edges: .bottom)
         .task(id: prefetchIDs.contains(item.id) ? model.continuationKey : nil) {
           guard prefetchIDs.contains(item.id), model.loadMoreFailure == nil else { return }
           await model.loadMore()
@@ -521,21 +520,6 @@ struct PutioFolderScreen: View {
     .foregroundStyle(PutioTheme.Colors.textSecondary)
     .accessibilityElement(children: .combine)
     .accessibilityIdentifier("files.selection.summary")
-  }
-
-  private func separatorlessIDs(
-    _ ids: [PutioFileID], endsList: Bool
-  ) -> (bottom: Set<PutioFileID>, top: Set<PutioFileID>) {
-    var bottom: Set<PutioFileID> = []
-    var top: Set<PutioFileID> = []
-    if endsList, let last = ids.last { bottom.insert(last) }
-    guard isEditing else { return (bottom, top) }
-    for (id, next) in zip(ids, ids.dropFirst())
-    where selection.contains(id) && selection.contains(next) {
-      bottom.insert(id)
-      top.insert(next)
-    }
-    return (bottom, top)
   }
 
   @ViewBuilder
