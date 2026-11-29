@@ -1,21 +1,96 @@
 import PutioCore
 import SwiftUI
 
+/// A focus-scrolled list that settles with a whole header or row at its top
+/// edge: focus scrolling stops wherever the focused row fits, so once it
+/// settles the list reveals a cut top row after an upward move and skips
+/// past it after a downward one.
 struct TVRowList<Content: View>: View {
   @ViewBuilder let content: Content
+  @State private var settler = TVRowSettler()
 
   var body: some View {
     GeometryReader { proxy in
       ScrollView {
         LazyVStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.small) {
-          content
+          Group(subviews: content) { subviews in
+            ForEach(subviews) { row in
+              row
+                .id(row.id)
+                .onGeometryChange(for: CGRect.self) {
+                  $0.frame(in: .named(TVRowSettler.space))
+                } action: {
+                  settler.rows[AnyHashable(row.id)] = $0
+                }
+                .onDisappear { settler.rows[AnyHashable(row.id)] = nil }
+            }
+          }
         }
         .padding(.vertical, PutioTheme.TV.Spacing.small)
+        .coordinateSpace(.named(TVRowSettler.space))
+      }
+      .contentMargins(.bottom, TVRowLayout.settleRoom, for: .scrollContent)
+      .scrollPosition(Bindable(settler).position)
+      .onScrollGeometryChange(for: TVRowViewport.self) {
+        TVRowViewport(
+          top: $0.visibleRect.minY + $0.contentInsets.top,
+          room: $0.contentSize.height + $0.contentInsets.bottom - $0.visibleRect.maxY)
+      } action: {
+        settler.viewport = $1
+      }
+      .task(id: settler.viewport) {
+        guard (try? await Task.sleep(for: TVRowLayout.settleDelay)) != nil else { return }
+        settler.settle()
       }
       .padding(
         .bottom, max(0, TVRowLayout.bottomClearance - proxy.safeAreaInsets.bottom))
     }
     .buttonStyle(TVRowButtonStyle())
+  }
+}
+
+@MainActor
+@Observable
+final class TVRowSettler {
+  static let space = "tv-row-list"
+
+  var position = ScrollPosition()
+  var viewport = TVRowViewport()
+  @ObservationIgnored var rows: [AnyHashable: CGRect] = [:]
+  @ObservationIgnored private var settledTop: CGFloat?
+
+  func settle() {
+    let top = viewport.top
+    let movedUp = settledTop.map { top < $0 } ?? false
+    settledTop = top
+    guard
+      let target = TVRowViewport.wholeTop(
+        rows: rows, top: top, room: viewport.room, movedUp: movedUp)
+    else { return }
+    withAnimation(.easeOut(duration: TVRowLayout.focusDuration)) {
+      position.scrollTo(id: target, anchor: .top)
+    }
+  }
+}
+
+struct TVRowViewport: Equatable {
+  private static let tolerance: CGFloat = 1
+
+  var top: CGFloat = 0
+  var room: CGFloat = 0
+
+  static func wholeTop<ID: Hashable>(
+    rows: [ID: CGRect], top: CGFloat, room: CGFloat, movedUp: Bool
+  ) -> ID? {
+    guard
+      let cut = rows.first(where: {
+        $0.value.minY < top - tolerance && $0.value.maxY > top + tolerance
+      })
+    else { return nil }
+    let next = rows.filter { $0.value.minY >= cut.value.maxY }
+      .min { $0.value.minY < $1.value.minY }
+    if !movedUp, let next, next.value.minY - top <= room + tolerance { return next.key }
+    return cut.key
   }
 }
 
@@ -120,6 +195,8 @@ enum TVRowLayout {
   static let iconSize = PutioTheme.TV.Typography.label.size
   static let disclosureSize = PutioTheme.TV.Typography.caption.size
   static let bottomClearance: CGFloat = 60
+  static let settleRoom: CGFloat = 140
+  static let settleDelay = Duration.milliseconds(300)
   static let shadowOpacity = 0.45
   static let shadowRadius: CGFloat = 15
   static let shadowOffset: CGFloat = 12
