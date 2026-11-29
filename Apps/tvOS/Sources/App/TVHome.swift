@@ -206,7 +206,7 @@ enum TVHomeFocus: Hashable {
   case pin(PutioFileID)
 }
 
-private struct TVContinueWatchingCard: View {
+struct TVContinueWatchingCard: View {
   let entry: PutioContinueWatchingEntry
 
   var body: some View {
@@ -328,7 +328,19 @@ private struct TVHomeCardBody: View {
   @Environment(\.isFocused) private var isFocused
 
   var body: some View {
-    configuration.label
+    TVHomeCardChrome(isFocused: isFocused) {
+      configuration.label
+    }
+    .opacity(configuration.isPressed ? TVRowLayout.pressedOpacity : 1)
+  }
+}
+
+struct TVHomeCardChrome<Label: View>: View {
+  let isFocused: Bool
+  @ViewBuilder let label: Label
+
+  var body: some View {
+    label
       .environment(\.putioTVRowState, isFocused ? .focused : .resting)
       .padding(.horizontal, TVHomeLayout.cardPaddingX)
       .padding(.vertical, TVHomeLayout.cardPaddingY)
@@ -344,7 +356,6 @@ private struct TVHomeCardBody: View {
           )
       }
       .scaleEffect(isFocused ? TVHomeLayout.focusScale : 1)
-      .opacity(configuration.isPressed ? TVRowLayout.pressedOpacity : 1)
       .animation(.easeOut(duration: TVRowLayout.focusDuration), value: isFocused)
   }
 }

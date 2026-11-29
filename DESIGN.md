@@ -48,7 +48,7 @@ and tabs keep the stock 1.06 lift. List rows use
 [TVRowButtonStyle](Apps/tvOS/Sources/Components/TVRows.swift): a light fill with
 no scale on focus, grey while their menu or alert is open (`tvRowOpen`); row text
 takes its colour from the row state (`.putioRowPrimary`, `.putioRowSecondary`,
-`.putioRowIcon`). Menus and alerts use the system glass. Toasts sit top right in
+`.putioRowIcon`, `.putioRowDestructive`). Menus and alerts use the system glass. Toasts sit top right in
 the tab bar row. Text roles come from
 [PutioTVTypeScale](Packages/PutioCore/Sources/PutioCore/Components/PutioTVTypeScale.swift),
 none under 26 pt; QR codes use
