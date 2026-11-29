@@ -4300,7 +4300,8 @@ final class BoardCaptureTests: XCTestCase {
 
   func testAccountLicenses() throws {
     openAccountSettings()
-    let licenses = app.revealed("account.licenses")
+    let licenses = app.revealed(
+      "account.licenses", swipingIn: app.collectionViews.firstMatch)
     XCTAssertTrue(licenses.appears(within: 5))
     licenses.tap()
     XCTAssertTrue(
@@ -4311,7 +4312,8 @@ final class BoardCaptureTests: XCTestCase {
 
   func testAccountLicenseText() throws {
     openAccountSettings()
-    let licenses = app.revealed("account.licenses")
+    let licenses = app.revealed(
+      "account.licenses", swipingIn: app.collectionViews.firstMatch)
     XCTAssertTrue(licenses.appears(within: 5))
     licenses.tap()
     let sentry = app.revealed("licenses.text.Sentry", maximumSwipes: 16)
