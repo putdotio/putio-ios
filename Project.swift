@@ -49,6 +49,9 @@ private func brandFontResourceElements(for platform: String) -> [ResourceFileEle
 private let openSourceLicenses = ResourceFileElement.glob(
   pattern: .relativeToManifest("Apps/iOS/Generated/OpenSourceLicenses.json"))
 
+private let licenseTexts = ResourceFileElement.folderReference(
+  path: .relativeToManifest("Config/Licenses"))
+
 private func privacyManifest(_ platformFolder: String) -> ResourceFileElement {
   .glob(pattern: .relativeToManifest("Apps/\(platformFolder)/Resources/PrivacyInfo.xcprivacy"))
 }
@@ -199,6 +202,7 @@ let project = Project(
       resources: .resources(
         brandFontResourceElements(for: "ios") + [
           openSourceLicenses,
+          licenseTexts,
           privacyManifest("iOS"),
           .glob(pattern: .relativeToManifest("Apps/iOS/Resources/Assets.xcassets")),
         ]
@@ -290,6 +294,7 @@ let project = Project(
       resources: .resources(
         brandFontResourceElements(for: "ios") + [
           openSourceLicenses,
+          licenseTexts,
           privacyManifest("iOS"),
           .glob(pattern: .relativeToManifest("Apps/iOS/Resources/Nightly.xcassets")),
         ]
@@ -426,6 +431,7 @@ let project = Project(
       resources: .resources(
         brandFontResourceElements(for: "tvos") + [
           openSourceLicenses,
+          licenseTexts,
           privacyManifest("tvOS"),
           .glob(pattern: .relativeToManifest("Apps/tvOS/Resources/Assets.xcassets")),
         ]

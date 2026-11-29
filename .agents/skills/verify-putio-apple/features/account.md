@@ -137,7 +137,8 @@ Preconditions:
   the app plus every package in `Apps/iOS/Generated/OpenSourceLicenses.json`.
   Screenshots: `runtime-app-info-copied`, `runtime-open-source-licenses`.
   Boards: `rd-ios-acc-09-app-info`, `rd-ios-acc-34-app-info-copied`,
-  `rd-ios-acc-10-licenses`.
+  `rd-ios-acc-10-licenses`, `rd-ios-acc-63-license-text`; tvOS
+  `rd-tvos-acc-16-license-text`.
 - **Analytics prompt.** Run `--only analytics-prompt`. Screenshots:
   `runtime-analytics-prompt`, `runtime-analytics-prompt-saving`,
   `runtime-analytics-prompt-failed`. Boards: `rd-ios-ses-10-analytics`,

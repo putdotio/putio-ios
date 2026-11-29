@@ -55,6 +55,7 @@ enum TVRoute: Hashable {
   case trash
   case privacy
   case licenses
+  case licenseText(PutioLicenseNotice)
   case folder(PutioFolderRoute)
   case file(PutioFileItem)
   case video(PutioFileItem, PutioVideoResumePrompt.Choice)
@@ -63,7 +64,7 @@ enum TVRoute: Hashable {
   func isAvailable(for account: PutioAccountSnapshot) -> Bool {
     switch self {
     case .trash: account.trashEnabled
-    case .privacy, .licenses, .folder, .file, .video, .continueWatching: true
+    case .privacy, .licenses, .licenseText, .folder, .file, .video, .continueWatching: true
     }
   }
 
@@ -281,6 +282,8 @@ struct TVSignedInShell: View {
       TVPrivacyControlsView(runtime: runtime)
     case .licenses:
       TVLicensesView()
+    case .licenseText(let notice):
+      TVLicenseTextView(notice: notice)
     case .folder(let folder):
       TVFolderView(
         route: folder, runtime: runtime, account: account,
@@ -358,7 +361,7 @@ extension TVRoute {
 
   var isFullScreen: Bool {
     switch self {
-    case .video, .continueWatching: return true
+    case .video, .continueWatching, .licenseText: return true
     default: break
     }
     guard case .file(let item) = self else { return false }
@@ -371,6 +374,7 @@ extension TVRoute {
     case .trash: "trash"
     case .privacy: "privacy"
     case .licenses: "licenses"
+    case .licenseText(let notice): "license-text.\(notice.id)"
     case .folder(let folder): "folder.\(folder.id.rawValue)"
     case .file(let item): "file.\(item.id.rawValue)"
     case .video(let item, _): "video.\(item.id.rawValue)"

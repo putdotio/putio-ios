@@ -8,6 +8,7 @@ export type Notice = {
   copyright: string;
   source?: string;
   licenseText: string;
+  licenseFiles: string[];
 };
 
 export type LicenseConfig = {
@@ -17,10 +18,12 @@ export type LicenseConfig = {
   testOnly: string[];
 };
 
-export type LicensedPackage = Notice & { version?: string };
+export type BundledNotice = Omit<Notice, "licenseFiles"> & { texts: string[] };
+
+export type LicensedPackage = BundledNotice & { version?: string };
 
 export type LicenseManifest = {
-  app: Notice;
+  app: BundledNotice;
   packages: LicensedPackage[];
 };
 
@@ -33,6 +36,9 @@ const versionPattern = /\d+\.\d+\.\d+/g;
 
 export const configPath = "Config/OpenSourceLicenses.json";
 export const outputPath = "Apps/iOS/Generated/OpenSourceLicenses.json";
+export const licensesDirectory = "Config/Licenses";
+const bundledLicensesDirectory = "Licenses";
+export const appIdentity = "app";
 const resolvedFiles = ["Packages/PutioCore/Package.resolved", "Tuist/Package.resolved"];
 const appPackage = "PutioCore";
 
@@ -48,6 +54,19 @@ const text = (value: unknown, field: string): string => {
   return value;
 };
 
+const fileNames = (value: unknown, field: string): string[] => {
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    !value.every(
+      (item) => typeof item === "string" && /^[\w.-]+$/.test(item) && !item.startsWith("."),
+    )
+  ) {
+    throw new Error(`${field} must list the notice's file names under ${licensesDirectory}`);
+  }
+  return value;
+};
+
 export const parseNotice = (value: unknown, field: string): Notice => {
   if (typeof value !== "object" || value === null) throw new Error(`${field} must be an object`);
   const entry = value as Record<string, unknown>;
@@ -56,16 +75,19 @@ export const parseNotice = (value: unknown, field: string): Notice => {
     license: text(entry.license, `${field}.license`),
     copyright: text(entry.copyright, `${field}.copyright`),
     licenseText: httpsURL(entry.licenseText, `${field}.licenseText`),
+    licenseFiles: fileNames(entry.licenseFiles, `${field}.licenseFiles`),
   };
   if (entry.source !== undefined) notice.source = httpsURL(entry.source, `${field}.source`);
   return notice;
 };
 
 export const parseConfig = (value: unknown): LicenseConfig => {
-  if (typeof value !== "object" || value === null) throw new Error(`${configPath} must be an object`);
+  if (typeof value !== "object" || value === null)
+    throw new Error(`${configPath} must be an object`);
   const config = value as Record<string, unknown>;
   const packages = config.packages;
-  if (typeof packages !== "object" || packages === null) throw new Error("packages must be an object");
+  if (typeof packages !== "object" || packages === null)
+    throw new Error("packages must be an object");
   const assets = config.assets;
   if (typeof assets !== "object" || assets === null) throw new Error("assets must be an object");
   const testOnly = config.testOnly;
@@ -75,7 +97,10 @@ export const parseConfig = (value: unknown): LicenseConfig => {
   return {
     app: parseNotice(config.app, "app"),
     packages: Object.fromEntries(
-      Object.entries(packages).map(([identity, notice]) => [identity, parseNotice(notice, identity)]),
+      Object.entries(packages).map(([identity, notice]) => [
+        identity,
+        parseNotice(notice, identity),
+      ]),
     ),
     assets: Object.fromEntries(
       Object.entries(assets).map(([identity, notice]) => [identity, parseNotice(notice, identity)]),
@@ -84,7 +109,12 @@ export const parseConfig = (value: unknown): LicenseConfig => {
   };
 };
 
-const versionedLinks = (identity: string, notice: Notice, version: string, problems: string[]): Notice => {
+const versionedLinks = (
+  identity: string,
+  notice: Notice,
+  version: string,
+  problems: string[],
+): Notice => {
   const link = (url: string, field: string): string => {
     const stamped = url.replaceAll(versionPlaceholder, version);
     const named = stamped.match(versionPattern) ?? [];
@@ -101,12 +131,68 @@ const versionedLinks = (identity: string, notice: Notice, version: string, probl
   return stamped;
 };
 
+const withTexts = (identity: string, notice: Notice): BundledNotice => {
+  const { licenseFiles, ...rest } = notice;
+  return {
+    ...rest,
+    texts: licenseFiles.map((file) => `${bundledLicensesDirectory}/${identity}/${file}`),
+  };
+};
+
+export const noticeIdentities = (config: LicenseConfig): Map<string, Notice> =>
+  new Map([
+    [appIdentity, config.app],
+    ...Object.entries(config.packages),
+    ...Object.entries(config.assets),
+  ]);
+
+export const licenseTextProblems = (
+  config: LicenseConfig,
+  vendored: Map<string, string[]>,
+): string[] => {
+  const problems: string[] = [];
+  const notices = noticeIdentities(config);
+  for (const [identity, notice] of notices) {
+    const files = vendored.get(identity) ?? [];
+    for (const file of notice.licenseFiles.filter((file) => !files.includes(file))) {
+      problems.push(`${identity} has no ${licensesDirectory}/${identity}/${file}`);
+    }
+    for (const file of files.filter((file) => !notice.licenseFiles.includes(file))) {
+      problems.push(
+        `${licensesDirectory}/${identity}/${file} is not listed in ${identity}.licenseFiles`,
+      );
+    }
+  }
+  for (const identity of [...vendored.keys()].filter((identity) => !notices.has(identity))) {
+    problems.push(`${licensesDirectory}/${identity} belongs to no notice`);
+  }
+  return problems;
+};
+
+export const vendoredLicenses = async (root: string): Promise<Map<string, string[]>> => {
+  const vendored = new Map<string, string[]>();
+  const directory = join(root, licensesDirectory);
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      vendored.set(entry.name, []);
+      continue;
+    }
+    const files = await readdir(join(directory, entry.name), { withFileTypes: true });
+    vendored.set(
+      entry.name,
+      files.map((file) => (file.isFile() ? file.name : `${file.name}/`)),
+    );
+  }
+  return vendored;
+};
+
 export const resolvedPins = (files: string[]): Map<string, string> => {
   const versions = new Map<string, string>();
   for (const file of files) {
     const resolved = JSON.parse(file) as ResolvedFile;
     for (const pin of resolved.pins) {
-      if (pin.state.version === undefined) throw new Error(`${pin.identity} is not pinned to a version`);
+      if (pin.state.version === undefined)
+        throw new Error(`${pin.identity} is not pinned to a version`);
       const pinned = versions.get(pin.identity);
       if (pinned !== undefined && pinned !== pin.state.version) {
         throw new Error(`${pin.identity} resolves to both ${pinned} and ${pin.state.version}`);
@@ -124,10 +210,15 @@ export const binaryTargetVersion = (manifest: string, identity: string): string 
   return version;
 };
 
-export const buildManifest = (config: LicenseConfig, resolved: Map<string, string>): LicenseManifest => {
-  const problems: string[] = [];
+export const buildManifest = (
+  config: LicenseConfig,
+  resolved: Map<string, string>,
+  vendored: Map<string, string[]>,
+): LicenseManifest => {
+  const problems: string[] = licenseTextProblems(config, vendored);
   for (const identity of config.testOnly) {
-    if (!resolved.has(identity)) problems.push(`${identity} is listed as test-only but is not resolved`);
+    if (!resolved.has(identity))
+      problems.push(`${identity} is listed as test-only but is not resolved`);
     if (identity in config.packages) problems.push(`${identity} is both bundled and test-only`);
   }
   for (const identity of Object.keys(config.packages)) {
@@ -146,15 +237,26 @@ export const buildManifest = (config: LicenseConfig, resolved: Map<string, strin
     .filter((identity) => identity in config.packages)
     .map((identity) => {
       const version = resolved.get(identity) as string;
-      return { ...versionedLinks(identity, config.packages[identity], version, problems), version };
+      return {
+        ...withTexts(
+          identity,
+          versionedLinks(identity, config.packages[identity], version, problems),
+        ),
+        version,
+      };
     });
   if (problems.length > 0) {
-    throw new Error(`${configPath} does not match the resolved packages\n${problems.join("\n")}`);
+    throw new Error(
+      `${configPath} does not match the resolved packages and ${licensesDirectory}\n${problems.join("\n")}`,
+    );
   }
-  const notices = [...packages, ...Object.values(config.assets)].sort((a, b) =>
+  const assets = Object.entries(config.assets).map(([identity, notice]) =>
+    withTexts(identity, notice),
+  );
+  const notices = [...packages, ...assets].sort((a, b) =>
     a.name.localeCompare(b.name, "en", { sensitivity: "base" }),
   );
-  return { app: config.app, packages: notices };
+  return { app: withTexts(appIdentity, config.app), packages: notices };
 };
 
 export const resolveRepository = async (root: string): Promise<Map<string, string>> => {
@@ -172,7 +274,11 @@ export const resolveRepository = async (root: string): Promise<Map<string, strin
 
 export const generate = async (root: string): Promise<LicenseManifest> => {
   const config = parseConfig(JSON.parse(await readFile(join(root, configPath), "utf8")));
-  const manifest = buildManifest(config, await resolveRepository(root));
+  const manifest = buildManifest(
+    config,
+    await resolveRepository(root),
+    await vendoredLicenses(root),
+  );
   await mkdir(dirname(join(root, outputPath)), { recursive: true });
   await writeFile(join(root, outputPath), `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;

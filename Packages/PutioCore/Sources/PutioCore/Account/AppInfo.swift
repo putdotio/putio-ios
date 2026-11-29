@@ -115,13 +115,14 @@ public struct PutioAppInfo: Equatable, Sendable {
   }
 }
 
-public struct PutioLicenseNotice: Decodable, Equatable, Identifiable, Sendable {
+public struct PutioLicenseNotice: Decodable, Hashable, Identifiable, Sendable {
   public let name: String
   public let version: String?
   public let license: String
   public let copyright: String
   public let source: URL?
   public let licenseText: URL
+  public let texts: [String]
 
   public var id: String { name }
 
@@ -151,7 +152,7 @@ public struct PutioLicenseManifest: Decodable, Equatable, Sendable {
   public func notices(appVersion: String?) -> [PutioLicenseNotice] {
     let app = PutioLicenseNotice(
       name: app.name, version: appVersion, license: app.license, copyright: app.copyright,
-      source: app.source, licenseText: app.licenseText)
+      source: app.source, licenseText: app.licenseText, texts: app.texts)
     return [app] + packages
   }
 

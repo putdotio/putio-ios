@@ -925,6 +925,7 @@ enum BoardCaptureContract {
       BoardCapture(
         "rd-ios-acc-34-app-info-copied", .iphone, "testAccountAppInfoCopied"),
       BoardCapture("rd-ios-acc-10-licenses", .iphone, "testAccountLicenses"),
+      BoardCapture("rd-ios-acc-63-license-text", .iphone, "testAccountLicenseText"),
       BoardCapture("rd-ios-acc-13-apps", .iphone, "testAccountApps"),
       BoardCapture("rd-ios-acc-40-apps-swipe", .iphone, "testAccountAppsSwipe"),
       BoardCapture("rd-ios-acc-41-apps-revoke-failed", .iphone, "testAccountAppsRevokeFailed"),
@@ -1234,6 +1235,7 @@ enum TVBoardCaptureContract {
       ]),
     test("AccountBoardCaptureTests/testSaveFailure", ["rd-tvos-acc-12-save-failed"]),
     test("AccountBoardCaptureTests/testAlmostFullStorage", ["rd-tvos-acc-13-storage-full"]),
+    test("AccountBoardCaptureTests/testLicenseTextBoard", ["rd-tvos-acc-16-license-text"]),
   ]
 
   static var boards: [String] { tests.flatMap(\.boards) }

@@ -4,7 +4,10 @@
     "license": "MIT",
     "copyright": "Copyright © put.io",
     "source": "https://github.com/putdotio/putio-ios",
-    "licenseText": "https://github.com/putdotio/putio-ios/blob/main/LICENSE"
+    "licenseText": "https://github.com/putdotio/putio-ios/blob/main/LICENSE",
+    "licenseFiles": [
+      "LICENSE"
+    ]
   },
   "packages": {
     "putio-sdk-swift": {
@@ -12,54 +15,81 @@
       "license": "MIT",
       "copyright": "Copyright © put.io",
       "source": "https://github.com/putdotio/putio-sdk-swift/tree/v{version}",
-      "licenseText": "https://github.com/putdotio/putio-sdk-swift/blob/v{version}/LICENSE"
+      "licenseText": "https://github.com/putdotio/putio-sdk-swift/blob/v{version}/LICENSE",
+      "licenseFiles": [
+        "LICENSE"
+      ]
     },
     "SentrySDK": {
       "name": "Sentry",
       "license": "MIT",
       "copyright": "Copyright © 2015 Sentry",
       "source": "https://github.com/getsentry/sentry-cocoa/tree/{version}",
-      "licenseText": "https://github.com/getsentry/sentry-cocoa/blob/{version}/LICENSE.md"
+      "licenseText": "https://github.com/getsentry/sentry-cocoa/blob/{version}/LICENSE.md",
+      "licenseFiles": [
+        "LICENSE.md"
+      ]
     },
     "GoogleCastSDK": {
       "name": "Google Cast SDK",
       "license": "Google Cast SDK Additional Developer Terms",
       "copyright": "Copyright © Google LLC",
-      "licenseText": "https://developers.google.com/cast/docs/terms"
+      "licenseText": "https://developers.google.com/cast/docs/terms",
+      "licenseFiles": [
+        "terms.txt"
+      ]
     },
     "intercom-ios-sp": {
       "name": "Intercom",
       "license": "Intercom SDK license",
       "copyright": "Copyright © Intercom, Inc.",
-      "licenseText": "https://github.com/intercom/intercom-ios-sp/blob/{version}/LICENSE"
+      "licenseText": "https://github.com/intercom/intercom-ios-sp/blob/{version}/LICENSE",
+      "licenseFiles": [
+        "LICENSE"
+      ]
     },
     "aetherengine": {
       "name": "AetherEngine",
       "license": "LGPL-3.0 with the App Store / DRM exception",
       "copyright": "Copyright © 2026 Vincent Herbst. Anime4K kernels: Copyright © 2019-2021 bloc97, MIT",
       "source": "https://github.com/superuser404notfound/AetherEngine/tree/{version}",
-      "licenseText": "https://github.com/superuser404notfound/AetherEngine/blob/{version}/LICENSE"
+      "licenseText": "https://github.com/superuser404notfound/AetherEngine/blob/{version}/LICENSE",
+      "licenseFiles": [
+        "LICENSE"
+      ]
     },
     "ffmpegbuild": {
       "name": "FFmpeg",
       "license": "LGPL-2.1-or-later; dav1d BSD-2-Clause, zimg WTFPL, libzvbi LGPL-2.0-or-later",
       "copyright": "Copyright © the FFmpeg, dav1d, zimg and libzvbi developers",
       "source": "https://github.com/superuser404notfound/FFmpegBuild/tree/{version}",
-      "licenseText": "https://github.com/superuser404notfound/FFmpegBuild/tree/{version}/LICENSES"
+      "licenseText": "https://github.com/superuser404notfound/FFmpegBuild/tree/{version}/LICENSES",
+      "licenseFiles": [
+        "LGPL-2.1.txt",
+        "dav1d.BSD-2-Clause.txt",
+        "zimg.WTFPL.txt",
+        "libzvbi-ure.MIT.txt"
+      ]
     },
     "libdovi": {
       "name": "libdovi",
       "license": "MIT",
       "copyright": "Copyright © quietvoid and contributors",
       "source": "https://github.com/superuser404notfound/LibDovi/tree/{version}",
-      "licenseText": "https://github.com/superuser404notfound/LibDovi/blob/{version}/LICENSE"
+      "licenseText": "https://github.com/superuser404notfound/LibDovi/blob/{version}/LICENSE",
+      "licenseFiles": [
+        "LICENSE"
+      ]
     },
     "smbclient": {
       "name": "SMBClient",
       "license": "MIT",
       "copyright": "Copyright © Kishikawa Katsumi",
       "source": "https://github.com/kishikawakatsumi/SMBClient/tree/{version}",
-      "licenseText": "https://github.com/kishikawakatsumi/SMBClient/blob/{version}/LICENSE"
+      "licenseText": "https://github.com/kishikawakatsumi/SMBClient/blob/{version}/LICENSE",
+      "licenseFiles": [
+        "LICENSE"
+      ]
     }
   },
   "assets": {
@@ -68,7 +98,10 @@
       "license": "MIT",
       "copyright": "Copyright © 2023 Phosphor Icons",
       "source": "https://github.com/phosphor-icons/core",
-      "licenseText": "https://github.com/phosphor-icons/core/blob/main/LICENSE"
+      "licenseText": "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+      "licenseFiles": [
+        "LICENSE"
+      ]
     }
   },
   "testOnly": [
