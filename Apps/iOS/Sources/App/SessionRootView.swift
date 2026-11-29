@@ -43,6 +43,9 @@ struct SessionRootView: View {
     }
     .background(PutioTheme.Colors.background)
     .onOpenURL { deepLinks.receive($0) }
+    .onChange(of: PutioNotificationLinks.shared.pending, initial: true) {
+      if let url = PutioNotificationLinks.shared.take() { deepLinks.receive(url) }
+    }
     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
       if let url = activity.webpageURL { deepLinks.receive(url) }
     }

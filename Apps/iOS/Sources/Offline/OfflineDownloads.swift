@@ -167,6 +167,7 @@ final class PutioOfflineQueue {
     self.deletePackages = deletePackages
     self.watchedStatus = watchedStatus
     self.now = now
+    try? store.excludeFromBackup(fileManager: fileManager)
     let loaded = store.load()
     items = loaded.items
     concurrencyLimit = loaded.concurrencyLimit
@@ -964,7 +965,7 @@ final class PutioOfflineQueue {
       Self.fits(
         estimatedBytes: current.estimatedBytes, freeBytes: free - reservedBytes(excluding: fileID))
     else {
-      fail(fileID, .storage)
+      update(fileID) { $0.stage = .waitingForStorage }
       return
     }
     deleteLocalAsset(for: fileID)
