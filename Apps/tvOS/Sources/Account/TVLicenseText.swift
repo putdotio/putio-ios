@@ -17,6 +17,7 @@ struct TVLicenseTextView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: TVLicenseTextLayout.headerGap) {
       header
+        .padding(.top, TVLicenseTextLayout.headerTop)
       HStack(alignment: .top, spacing: TVLicenseTextLayout.barGap) {
         text
           .frame(width: TVLicenseTextLayout.textWidth)
@@ -139,7 +140,8 @@ private struct TVLicenseScrollBar: View {
 
   var body: some View {
     GeometryReader { proxy in
-      let thumb = max(TVLicenseTextLayout.barWidth * 4, proxy.size.height * scroll.shown)
+      let thumb = min(
+        proxy.size.height, max(TVLicenseTextLayout.thumbMinimum, proxy.size.height * scroll.shown))
       Capsule()
         .fill(PutioTheme.TV.Colors.textPrimary.opacity(TVLicenseTextLayout.trackOpacity))
         .overlay(alignment: .top) {
@@ -157,11 +159,13 @@ private struct TVLicenseScrollBar: View {
 
 private enum TVLicenseTextLayout {
   static let textWidth: CGFloat = 1320
-  static let headerGap: CGFloat = 48
+  static let headerTop: CGFloat = 12
+  static let headerGap: CGFloat = 80
   static let paragraphGap: CGFloat = 26
   static let barGap: CGFloat = 56
   static let barTop: CGFloat = 6
   static let barWidth: CGFloat = 6
+  static let thumbMinimum: CGFloat = 120
   static let trackOpacity = 0.12
   static let thumbOpacity = 0.6
   static let fadeLength: CGFloat = 180
