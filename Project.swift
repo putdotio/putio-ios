@@ -238,7 +238,6 @@ let project = Project(
         .external(name: "Sentry"),
         .external(name: "Intercom"),
         .external(name: "AetherEngine"),
-        .target(name: "PutioWatch"),
       ],
       settings: .settings(
         base: castBuildSettings.merging(oauthBuildSettings) { $1 }

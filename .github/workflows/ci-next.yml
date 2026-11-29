@@ -129,7 +129,7 @@ jobs:
               - '{Project.swift,Tuist.swift,Tuist/**,Apps/iOS/Resources/**,Config/**,Packages/GoogleCastSDK/**,Packages/SentrySDK/**,mise.toml,mise.lock,.xcode-version,scripts/build.sh,scripts/generate.sh,.github/workflows/ci-next.yml,.github/actions/setup-apple/**}'
 
       # The Release build compiles only the shells whose test lane runs. A change
-      # that selects neither test lane, such as scripts/build.sh, builds all three.
+      # that selects neither test lane, such as scripts/build.sh, builds all four.
       - name: Select Release shells
         id: release-schemes
         env:
@@ -140,11 +140,11 @@ jobs:
         run: |
           schemes=()
           if [[ "$VERIFY_ALL" != true ]]; then
-            [[ "$IOS" == true ]] && schemes+=(Putio:iOS)
+            [[ "$IOS" == true ]] && schemes+=(Putio:iOS PutioWatch:watchOS)
             [[ "$IOS" == true && "$NIGHTLY" == true ]] && schemes+=(PutioNightly:iOS)
             [[ "$TVOS" == true ]] && schemes+=(PutioTV:tvOS)
           fi
-          [[ ${#schemes[@]} -eq 0 ]] && schemes=(Putio:iOS PutioNightly:iOS PutioTV:tvOS)
+          [[ ${#schemes[@]} -eq 0 ]] && schemes=(Putio:iOS PutioWatch:watchOS PutioNightly:iOS PutioTV:tvOS)
           echo "schemes=${schemes[*]}" >> "$GITHUB_OUTPUT"
 
       - name: Check Markdown links

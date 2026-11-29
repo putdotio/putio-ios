@@ -5,10 +5,11 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 # Debug shells compile in the iOS and tvOS test lanes. Compile
-# every shell's Release branches here; Putio builds its embedded watch app. This
-# checks that non-Debug code compiles, so one architecture and no optimizer are
-# enough; archives optimize. CI narrows PUTIO_BUILD_SCHEMES to the affected shells.
-read -ra scheme_platforms <<<"${PUTIO_BUILD_SCHEMES:-Putio:iOS PutioNightly:iOS PutioTV:tvOS}"
+# every shell's Release branches here; no app embeds the watch app, so it builds
+# as its own scheme. This checks that non-Debug code compiles, so one architecture
+# and no optimizer are enough; archives optimize. CI narrows PUTIO_BUILD_SCHEMES
+# to the affected shells.
+read -ra scheme_platforms <<<"${PUTIO_BUILD_SCHEMES:-Putio:iOS PutioWatch:watchOS PutioNightly:iOS PutioTV:tvOS}"
 probe_version=9.9.9
 probe_build=42
 for scheme_platform in "${scheme_platforms[@]}"; do
@@ -17,14 +18,14 @@ for scheme_platform in "${scheme_platforms[@]}"; do
   case "${scheme_platform#*:}" in
     iOS) products=build/DerivedData/Build/Products/Release-iphonesimulator ;;
     tvOS) products=build/DerivedData/Build/Products/Release-appletvsimulator ;;
+    watchOS) products=build/DerivedData/Build/Products/Release-watchsimulator ;;
     *)
       printf 'build: no products directory for %s\n' "$scheme_platform" >&2
       exit 64
       ;;
   esac
   apps=("$products/$scheme.app")
-  [[ "$scheme" == PutioTV ]] && apps=(--no-icon "${apps[@]}")
-  [[ "$scheme" == Putio ]] && apps+=(--no-icon "$products/Putio.app/Watch/PutioWatch.app")
+  [[ "$scheme" == PutioTV || "$scheme" == PutioWatch ]] && apps=(--no-icon "${apps[@]}")
   xcodebuild build -quiet \
     -workspace Putio.xcworkspace \
     -scheme "$scheme" \
