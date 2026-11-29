@@ -105,7 +105,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     XCTAssertTrue(waitUntil(timeout: 10) { movie.exists })
     attach("runtime-tv-files-action-failure")
     XCTAssertTrue(panelAction("files.panel.trash", on: "files.item.412"))
-    XCTAssertTrue(label(containing: "Moved to trash").waitForExistence(timeout: 10))
+    XCTAssertTrue(label(containing: "Moved to Trash").waitForExistence(timeout: 10))
     XCTAssertTrue(waitUntil(timeout: 10) { !movie.exists })
     // Under the reversed sort the row after the movie is Harness Folder.
     XCTAssertTrue(
