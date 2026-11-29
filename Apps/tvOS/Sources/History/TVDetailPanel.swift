@@ -38,11 +38,11 @@ struct TVDetailPanel<Subtitle: View, Facts: View, Actions: View>: View {
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xs) {
           Text(title)
-            .putioFont(PutioTheme.TV.Typography.label)
+            .putioFont(PutioTVTypeScale.panelTitle)
             .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
             .lineLimit(1)
           subtitle
-            .putioFont(PutioTheme.TV.Typography.caption)
+            .putioFont(PutioTVTypeScale.caption)
             .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
             .lineLimit(1)
         }
@@ -54,7 +54,7 @@ struct TVDetailPanel<Subtitle: View, Facts: View, Actions: View>: View {
         ) {
           facts
         }
-        .putioFont(PutioTheme.TV.Typography.caption)
+        .putioFont(PutioTVTypeScale.caption)
       }
       VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xs) {
         actions
@@ -97,14 +97,16 @@ struct TVDetailAction: View {
         Image(putioIcon: icon)
           .resizable()
           .scaledToFit()
-          .frame(width: TVRowLayout.iconSize, height: TVRowLayout.iconSize)
+          .frame(
+            width: TVDetailPanelLayout.actionIconSize, height: TVDetailPanelLayout.actionIconSize
+          )
           .foregroundStyle(
             isDestructive
               ? AnyShapeStyle(.putioRowDestructive) : AnyShapeStyle(.putioRowPrimary)
           )
           .accessibilityHidden(true)
         Text(title)
-          .putioFont(PutioTheme.TV.Typography.body)
+          .putioFont(PutioTVTypeScale.action)
           .foregroundStyle(
             isDestructive
               ? AnyShapeStyle(.putioRowDestructive) : AnyShapeStyle(.putioRowPrimary)
@@ -112,7 +114,7 @@ struct TVDetailAction: View {
       }
       .padding(.horizontal, PutioTheme.TV.Spacing.small)
       .padding(.vertical, PutioTheme.TV.Spacing.xs)
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(maxWidth: .infinity, minHeight: TVDetailPanelLayout.actionHeight, alignment: .leading)
     }
   }
 }
@@ -143,7 +145,7 @@ struct TVLoadMoreFailedRow<FocusValue: Hashable>: View {
         .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
         .accessibilityHidden(true)
       Text(message)
-        .putioFont(PutioTheme.TV.Typography.body)
+        .putioFont(PutioTVTypeScale.rowTitle)
         .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
       Spacer(minLength: PutioTheme.TV.Spacing.medium)
       PutioButton(String(localized: "Try again", bundle: .putioCore), tier: .secondary) {
@@ -163,4 +165,6 @@ enum TVDetailPanelLayout {
   static let tileWidth: CGFloat = 160
   static let tileHeight: CGFloat = 90
   static let tileIconSize: CGFloat = 40
+  static let actionIconSize: CGFloat = 34
+  static let actionHeight: CGFloat = 64
 }

@@ -52,7 +52,7 @@ struct TVFilePanel: View {
       HStack(spacing: PutioTheme.TV.Spacing.xs) {
         if let size = row.sizeText {
           Text(size)
-            .putioFont(PutioTheme.TV.Typography.numeric)
+            .putioFont(PutioTVTypeScale.numeric)
           Text(verbatim: "·").accessibilityHidden(true)
         }
         Text(row.dateText ?? "")

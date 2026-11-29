@@ -331,7 +331,7 @@ struct TVFolderView: View {
 
   private func caption(_ text: String) -> some View {
     Text(text)
-      .putioFont(PutioTheme.TV.Typography.caption)
+      .putioFont(PutioTVTypeScale.caption)
       .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
   }
 
@@ -346,9 +346,9 @@ struct TVFolderView: View {
           Text(verbatim: "·").accessibilityHidden(true)
         }
         Text(PutioFileRowModel.sizeText(bytes: folder.sizeBytes, locale: locale))
-          .putioFont(PutioTheme.TV.Typography.numeric)
+          .putioFont(PutioTVTypeScale.numeric)
       }
-      .putioFont(PutioTheme.TV.Typography.caption)
+      .putioFont(PutioTVTypeScale.caption)
       .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
       .lineLimit(1)
       .accessibilityElement(children: .combine)
