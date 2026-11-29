@@ -623,7 +623,7 @@ private struct PutioScreenStateContent<Glyph: View>: View {
               .multilineTextAlignment(.center)
               .fixedSize(horizontal: false, vertical: true)
               .frame(maxWidth: PutioScreenStateLayout.errorMessageWidth)
-              .accessibilityIdentifier(messageIdentifier ?? "")
+              .putioOptionalAccessibilityIdentifier(messageIdentifier)
           }
           HStack(spacing: PutioScreenStateLayout.contentGap) {
             actions
@@ -725,7 +725,7 @@ private struct PutioScreenStateButton: View {
       ) {
         action.perform()
       }
-      .accessibilityIdentifier(action.identifier ?? "")
+      .putioOptionalAccessibilityIdentifier(action.identifier)
     #else
       if action.prominent {
         PutioButton(
@@ -734,7 +734,7 @@ private struct PutioScreenStateButton: View {
         ) {
           action.perform()
         }
-        .accessibilityIdentifier(action.identifier ?? "")
+        .putioOptionalAccessibilityIdentifier(action.identifier)
       } else {
         borderedButton
       }
@@ -760,12 +760,21 @@ private struct PutioScreenStateButton: View {
       .buttonBorderShape(.capsule)
       .controlSize(size.controlSize)
       .tint(PutioTheme.Colors.textPrimary)
-      .accessibilityIdentifier(action.identifier ?? "")
+      .putioOptionalAccessibilityIdentifier(action.identifier)
     }
   #endif
 }
 
 extension View {
+  @ViewBuilder
+  fileprivate func putioOptionalAccessibilityIdentifier(_ identifier: String?) -> some View {
+    if let identifier {
+      accessibilityIdentifier(identifier)
+    } else {
+      self
+    }
+  }
+
   @ViewBuilder
   fileprivate func putioScreenStateForeground(_ color: Color) -> some View {
     #if os(tvOS)

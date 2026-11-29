@@ -93,6 +93,8 @@ final class AccountBoardCaptureTests: XCTestCase {
     XCTAssertTrue(focus("account.licenses", moving: .down, limit: 24))
     remote.press(.select)
     XCTAssertTrue(element("licenses.FFmpeg").waitForExistence(timeout: 10))
+    pause(1)
+    attach("rd-tvos-acc-17-licenses")
     XCTAssertTrue(focus("licenses.FFmpeg", moving: .down, limit: 6))
     remote.press(.select)
     XCTAssertTrue(element("licenses.text-body").waitForExistence(timeout: 10))

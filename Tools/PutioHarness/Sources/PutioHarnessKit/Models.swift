@@ -1236,7 +1236,9 @@ enum TVBoardCaptureContract {
       ]),
     test("AccountBoardCaptureTests/testSaveFailure", ["rd-tvos-acc-12-save-failed"]),
     test("AccountBoardCaptureTests/testAlmostFullStorage", ["rd-tvos-acc-13-storage-full"]),
-    test("AccountBoardCaptureTests/testLicenseTextBoard", ["rd-tvos-acc-16-license-text"]),
+    test(
+      "AccountBoardCaptureTests/testLicenseTextBoard",
+      ["rd-tvos-acc-17-licenses", "rd-tvos-acc-16-license-text"]),
   ]
 
   static var boards: [String] { tests.flatMap(\.boards) }

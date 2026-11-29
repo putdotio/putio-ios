@@ -1,0 +1,114 @@
+import PutioCore
+import SwiftUI
+import XCTest
+
+@testable import PutioDomain
+@testable import PutioTV
+
+@MainActor
+final class TVEmptyStateRenderingTests: XCTestCase {
+  private let viewport = CGSize(width: 1920, height: 1080)
+  private let locale = Locale(identifier: "en_US")
+  private let now = ISO8601DateFormatter().date(from: "2026-09-10T12:00:00Z")!
+
+  func testSearchStartMatchesBaseline() async throws {
+    _ = try assertRenderingSnapshot(
+      name: "tv-search-start",
+      view: try await search(query: ""),
+      size: viewport
+    )
+  }
+
+  func testSearchWithNoMatchesMatchesBaseline() async throws {
+    _ = try assertRenderingSnapshot(
+      name: "tv-search-none",
+      view: try await search(query: "blue velvet 4k"),
+      size: viewport
+    )
+  }
+
+  func testEmptyFolderMatchesBaseline() async throws {
+    let folder = PutioFileItem(
+      id: PutioFileID(rawValue: 423), parentID: .root, name: "Empty Folder", kind: .folder,
+      sizeBytes: 0, createdAt: now, updatedAt: now, resumePositionSeconds: 0)
+    let model = PutioFolderModel(
+      folderID: folder.id,
+      load: { _ in PutioFolderContents(folder: folder, items: []) },
+      continueLoad: { _ in throw PutioRuntimeError.unknown })
+    _ = await model.loadIfNeeded()
+
+    _ = try assertRenderingSnapshot(
+      name: "tv-files-empty",
+      view: TVFolderView(
+        route: PutioFolderRoute(id: folder.id, title: folder.name), model: model,
+        account: Self.account, now: now, locale: locale, loadsOnAppear: false
+      ) { _ in },
+      size: viewport
+    )
+  }
+
+  func testEmptyHistoryMatchesBaseline() async throws {
+    let model = PutioHistoryModel(
+      actions: PutioHistoryActions(
+        list: { _ in PutioHistoryPage(items: [], nextBefore: nil) },
+        delete: { _ in throw PutioRuntimeError.unknown },
+        clear: { throw PutioRuntimeError.unknown },
+        file: { _ in throw PutioRuntimeError.unknown }))
+    await model.refresh()
+
+    _ = try assertRenderingSnapshot(
+      name: "tv-history-empty",
+      view: TVHistoryView(model: model, now: now, locale: locale) { _ in },
+      size: viewport
+    )
+  }
+
+  func testEmptyTrashMatchesBaseline() async throws {
+    let model = PutioTrashModel(
+      actions: PutioTrashActions(
+        load: { _ in PutioTrashPage(items: [], nextCursor: nil, totalCount: 0, sizeBytes: 0) },
+        restore: { _ in throw PutioRuntimeError.unknown },
+        permanentlyDelete: { _ in throw PutioRuntimeError.unknown },
+        empty: { throw PutioRuntimeError.unknown }))
+    await model.refresh()
+
+    _ = try assertRenderingSnapshot(
+      name: "tv-trash-empty",
+      view: TVTrashView(model: model, now: now, locale: locale, loadsOnAppear: false),
+      size: viewport
+    )
+  }
+
+  func testEmptyHomeMatchesBaseline() throws {
+    _ = try assertRenderingSnapshot(
+      name: "tv-home-empty",
+      view: TVHomeEmptyState()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .tvOverscanPadding()
+        .background(PutioTheme.Colors.background.ignoresSafeArea()),
+      size: viewport
+    )
+  }
+
+  private func search(query: String) async throws -> some View {
+    let model = PutioFileSearchModel(
+      search: { _, _ in PutioFileSearchPage(items: [], nextCursor: nil, totalCount: 0) },
+      continueSearch: { _ in throw PutioRuntimeError.unknown },
+      debounce: .zero)
+    await model.apply(query: query, revision: 0)
+    return TVSearchView(
+      model: model,
+      actions: PutioFileActions(runtime: PutioRuntimeFactory.make(scenario: .signedIn)),
+      account: Self.account, query: query, now: now, locale: locale, searchesOnChange: false
+    ) { _ in }
+  }
+
+  private static let account = PutioAccountSnapshot(
+    id: 1001, username: "moviebuff", email: "moviebuff@example.com", suggestNextVideo: true,
+    rememberVideoTime: true, defaultSort: nil, historyEnabled: true, trashEnabled: true,
+    storage: PutioAccountSnapshot.Storage(
+      availableBytes: 1_069_000_000_000, totalBytes: 1_099_511_627_776,
+      usedBytes: 30_511_627_776),
+    routeName: "edge", hideSubtitles: false, dontAutoSelectSubtitles: false,
+    twoFactorEnabled: false, trashSizeBytes: 0)
+}
