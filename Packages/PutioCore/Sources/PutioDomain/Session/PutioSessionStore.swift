@@ -204,6 +204,7 @@ public final class PutioSessionStore {
     }
     guard let token = storedToken, !token.isEmpty else {
       sdk.clearToken()
+      accountSnapshotStore?.clear()
       state = .signedOut(nil)
       return
     }

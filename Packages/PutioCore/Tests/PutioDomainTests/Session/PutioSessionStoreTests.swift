@@ -698,6 +698,18 @@ final class PutioSessionStoreTests: XCTestCase {
     XCTAssertEqual(store.state, Self.sessionCheckFailed)
   }
 
+  func testRestoreWithNoSavedTokenRemovesTheSavedAccount() async {
+    let launch = await relaunchUnconfirmed()
+    XCTAssertNotNil(launch.accounts.read())
+
+    let (store, _) = makeStore(
+      tokenStore: PutioInMemoryTokenStore(), accountSnapshotStore: launch.accounts)
+    await store.restore()
+
+    XCTAssertEqual(store.state, .signedOut(nil))
+    XCTAssertNil(launch.accounts.read(), "the saved account outlived its credential")
+  }
+
   func testRevalidationConfirmsOncePutioAnswersAndStaysUnconfirmedUntilThen() async throws {
     let launch = await relaunchUnconfirmed()
     await launch.store.revalidate()

@@ -127,22 +127,23 @@ RestoreStart ==
      THEN \/ /\ sdkTok' = None                 \* tokenStore.read() throws
              /\ state' = "signedOut"
              /\ mark' \in IF keychain # None THEN {TRUE, mark} ELSE {mark}
-             /\ UNCHANGED <<keychain, intent, flows>>
+             /\ UNCHANGED <<keychain, intent, flows, snapshot>>
           \/ /\ keychain # None                \* revoke the saved credential
              /\ sdkTok' = keychain
              /\ mark' \in {TRUE, mark}          \* `try? tokenStore.markSignOutPending()`
              /\ flows' = flows \cup {Flow("logout", gen + 1, keychain)}
-             /\ UNCHANGED <<state, keychain, intent>>
+             /\ UNCHANGED <<state, keychain, intent, snapshot>>
           \/ /\ keychain = None                \* nothing to revoke: tokenStore.clear()
              /\ sdkTok' = None
              /\ state' = "signedOut"
              /\ intent' \in {FALSE, TRUE}
-             /\ UNCHANGED <<keychain, mark, flows>>
+             /\ UNCHANGED <<keychain, mark, flows, snapshot>>
      ELSE \/ /\ sdkTok' = None                   \* tokenStore.read() throws
              /\ state' = "restoreStorage"
-             /\ UNCHANGED <<keychain, intent, mark, flows>>
-          \/ /\ keychain = None
+             /\ UNCHANGED <<keychain, intent, mark, flows, snapshot>>
+          \/ /\ keychain = None                   \* no saved token: the saved account goes
              /\ sdkTok' = None
+             /\ snapshot' = None
              /\ state' = "signedOut"
              /\ UNCHANGED <<keychain, intent, mark, flows>>
           \/ /\ keychain # None                   \* marked: finishSignOut on the saved credential
@@ -150,13 +151,13 @@ RestoreStart ==
              /\ intent' = TRUE
              /\ sdkTok' = keychain
              /\ flows' = flows \cup {Flow("logout", gen + 1, keychain)}
-             /\ UNCHANGED <<state, keychain, mark>>
+             /\ UNCHANGED <<state, keychain, mark, snapshot>>
           \/ /\ keychain # None
              /\ ~mark \/ Variant = "restoreIgnoresKeychainIntent"
              /\ sdkTok' = keychain
              /\ flows' = flows \cup {Flow("validate", gen + 1, keychain)}
-             /\ UNCHANGED <<state, keychain, intent, mark>>
-  /\ UNCHANGED <<live, issued, excused, snapshot>>
+             /\ UNCHANGED <<state, keychain, intent, mark, snapshot>>
+  /\ UNCHANGED <<live, issued, excused>>
 
 ValidateAnswer(f) ==
   /\ f.k = "validate"
