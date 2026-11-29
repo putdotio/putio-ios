@@ -30,13 +30,13 @@ enum TVTab: Hashable, CaseIterable {
     }
   }
 
-  func icon(selected: Bool) -> Image {
+  var icon: Image {
     switch self {
-    case .home: Image(systemName: selected ? "house.fill" : "house")
-    case .files: Image(systemName: selected ? "folder.fill" : "folder")
+    case .home: Image(systemName: "house")
+    case .files: Image(systemName: "folder")
     case .search: Image(systemName: "magnifyingglass")
     case .history: Image(systemName: "clock.arrow.circlepath")
-    case .account: Image(systemName: selected ? "person.crop.circle.fill" : "person.crop.circle")
+    case .account: Image(systemName: "person.crop.circle")
     }
   }
 
@@ -143,14 +143,14 @@ struct TVSignedInShell: View {
           stack(for: tab)
         } label: {
           if tab == .search {
-            tab.icon(selected: false)
+            tab.icon
               .accessibilityLabel(Text(tab.title))
               .accessibilityIdentifier(tab.identifier)
           } else {
             Label {
               Text(tab.title)
             } icon: {
-              tab.icon(selected: navigation.selection == tab)
+              tab.icon
             }
             .accessibilityIdentifier(tab.identifier)
           }
