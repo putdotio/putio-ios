@@ -213,13 +213,12 @@ struct TVContinueWatchingCard: View {
     VStack(alignment: .leading, spacing: 0) {
       TVHomeCardTitle(icon: .fileVideoFill, name: entry.name)
       Spacer(minLength: 0)
-      VStack(alignment: .leading, spacing: TVHomeLayout.metaGap) {
-        TVHomeProgressLine(fraction: entry.fraction)
-        Text(PutioHomeCopy.timeLeft(entry))
-          .putioFont(PutioTVTypeScale.numeric)
-          .foregroundStyle(.putioRowSecondary)
-          .lineLimit(1)
-      }
+      TVHomeProgressLine(fraction: entry.fraction)
+      Spacer(minLength: 0)
+      Text(PutioHomeCopy.timeLeft(entry))
+        .putioFont(PutioTVTypeScale.numeric)
+        .foregroundStyle(.putioRowSecondary)
+        .lineLimit(1)
     }
   }
 }
@@ -265,7 +264,7 @@ private struct TVHomeCardTitle: View {
         .foregroundStyle(.putioRowIcon)
         .accessibilityHidden(true)
       Text(name)
-        .putioFont(PutioTVTypeScale.rowTitle)
+        .putioFont(PutioTVTypeScale.cardTitle)
         .foregroundStyle(.putioRowPrimary)
         .lineLimit(1)
         .truncationMode(.tail)
@@ -304,7 +303,7 @@ private struct TVNothingPinned: View {
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: TVHomeLayout.metaGap) {
         Text(PutioHomeCopy.nothingPinned)
-          .putioFont(PutioTVTypeScale.rowTitle)
+          .putioFont(PutioTVTypeScale.cardTitle)
           .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
         Text(PutioHomeCopy.nothingPinnedHint)
           .putioFont(PutioTVTypeScale.caption)
@@ -384,6 +383,7 @@ enum TVHomeLayout {
 
 struct TVHomeEmptyState: View {
   static let addFilesURL = "https://app.put.io"
+  static let top: CGFloat = 244
 
   var body: some View {
     PutioTVErrorLayout(
@@ -392,7 +392,7 @@ struct TVHomeEmptyState: View {
       message: String(
         localized: "Scan to add files from your phone. What you watch and pin shows up here.",
         bundle: .putioCore),
-      anchor: .container
+      anchor: .screenTop(Self.top)
     ) {
       PutioQRCodeView(Self.addFilesURL, size: 240)
         .accessibilityElement()

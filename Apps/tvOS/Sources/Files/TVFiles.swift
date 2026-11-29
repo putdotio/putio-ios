@@ -49,6 +49,8 @@ struct TVFocusHandoff: ViewModifier {
 /// actions come from the shared folder model; this screen owns focus and
 /// remote input.
 struct TVFolderView: View {
+  static let emptyTop: CGFloat = 358
+
   let route: PutioFolderRoute
   let account: PutioAccountSnapshot
   let refreshRequests: PutioFolderRefreshRequests
@@ -248,6 +250,7 @@ struct TVFolderView: View {
       split(panel: nil) {
         header(nil, showsActions: true)
         PutioLoadingStateView(title: TVFolderCopy.loading, titleVisibility: .hidden)
+          .centeredOnScreen()
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     case .failed:
@@ -269,6 +272,7 @@ struct TVFolderView: View {
             kaomoji: .emptyFolder, title: TVFolderCopy.emptyTitle,
             message: TVFolderCopy.emptyMessage
           )
+          .anchored(screenTop: Self.emptyTop)
           .accessibilityIdentifier("files.empty")
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .tvFocusAnchor()

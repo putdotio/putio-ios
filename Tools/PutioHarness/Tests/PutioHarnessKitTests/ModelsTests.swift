@@ -564,7 +564,7 @@ private func writeBoardPNG(
       uniqueKeysWithValues: TVBoardCaptureContract.tests.map { ($0.testIdentifier, $0.boards) })
       == captured)
   #expect(Set(TVBoardCaptureContract.boards).count == TVBoardCaptureContract.boards.count)
-  #expect(TVBoardCaptureContract.boards.count == 70)
+  #expect(TVBoardCaptureContract.boards.count == 72)
 }
 
 @Test func boardRunFailsNamingEveryBoardWithoutACapture() throws {

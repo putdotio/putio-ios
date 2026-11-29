@@ -109,6 +109,7 @@ struct TVHistoryView: View {
         title: String(localized: "Loading history", bundle: .putioCore),
         titleVisibility: .hidden
       )
+      .centeredOnScreen()
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     case .failed:
       PutioErrorStateView(
