@@ -667,7 +667,7 @@ enum PutioScreenStateLayout {
     static let titleFont = PutioTheme.TV.Typography.label
     static let messageFont = PutioTheme.TV.Typography.body
     static let contentGap = PutioTheme.TV.Spacing.medium
-    static let spinnerTint = PutioTheme.Colors.accent
+    static let spinnerTint = PutioTheme.TV.Colors.textSecondary
     static let actionSize = PutioButtonSize.medium
     static let prominentActionSize = actionSize
     static let kaomojiFont = PutioTheme.TV.Typography.heading

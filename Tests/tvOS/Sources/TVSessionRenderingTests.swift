@@ -68,8 +68,40 @@ final class TVSessionRenderingTests: XCTestCase {
 
   @MainActor
   func testCheckingSessionMatchesBaseline() throws {
-    _ = try assertRenderingSnapshot(
+    let rendered = try assertRenderingSnapshot(
       name: "tv-session-checking", view: TVSessionCheckingView(), size: viewport)
+    let spinner = try XCTUnwrap(
+      rendered.cgImage?.cropping(to: CGRect(x: 920, y: 500, width: 80, height: 80)))
+    try assertNeutral(spinner)
+  }
+
+  @MainActor
+  func testTheAppSpinnerStyleIsNeutral() throws {
+    let rendered = try SnapshotRenderer.render(
+      view: ProgressView().progressViewStyle(TVNeutralProgressStyle())
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(PutioTheme.Colors.background),
+      size: CGSize(width: 120, height: 120))
+    try assertNeutral(try XCTUnwrap(rendered.cgImage))
+  }
+
+  private func assertNeutral(_ image: CGImage, file: StaticString = #filePath, line: UInt = #line)
+    throws
+  {
+    let width = image.width
+    let height = image.height
+    var pixels = [UInt8](repeating: 0, count: width * height * 4)
+    let context = try XCTUnwrap(
+      CGContext(
+        data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+    let tinted = stride(from: 0, to: pixels.count, by: 4).filter { index in
+      let channels = pixels[index..<index + 3].map(Int.init)
+      return (channels.max() ?? 0) - (channels.min() ?? 0) > 24
+    }
+    XCTAssertTrue(tinted.isEmpty, "\(tinted.count) tinted spinner pixels", file: file, line: line)
   }
 
   /// rd-tvos-acc-01: the profile and Library, with Manage your trash
