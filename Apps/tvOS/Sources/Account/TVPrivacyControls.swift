@@ -54,7 +54,7 @@ struct TVPrivacyControlsScreen: View {
         TVAccountStatusSection(status: status, retry: retry)
         TVRowList {
           TVPrivacyRow(
-            control: PutioPrivacyControls.strictlyNecessary,
+            control: PutioPrivacyControls.strictlyNecessary, icon: .shieldCheck,
             value: String(localized: "Always on", bundle: .putioCore)
           )
           .tvRowPadding()
@@ -62,11 +62,12 @@ struct TVPrivacyControlsScreen: View {
           .accessibilityElement(children: .combine)
           .accessibilityIdentifier("privacy.strictly-necessary")
           toggle(
-            PutioPrivacyControls.diagnostics, isOn: account.diagnosticsEnabled,
+            PutioPrivacyControls.diagnostics, icon: .bug, isOn: account.diagnosticsEnabled,
             identifier: "privacy.diagnostics", save: { .diagnostics($0) })
           toggle(
-            PutioPrivacyControls.productAnalytics, isOn: account.productAnalyticsEnabled,
-            identifier: "privacy.product-analytics", save: { .productAnalytics($0) })
+            PutioPrivacyControls.productAnalytics, icon: .chartLine,
+            isOn: account.productAnalyticsEnabled, identifier: "privacy.product-analytics",
+            save: { .productAnalytics($0) })
           Text(PutioPrivacyControls.groupFooter)
             .putioFont(PutioTVTypeScale.caption)
             .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
@@ -85,13 +86,13 @@ struct TVPrivacyControlsScreen: View {
   }
 
   private func toggle(
-    _ control: PutioPrivacyControls.Control, isOn: Bool, identifier: String,
+    _ control: PutioPrivacyControls.Control, icon: PutioIcon, isOn: Bool, identifier: String,
     save mutation: @escaping (Bool) -> PutioAccountPreferenceMutation
   ) -> some View {
     Button {
       save(mutation(!isOn))
     } label: {
-      TVPrivacyRow(control: control, value: TVAccountScreen.onOff(isOn))
+      TVPrivacyRow(control: control, icon: icon, value: TVAccountScreen.onOff(isOn))
         .tvRowPadding()
     }
     .disabled(!status.canSave)
@@ -102,10 +103,17 @@ struct TVPrivacyControlsScreen: View {
 
 private struct TVPrivacyRow: View {
   let control: PutioPrivacyControls.Control
+  let icon: PutioIcon
   let value: String
 
   var body: some View {
     HStack(alignment: .top, spacing: PutioTheme.TV.Spacing.medium) {
+      Image(putioIcon: icon)
+        .resizable()
+        .scaledToFit()
+        .frame(width: TVAccountLayout.rowIconSize, height: TVAccountLayout.rowIconSize)
+        .foregroundStyle(.putioRowSecondary)
+        .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xs) {
         Text(control.title)
           .putioFont(PutioTVTypeScale.rowTitle)
