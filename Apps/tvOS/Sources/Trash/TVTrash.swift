@@ -424,6 +424,7 @@ private struct TVTrashDangerLabel: View {
       Text(title)
     }
     .putioFont(PutioButtonSize.regular.brandLabel)
-    .foregroundStyle(isFocused ? PutioTheme.Colors.destructive : PutioTheme.Colors.destructiveText)
+    .foregroundStyle(
+      isFocused ? PutioTVRowFocus.destructiveForeground : PutioTheme.Colors.destructiveText)
   }
 }
