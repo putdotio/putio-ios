@@ -113,7 +113,18 @@ public struct PutioFileRow: View {
         .fixedSize(horizontal: false, vertical: true)
       #if os(tvOS)
         if let detailText = model.detailText {
-          detail(detailText)
+          HStack(spacing: PutioTheme.TV.Spacing.xs) {
+            detail(detailText)
+            if model.isWatched {
+              detail("·").accessibilityHidden(true)
+              Image(putioIcon: .eye)
+                .resizable()
+                .scaledToFit()
+                .frame(width: indicatorSize, height: indicatorSize)
+                .foregroundStyle(PutioFileRowLayout.secondaryStyle)
+                .accessibilityLabel(Text("Watched", bundle: .putioCore))
+            }
+          }
         }
       #else
         secondLine
@@ -144,14 +155,6 @@ public struct PutioFileRow: View {
 
   @ViewBuilder private var trailing: some View {
     #if os(tvOS)
-      if model.isWatched {
-        Image(putioIcon: .eye)
-          .resizable()
-          .scaledToFit()
-          .frame(width: indicatorSize, height: indicatorSize)
-          .foregroundStyle(PutioFileRowLayout.secondaryStyle)
-          .accessibilityLabel(Text("Watched", bundle: .putioCore))
-      }
       if model.kind == .folder, model.showsDisclosure {
         Image(putioIcon: .caretRight)
           .resizable()

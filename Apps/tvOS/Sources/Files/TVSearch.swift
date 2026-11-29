@@ -164,7 +164,10 @@ struct TVSearchView: View {
     switch model.state {
     case .idle:
       if let recent, !recent.terms.isEmpty {
-        recentSearches(recent)
+        HStack(alignment: .top, spacing: PutioTheme.TV.Spacing.large) {
+          recentSearches(recent)
+          Color.clear.frame(width: TVDetailPanelLayout.width)
+        }
       } else {
         let start = PutioSearchResultPresentation.start
         PutioEmptyStateView(
