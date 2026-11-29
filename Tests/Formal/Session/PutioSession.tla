@@ -204,7 +204,7 @@ BootstrapAnswer(f) ==
                        live, issued, excused, launched>>
 
 (* revalidate(): the scene activates, the network returns, or a request    *)
-(* reaches put.io while the shell is unconfirmed. The generation stays, so *)
+(* starts while the shell is unconfirmed. The generation stays, so         *)
 (* overlapping calls are one flow.                                         *)
 Revalidate ==
   /\ state = "signedInUnconfirmed"
@@ -379,9 +379,10 @@ ServerRevokes ==
                  issued, excused, flows, launched>>
 
 \* PutioRuntime.performAuthenticatedOperation or refreshAccount() sees the
-\* credential rejected and calls expireSession().
+\* credential rejected and calls expireSession(). An unconfirmed session
+\* sends no request: PutioRuntime.requireConfirmedSession() revalidates first.
 AuthenticatedRequestRejected ==
-  /\ state \in InShell
+  /\ state = "signedIn"
   /\ sdkTok \notin live
   /\ EndSession
   /\ UNCHANGED <<intent, live, issued, excused, flows, launched>>

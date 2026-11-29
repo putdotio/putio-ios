@@ -212,8 +212,8 @@ public final class PutioSessionStore {
   }
 
   /// Asks put.io again about a session restore could not confirm. The shell
-  /// calls it when the scene activates or the network returns, and a request
-  /// that put.io answers asks too. Overlapping calls share one check.
+  /// calls it when the scene activates or the network returns, and every
+  /// request calls it first. Overlapping calls share one check.
   public func revalidate() async {
     guard case .signedInUnconfirmed = state else { return }
     if let revalidation {
@@ -226,11 +226,6 @@ public final class PutioSessionStore {
     revalidation = task
     await task.value
     if revalidation == task { revalidation = nil }
-  }
-
-  func revalidateAfterAnsweredRequest() {
-    guard case .signedInUnconfirmed = state, revalidation == nil else { return }
-    Task { await revalidate() }
   }
 
   private func checkSavedSession(token: String, generation: UInt64) async {
@@ -593,7 +588,7 @@ public final class PutioSessionStore {
   }
 
   func invalidateFolderSorts(generation: UInt64) {
-    guard generation == authenticationGeneration, state.account != nil else { return }
+    guard generation == authenticationGeneration, case .signedIn = state else { return }
     // A reset may commit even when its response is lost. Mounted folders must
     // reload independently of the preferences screen that started the write.
     folderSortsRevision &+= 1
@@ -614,8 +609,8 @@ public final class PutioSessionStore {
     dontAutoSelectSubtitles: Bool? = nil,
     diagnosticsEnabled: Bool? = nil, productAnalyticsEnabled: Bool? = nil
   ) {
-    guard let account = state.account else { return }
-    replaceAccount(
+    guard case .signedIn(let account) = state else { return }
+    confirm(
       PutioAccountSnapshot(
         id: account.id, username: account.username, email: account.email,
         suggestNextVideo: account.suggestNextVideo,
@@ -635,10 +630,10 @@ public final class PutioSessionStore {
   }
 
   func applyTrashSize(_ bytes: Int64) {
-    guard let account = state.account, account.trashEnabled,
+    guard case .signedIn(let account) = state, account.trashEnabled,
       account.trashSizeBytes != bytes
     else { return }
-    replaceAccount(
+    confirm(
       PutioAccountSnapshot(
         id: account.id, username: account.username, email: account.email,
         suggestNextVideo: account.suggestNextVideo, rememberVideoTime: account.rememberVideoTime,
@@ -670,11 +665,7 @@ public final class PutioSessionStore {
   /// an authentication rejection expires the session instead.
   @discardableResult
   func refreshAccount() async -> Bool {
-    if case .signedInUnconfirmed = state {
-      await revalidate()
-      if case .signedIn = state { return true }
-      return false
-    }
+    await revalidate()
     guard case .signedIn = state else { return false }
     let generation = authenticationGeneration
     accountRefreshSequence &+= 1
@@ -734,18 +725,6 @@ public final class PutioSessionStore {
   private func confirm(_ account: PutioAccountSnapshot) {
     state = .signedIn(account)
     accountSnapshotStore?.write(account)
-  }
-
-  private func replaceAccount(_ account: PutioAccountSnapshot) {
-    switch state {
-    case .signedIn:
-      confirm(account)
-    case .signedInUnconfirmed:
-      state = .signedInUnconfirmed(account)
-      accountSnapshotStore?.write(account)
-    case .unknown, .signedOut, .authenticating, .signingOut:
-      return
-    }
   }
 
   // MARK: - Failure classification

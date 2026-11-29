@@ -729,6 +729,30 @@ final class PutioSessionStoreTests: XCTestCase {
     }
   }
 
+  func testAStorageRefreshThatJoinsRevalidationStillLoadsTheAccountAfterTheMutation() async {
+    let launch = await relaunchUnconfirmed()
+    fixtures.networkFailureRoutes = []
+    let route = "GET /v2/account/info"
+    fixtures.gate(route)
+    let requested = expectRequest(route)
+    let revalidation = Task { await launch.store.revalidate() }
+    await fulfillment(of: [requested], timeout: 5)
+
+    let refresh = Task { await launch.store.refreshAccountAfterStorageMutation() }
+    await Task.yield()
+    fixtures.fixtures[route] = (200, Self.accountInfo(rememberVideoTime: true, trashSize: 7))
+    let refetched = expectRequest(route)
+    fixtures.release(route)
+    await revalidation.value
+    await fulfillment(of: [refetched], timeout: 5)
+    fixtures.release(route)
+
+    let refreshed = await refresh.value
+    XCTAssertTrue(refreshed)
+    XCTAssertFalse(launch.store.isAccountStorageStale)
+    XCTAssertEqual(launch.store.state.account?.trashSizeBytes, 7)
+  }
+
   func testARejectionDuringRevalidationExpiresTheSessionAndForgetsTheAccount() async {
     for rejection in [(200, Self.rejectedValidation), (401, Self.invalidGrant)] {
       let launch = await relaunchUnconfirmed()

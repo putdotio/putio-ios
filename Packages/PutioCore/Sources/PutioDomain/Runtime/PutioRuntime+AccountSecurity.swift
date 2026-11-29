@@ -87,7 +87,7 @@ extension PutioRuntime {
     } catch {
       // A lost response may follow a committed clear; the snapshot is stale
       // either way until it reloads.
-      if generation == session.authenticationGeneration, session.state.account != nil {
+      if generation == session.authenticationGeneration, case .signedIn = session.state {
         await session.refreshAccountAfterStorageMutation()
       }
       throw error

@@ -73,9 +73,7 @@ public final class PutioRuntime {
     commits: Bool = false,
     _ operation: () async throws -> Value
   ) async throws -> Value {
-    guard session.state.account != nil else {
-      throw currentSessionError
-    }
+    try await requireConfirmedSession()
     let authenticationGeneration = session.authenticationGeneration
 
     do {
@@ -85,11 +83,10 @@ public final class PutioRuntime {
 
       guard
         authenticationGeneration == session.authenticationGeneration,
-        session.state.account != nil
+        case .signedIn = session.state
       else {
         throw currentSessionError
       }
-      session.revalidateAfterAnsweredRequest()
       return result
     } catch {
       let sdkError = error as? PutioSDKError
@@ -97,7 +94,7 @@ public final class PutioRuntime {
       // result; the session still has to end.
       if sdkError?.isAuthenticationFailure == true,
         authenticationGeneration == session.authenticationGeneration,
-        session.state.account != nil
+        case .signedIn = session.state
       {
         session.expireSession()
         throw PutioRuntimeError.sessionExpired
@@ -109,7 +106,7 @@ public final class PutioRuntime {
 
       guard
         authenticationGeneration == session.authenticationGeneration,
-        session.state.account != nil
+        case .signedIn = session.state
       else {
         throw currentSessionError
       }
@@ -148,11 +145,17 @@ public final class PutioRuntime {
     return token
   }
 
+  func requireConfirmedSession() async throws {
+    await session.revalidate()
+    guard case .signedIn = session.state else { throw currentSessionError }
+  }
+
   var currentSessionError: PutioRuntimeError {
-    if case .signedOut(let reason) = session.state, reason == .sessionExpired {
-      return .sessionExpired
+    switch session.state {
+    case .signedOut(.sessionExpired): .sessionExpired
+    case .signedInUnconfirmed: .transient
+    case .unknown, .signedOut, .authenticating, .signedIn, .signingOut: .authenticationRequired
     }
-    return .authenticationRequired
   }
 
   func snapshot(_ file: PutioFile) -> PutioFileItem {

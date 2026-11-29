@@ -49,15 +49,15 @@ When restore cannot reach put.io and that snapshot exists, the store enters
 downloads play. Without a snapshot, as after a reinstall or on tvOS, restore
 recovery applies.
 
-- Treat `signedInUnconfirmed` as signed in: read the account through
-  `PutioSessionState.account`. Requests go out with the saved token, and a
-  rejection expires the session.
+- Read the account for the shell through `PutioSessionState.account`, which
+  covers both signed-in states.
 - `revalidate()` runs the session check again without advancing the session
-  generation. The iOS root calls it when the network returns, account refresh
-  calls it when the scene activates, and a request that put.io answers calls
-  it too.
-- The download token and the support identity stay empty until put.io
-  confirms the session.
+  generation; a rejection expires the session. The iOS root calls it when the
+  network returns, and account refresh calls it when the scene activates.
+- Send requests through `performAuthenticatedOperation`, which revalidates
+  first. While put.io stays unreachable the request fails as transient
+  without being sent: the download token and the support identity are empty
+  until put.io confirms the session.
 - Sign-out, expiry, discarding the credential, and a new sign-in remove the
   snapshot, so it never outlives its credential.
 

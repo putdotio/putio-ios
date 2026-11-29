@@ -69,7 +69,7 @@ extension PutioRuntime {
   }
 
   public func resetFolderSorts() async throws -> PutioAccountPreferencesMutationResult {
-    guard session.state.account != nil else { throw currentSessionError }
+    try await requireConfirmedSession()
     guard !session.isUpdatingAccountPreferences else { throw PutioRuntimeError.transient }
     let generation = session.authenticationGeneration
     session.beginAccountPreferencesUpdate()
@@ -88,7 +88,7 @@ extension PutioRuntime {
     _ patch: PutioAccountSettingsPatch, storageChanged: Bool = false,
     defaultSort: PutioFolderSort? = nil
   ) async throws -> PutioAccountPreferencesMutationResult {
-    guard session.state.account != nil else { throw currentSessionError }
+    try await requireConfirmedSession()
     guard !session.isUpdatingAccountPreferences else { throw PutioRuntimeError.transient }
     let generation = session.authenticationGeneration
     session.beginAccountPreferencesUpdate()
@@ -109,14 +109,14 @@ extension PutioRuntime {
       }
     } catch {
       guard !neverSent, isUnsettledWrite(error), generation == session.authenticationGeneration,
-        session.state.account != nil
+        case .signedIn = session.state
       else { throw error }
       // A lost response does not establish whether the server committed the
       // write. Reconcile before offering another potentially destructive save.
       let refreshed = await session.refreshAccountAfterPreferencesMutation(
         storageChanged: storageChanged)
       guard generation == session.authenticationGeneration,
-        let account = session.state.account
+        case .signedIn(let account) = session.state
       else { throw currentSessionError }
       if refreshed,
         defaultSort.map({ account.defaultSort == $0 }) ?? true,
