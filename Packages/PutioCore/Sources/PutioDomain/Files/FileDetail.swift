@@ -41,8 +41,6 @@ public enum PutioFileDetailText {
     titles.joined(separator: " / ")
   }
 
-  /// The languages as a list, then the subtitle file count when put.io
-  /// lists any: `English · 1 file`.
   public static func subtitles(_ languages: [String], fileCount: Int?, locale: Locale) -> String {
     let list = languages.formatted(.list(type: .and, width: .narrow).locale(locale))
     guard let fileCount, fileCount > 0 else { return list }
