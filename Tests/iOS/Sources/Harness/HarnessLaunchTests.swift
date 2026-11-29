@@ -25,7 +25,10 @@ final class HarnessLaunchTests: XCTestCase {
         ["Putio", HarnessScenario.launchArgument, "files-browser"]))
     XCTAssertTrue(
       HarnessLaunch.allowsProductAnalyticsPrompt(
-        ["Putio", HarnessScenario.launchArgument, "files-browser", HarnessLaunch.analyticsPromptArgument]))
+        [
+          "Putio", HarnessScenario.launchArgument, "files-browser",
+          HarnessLaunch.analyticsPromptArgument,
+        ]))
     let release = HarnessLaunch.honoredArguments(
       ["Putio", HarnessLaunch.analyticsPromptArgument], isEnabled: false)
     XCTAssertFalse(HarnessLaunch.allowsProductAnalyticsPrompt(release))
