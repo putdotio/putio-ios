@@ -544,6 +544,7 @@ struct PutioFolderScreen: View {
           PutioFileRow(presentation.row)
             .putioFilesRowLabel()
         }
+        .navigationLinkIndicatorVisibility(.visible)
         .disabled(navigationLocked)
         .accessibilityIdentifier("files.item.\(presentation.id.rawValue)")
       )

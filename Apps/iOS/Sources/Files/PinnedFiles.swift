@@ -118,6 +118,7 @@ struct PutioPinnedRows: View {
       NavigationLink(value: PutioFolderRoute(id: pin.item.id, title: pin.item.name)) {
         label
       }
+      .navigationLinkIndicatorVisibility(.hidden)
       .disabled(isDisabled)
       .accessibilityIdentifier("files.pinned.item.\(pin.id.rawValue)")
     } else {
