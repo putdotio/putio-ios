@@ -173,21 +173,47 @@ struct TVTrashView: View {
     Task { await operation() }
   }
 
-  private var header: some View {
-    VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xxs) {
-      Text(String(localized: "Account", bundle: .putioCore))
-        .putioFont(PutioTheme.TV.Typography.caption)
-        .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
-      Text(String(localized: "Trash", bundle: .putioCore))
-        .putioFont(PutioTheme.TV.Typography.heading)
-        .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
-        .accessibilityAddTraits(.isHeader)
+  private func header(showsActions: Bool) -> some View {
+    HStack(alignment: .lastTextBaseline, spacing: PutioTheme.TV.Spacing.small) {
+      VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xxs) {
+        Text(String(localized: "Account", bundle: .putioCore))
+          .putioFont(PutioTheme.TV.Typography.caption)
+          .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
+        Text(String(localized: "Trash", bundle: .putioCore))
+          .putioFont(PutioTheme.TV.Typography.heading)
+          .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
+          .accessibilityAddTraits(.isHeader)
+      }
+      Spacer(minLength: PutioTheme.TV.Spacing.medium)
+      if showsActions {
+        PutioButton(
+          String(localized: "Restore all", bundle: .putioCore), icon: .arrowCounterClockwise,
+          tier: .secondary
+        ) {
+          guard model.canMutate else { return }
+          Task { await model.restoreAll() }
+        }
+        .fixedSize()
+        .focused($focus, equals: .restoreAll)
+        .accessibilityIdentifier("trash.restore-all")
+        Button {
+          guard model.canMutate else { return }
+          confirmsEmpty = true
+        } label: {
+          TVTrashDangerLabel(
+            title: String(localized: "Empty trash", bundle: .putioCore), icon: .trash)
+        }
+        .buttonStyle(.bordered)
+        .fixedSize()
+        .accessibilityIdentifier("trash.empty")
+      }
     }
+    .focusSection()
   }
 
   private func titled(@ViewBuilder _ state: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.medium) {
-      header
+      header(showsActions: false)
       state()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -222,17 +248,22 @@ struct TVTrashView: View {
             kaomoji: .shrug,
             title: String(localized: "Your trash is empty", bundle: .putioCore),
             message: String(
-              localized: "Files you move to trash stay here for 14 days.", bundle: .putioCore)
-          )
+              localized: "Files you move to trash stay here for 14 days.", bundle: .putioCore),
+            actionTitle: String(localized: "Refresh", bundle: .putioCore),
+            actionIcon: .arrowsClockwise,
+            actionIdentifier: "trash.empty-state.refresh"
+          ) {
+            guard model.canMutate else { return }
+            Task { await model.refresh() }
+          }
           .accessibilityIdentifier("trash.empty-state")
-          .tvFocusAnchor()
         }
       } else {
         HStack(alignment: .top, spacing: PutioTheme.TV.Spacing.large) {
           VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.small) {
-            header
+            header(showsActions: model.hasContents)
               .padding(.bottom, PutioTheme.TV.Spacing.small)
-            toolbar(page)
+            info(page)
             list(page)
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -248,8 +279,8 @@ struct TVTrashView: View {
     }
   }
 
-  private func toolbar(_ page: PutioTrashPage) -> some View {
-    VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.small) {
+  private func info(_ page: PutioTrashPage) -> some View {
+    HStack(spacing: PutioTheme.TV.Spacing.small) {
       HStack(spacing: PutioTheme.TV.Spacing.xs) {
         Text(PutioFileRowModel.sizeText(bytes: page.sizeBytes, locale: locale))
           .putioFont(PutioTheme.TV.Typography.numeric)
@@ -262,45 +293,23 @@ struct TVTrashView: View {
       .lineLimit(1)
       .accessibilityElement(children: .combine)
       .accessibilityIdentifier("trash.summary")
-      HStack(spacing: PutioTheme.TV.Spacing.small) {
-        PutioButton(
-          String(localized: "Refresh", bundle: .putioCore), icon: .arrowsClockwise,
-          tier: .secondary
-        ) {
-          guard model.canMutate else { return }
-          Task { await model.refresh() }
-        }
-        .fixedSize()
-        .accessibilityIdentifier("trash.refresh")
-        if model.hasContents {
-          PutioButton(
-            String(localized: "Restore all", bundle: .putioCore), icon: .arrowCounterClockwise,
-            tier: .secondary
-          ) {
-            guard model.canMutate else { return }
-            Task { await model.restoreAll() }
-          }
-          .fixedSize()
-          .focused($focus, equals: .restoreAll)
-          .accessibilityIdentifier("trash.restore-all")
-          PutioButton(
-            String(localized: "Empty trash", bundle: .putioCore), icon: .trash, tier: .secondary
-          ) {
-            guard model.canMutate else { return }
-            confirmsEmpty = true
-          }
-          .fixedSize()
-          .accessibilityIdentifier("trash.empty")
-        }
-        if model.activeMutation != nil {
-          ProgressView()
-            .accessibilityLabel(String(localized: "Updating trash…", bundle: .putioCore))
-            .accessibilityIdentifier("trash.progress")
-        }
-        Spacer(minLength: 0)
+      Spacer(minLength: PutioTheme.TV.Spacing.medium)
+      if model.activeMutation != nil {
+        ProgressView()
+          .accessibilityLabel(String(localized: "Updating trash…", bundle: .putioCore))
+          .accessibilityIdentifier("trash.progress")
       }
-      .focusSection()
+      PutioButton(
+        String(localized: "Refresh", bundle: .putioCore), icon: .arrowsClockwise,
+        tier: .secondary
+      ) {
+        guard model.canMutate else { return }
+        Task { await model.refresh() }
+      }
+      .fixedSize()
+      .accessibilityIdentifier("trash.refresh")
     }
+    .focusSection()
   }
 
   private func list(_ page: PutioTrashPage) -> some View {
@@ -396,5 +405,25 @@ struct TVTrashView: View {
   private struct PageRequest: Equatable {
     let cursor: String
     let isBusy: Bool
+  }
+}
+
+private struct TVTrashDangerLabel: View {
+  let title: String
+  let icon: PutioIcon
+  @Environment(\.isFocused) private var isFocused
+
+  var body: some View {
+    HStack(spacing: PutioTheme.TV.Spacing.xs) {
+      Image(putioIcon: icon)
+        .resizable()
+        .scaledToFit()
+        .frame(
+          width: PutioButtonSize.regular.brandLabel.size,
+          height: PutioButtonSize.regular.brandLabel.size)
+      Text(title)
+    }
+    .putioFont(PutioButtonSize.regular.brandLabel)
+    .foregroundStyle(isFocused ? PutioTheme.Colors.destructive : PutioTheme.Colors.destructiveText)
   }
 }

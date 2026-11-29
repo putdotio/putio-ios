@@ -34,7 +34,7 @@ final class TVTrashBoardCaptureTests: XCTestCase {
 
   func testTrashEmptyConfirmBoard() {
     openTrash("board")
-    XCTAssertTrue(focusToolbar("trash.empty"))
+    XCTAssertTrue(focusHeader("trash.empty"))
     remote.press(.select)
     XCTAssertTrue(app.buttons["trash.empty-confirm"].waitForExistence(timeout: 5))
     capture("rd-tvos-trash-05-empty-confirm")
@@ -42,7 +42,7 @@ final class TVTrashBoardCaptureTests: XCTestCase {
 
   func testTrashRestoreAllBoard() {
     openTrash("board")
-    XCTAssertTrue(focusToolbar("trash.restore-all"))
+    XCTAssertTrue(focusHeader("trash.restore-all"))
     remote.press(.select)
     XCTAssertTrue(
       waitUntil(timeout: 5) {
@@ -55,6 +55,7 @@ final class TVTrashBoardCaptureTests: XCTestCase {
   func testTrashEmptyBoard() {
     openTrash("empty")
     XCTAssertTrue(element("trash.empty-state").waitForExistence(timeout: 10))
+    XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("trash.empty-state.refresh") })
     capture("rd-tvos-trash-07-empty")
   }
 
@@ -118,9 +119,9 @@ final class TVTrashBoardCaptureTests: XCTestCase {
       .firstMatch.exists
   }
 
-  private func focusToolbar(_ identifier: String) -> Bool {
-    let toolbar = ["trash.refresh", "trash.restore-all", "trash.empty"]
-    for _ in 0..<6 where !toolbar.contains(where: hasFocus) {
+  private func focusHeader(_ identifier: String) -> Bool {
+    let header = ["trash.restore-all", "trash.empty"]
+    for _ in 0..<6 where !header.contains(where: hasFocus) {
       remote.press(.up)
       pause(0.5)
     }
