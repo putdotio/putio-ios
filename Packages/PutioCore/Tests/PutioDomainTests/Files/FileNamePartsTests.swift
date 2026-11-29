@@ -4,7 +4,8 @@ import XCTest
 
 final class FileNamePartsTests: XCTestCase {
   func testEpisodeLeadKeepsTheEpisodeAndTheTailKeepsTheReleaseGroup() throws {
-    let parts = try XCTUnwrap(PutioFileNameParts("Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv"))
+    let parts = try XCTUnwrap(
+      PutioFileNameParts("Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv"))
     XCTAssertEqual(parts.lead, "Blue.Lights.S04E01")
     XCTAssertEqual(parts.middle, ".1080p.HDTV.H264-")
     XCTAssertEqual(parts.tail, "ORGANiC.mkv")
@@ -15,6 +16,19 @@ final class FileNamePartsTests: XCTestCase {
     XCTAssertEqual(parts.lead, "Blue.Lights.S04E01")
     XCTAssertEqual(parts.middle, ".en")
     XCTAssertEqual(parts.tail, ".srt")
+  }
+
+  func testShorteningsDropTheReleaseDetailsBeforeTheReleaseGroup() throws {
+    let parts = try XCTUnwrap(
+      PutioFileNameParts("Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv"))
+    let shortenings = parts.shortenings
+    XCTAssertEqual(shortenings.first, "Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv")
+    XCTAssertTrue(shortenings.contains("Blue.Lights.S04E01.1080p…ORGANiC.mkv"))
+    XCTAssertTrue(shortenings.contains("Blue.Lights.S04E01…ORGANiC.mkv"))
+    XCTAssertEqual(shortenings.last, "Blue.Lights.S04E01…v")
+    XCTAssertTrue(shortenings.allSatisfy { $0.hasPrefix("Blue.Lights.S04E01") })
+    XCTAssertEqual(shortenings.count, Set(shortenings).count)
+    XCTAssertEqual(shortenings, shortenings.sorted { $0.count > $1.count })
   }
 
   func testNamesWithoutAnEpisodeAreNotSplit() {

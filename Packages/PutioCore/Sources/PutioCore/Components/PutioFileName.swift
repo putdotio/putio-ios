@@ -9,15 +9,14 @@ public struct PutioFileName: View {
 
   public var body: some View {
     if let parts = PutioFileNameParts(name) {
-      HStack(spacing: 0) {
-        Text(verbatim: parts.lead)
+      let shortenings = parts.shortenings
+      ViewThatFits(in: .horizontal) {
+        ForEach(shortenings, id: \.self) { shortening in
+          Text(verbatim: shortening)
+            .fixedSize()
+        }
+        Text(verbatim: shortenings.last ?? name)
           .truncationMode(.head)
-          .layoutPriority(2)
-        Text(verbatim: parts.middle)
-          .truncationMode(.tail)
-        Text(verbatim: parts.tail)
-          .truncationMode(.head)
-          .layoutPriority(1)
       }
       .lineLimit(1)
       .accessibilityElement(children: .ignore)

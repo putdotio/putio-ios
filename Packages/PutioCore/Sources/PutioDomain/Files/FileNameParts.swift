@@ -16,4 +16,17 @@ public struct PutioFileNameParts: Equatable, Sendable {
     middle = String(rest[..<tailStart])
     tail = String(rest[tailStart...])
   }
+
+  public var name: String { lead + middle + tail }
+
+  public var shortenings: [String] {
+    let ellipsis = "…"
+    let middles = (0..<middle.count).reversed().map {
+      lead + middle.prefix($0) + ellipsis + tail
+    }
+    let tails = (1..<max(tail.count, 1)).reversed().map {
+      lead + ellipsis + tail.suffix($0)
+    }
+    return [name] + middles + tails
+  }
 }
