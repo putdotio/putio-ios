@@ -44,8 +44,10 @@ final class TVMoveSheetTests: XCTestCase {
       try await level(nature, folders: []),
     ]
     let item = Self.file(id: 34, parentID: 31, name: "Big Buck Bunny.mp4", kind: .video)
-    _ = try assertRenderingSnapshot(
+    let rendered = try assertRenderingSnapshot(
       name: "tv-files-move-here-now-empty", view: sheet(levels, item: item), size: viewport)
+    let message = try XCTUnwrap(rendered.cgImage?.cropping(to: Self.emptyMessageLine))
+    try assertBaseline(UIImage(cgImage: message), named: "tv-files-move-here-now-empty-message")
   }
 
   func testAFailedFolderMatchesBaseline() async throws {
@@ -129,6 +131,7 @@ final class TVMoveSheetTests: XCTestCase {
   }
 
   private static let pathLine = CGRect(x: 1200, y: 170, width: 720, height: 60)
+  private static let emptyMessageLine = CGRect(x: 1200, y: 610, width: 720, height: 70)
   private static let documentaries = PutioFolderRoute(
     id: PutioFileID(rawValue: 30), title: "Documentaries")
   private static let rootFolders = [
