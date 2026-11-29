@@ -200,6 +200,16 @@
       detailMaxWidth: PutioTheme.Spacing.space8 + PutioTheme.Spacing.space5
         + PutioTheme.Spacing.space3 + PutioTheme.Spacing.space2,
       showsDivider: true)
+
+    func listWidths(in splitWidth: CGFloat) -> (
+      minimum: CGFloat, maximum: CGFloat, preferred: CGFloat
+    ) {
+      guard splitWidth < PutioListDetailLayout.narrowSplitWidth else {
+        return (listMinimumWidth, UISplitViewController.automaticDimension, listIdealWidth)
+      }
+      let width = (splitWidth * PutioListDetailLayout.narrowListFraction).rounded()
+      return (width, width, width)
+    }
   }
 
   private struct PutioListDetailReadableWidth: ViewModifier {
@@ -270,17 +280,23 @@
 
       override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        guard let split = splitViewController,
-          split.minimumPrimaryColumnWidth != columns.listMinimumWidth
-            || split.preferredPrimaryColumnWidth != columns.listIdealWidth
+        guard let split = splitViewController, split.view.bounds.width > 0 else { return }
+        let widths = columns.listWidths(in: split.view.bounds.width)
+        guard
+          split.minimumPrimaryColumnWidth != widths.minimum
+            || split.maximumPrimaryColumnWidth != widths.maximum
+            || split.preferredPrimaryColumnWidth != widths.preferred
         else { return }
-        split.minimumPrimaryColumnWidth = columns.listMinimumWidth
-        split.preferredPrimaryColumnWidth = columns.listIdealWidth
+        split.minimumPrimaryColumnWidth = widths.minimum
+        split.maximumPrimaryColumnWidth = widths.maximum
+        split.preferredPrimaryColumnWidth = widths.preferred
       }
     }
   }
 
   enum PutioListDetailLayout {
+    static let narrowSplitWidth = PutioTheme.Spacing.space8 * 2
+    static let narrowListFraction: CGFloat = 0.35
     static let dividerWidth: CGFloat = 0.5
     static let selectedRowTint = PutioTheme.Colors.accent.opacity(0.14)
     static let selectedRowRadius = PutioTheme.Radius.large
