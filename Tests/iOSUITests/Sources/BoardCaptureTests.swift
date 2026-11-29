@@ -1842,9 +1842,7 @@ final class BoardCaptureTests: XCTestCase {
     let tv = app.buttons["cast.picker.device.living-room-tv"]
     XCTAssertTrue(tv.appears(within: 5), "Cast opened no picker")
     tv.tap()
-    let castHere = app.buttons["video.cast"]
-    app.revealVideoControls(showing: castHere)
-    castHere.tap()
+    XCTAssertTrue(tv.disappears(within: 5), "choosing a device kept the picker open")
   }
 
   func testVideoAirPlay() throws {
@@ -5788,13 +5786,16 @@ final class BoardCaptureTests: XCTestCase {
     let root = element("files.screen.0")
     let folderScreen = element("files.screen.410")
     let signIn = element("auth.sign-in")
+    let otherFolders = ["files.screen.440", "files.screen.470", "files.screen.496"].map(element)
     let deadline = Date.now.addingTimeInterval(15)
-    while !root.exists, !folderScreen.exists, !signIn.exists, Date.now < deadline {
+    while !root.exists, !folderScreen.exists, !signIn.exists,
+      !otherFolders.contains(where: \.exists), Date.now < deadline
+    {
       _ = root.appears(within: 0.5)
     }
     if signIn.exists { signIn.tap() }
     if !folderScreen.exists {
-      XCTAssertTrue(root.appears(within: 15), "seeded session never reached Files")
+      reachFilesRoot()
       let folder = element("files.item.410")
       XCTAssertTrue(folder.appears(within: 10), "seeded folder row never appeared")
       folder.tap()
