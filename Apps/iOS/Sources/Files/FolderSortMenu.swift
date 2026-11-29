@@ -66,12 +66,8 @@ struct PutioFolderSortMenuItems: View {
       Label {
         Text(title)
       } icon: {
-        Image(uiImage: isChecked ? Self.checkmark : Self.uncheckedSpace)
+        Image(uiImage: .putioMenuCheck(isChecked))
       }
     }
   }
-
-  private static let checkmark =
-    UIImage(systemName: "checkmark")?.fixed(PutioTheme.Colors.accent) ?? UIImage()
-  private static let uncheckedSpace = UIGraphicsImageRenderer(size: checkmark.size).image { _ in }
 }
