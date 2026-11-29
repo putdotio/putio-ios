@@ -45,7 +45,7 @@ final class TVEmptyStateRenderingTests: XCTestCase {
       continueLoad: { _ in throw PutioRuntimeError.unknown })
     _ = await model.loadIfNeeded()
 
-    _ = try assertRenderingSnapshot(
+    let rendered = try assertRenderingSnapshot(
       name: "tv-files-empty",
       view: TVFolderView(
         route: PutioFolderRoute(id: folder.id, title: folder.name), model: model,
@@ -53,6 +53,8 @@ final class TVEmptyStateRenderingTests: XCTestCase {
       ) { _ in },
       size: viewport
     )
+    let kaomoji = try XCTUnwrap(rendered.cgImage?.cropping(to: Self.folderKaomojiLine))
+    try assertBaseline(UIImage(cgImage: kaomoji), named: "tv-files-empty-kaomoji")
   }
 
   func testEmptyHistoryMatchesBaseline() async throws {
@@ -104,6 +106,8 @@ final class TVEmptyStateRenderingTests: XCTestCase {
       .tvOverscanPadding()
       .background(PutioTheme.Colors.background.ignoresSafeArea())
   }
+
+  private static let folderKaomojiLine = CGRect(x: 660, y: 330, width: 600, height: 110)
 
   private static let account = PutioAccountSnapshot(
     id: 1001, username: "moviebuff", email: "moviebuff@example.com", suggestNextVideo: true,
