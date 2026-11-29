@@ -368,6 +368,29 @@ final class PutioRuntimeTests: XCTestCase {
     requireSendable(PutioSessionState.self)
   }
 
+  func testACodeScreenSendsOnlyTheCodeRequestBeforeApprovalPolling() async throws {
+    fixtures.setFixture(
+      #"{"code": "ONE01", "qr_code_url": "https://api.put.io/v2/oauth2/oob/qr/ONE01"}"#,
+      for: "GET /v2/oauth2/oob/code")
+    fixtures.setFixture(#"{"oauth_token": null}"#, for: "GET /v2/oauth2/oob/code/ONE01")
+    let (runtime, _) = makeRuntime(token: nil)
+    let signIn = Task { await runtime.session.signInWithDeviceCode() }
+    let poll = "/v2/oauth2/oob/code/ONE01"
+    let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+    while !fixtures.capturedRequests().contains(where: { $0.url?.path == poll }) {
+      guard ContinuousClock.now < deadline else { break }
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    try await Task.sleep(for: .milliseconds(300))
+    runtime.session.cancelSignIn()
+    await signIn.value
+
+    let paths = fixtures.capturedRequests().compactMap { $0.url?.path }
+    XCTAssertTrue(paths.contains(poll), "approval polling never started")
+    XCTAssertEqual(paths.filter { $0 != poll }, ["/v2/oauth2/oob/code"])
+    XCTAssertEqual(runtime.session.state, .signedOut(nil))
+  }
+
   func makeRuntime(
     token: String?, fixtures: RuntimeMockURLProtocol.Fixtures? = nil,
     accountSnapshotStore: PutioAccountSnapshotStore? = nil
@@ -382,8 +405,7 @@ final class PutioRuntimeTests: XCTestCase {
       tokenStore: tokenStore,
       signOutIntentStore: PutioInMemorySignOutIntentStore(),
       accountSnapshotStore: accountSnapshotStore,
-      urlSession: URLSession(configuration: configuration),
-      isImageReadable: isTestPNG
+      urlSession: URLSession(configuration: configuration)
     )
     return (runtime, tokenStore)
   }

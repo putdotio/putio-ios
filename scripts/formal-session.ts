@@ -52,6 +52,7 @@ const steps: Readonly<Record<string, string>> = {
   CompleteSignIn: "completeSignIn(callbackURL:) gets a grant and calls storeSignInToken()",
   DeviceStart: "signInWithDeviceCode() asks for a code",
   CodeDone: "runDeviceCodeSignIn() gets the activation code",
+  RateWaitDone: "waitOutRateLimit() ends its wait and asks for a code again",
   ApprovalDone: "runDeviceCodeSignIn() gets the approval and calls storeSignInToken()",
   RevokeNewDone: "storeSignInToken() gets the best-effort logout answer",
   SignOutStart: "signOut() saves its intent, marks the credential, and calls logout",

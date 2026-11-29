@@ -8,6 +8,7 @@ enum TVSignInPhase: Equatable {
   case fetchingCode
   case awaitingApproval(PutioDeviceCode)
   case expired(PutioDeviceCode)
+  case rateLimited
   case failed(PutioSignedOutNotice)
 
   init(state: PutioSessionState, deviceCodeSignIn: PutioDeviceCodeSignInState?) {
@@ -24,6 +25,7 @@ enum TVSignInPhase: Equatable {
       switch deviceCodeSignIn {
       case .awaitingApproval(let code): self = .awaitingApproval(code)
       case .expired(let code): self = .expired(code)
+      case .rateLimited: self = .rateLimited
       case .fetchingCode, nil: self = .fetchingCode
       }
     default:
@@ -86,17 +88,42 @@ struct TVSignInScreen: View {
 
   var body: some View {
     Group {
-      if case .failed(let notice) = phase {
+      switch phase {
+      case .failed(let notice):
+        TVSignInFailure(title: notice.title, message: notice.message) {
+          failureActions(notice)
+        }
+      case .rateLimited:
         TVSignInFailure(
-          notice: notice, requestCode: requestCode, retryRestore: retryRestore,
-          discardCredential: discardCredential)
-      } else {
+          title: String(localized: "Too many requests", bundle: .putioCore),
+          message: String(localized: "Please try again in a moment.", bundle: .putioCore),
+          messageIdentifier: "auth.rate-limited"
+        ) {}
+      case .fetchingCode, .awaitingApproval, .expired:
         linkScreen
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .tvOverscanPadding()
     .background(PutioTheme.Colors.background.ignoresSafeArea())
+  }
+
+  @ViewBuilder
+  private func failureActions(_ notice: PutioSignedOutNotice) -> some View {
+    if let actions = notice.restoreActions {
+      PutioButton(
+        actions.retryTitle, icon: .arrowCounterClockwise, tier: .primary, action: retryRestore
+      )
+      .accessibilityIdentifier("auth.retry")
+      PutioButton(actions.discardTitle, tier: .secondary, action: discardCredential)
+        .accessibilityIdentifier("auth.discard-credential")
+    } else {
+      PutioButton(
+        String(localized: "Try again", bundle: .putioCore), icon: .arrowCounterClockwise,
+        tier: .primary, action: requestCode
+      )
+      .accessibilityIdentifier("auth.retry")
+    }
   }
 
   private var linkScreen: some View {
@@ -128,8 +155,8 @@ struct TVSignInScreen: View {
     VStack(spacing: PutioTheme.TV.Spacing.medium) {
       TVSignInColumnTitle(String(localized: "With your phone", bundle: .putioCore))
       Group {
-        if let qrCode = phase.deviceCode?.qrCode {
-          TVSignInQRCode(png: qrCode, isDimmed: phase.isExpired)
+        if let deviceCode = phase.deviceCode {
+          TVSignInQRCode(link: deviceCode.link, isDimmed: phase.isExpired)
         } else {
           RoundedRectangle(cornerRadius: TVSignInLayout.qrCornerRadius, style: .continuous)
             .fill(PutioTheme.Colors.surface)
@@ -191,7 +218,7 @@ struct TVSignInScreen: View {
         .putioFont(PutioTheme.TV.Typography.caption)
         .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
         .accessibilityIdentifier("auth.code-expired")
-    case .failed:
+    case .rateLimited, .failed:
       EmptyView()
     }
   }
@@ -201,7 +228,7 @@ extension TVSignInPhase {
   var deviceCode: PutioDeviceCode? {
     switch self {
     case .awaitingApproval(let code), .expired(let code): code
-    case .fetchingCode, .failed: nil
+    case .fetchingCode, .rateLimited, .failed: nil
     }
   }
 
@@ -227,11 +254,11 @@ struct TVSessionCheckingView: View {
   }
 }
 
-private struct TVSignInFailure: View {
-  let notice: PutioSignedOutNotice
-  let requestCode: () -> Void
-  let retryRestore: () -> Void
-  let discardCredential: () -> Void
+private struct TVSignInFailure<Actions: View>: View {
+  let title: String
+  let message: String
+  var messageIdentifier = "auth.failure"
+  @ViewBuilder let actions: () -> Actions
 
   var body: some View {
     VStack(spacing: PutioTheme.TV.Spacing.medium) {
@@ -242,29 +269,16 @@ private struct TVSignInFailure: View {
         .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
         .accessibilityHidden(true)
       VStack(spacing: PutioTheme.TV.Spacing.small) {
-        Text(notice.title)
+        Text(title)
           .putioFont(PutioTheme.TV.Typography.label)
           .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
-        Text(notice.message)
+        Text(message)
           .putioFont(PutioTheme.TV.Typography.caption)
           .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
-          .accessibilityIdentifier("auth.failure")
+          .accessibilityIdentifier(messageIdentifier)
       }
       .multilineTextAlignment(.center)
-      if let actions = notice.restoreActions {
-        PutioButton(
-          actions.retryTitle, icon: .arrowCounterClockwise, tier: .primary, action: retryRestore
-        )
-        .accessibilityIdentifier("auth.retry")
-        PutioButton(actions.discardTitle, tier: .secondary, action: discardCredential)
-          .accessibilityIdentifier("auth.discard-credential")
-      } else {
-        PutioButton(
-          String(localized: "Try again", bundle: .putioCore), icon: .arrowCounterClockwise,
-          tier: .primary, action: requestCode
-        )
-        .accessibilityIdentifier("auth.retry")
-      }
+      actions()
       Spacer()
     }
   }
@@ -356,13 +370,14 @@ private struct TVSignInCodeTiles: View {
   }
 }
 
-/// put.io's QR image for the code on screen, dimmed once the code expires.
+/// A QR code that opens put.io's link page for the code on screen, dimmed
+/// once the code expires.
 struct TVSignInQRCode: View {
-  let png: Data
+  let link: URL
   var isDimmed = false
 
   var body: some View {
-    PutioQRCodeView(png: png, size: TVSignInLayout.qrSize)
+    PutioQRCodeView(link.absoluteString, size: TVSignInLayout.qrSize)
       .opacity(isDimmed ? TVSignInLayout.dimmedOpacity : 1)
       .accessibilityElement()
       .accessibilityLabel(Text("QR code to sign in on your phone", bundle: .putioCore))
