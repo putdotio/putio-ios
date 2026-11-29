@@ -1,4 +1,6 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import Testing
 
 @testable import PutioHarnessKit
@@ -409,6 +411,80 @@ import Testing
       pixelWidth: 0, pixelHeight: 0, matches: BoardLayout(width: 0, height: 0, scale: 0),
       board: "rd-ios-02-folder")
   }
+}
+
+@Test func boardCaptureAcceptsASparseLoadingScreenAndRejectsABlankOne() throws {
+  let directory = FileManager.default.temporaryDirectory.appending(
+    path: "putio-board-pixels-\(UUID().uuidString)")
+  try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: directory) }
+  let harness = SimulatorHarness(context: RepositoryContext(root: directory))
+  let width = 3840
+  let height = 2160
+  let background: UInt8 = 22
+  let chrome = [
+    BoardPixelRect(x: 160, y: 80, width: 600, height: 110),
+    BoardPixelRect(x: 160, y: 300, width: 300, height: 60),
+  ]
+  let spinner = BoardPixelRect(x: 1897, y: 1057, width: 46, height: 46)
+
+  let loading = directory.appending(path: "loading.png")
+  try writeBoardPNG(
+    to: loading, width: width, height: height, background: background, lit: chrome + [spinner])
+  let pixels = try harness.requireBoardPixels(loading, board: "rd-tvos-files-05-loading")
+  #expect(pixels.width == width)
+  #expect(pixels.height == height)
+  #expect(throws: HarnessFailure.self) {
+    try harness.requireMeaningfulScreenshot(loading, context: "centre crop")
+  }
+
+  for (name, fill, lit) in [
+    ("black", UInt8(0), [BoardPixelRect]()),
+    ("background", background, []),
+    ("spinner-only", background, [spinner]),
+  ] {
+    let blank = directory.appending(path: "\(name).png")
+    try writeBoardPNG(to: blank, width: width, height: height, background: fill, lit: lit)
+    let failure = #expect(throws: HarnessFailure.self) {
+      try harness.requireBoardPixels(blank, board: "rd-tvos-files-05-loading")
+    }
+    #expect(failure?.message.contains("has no meaningful visible content") == true)
+  }
+}
+
+private struct BoardPixelRect {
+  let x: Int
+  let y: Int
+  let width: Int
+  let height: Int
+}
+
+private func writeBoardPNG(
+  to url: URL, width: Int, height: Int, background: UInt8, lit: [BoardPixelRect]
+) throws {
+  var bytes = [UInt8](repeating: background, count: width * height * 4)
+  for offset in stride(from: 3, to: bytes.count, by: 4) { bytes[offset] = 255 }
+  for rect in lit {
+    for y in rect.y..<(rect.y + rect.height) {
+      for x in rect.x..<(rect.x + rect.width) {
+        let index = (y * width + x) * 4
+        bytes[index] = 235
+        bytes[index + 1] = 235
+        bytes[index + 2] = 235
+      }
+    }
+  }
+  let provider = try #require(CGDataProvider(data: Data(bytes) as CFData))
+  let image = try #require(
+    CGImage(
+      width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+      bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+      provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+  let destination = try #require(
+    CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
+  CGImageDestinationAddImage(destination, image, nil)
+  #expect(CGImageDestinationFinalize(destination))
 }
 
 @Test func boardAttachmentsSelectTheLayoutJSON() throws {

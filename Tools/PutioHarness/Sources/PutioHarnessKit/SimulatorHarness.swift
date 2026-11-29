@@ -1892,7 +1892,7 @@ public struct SimulatorHarness {
       maximumExecutionTimeAllowance: TVBoardCaptureContract.allowance.maximum
     )
     let artifacts = try zip(test.boards, screenshots).map { board, screenshot in
-      _ = try requireMeaningfulScreenshot(screenshot, context: "board \(board)")
+      _ = try requireBoardPixels(screenshot, board: board)
       let artifact = try artifact(for: screenshot)
       return BoardArtifact(
         board: board,
@@ -2004,8 +2004,7 @@ public struct SimulatorHarness {
     guard files.count == 2 else {
       throw HarnessFailure("board \(name) exported \(files.count) attachments, expected 2")
     }
-    let pixels = try requireMeaningfulScreenshot(
-      files[0], context: "board \(name)", wholeFrame: true)
+    let pixels = try requireBoardPixels(files[0], board: name)
     let layout = try JSONDecoder().decode(BoardLayout.self, from: Data(contentsOf: files[1]))
     try requireBoardScreenshot(
       pixelWidth: pixels.width, pixelHeight: pixels.height, matches: layout, board: name)
@@ -3167,6 +3166,10 @@ public struct SimulatorHarness {
       throw HarnessFailure("\(context) has no meaningful visible content at \(url.path)")
     }
     return pixels
+  }
+
+  func requireBoardPixels(_ url: URL, board: String) throws -> DecodedPixels {
+    try requireMeaningfulScreenshot(url, context: "board \(board)", wholeFrame: true)
   }
 }
 
