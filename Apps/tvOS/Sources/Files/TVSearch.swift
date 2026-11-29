@@ -213,7 +213,7 @@ struct TVSearchView: View {
     VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.small) {
       HStack(spacing: PutioTheme.TV.Spacing.small) {
         Text(PutioRecentSearchesCopy.title)
-          .putioFont(PutioTheme.TV.Typography.caption)
+          .putioFont(PutioTVTypeScale.caption)
           .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
           .accessibilityAddTraits(.isHeader)
         Spacer(minLength: PutioTheme.TV.Spacing.medium)
@@ -239,7 +239,7 @@ struct TVSearchView: View {
                 .foregroundStyle(.putioRowIcon)
                 .accessibilityHidden(true)
               Text(term)
-                .putioFont(PutioTheme.TV.Typography.label)
+                .putioFont(PutioTVTypeScale.rowTitle)
                 .foregroundStyle(.putioRowPrimary)
                 .lineLimit(1)
             }
@@ -295,7 +295,7 @@ struct TVSearchView: View {
         page: page, filter: model.filter, hiddenIDs: itemActions.hiddenIDs)
       {
         Text(total.label(locale: locale))
-          .putioFont(PutioTheme.TV.Typography.caption)
+          .putioFont(PutioTVTypeScale.caption)
           .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
           .accessibilityIdentifier("search.count")
       }

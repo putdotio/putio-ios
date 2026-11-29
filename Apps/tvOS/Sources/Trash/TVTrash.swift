@@ -358,7 +358,7 @@ struct TVTrashView: View {
     ) {
       HStack(spacing: PutioTheme.TV.Spacing.xs) {
         Text(row.sizeText ?? "")
-          .putioFont(PutioTheme.TV.Typography.numeric)
+          .putioFont(PutioTVTypeScale.numeric)
         Text(verbatim: "·")
           .accessibilityHidden(true)
         Text(row.dateText ?? "")

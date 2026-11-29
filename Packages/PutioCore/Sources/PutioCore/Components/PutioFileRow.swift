@@ -297,14 +297,11 @@ public struct PutioFileRow: View {
 
 enum PutioFileRowLayout {
   #if os(tvOS)
-    static let nameFont = PutioTheme.TV.Typography.body
-    static let detailFont = PutioTheme.TV.Typography.numeric
-    static let iconSize = PutioMetricRole(
-      value: PutioTheme.TV.Typography.label.size,
-      relativeTo: .body
-    )
+    static let nameFont = PutioTVTypeScale.rowTitle
+    static let detailFont = PutioTabularFontRole(base: PutioTVTypeScale.caption)
+    static let iconSize = PutioMetricRole(value: 40, relativeTo: .body)
     static let indicatorSize = PutioMetricRole(
-      value: PutioTheme.TV.Typography.caption.size,
+      value: PutioTVTypeScale.caption.size,
       relativeTo: .body
     )
     static let horizontalPadding: CGFloat = 24

@@ -155,7 +155,7 @@ struct TVHistoryView: View {
     VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.small) {
       HStack {
         Text(String(localized: "Activity", bundle: .putioCore))
-          .putioFont(PutioTheme.TV.Typography.caption)
+          .putioFont(PutioTVTypeScale.caption)
           .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
           .accessibilityAddTraits(.isHeader)
         Spacer(minLength: PutioTheme.TV.Spacing.medium)
@@ -311,7 +311,7 @@ struct TVHistoryEventRow: View {
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xxs) {
         Text(presentation.name)
-          .putioFont(PutioTheme.TV.Typography.body)
+          .putioFont(PutioTVTypeScale.rowTitle)
           .foregroundStyle(.putioRowPrimary)
           .lineLimit(1)
           .truncationMode(.middle)
@@ -344,10 +344,10 @@ private struct TVHistoryEventLine: View {
         .foregroundStyle(secondary)
         .accessibilityHidden(true)
       Text(PutioHistoryEventPresentation.time(event.createdAt, locale: locale))
-        .putioFont(PutioTheme.TV.Typography.numeric)
+        .putioFont(PutioTVTypeScale.numeric)
         .foregroundStyle(secondary)
     }
-    .putioFont(PutioTheme.TV.Typography.caption)
+    .putioFont(PutioTVTypeScale.caption)
     .lineLimit(1)
   }
 }

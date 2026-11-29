@@ -143,7 +143,7 @@ struct TVSectionHeader: View {
 
   var body: some View {
     Text(title)
-      .putioFont(PutioTheme.TV.Typography.caption)
+      .putioFont(PutioTVTypeScale.caption)
       .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
       .padding(.top, PutioTheme.TV.Spacing.small)
       .accessibilityAddTraits(.isHeader)
@@ -192,7 +192,7 @@ struct TVScreenHeader<Actions: View>: View {
 }
 
 enum TVRowLayout {
-  static let iconSize = PutioTheme.TV.Typography.label.size
+  static let iconSize: CGFloat = 40
   static let disclosureSize = PutioTheme.TV.Typography.caption.size
   static let bottomClearance: CGFloat = 60
   static let settleRoom: CGFloat = 140
