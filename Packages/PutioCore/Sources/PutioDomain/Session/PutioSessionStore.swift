@@ -22,7 +22,19 @@ public enum PutioSessionState: Equatable, Sendable {
   case signedOut(PutioSignedOutReason?)
   case authenticating
   case signedIn(PutioAccountSnapshot)
+  /// Restore kept the saved credential without put.io confirming it, and
+  /// opened the account as this device last saw it. `revalidate()` leaves
+  /// this state: to `signedIn` once put.io answers, or to expiry on a rejection.
+  case signedInUnconfirmed(PutioAccountSnapshot)
   case signingOut
+
+  /// The account behind the signed-in shell, confirmed or not.
+  public var account: PutioAccountSnapshot? {
+    switch self {
+    case .signedIn(let account), .signedInUnconfirmed(let account): account
+    case .unknown, .signedOut, .authenticating, .signingOut: nil
+    }
+  }
 }
 
 public enum PutioSessionOperationError: Error, Equatable, Sendable {
@@ -110,6 +122,8 @@ public final class PutioSessionStore {
   private let deviceCodePollInterval: Duration
   private let accountQuery: PutioAccountInfoQuery
   private let signOutIntentStore: PutioSignOutIntentStore
+  private let accountSnapshotStore: PutioAccountSnapshotStore?
+  private var revalidation: Task<Void, Never>?
   private var pendingOAuthState: String?
   private var pendingOAuthGeneration: UInt64?
   private var deviceCodeTask: Task<Void, Never>?
@@ -121,6 +135,7 @@ public final class PutioSessionStore {
     sdk: PutioSDK,
     tokenStore: PutioTokenStore,
     signOutIntentStore: PutioSignOutIntentStore = PutioInMemorySignOutIntentStore(),
+    accountSnapshotStore: PutioAccountSnapshotStore? = nil,
     callbackScheme: String = "putio",
     deviceCodePollInterval: Duration = .seconds(3),
     supportIdentityPlatform: String? = nil,
@@ -132,6 +147,7 @@ public final class PutioSessionStore {
     self.isImageReadable = isImageReadable
     self.tokenStore = tokenStore
     self.signOutIntentStore = signOutIntentStore
+    self.accountSnapshotStore = accountSnapshotStore
     isSignOutCleanupPending = signOutIntentStore.isPending
     self.callbackScheme = callbackScheme
     self.deviceCodePollInterval = deviceCodePollInterval
@@ -153,7 +169,7 @@ public final class PutioSessionStore {
     switch state {
     case .unknown, .signedOut:
       break
-    case .authenticating, .signedIn, .signingOut:
+    case .authenticating, .signedIn, .signedInUnconfirmed, .signingOut:
       return
     }
     abandonPendingSignIn()
@@ -192,6 +208,32 @@ public final class PutioSessionStore {
       return
     }
     sdk.setToken(token: token)
+    await checkSavedSession(token: token, generation: generation)
+  }
+
+  /// Asks put.io again about a session restore could not confirm. The shell
+  /// calls it when the scene activates or the network returns, and a request
+  /// that put.io answers asks too. Overlapping calls share one check.
+  public func revalidate() async {
+    guard case .signedInUnconfirmed = state else { return }
+    if let revalidation {
+      await revalidation.value
+      return
+    }
+    let generation = authenticationGeneration
+    let token = sdk.config.token
+    let task = Task { await checkSavedSession(token: token, generation: generation) }
+    revalidation = task
+    await task.value
+    if revalidation == task { revalidation = nil }
+  }
+
+  func revalidateAfterAnsweredRequest() {
+    guard case .signedInUnconfirmed = state, revalidation == nil else { return }
+    Task { await revalidate() }
+  }
+
+  private func checkSavedSession(token: String, generation: UInt64) async {
     do {
       let validation = try await sdk.validateToken(token: token)
       guard generation == authenticationGeneration else { return }
@@ -205,12 +247,19 @@ public final class PutioSessionStore {
       if isAuthRejection(error) {
         expireSession()
       } else {
-        // Transient failure: keep the token so a retry can restore without
-        // re-authenticating.
-        sdk.clearToken()
-        state = .signedOut(.restoreFailed(.sessionCheck, message: message(for: error)))
+        holdUnconfirmedSession(after: error)
       }
     }
+  }
+
+  private func holdUnconfirmedSession(after error: Error) {
+    if case .signedInUnconfirmed = state { return }
+    if let account = accountSnapshotStore?.read() {
+      state = .signedInUnconfirmed(account)
+      return
+    }
+    sdk.clearToken()
+    state = .signedOut(.restoreFailed(.sessionCheck, message: message(for: error)))
   }
 
   /// Removes a saved credential that could not be restored so a fresh sign-in
@@ -224,6 +273,7 @@ public final class PutioSessionStore {
     sdk.clearToken()
     do {
       try tokenStore.clear()
+      accountSnapshotStore?.clear()
       state = .signedOut(nil)
     } catch {
       state = .signedOut(.restoreFailed(.secureStorage, message: message(for: error)))
@@ -239,7 +289,7 @@ public final class PutioSessionStore {
     switch state {
     case .unknown, .signedOut:
       break
-    case .authenticating, .signedIn, .signingOut:
+    case .authenticating, .signedIn, .signedInUnconfirmed, .signingOut:
       throw PutioSessionOperationError.signInUnavailable
     }
     let oauthState = try PutioSDK.generateOAuthState()
@@ -296,6 +346,7 @@ public final class PutioSessionStore {
   /// the server, and sign-in fails. Returns `false` when sign-in must stop.
   private func storeSignInToken(_ token: String, generation: UInt64) async -> Bool {
     sdk.setToken(token: token)
+    accountSnapshotStore?.clear()
     do {
       try tokenStore.write(token)
       setSignOutCleanupPending(false)
@@ -335,7 +386,7 @@ public final class PutioSessionStore {
       case .awaitingApproval, .expired: break
       case .fetchingCode, nil: return
       }
-    case .signedIn, .signingOut:
+    case .signedIn, .signedInUnconfirmed, .signingOut:
       return
     }
     abandonPendingSignIn()
@@ -465,6 +516,7 @@ public final class PutioSessionStore {
     deviceCodeTask?.cancel()
     deviceCodeTask = nil
     deviceCodeSignIn = nil
+    revalidation = nil
   }
 
   public func failSignIn(_ error: Error) {
@@ -481,9 +533,10 @@ public final class PutioSessionStore {
   // MARK: - Sign out
 
   public func signOut() async {
-    guard case .signedIn = state else { return }
+    guard state.account != nil else { return }
     let token = sdk.config.token.isEmpty ? nil : sdk.config.token
     setSignOutCleanupPending(true)
+    accountSnapshotStore?.clear()
     abandonPendingSignIn()
     let generation = advanceAuthenticationGeneration()
     state = .signingOut
@@ -523,6 +576,7 @@ public final class PutioSessionStore {
     _ = advanceAuthenticationGeneration()
     sdk.clearToken()
     try? tokenStore.clear()
+    accountSnapshotStore?.clear()
     state = .signedOut(.sessionExpired)
   }
 
@@ -539,7 +593,7 @@ public final class PutioSessionStore {
   }
 
   func invalidateFolderSorts(generation: UInt64) {
-    guard generation == authenticationGeneration, case .signedIn = state else { return }
+    guard generation == authenticationGeneration, state.account != nil else { return }
     // A reset may commit even when its response is lost. Mounted folders must
     // reload independently of the preferences screen that started the write.
     folderSortsRevision &+= 1
@@ -560,8 +614,8 @@ public final class PutioSessionStore {
     dontAutoSelectSubtitles: Bool? = nil,
     diagnosticsEnabled: Bool? = nil, productAnalyticsEnabled: Bool? = nil
   ) {
-    guard case .signedIn(let account) = state else { return }
-    state = .signedIn(
+    guard let account = state.account else { return }
+    replaceAccount(
       PutioAccountSnapshot(
         id: account.id, username: account.username, email: account.email,
         suggestNextVideo: account.suggestNextVideo,
@@ -581,10 +635,10 @@ public final class PutioSessionStore {
   }
 
   func applyTrashSize(_ bytes: Int64) {
-    guard case .signedIn(let account) = state, account.trashEnabled,
+    guard let account = state.account, account.trashEnabled,
       account.trashSizeBytes != bytes
     else { return }
-    state = .signedIn(
+    replaceAccount(
       PutioAccountSnapshot(
         id: account.id, username: account.username, email: account.email,
         suggestNextVideo: account.suggestNextVideo, rememberVideoTime: account.rememberVideoTime,
@@ -616,6 +670,11 @@ public final class PutioSessionStore {
   /// an authentication rejection expires the session instead.
   @discardableResult
   func refreshAccount() async -> Bool {
+    if case .signedInUnconfirmed = state {
+      await revalidate()
+      if case .signedIn = state { return true }
+      return false
+    }
     guard case .signedIn = state else { return false }
     let generation = authenticationGeneration
     accountRefreshSequence &+= 1
@@ -647,9 +706,9 @@ public final class PutioSessionStore {
     }
   }
 
-  // Every caller has a saved token. A transient failure keeps it behind
-  // restore recovery: a fresh sign-in would overwrite a grant put.io still
-  // accepts, leaving a session the app can no longer revoke.
+  // Every caller has a saved token. A transient failure keeps it: a fresh
+  // sign-in would overwrite a grant put.io still accepts, leaving a session
+  // the app can no longer revoke.
   private func bootstrap(generation: UInt64) async {
     do {
       let account = try await sdk.getAccountInfo(query: accountQuery)
@@ -660,8 +719,7 @@ public final class PutioSessionStore {
       if isAuthRejection(error) {
         expireSession()
       } else {
-        sdk.clearToken()
-        state = .signedOut(.restoreFailed(.sessionCheck, message: message(for: error)))
+        holdUnconfirmedSession(after: error)
       }
     }
   }
@@ -669,8 +727,25 @@ public final class PutioSessionStore {
   private func apply(_ account: PutioAccount) {
     downloadToken = account.downloadToken.isEmpty ? nil : account.downloadToken
     supportUserHash = accountQuery.intercom && !account.hash.isEmpty ? account.hash : nil
-    state = .signedIn(snapshot(account))
+    confirm(snapshot(account))
     accountSnapshotRevision &+= 1
+  }
+
+  private func confirm(_ account: PutioAccountSnapshot) {
+    state = .signedIn(account)
+    accountSnapshotStore?.write(account)
+  }
+
+  private func replaceAccount(_ account: PutioAccountSnapshot) {
+    switch state {
+    case .signedIn:
+      confirm(account)
+    case .signedInUnconfirmed:
+      state = .signedInUnconfirmed(account)
+      accountSnapshotStore?.write(account)
+    case .unknown, .signedOut, .authenticating, .signingOut:
+      return
+    }
   }
 
   // MARK: - Failure classification

@@ -29,7 +29,7 @@ public final class PutioDiagnosticsConsent {
     case .signedOut, .authenticating:
       enabled = true
       defaults.removeObject(forKey: Self.defaultsKey)
-    case .signedIn(let account):
+    case .signedIn(let account), .signedInUnconfirmed(let account):
       enabled = account.diagnosticsEnabled
       defaults.set(enabled, forKey: Self.defaultsKey)
     }

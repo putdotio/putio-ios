@@ -281,7 +281,7 @@ extension PutioRuntime {
   }
 
   private func subtitleLanguages(fileID: PutioFileID) async -> [String]? {
-    guard case .signedIn(let account) = session.state, !account.hideSubtitles else { return nil }
+    guard let account = session.state.account, !account.hideSubtitles else { return nil }
     guard
       let response = try? await performAuthenticatedOperation({
         try await sdk.getSubtitles(fileID: fileID.rawValue)

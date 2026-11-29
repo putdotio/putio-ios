@@ -1592,6 +1592,11 @@ enum BrowserJourneyContract {
       attachmentNames: ["runtime-session-restoring", "runtime-session-check-failed"],
       timeAllowance: 150),
     JourneyPreflight(
+      "session-offline-launch",
+      "DownloadsJourneyTests/testAColdLaunchThatCannotReachPutioOpensTheShellAndPlaysADownload",
+      attachmentNames: ["runtime-session-offline-files", "runtime-session-offline-downloads"],
+      timeAllowance: 300),
+    JourneyPreflight(
       "shell-tabs", "ShellJourneyTests/testEveryTabKeepsTheOpenFolder",
       attachmentNames: ["shell-folder-open"]),
     JourneyPreflight(

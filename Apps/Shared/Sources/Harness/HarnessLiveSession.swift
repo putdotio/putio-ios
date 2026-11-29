@@ -21,7 +21,7 @@
       case .signedOut(.userSignedOut): signOutCleanupPending ? "sign-out-failed" : "signed-out"
       case .signedOut(.sessionExpired): "expired"
       case .signedOut(.restoreFailed), .signedOut(.authenticationFailed): "restore-failed"
-      case .unknown, .authenticating, .signedIn, .signingOut: nil
+      case .unknown, .authenticating, .signedIn, .signedInUnconfirmed, .signingOut: nil
       }
     }
 

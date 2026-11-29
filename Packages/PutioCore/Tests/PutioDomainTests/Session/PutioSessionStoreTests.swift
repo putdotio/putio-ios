@@ -281,6 +281,7 @@ final class PutioSessionStoreTests: XCTestCase {
   private func makeStore(
     tokenStore: PutioTokenStore,
     signOutIntentStore: PutioSignOutIntentStore = PutioInMemorySignOutIntentStore(),
+    accountSnapshotStore: PutioAccountSnapshotStore? = nil,
     supportIdentityPlatform: String? = nil,
     deviceCodePollInterval: Duration = .seconds(3),
     loadImage: @escaping PutioImageLoader = { _ in throw URLError(.notConnectedToInternet) }
@@ -295,6 +296,7 @@ final class PutioSessionStoreTests: XCTestCase {
     return (
       PutioSessionStore(
         sdk: sdk, tokenStore: tokenStore, signOutIntentStore: signOutIntentStore,
+        accountSnapshotStore: accountSnapshotStore,
         deviceCodePollInterval: deviceCodePollInterval,
         supportIdentityPlatform: supportIdentityPlatform, loadImage: loadImage,
         isImageReadable: isTestPNG),
@@ -645,6 +647,183 @@ final class PutioSessionStoreTests: XCTestCase {
     await store.restore()
     XCTAssertEqual(store.state, .signedOut(.sessionExpired))
     XCTAssertNil(try tokenStore.read())
+  }
+
+  private static let invalidGrant =
+    #"{"status":"ERROR","status_code":401,"error_type":"invalid_grant"}"#
+
+  private func relaunchUnconfirmed(
+    failing route: String = "GET /v2/oauth2/validate",
+    signOutIntentStore: PutioSignOutIntentStore = PutioInMemorySignOutIntentStore()
+  ) async -> (
+    store: PutioSessionStore, sdk: PutioSDK, tokens: PutioInMemoryTokenStore,
+    accounts: PutioInMemoryAccountSnapshotStore
+  ) {
+    stubSignedInRoutes()
+    let tokens = PutioInMemoryTokenStore(token: "stored-token")
+    let accounts = PutioInMemoryAccountSnapshotStore()
+    let (online, _) = makeStore(tokenStore: tokens, accountSnapshotStore: accounts)
+    await online.restore()
+    fixtures.networkFailureRoutes = [route]
+    let (store, sdk) = makeStore(
+      tokenStore: tokens, signOutIntentStore: signOutIntentStore, accountSnapshotStore: accounts)
+    await store.restore()
+    return (store, sdk, tokens, accounts)
+  }
+
+  func testOfflineRestoreWithASavedAccountOpensItUnconfirmedAndKeepsTheCredential() async throws {
+    let launch = await relaunchUnconfirmed()
+    let saved = try XCTUnwrap(launch.accounts.read())
+    XCTAssertEqual(saved.id, 1001)
+    XCTAssertEqual(launch.store.state, .signedInUnconfirmed(saved))
+    XCTAssertEqual(try launch.tokens.read(), "stored-token")
+    XCTAssertEqual(launch.sdk.config.token, "stored-token")
+    XCTAssertThrowsError(try launch.store.beginSignIn())
+  }
+
+  func testAnAccountCheckThatCannotReachPutioAtRestoreOpensTheSavedAccountUnconfirmed() async {
+    let launch = await relaunchUnconfirmed(failing: "GET /v2/account/info")
+    guard case .signedInUnconfirmed = launch.store.state else {
+      return XCTFail("expected the saved account unconfirmed, got \(launch.store.state)")
+    }
+  }
+
+  func testOfflineRestoreWithNoSavedAccountStillFailsTheSessionCheck() async {
+    stubSignedInRoutes()
+    fixtures.networkFailureRoutes = ["GET /v2/oauth2/validate"]
+    let (store, _) = makeStore(
+      tokenStore: PutioInMemoryTokenStore(token: "stored-token"),
+      accountSnapshotStore: PutioInMemoryAccountSnapshotStore())
+    await store.restore()
+    XCTAssertEqual(store.state, Self.sessionCheckFailed)
+  }
+
+  func testRevalidationConfirmsOncePutioAnswersAndStaysUnconfirmedUntilThen() async throws {
+    let launch = await relaunchUnconfirmed()
+    await launch.store.revalidate()
+    guard case .signedInUnconfirmed = launch.store.state else {
+      return XCTFail("an unreachable put.io must keep the shell, got \(launch.store.state)")
+    }
+    XCTAssertEqual(try launch.tokens.read(), "stored-token")
+
+    fixtures.networkFailureRoutes = []
+    fixtures.fixtures["GET /v2/account/info"] = (200, Self.accountInfo(rememberVideoTime: false))
+    await launch.store.revalidate()
+    guard case .signedIn(let account) = launch.store.state else {
+      return XCTFail("expected signedIn, got \(launch.store.state)")
+    }
+    XCTAssertFalse(account.rememberVideoTime)
+    XCTAssertEqual(launch.accounts.read(), account)
+  }
+
+  func testAccountRefreshRevalidatesAnUnconfirmedSession() async {
+    let launch = await relaunchUnconfirmed()
+    let stillOffline = await launch.store.refreshAccount()
+    XCTAssertFalse(stillOffline)
+
+    fixtures.networkFailureRoutes = []
+    let refreshed = await launch.store.refreshAccount()
+    XCTAssertTrue(refreshed)
+    guard case .signedIn = launch.store.state else {
+      return XCTFail("expected signedIn, got \(launch.store.state)")
+    }
+  }
+
+  func testARejectionDuringRevalidationExpiresTheSessionAndForgetsTheAccount() async {
+    for rejection in [(200, Self.rejectedValidation), (401, Self.invalidGrant)] {
+      let launch = await relaunchUnconfirmed()
+      fixtures.networkFailureRoutes = []
+      fixtures.fixtures["GET /v2/oauth2/validate"] = rejection
+      await launch.store.revalidate()
+      XCTAssertEqual(launch.store.state, .signedOut(.sessionExpired))
+      XCTAssertNil(try launch.tokens.read())
+      XCTAssertNil(launch.accounts.read())
+    }
+  }
+
+  func testARejectedAccountCheckDuringRevalidationExpiresTheSession() async {
+    let launch = await relaunchUnconfirmed()
+    fixtures.networkFailureRoutes = []
+    fixtures.fixtures["GET /v2/account/info"] = (401, Self.invalidGrant)
+    await launch.store.revalidate()
+    XCTAssertEqual(launch.store.state, .signedOut(.sessionExpired))
+    XCTAssertNil(try launch.tokens.read())
+  }
+
+  func testSignOutFromAnUnconfirmedSessionNeverRestoresTheAccount() async throws {
+    let intent = PutioInMemorySignOutIntentStore()
+    let launch = await relaunchUnconfirmed(signOutIntentStore: intent)
+    fixtures.networkFailureRoutes.insert("POST /v2/oauth/grants/logout")
+    await launch.store.signOut()
+    XCTAssertEqual(launch.store.state, .signedOut(.userSignedOut))
+    XCTAssertTrue(intent.isPending)
+    XCTAssertNil(launch.accounts.read())
+    XCTAssertEqual(try launch.tokens.read(), "stored-token")
+
+    let (relaunched, _) = makeStore(
+      tokenStore: launch.tokens, signOutIntentStore: intent,
+      accountSnapshotStore: launch.accounts)
+    await relaunched.restore()
+    XCTAssertEqual(relaunched.state, .signedOut(.userSignedOut))
+  }
+
+  func testANewSignInNeverOpensThePreviousAccountUnconfirmed() async throws {
+    stubSignedInRoutes()
+    let accounts = PutioInMemoryAccountSnapshotStore()
+    let (previous, _) = makeStore(
+      tokenStore: PutioInMemoryTokenStore(token: "stored-token"), accountSnapshotStore: accounts)
+    await previous.restore()
+    XCTAssertNotNil(accounts.read())
+
+    fixtures.networkFailureRoutes = ["GET /v2/account/info"]
+    let tokens = PutioInMemoryTokenStore(token: nil)
+    let (store, _) = makeStore(tokenStore: tokens, accountSnapshotStore: accounts)
+    let request = try store.beginSignIn()
+    let oauthState = try XCTUnwrap(oauthState(from: request.url))
+    let callback = try XCTUnwrap(
+      URL(string: "putio://auth#access_token=fresh-token&state=\(oauthState)"))
+    await store.completeSignIn(callbackURL: callback)
+
+    XCTAssertEqual(store.state, Self.sessionCheckFailed)
+    XCTAssertNil(accounts.read())
+    XCTAssertEqual(try tokens.read(), "fresh-token")
+  }
+
+  func testDiscardingACredentialForgetsTheSavedAccount() async throws {
+    stubSignedInRoutes()
+    let accounts = PutioInMemoryAccountSnapshotStore()
+    let failing = KeychainFailureTokenStore(token: "stored-token", failingReads: false)
+    let (online, _) = makeStore(tokenStore: failing, accountSnapshotStore: accounts)
+    await online.restore()
+    XCTAssertNotNil(accounts.read())
+
+    let unreadable = KeychainFailureTokenStore(token: "stored-token", failingReads: true)
+    let (store, _) = makeStore(tokenStore: unreadable, accountSnapshotStore: accounts)
+    await store.restore()
+    XCTAssertEqual(store.state, Self.secureStorageFailed)
+    store.discardUnrestoredCredential()
+    XCTAssertEqual(store.state, .signedOut(nil))
+    XCTAssertNil(accounts.read())
+  }
+
+  func testTheSavedAccountSurvivesItsStoreRoundTrip() throws {
+    let suite = "putio.tests.account-snapshot.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let store = PutioUserDefaultsAccountSnapshotStore(defaults: defaults)
+    XCTAssertNil(store.read())
+    let account = PutioAccountSnapshot(
+      id: 1001, username: "moviebuff", email: "tests@example.com", suggestNextVideo: false,
+      rememberVideoTime: true, defaultSort: .dateAddedDescending, historyEnabled: false,
+      trashEnabled: true,
+      storage: PutioAccountSnapshot.Storage(availableBytes: 10, totalBytes: 30, usedBytes: 20),
+      routeName: "nl", hideSubtitles: true, diagnosticsEnabled: false,
+      avatarURL: URL(string: "https://example.com/a.png"), trashSizeBytes: 5, status: .inactive,
+      isSubAccount: true, filesDeletionDate: Date(timeIntervalSince1970: 1_800_000_000))
+    store.write(account)
+    XCTAssertEqual(PutioUserDefaultsAccountSnapshotStore(defaults: defaults).read(), account)
+    store.clear()
+    XCTAssertNil(store.read())
   }
 
   private static let keychainUnavailable =

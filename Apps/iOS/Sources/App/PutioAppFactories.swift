@@ -274,7 +274,7 @@ enum PutioCastControllerFactory {
 extension PutioRuntime {
   /// The signed-in account's remember-position setting as of now.
   var remembersPlaybackPosition: Bool {
-    guard case .signedIn(let account) = session.state else { return false }
+    guard let account = session.state.account else { return false }
     return account.rememberVideoTime
   }
 }

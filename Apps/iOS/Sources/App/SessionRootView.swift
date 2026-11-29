@@ -1,3 +1,4 @@
+import Network
 import PutioCore
 import SwiftUI
 
@@ -28,7 +29,7 @@ struct SessionRootView: View {
         // One branch keeps the welcome screen mounted under the browser
         // sheet instead of swapping in a loading screen.
         SignInView(session: runtime.session, scenario: scenario)
-      case .signedIn(let account):
+      case .signedIn(let account), .signedInUnconfirmed(let account):
         MainTabView(
           runtime: runtime,
           cast: cast,
@@ -53,10 +54,8 @@ struct SessionRootView: View {
       if state == .signedOut(.sessionExpired) || state == .signedOut(.userSignedOut) {
         PutioCastReceiver.remember(usesPutioReceiver: false)
       }
-      if case .signedIn(let previousAccount) = previous {
-        if case .signedIn(let currentAccount) = state, previousAccount.id == currentAccount.id {
-          return
-        }
+      if let previousAccount = previous.account {
+        if previousAccount.id == state.account?.id { return }
         // The root survives shell removal, including failed sign-out and expiry.
         cast.disconnect()
         PutioCastReceiver.remember(usesPutioReceiver: false)
@@ -65,7 +64,7 @@ struct SessionRootView: View {
           PutioConvertedFallbacks.clear(accountID: previousAccount.id)
         }
       }
-      if case .signedIn = state {
+      if state.account != nil {
         cast = PutioCastControllerFactory.makeModel(runtime: runtime, scenario: scenario)
       }
     }
@@ -77,6 +76,14 @@ struct SessionRootView: View {
     #endif
     .overlay(alignment: .topLeading) {
       #if DEBUG
+        if scenario == .filesBrowser {
+          Color.clear
+            .frame(width: 1, height: 1)
+            .accessibilityElement()
+            .accessibilityValue(HarnessSessionCheck.value(for: runtime.session.state))
+            .accessibilityIdentifier("session.check")
+            .allowsHitTesting(false)
+        }
         if scenario == .filesBrowser, let controller = cast.harnessController {
           Color.clear
             .frame(width: 1, height: 1)
@@ -91,7 +98,7 @@ struct SessionRootView: View {
       #endif
     }
     .task(id: deepLinks.request) {
-      guard case .signedIn(let account) = runtime.session.state else { return }
+      guard let account = runtime.session.state.account else { return }
       deepLinks.startResolving(historyEnabled: account.historyEnabled) {
         try await runtime.getFile(fileID: $0)
       }
@@ -129,6 +136,21 @@ struct SessionRootView: View {
     }
     .task {
       await runtime.session.restore()
+      for await path in NWPathMonitor() where path.status == .satisfied {
+        await runtime.session.revalidate()
+      }
     }
   }
 }
+
+#if DEBUG
+  private enum HarnessSessionCheck {
+    static func value(for state: PutioSessionState) -> String {
+      switch state {
+      case .signedIn: "confirmed"
+      case .signedInUnconfirmed: "unconfirmed"
+      case .unknown, .signedOut, .authenticating, .signingOut: "none"
+      }
+    }
+  }
+#endif

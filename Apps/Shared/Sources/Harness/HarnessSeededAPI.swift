@@ -892,8 +892,19 @@ import Foundation
       cutRequestLock.withLock { cutRequests.append(entry) }
     }
 
+    private static let cutsSession = HarnessLaunch.arguments.contains(
+      "--putio-harness-session-cut")
+
     private static func reachesOffline(_ url: URL) -> Bool {
-      url.path.hasPrefix("/v2/oauth2/") || url.path == "/v2/account/info"
+      !cutsSession && (url.path.hasPrefix("/v2/oauth2/") || url.path == "/v2/account/info")
+    }
+
+    static func observeSessionCutRestore() {
+      guard cutsSession else { return }
+      CFNotificationCenterAddObserver(
+        CFNotificationCenterGetDarwinNotifyCenter(), nil,
+        { _, _, _, _, _ in HarnessSeededAPI.restoreDownloadsNetwork() },
+        "io.put.harness.downloads-network-restore" as CFString, nil, .deliverImmediately)
     }
     private static var failsSearchContinuation: Bool {
       ProcessInfo.processInfo.arguments.contains("--putio-harness-search-more-fails")

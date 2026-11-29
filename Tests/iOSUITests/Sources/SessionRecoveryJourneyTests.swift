@@ -79,7 +79,7 @@ final class SessionRecoveryJourneyTests: XCTestCase {
     XCTAssertTrue(restoring.appears(within: 2), "retrying showed no progress")
     XCTAssertTrue(filesRoot.appears(within: 15), "retry did not restore once the fault cleared")
 
-    relaunch([Self.offlineOnce, Self.signInCancelsOnce])
+    relaunch([Self.savedCredential, Self.offlineOnce, Self.signInCancelsOnce])
     XCTAssertTrue(discard.appears(within: 15), "the session-check screen never appeared")
     XCTAssertEqual(discard.label, "Sign in again")
     discard.tap()

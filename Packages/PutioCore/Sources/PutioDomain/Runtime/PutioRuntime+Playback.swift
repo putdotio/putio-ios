@@ -302,7 +302,7 @@ extension PutioRuntime {
   }
 
   private func signedInAccount() throws -> PutioAccountSnapshot {
-    guard case .signedIn(let account) = session.state else { throw currentSessionError }
+    guard let account = session.state.account else { throw currentSessionError }
     return account
   }
 

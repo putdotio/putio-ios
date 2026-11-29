@@ -437,7 +437,7 @@ struct MainTabView: View {
   private func askProductAnalyticsIfNeeded() {
     guard HarnessLaunch.allowsProductAnalyticsPrompt, let config = appConfig.config,
       !runtime.session.isUpdatingAccountPreferences,
-      case .signedIn(let current) = runtime.session.state, current.id == account.id,
+      let current = runtime.session.state.account, current.id == account.id,
       PutioProductAnalyticsPrompt.shouldAsk(
         productAnalyticsEnabled: current.productAnalyticsEnabled,
         promptAnswered: config.productAnalyticsPromptAnswered,

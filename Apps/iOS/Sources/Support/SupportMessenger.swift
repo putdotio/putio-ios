@@ -80,7 +80,7 @@ final class PutioSupportMessenger {
   func sessionDidChange(_ state: PutioSessionState, identity: PutioSupportIdentity?) {
     guard configuration != nil else { return }
     switch state {
-    case .unknown:
+    case .unknown, .signedInUnconfirmed:
       return
     case .signedIn:
       // Without put.io's hash identity verification rejects the login.

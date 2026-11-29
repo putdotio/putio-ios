@@ -28,6 +28,7 @@ const properties = [
   "SignedInIsSaved",
   "PendingSignOutNeverSignedIn",
   "SessionCheckKeepsCredential",
+  "UnconfirmedAccountIsItsCredentials",
 ] as const;
 const variants = [
   "shipped",
@@ -35,12 +36,14 @@ const variants = [
   "restoreIgnoresSignOutIntent",
   "restoreIgnoresKeychainIntent",
   "removeBeforeRevoking",
+  "accountSnapshotOutlivesItsCredential",
 ] as const;
 
 // Model actions in the code's words, for counterexamples.
 const steps: Readonly<Record<string, string>> = {
   RestoreStart: "restore() reads the keychain, or finishes a pending or marked sign-out",
-  ValidateDone: "restore() gets the validateToken answer",
+  Revalidate: "revalidate() asks put.io about an unconfirmed session again",
+  ValidateDone: "checkSavedSession() gets the validateToken answer",
   BootstrapDone: "bootstrap() gets the account answer",
   Discard: "discardUnrestoredCredential() (Sign in again)",
   BeginSignIn: "beginSignIn() opens the web sign-in",

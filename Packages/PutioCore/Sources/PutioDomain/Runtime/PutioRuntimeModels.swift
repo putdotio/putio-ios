@@ -1,7 +1,7 @@
 import Foundation
 
-public struct PutioAccountSnapshot: Equatable, Sendable {
-  public struct Storage: Equatable, Sendable {
+public struct PutioAccountSnapshot: Equatable, Sendable, Codable {
+  public struct Storage: Equatable, Sendable, Codable {
     public let availableBytes: Int64
     public let totalBytes: Int64
     public let usedBytes: Int64
@@ -76,7 +76,7 @@ public struct PutioAccountSnapshot: Equatable, Sendable {
     }
   }
 
-  public enum Status: Equatable, Sendable {
+  public enum Status: Equatable, Sendable, Codable {
     case active
     case inactive
     case stranger
@@ -260,7 +260,7 @@ public struct PutioFileItem: Identifiable, Hashable, Sendable {
 
 /// Server-side folder ordering. Raw values are the put.io `sort_by` keys shared
 /// with the web and Android apps; unknown server values decode as `nil`.
-public enum PutioFolderSort: String, CaseIterable, Hashable, Sendable {
+public enum PutioFolderSort: String, CaseIterable, Hashable, Sendable, Codable {
   case nameAscending = "NAME_ASC"
   case nameDescending = "NAME_DESC"
   case sizeAscending = "SIZE_ASC"

@@ -20,6 +20,8 @@ None == 0
 Grants == 1..MaxGrants
 \* .signedOut(.restoreFailed(cause, message:)), one state per cause.
 RestoreFailed == {"restoreStorage", "restoreCheck"}
+\* .signedIn and .signedInUnconfirmed: the signed-in shell is on screen.
+InShell == {"signedIn", "signedInUnconfirmed"}
 
 VARIABLES
   state,          \* PutioSessionState; only signed-out reasons that change behavior are kept apart
@@ -28,6 +30,7 @@ VARIABLES
   sdkTok,         \* sdk.config.token
   intent,         \* PutioSignOutIntentStore: a sign-out has not finished its cleanup
   mark,           \* PutioTokenStore.markSignOutPending(): the same intent on the saved credential
+  snapshot,       \* PutioAccountSnapshotStore: the grant whose account is saved in defaults
   oauthGen,       \* pendingOAuthGeneration
   device,         \* deviceCodeSignIn
   live,           \* grants put.io accepts
@@ -36,7 +39,7 @@ VARIABLES
   flows,          \* one record per suspended `await`
   launched        \* the launch restore() has run in this process
 
-vars == <<state, gen, keychain, sdkTok, intent, mark, oauthGen, device,
+vars == <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
           live, issued, excused, flows, launched>>
 
 Flow(k, g, t) == [k |-> k, g |-> g, t |-> t]
@@ -48,6 +51,7 @@ Init ==
   /\ sdkTok = None
   /\ intent = FALSE
   /\ mark = FALSE
+  /\ snapshot = None
   /\ oauthGen = None
   /\ device = "none"
   /\ live = {}
@@ -71,12 +75,14 @@ AdvanceWithDevice(next) ==
 AbandonAndAdvance == AdvanceWithDevice("none")
 
 \* expireSession().
-\* `try? tokenStore.clear()` may fail and leave the saved token behind.
+\* `try? tokenStore.clear()` may fail and leave the saved token behind. The
+\* saved account goes either way.
 EndSession ==
   /\ AbandonAndAdvance
   /\ sdkTok' = None
   /\ \/ keychain' = None /\ mark' = FALSE
      \/ UNCHANGED <<keychain, mark>>
+  /\ snapshot' = None
   /\ state' = "signedOut"
 
 \* storeSignInToken(token, generation), entered with the flow set `rest`.
@@ -84,6 +90,7 @@ EndSession ==
 \* revocation, and ends that sign-out's cleanup.
 StoreToken(t, g, rest) ==
   /\ sdkTok' = t
+  /\ snapshot' = IF Variant = "accountSnapshotOutlivesItsCredential" THEN snapshot ELSE None
   /\ \/ /\ keychain' = t
         /\ intent' = FALSE
         /\ mark' = FALSE
@@ -95,8 +102,20 @@ StoreToken(t, g, rest) ==
         /\ excused' = excused \cup {t}
 
 -----------------------------------------------------------------------------
+(* holdUnconfirmedSession(after:): a transient failure keeps the saved      *)
+(* token. With a saved account the shell opens unconfirmed, or stays so;   *)
+(* without one, restore recovery offers a retry.                           *)
+HoldUnconfirmed ==
+  IF state = "signedInUnconfirmed"
+  THEN UNCHANGED <<state, sdkTok>>
+  ELSE IF snapshot # None
+       THEN state' = "signedInUnconfirmed" /\ UNCHANGED sdkTok
+       ELSE state' = "restoreCheck" /\ sdkTok' = None
+
 (* restore(): at launch (state .unknown) and from the restore-failed       *)
 (* screen's "Try again". The state does not change while it validates.     *)
+(* checkSavedSession(token:generation:) takes the validateToken answer,    *)
+(* for restore() and for revalidate().                                     *)
 (* With the sign-out intent set, or the saved credential marked, it runs   *)
 (* finishSignOut(token:generation:) on the saved credential instead.       *)
 RestoreStart ==
@@ -137,27 +156,26 @@ RestoreStart ==
              /\ sdkTok' = keychain
              /\ flows' = flows \cup {Flow("validate", gen + 1, keychain)}
              /\ UNCHANGED <<state, keychain, intent, mark>>
-  /\ UNCHANGED <<live, issued, excused>>
+  /\ UNCHANGED <<live, issued, excused, snapshot>>
 
 ValidateAnswer(f) ==
   /\ f.k = "validate"
   /\ LET rest == flows \ {f} IN
      IF f.g # gen
      THEN /\ flows' = rest
-          /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, oauthGen, device,
+          /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
                          live, issued, excused, launched>>
      ELSE \/ /\ f.t \in live                     \* valid: bootstrap
              /\ flows' = rest \cup {Flow("bootstrap", f.g, f.t)}
-             /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, oauthGen, device,
+             /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
                             live, issued, excused, launched>>
           \/ /\ f.t \notin live                  \* invalid or rejected: expireSession()
              /\ EndSession
              /\ flows' = rest
              /\ UNCHANGED <<intent, live, issued, excused, launched>>
           \/ /\ flows' = rest                    \* transient failure keeps the token
-             /\ sdkTok' = None
-             /\ state' = "restoreCheck"
-             /\ UNCHANGED <<gen, keychain, intent, mark, oauthGen, device,
+             /\ HoldUnconfirmed
+             /\ UNCHANGED <<gen, keychain, intent, mark, snapshot, oauthGen, device,
                             live, issued, excused, launched>>
 
 (* bootstrap(failure:generation:) *)
@@ -167,8 +185,8 @@ BootstrapAnswer(f) ==
      \/ /\ f.t \in live                          \* account loaded: apply(account)
         /\ flows' = rest
         /\ IF f.g = gen \/ Variant = "noBootstrapGenerationGuard"
-           THEN state' = "signedIn"
-           ELSE UNCHANGED state
+           THEN state' = "signedIn" /\ snapshot' = f.t   \* confirm(_:) saves the account
+           ELSE UNCHANGED <<state, snapshot>>
         /\ UNCHANGED <<gen, keychain, sdkTok, intent, mark, oauthGen, device,
                        live, issued, excused, launched>>
      \/ /\ f.t \notin live                       \* rejected: expireSession()
@@ -176,15 +194,23 @@ BootstrapAnswer(f) ==
         /\ IF f.g = gen
            THEN /\ EndSession
                 /\ UNCHANGED intent
-           ELSE UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, oauthGen, device>>
+           ELSE UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device>>
         /\ UNCHANGED <<live, issued, excused, launched>>
-     \/ /\ flows' = rest                         \* transient failure: restore recovery keeps the saved token
+     \/ /\ flows' = rest                         \* transient failure keeps the saved token
         /\ IF f.g = gen
-           THEN /\ sdkTok' = None
-                /\ state' = "restoreCheck"
+           THEN HoldUnconfirmed
            ELSE UNCHANGED <<sdkTok, state>>
-        /\ UNCHANGED <<gen, keychain, intent, mark, oauthGen, device,
+        /\ UNCHANGED <<gen, keychain, intent, mark, snapshot, oauthGen, device,
                        live, issued, excused, launched>>
+
+(* revalidate(): the scene activates, the network returns, or a request    *)
+(* reaches put.io while the shell is unconfirmed. The generation stays, so *)
+(* overlapping calls are one flow.                                         *)
+Revalidate ==
+  /\ state = "signedInUnconfirmed"
+  /\ flows' = flows \cup {Flow("validate", gen, sdkTok)}
+  /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
+                 live, issued, excused, launched>>
 
 (* discardUnrestoredCredential(): "Sign in again" on the restore-failed    *)
 (* screen. The abandoned grant is not revoked (docs/session.md).           *)
@@ -194,9 +220,10 @@ Discard ==
   /\ sdkTok' = None
   /\ \/ /\ keychain' = None
         /\ mark' = FALSE
+        /\ snapshot' = None
         /\ excused' = excused \cup ({keychain} \ {None})
         /\ state' = "signedOut"
-     \/ /\ UNCHANGED <<keychain, mark, excused>>   \* tokenStore.clear() throws
+     \/ /\ UNCHANGED <<keychain, mark, snapshot, excused>>   \* tokenStore.clear() throws
         /\ state' = "restoreStorage"
   /\ UNCHANGED <<intent, live, issued, flows, launched>>
 
@@ -209,7 +236,8 @@ BeginSignIn ==
   /\ gen' = gen + 1
   /\ oauthGen' = gen + 1
   /\ state' = "authenticating"
-  /\ UNCHANGED <<keychain, sdkTok, intent, mark, device, live, issued, excused, flows, launched>>
+  /\ UNCHANGED <<keychain, sdkTok, intent, mark, snapshot, device,
+                 live, issued, excused, flows, launched>>
 
 WebSignInPending == state = "authenticating" /\ oauthGen = gen /\ oauthGen # None
 
@@ -220,7 +248,7 @@ CancelOrFailSignIn ==
         /\ UNCHANGED sdkTok
      \/ /\ state' = "authFailed"              \* failSignIn(_:)
         /\ sdkTok' = None
-  /\ UNCHANGED <<keychain, intent, mark, live, issued, excused, flows, launched>>
+  /\ UNCHANGED <<keychain, intent, mark, snapshot, live, issued, excused, flows, launched>>
 
 \* failSignIn(_:) after beginSignIn() threw before the web sign-in opened.
 FailBeforeSignIn ==
@@ -228,14 +256,14 @@ FailBeforeSignIn ==
   /\ AbandonAndAdvance
   /\ sdkTok' = None
   /\ state' = "authFailed"
-  /\ UNCHANGED <<keychain, intent, mark, live, issued, excused, flows, launched>>
+  /\ UNCHANGED <<keychain, intent, mark, snapshot, live, issued, excused, flows, launched>>
 
 CompleteSignIn ==
   /\ WebSignInPending
   /\ oauthGen' = None
   /\ \/ /\ sdkTok' = None                     \* callback rejected
         /\ state' = "authFailed"
-        /\ UNCHANGED <<keychain, intent, mark, live, issued, excused, flows>>
+        /\ UNCHANGED <<keychain, intent, mark, snapshot, live, issued, excused, flows>>
      \/ /\ CanIssue                           \* put.io granted a token
         /\ LET t == NewGrant IN
            /\ issued' = issued \cup {t}
@@ -253,14 +281,14 @@ DeviceStart ==
   /\ AdvanceWithDevice("fetching")
   /\ state' = "authenticating"
   /\ flows' = flows \cup {Flow("code", gen + 1, None)}
-  /\ UNCHANGED <<keychain, sdkTok, intent, mark, live, issued, excused, launched>>
+  /\ UNCHANGED <<keychain, sdkTok, intent, mark, snapshot, live, issued, excused, launched>>
 
 CodeAnswer(f) ==
   /\ f.k = "code"
   /\ LET rest == flows \ {f} IN
      IF f.g # gen
      THEN /\ flows' = rest
-          /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, oauthGen, device,
+          /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
                          live, issued, excused, launched>>
      ELSE \/ /\ device' = "awaiting"
              /\ flows' = rest \cup {Flow("approval", f.g, None)}
@@ -269,7 +297,7 @@ CodeAnswer(f) ==
              /\ flows' = rest
              /\ sdkTok' = None
              /\ state' = "authFailed"
-  /\ UNCHANGED <<gen, keychain, intent, mark, oauthGen, live, issued, excused, launched>>
+  /\ UNCHANGED <<gen, keychain, intent, mark, snapshot, oauthGen, live, issued, excused, launched>>
 
 \* A cancelled flow gets no grant here: put.io issuing a token to an
 \* abandoned device code is out of scope.
@@ -278,16 +306,16 @@ ApprovalAnswer(f) ==
   /\ LET rest == flows \ {f} IN
      IF f.g # gen
      THEN /\ flows' = rest
-          /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, oauthGen, device,
+          /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
                          live, issued, excused, launched>>
      ELSE \/ /\ device' = "expired"
              /\ flows' = rest
-             /\ UNCHANGED <<state, keychain, intent, mark, sdkTok, live, issued, excused>>
+             /\ UNCHANGED <<state, keychain, intent, mark, snapshot, sdkTok, live, issued, excused>>
           \/ /\ device' = "none"
              /\ flows' = rest
              /\ sdkTok' = None
              /\ state' = "authFailed"
-             /\ UNCHANGED <<keychain, intent, mark, live, issued, excused>>
+             /\ UNCHANGED <<keychain, intent, mark, snapshot, live, issued, excused>>
           \/ /\ CanIssue
              /\ device' = "none"
              /\ LET t == NewGrant IN
@@ -303,18 +331,19 @@ RevokeNewAnswer(f) ==
   /\ live' \in {live \ {f.t}, live}           \* logout succeeds or fails
   /\ sdkTok' = IF sdkTok = f.t THEN None ELSE sdkTok
   /\ state' = IF f.g = gen THEN "authFailed" ELSE state
-  /\ UNCHANGED <<gen, keychain, intent, mark, oauthGen, device, issued, excused, launched>>
+  /\ UNCHANGED <<gen, keychain, intent, mark, snapshot, oauthGen, device, issued, excused, launched>>
 
 -----------------------------------------------------------------------------
-(* signOut(): from Account while signed in. The intent persists before     *)
+(* signOut(): from Account in the shell. The intent persists before        *)
 (* cleanup starts, in defaults and best effort on the saved credential;    *)
 (* finishSignOut(token:generation:) revokes, then removes the credential,  *)
 (* and both answers land on the welcome.                                   *)
 SignOutStart ==
-  /\ state = "signedIn"
+  /\ state \in InShell
   /\ sdkTok # None                               \* SignedInIsSaved
   /\ AbandonAndAdvance
   /\ intent' = TRUE
+  /\ snapshot' = IF Variant = "accountSnapshotOutlivesItsCredential" THEN snapshot ELSE None
   /\ state' = "signingOut"
   /\ IF Variant = "removeBeforeRevoking"
      THEN keychain' = None /\ mark' = FALSE
@@ -338,7 +367,7 @@ LogoutAnswer(f) ==
                           /\ intent' = FALSE
                        \/ UNCHANGED <<keychain, intent, mark>>   \* tokenStore.clear() throws
                   ELSE UNCHANGED <<keychain, intent, mark>>
-  /\ UNCHANGED <<gen, oauthGen, device, issued, excused, launched>>
+  /\ UNCHANGED <<gen, snapshot, oauthGen, device, issued, excused, launched>>
 
 -----------------------------------------------------------------------------
 (* The rest of the world.                                                  *)
@@ -346,13 +375,13 @@ LogoutAnswer(f) ==
 \* The user revokes a grant on put.io, or changes their password.
 ServerRevokes ==
   /\ \E t \in live : live' = live \ {t}
-  /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, oauthGen, device,
+  /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
                  issued, excused, flows, launched>>
 
 \* PutioRuntime.performAuthenticatedOperation or refreshAccount() sees the
 \* credential rejected and calls expireSession().
 AuthenticatedRequestRejected ==
-  /\ state = "signedIn"
+  /\ state \in InShell
   /\ sdkTok \notin live
   /\ EndSession
   /\ UNCHANGED <<intent, live, issued, excused, flows, launched>>
@@ -361,10 +390,11 @@ AuthenticatedRequestRejected ==
 AccountDestroyed ==
   /\ live # {}
   /\ live' = {}
-  /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, oauthGen, device,
+  /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
                  issued, excused, flows, launched>>
 
-\* The process ends. The keychain and the sign-out intent persist.
+\* The process ends. The keychain, the sign-out intent, and the saved
+\* account persist.
 Relaunch ==
   /\ state' = "unknown"
   /\ sdkTok' = None
@@ -372,10 +402,11 @@ Relaunch ==
   /\ device' = "none"
   /\ flows' = {}
   /\ launched' = FALSE
-  /\ UNCHANGED <<gen, keychain, intent, mark, live, issued, excused>>
+  /\ UNCHANGED <<gen, keychain, intent, mark, snapshot, live, issued, excused>>
 
-\* The app is deleted and installed again: UserDefaults and the sign-out
-\* intent there are gone, the keychain item and its mark survive.
+\* The app is deleted and installed again: UserDefaults, with the sign-out
+\* intent and the saved account, is gone; the keychain item and its mark
+\* survive.
 Reinstall ==
   /\ state' = "unknown"
   /\ sdkTok' = None
@@ -384,6 +415,7 @@ Reinstall ==
   /\ flows' = {}
   /\ launched' = FALSE
   /\ intent' = FALSE
+  /\ snapshot' = None
   /\ UNCHANGED <<gen, keychain, mark, live, issued, excused>>
 
 \* One named step per kind of answer, so a counterexample names it.
@@ -396,6 +428,7 @@ LogoutDone == \E f \in flows : LogoutAnswer(f)
 
 Next ==
   \/ RestoreStart
+  \/ Revalidate
   \/ Discard
   \/ BeginSignIn
   \/ CancelOrFailSignIn
@@ -423,7 +456,7 @@ Spec == Init /\ [][Next]_vars
 \* Where the app still holds a grant it can revoke or restore later.
 Held ==
   ({keychain} \cup {f.t : f \in flows}
-    \cup (IF state = "signedIn" THEN {sdkTok} ELSE {})) \ {None}
+    \cup (IF state \in InShell THEN {sdkTok} ELSE {})) \ {None}
 
 \* Every grant put.io still accepts stays in the app's hands until it is
 \* revoked, except where docs/session.md drops it on purpose: the user
@@ -434,24 +467,30 @@ NoOrphanGrant == live \subseteq Held \cup excused
 
 \* Signed in means the session's token is the saved one, so a relaunch
 \* restores the same session.
-SignedInIsSaved == state = "signedIn" => (sdkTok # None /\ keychain = sdkTok)
+SignedInIsSaved == state \in InShell => (sdkTok # None /\ keychain = sdkTok)
 
 \* A sign-out that did not finish never brings the account back, even
 \* after a reinstall wipes the intent in defaults.
-PendingSignOutNeverSignedIn == (intent \/ mark) => state # "signedIn"
+PendingSignOutNeverSignedIn == (intent \/ mark) => state \notin InShell
 
 \* Session-check recovery keeps the credential that "Try again" restores.
 SessionCheckKeepsCredential == state = "restoreCheck" => keychain # None
 
+\* The account an unconfirmed shell shows was saved under the credential it
+\* holds, never under one a sign-out or a new sign-in replaced.
+UnconfirmedAccountIsItsCredentials ==
+  state = "signedInUnconfirmed" => (snapshot # None /\ snapshot = keychain)
+
 TypeOK ==
   /\ state \in {"unknown", "signedOut", "restoreStorage", "restoreCheck", "authFailed",
-                "authenticating", "signedIn", "signingOut"}
+                "authenticating", "signedIn", "signedInUnconfirmed", "signingOut"}
   /\ gen \in 0..MaxGen
   /\ keychain \in Grants \cup {None}
   /\ sdkTok \in Grants \cup {None}
   /\ intent \in BOOLEAN
   /\ mark \in BOOLEAN
   /\ mark => keychain # None
+  /\ snapshot \in Grants \cup {None}
   /\ device \in {"none", "fetching", "awaiting", "expired"}
   /\ live \subseteq issued
 =============================================================================

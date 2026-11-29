@@ -41,10 +41,7 @@ public struct PutioAccountPreferenceActions: Sendable {
       }
     }
     refresh = { await runtime.refreshAccount() }
-    account = {
-      if case .signedIn(let account) = runtime.session.state { return account }
-      return nil
-    }
+    account = { runtime.session.state.account }
     accountRevision = { runtime.session.accountSnapshotRevision }
     isStale = { runtime.session.isAccountPreferencesStale }
     isUpdating = { runtime.session.isUpdatingAccountPreferences }

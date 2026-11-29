@@ -15,6 +15,7 @@ public final class PutioRuntime {
     callbackScheme: String = "putio",
     tokenStore: PutioTokenStore,
     signOutIntentStore: PutioSignOutIntentStore = PutioUserDefaultsSignOutIntentStore(),
+    accountSnapshotStore: PutioAccountSnapshotStore? = nil,
     urlSession: URLSession = .shared,
     deviceCodePollInterval: Duration = .seconds(3),
     supportIdentityPlatform: String? = nil,
@@ -30,6 +31,7 @@ public final class PutioRuntime {
       sdk: sdk,
       tokenStore: tokenStore,
       signOutIntentStore: signOutIntentStore,
+      accountSnapshotStore: accountSnapshotStore,
       callbackScheme: callbackScheme,
       deviceCodePollInterval: deviceCodePollInterval,
       supportIdentityPlatform: supportIdentityPlatform,
@@ -71,7 +73,7 @@ public final class PutioRuntime {
     commits: Bool = false,
     _ operation: () async throws -> Value
   ) async throws -> Value {
-    guard case .signedIn = session.state else {
+    guard session.state.account != nil else {
       throw currentSessionError
     }
     let authenticationGeneration = session.authenticationGeneration
@@ -83,10 +85,11 @@ public final class PutioRuntime {
 
       guard
         authenticationGeneration == session.authenticationGeneration,
-        case .signedIn = session.state
+        session.state.account != nil
       else {
         throw currentSessionError
       }
+      session.revalidateAfterAnsweredRequest()
       return result
     } catch {
       let sdkError = error as? PutioSDKError
@@ -94,7 +97,7 @@ public final class PutioRuntime {
       // result; the session still has to end.
       if sdkError?.isAuthenticationFailure == true,
         authenticationGeneration == session.authenticationGeneration,
-        case .signedIn = session.state
+        session.state.account != nil
       {
         session.expireSession()
         throw PutioRuntimeError.sessionExpired
@@ -106,7 +109,7 @@ public final class PutioRuntime {
 
       guard
         authenticationGeneration == session.authenticationGeneration,
-        case .signedIn = session.state
+        session.state.account != nil
       else {
         throw currentSessionError
       }
