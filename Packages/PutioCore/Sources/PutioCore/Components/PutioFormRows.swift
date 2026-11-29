@@ -668,7 +668,7 @@ public struct PutioSettingsFailedRows: View {
   }
 
   public var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: PutioSettingsLayout.iconGap) {
+    HStack(spacing: PutioSettingsLayout.iconGap) {
       PutioIconView(.warningCircle, size: PutioSettingsLayout.iconSize)
         .foregroundStyle(PutioTheme.Colors.destructive)
         .accessibilityHidden(true)
@@ -680,8 +680,9 @@ public struct PutioSettingsFailedRows: View {
           .putioFont(PutioFormLayout.labelFont)
           .foregroundStyle(PutioTheme.Colors.textSecondary)
       }
-      .modifier(PutioSettingsSeparatorLeading())
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
+    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     .accessibilityElement(children: .combine)
     .accessibilityIdentifier(identifier)
     Button(action: retry) {

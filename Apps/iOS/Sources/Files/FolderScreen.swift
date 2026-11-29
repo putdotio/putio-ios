@@ -379,6 +379,7 @@ struct PutioFolderScreen: View {
       }
       let items = contents.items.filter { !trashingIDs.contains($0.id) }
       let prefetchIDs = contents.hasMore ? Set(items.suffix(Self.prefetchDistance).map(\.id)) : []
+      let lastID = contents.hasMore ? nil : items.last?.id
       ForEach(items) { item in
         row(
           PutioBrowserItemPresentation(
@@ -390,6 +391,7 @@ struct PutioFolderScreen: View {
           in: contents.folder
         )
         .putioFilesRowPitch()
+        .listRowSeparator(item.id == lastID ? .hidden : .automatic, edges: .bottom)
         .task(id: prefetchIDs.contains(item.id) ? model.continuationKey : nil) {
           guard prefetchIDs.contains(item.id), model.loadMoreFailure == nil else { return }
           await model.loadMore()
