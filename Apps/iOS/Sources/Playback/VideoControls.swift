@@ -1061,12 +1061,17 @@ struct PutioVideoControls<Trailing: View>: View {
   private static var coordinateSpace: String { "video.controls" }
 
   private func airPlayCentre(_ airPlay: PutioVideoAirPlay, placeholderLayer: Bool) -> some View {
-    VStack(spacing: PutioTheme.Spacing.space3) {
+    VStack(spacing: 0) {
       if placeholderLayer {
         PutioVideoAirPlayPlaceholder(airPlay: airPlay)
-        transportRow(circled: false).hidden()
       } else {
         PutioVideoAirPlayPlaceholder(airPlay: airPlay).hidden()
+      }
+      Spacer(minLength: PutioTheme.Spacing.space3)
+        .frame(maxHeight: PutioTheme.Spacing.space5)
+      if placeholderLayer {
+        transportRow(circled: false).hidden()
+      } else {
         transportRow(circled: false)
       }
     }
@@ -1334,7 +1339,7 @@ private struct PutioVideoAirPlayPlaceholder: View {
         .padding(.bottom, PutioTheme.Spacing.space2)
         .accessibilityHidden(true)
       Text(String(localized: "AirPlay"))
-        .putioFont(PutioTheme.Typography.heading)
+        .putioFont(PutioVideoMetrics.titleFont)
         .foregroundStyle(.white)
         .accessibilityAddTraits(.isHeader)
       if let message = airPlay.message {

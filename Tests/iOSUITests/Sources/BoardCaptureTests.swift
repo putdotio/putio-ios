@@ -1861,6 +1861,7 @@ final class BoardCaptureTests: XCTestCase {
       playPause.frame.minY, placeholder.frame.maxY, "the transport overlaps the AirPlay message")
     XCTAssertLessThanOrEqual(
       playPause.frame.maxY, speed.frame.minY, "the transport overlaps the chips")
+    XCTAssertFalse(element("video.subtitle-cue").exists, "AirPlay drew the subtitle cue")
     try captureBoard("rd-ios-pb-23-airplay")
   }
 

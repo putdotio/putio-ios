@@ -146,8 +146,10 @@ struct PutioVideoPlaybackView: View {
   var body: some View {
     ZStack {
       content
-      PutioVideoSubtitleOverlay(
-        cues: transport.subtitleCues, size: transport.subtitleSize, picture: transport.picture)
+      if transport.airPlay == nil {
+        PutioVideoSubtitleOverlay(
+          cues: transport.subtitleCues, size: transport.subtitleSize, picture: transport.picture)
+      }
       if isReady, nextVideoFailed {
         nextVideoFailure
       } else if isReady, !transport.wait.state.hidesControls {
