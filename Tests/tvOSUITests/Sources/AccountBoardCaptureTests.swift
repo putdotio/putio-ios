@@ -195,8 +195,15 @@ final class AccountBoardCaptureTests: XCTestCase {
       NSPredicate(format: "identifier BEGINSWITH 'account.'")
     ).firstMatch
     let top = element("account.panel").frame.minY
-    let parts = list.buttons.allElementsBoundByIndex + list.staticTexts.allElementsBoundByIndex
-    return !parts.contains { $0.frame.minY < top - 1 && $0.frame.maxY > top + 1 }
+    guard let snapshot = try? list.snapshot() else { return false }
+    return !Self.partFrames(in: snapshot).contains { $0.minY < top - 1 && $0.maxY > top + 1 }
+  }
+
+  private static func partFrames(in snapshot: any XCUIElementSnapshot) -> [CGRect] {
+    snapshot.children.flatMap { child in
+      let own = [.button, .staticText].contains(child.elementType) ? [child.frame] : []
+      return own + partFrames(in: child)
+    }
   }
 
   private func pause(_ seconds: TimeInterval) {
