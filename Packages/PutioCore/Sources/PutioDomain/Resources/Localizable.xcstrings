@@ -2678,6 +2678,17 @@
         }
       }
     },
+    "Security and sessions live on the web. Scan with your phone." : {
+      "comment" : "ios-only: the tvOS panel that explains the focused setting (rd-tvos-acc-10, reworded by #1443); Android TV has no panel copy",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security and sessions live on the web. Scan with your phone."
+          }
+        }
+      }
+    },
     "Size and timing" : {
       "comment" : "android: playback_size_and_timing",
       "localizations" : {
@@ -3302,17 +3313,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pick matching subtitles"
-          }
-        }
-      }
-    },
-    "Plan, billing, security and sessions live on the web. Scan with your phone." : {
-      "comment" : "ios-only: the tvOS panel that explains the focused setting (rd-tvos-acc-10); Android TV has no panel copy",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plan, billing, security and sessions live on the web. Scan with your phone."
           }
         }
       }
