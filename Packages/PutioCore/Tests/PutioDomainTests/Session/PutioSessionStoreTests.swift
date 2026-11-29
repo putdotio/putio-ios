@@ -284,7 +284,8 @@ final class PutioSessionStoreTests: XCTestCase {
     accountSnapshotStore: PutioAccountSnapshotStore? = nil,
     supportIdentityPlatform: String? = nil,
     deviceCodePollInterval: Duration = .seconds(3),
-    loadImage: @escaping PutioImageLoader = { _ in throw URLError(.notConnectedToInternet) }
+    deviceCodeRequestLimit: Int = 5,
+    deviceCodeRequestWindow: Duration = .seconds(15 * 60)
   ) -> (PutioSessionStore, PutioSDK) {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [SessionMockURLProtocol.self]
@@ -298,8 +299,9 @@ final class PutioSessionStoreTests: XCTestCase {
         sdk: sdk, tokenStore: tokenStore, signOutIntentStore: signOutIntentStore,
         accountSnapshotStore: accountSnapshotStore,
         deviceCodePollInterval: deviceCodePollInterval,
-        supportIdentityPlatform: supportIdentityPlatform, loadImage: loadImage,
-        isImageReadable: isTestPNG),
+        deviceCodeRequestLimit: deviceCodeRequestLimit,
+        deviceCodeRequestWindow: deviceCodeRequestWindow,
+        supportIdentityPlatform: supportIdentityPlatform),
       sdk
     )
   }
@@ -1479,12 +1481,14 @@ final class PutioSessionStoreTests: XCTestCase {
     #"{"status":"ERROR","status_code":404,"error_type":"code_not_found"}"#
   private static let approvedCode = #"{"oauth_token": "device-token"}"#
 
-  private func stubDeviceCodeIssue(_ codes: [String], withQRCodes: Bool = false) {
+  private func stubDeviceCodeIssue(_ codes: [String]) {
     fixtures.sequences["GET /v2/oauth2/oob/code"] = codes.map {
-      let qr = withQRCodes ? #""https://api.put.io/v2/oauth2/oob/qr/\#($0)""# : "null"
-      return (200, #"{"code": "\#($0)", "qr_code_url": \#(qr)}"#)
+      (200, #"{"code": "\#($0)", "qr_code_url": null}"#)
     }
   }
+
+  private static let rateLimited =
+    #"{"status":"ERROR","status_code":429,"error_type":"RATE_LIMITED"}"#
 
   private func expectRequest(_ route: String) -> XCTestExpectation {
     let requested = expectation(description: "\(route) requested")
@@ -1639,56 +1643,67 @@ final class PutioSessionStoreTests: XCTestCase {
     XCTAssertEqual(fixtures.requestCount(route: "GET /v2/oauth2/oob/code/OLD01"), 1)
   }
 
-  func testTheQRImageJoinsItsCodeAndANewCodeBeforeExpiryReplacesBoth() async throws {
-    stubDeviceCodeIssue(["QRA01", "QRB02"], withQRCodes: true)
-    for code in ["QRA01", "QRB02"] {
-      fixtures.fixtures["GET /v2/oauth2/oob/code/\(code)"] = (200, Self.pendingCode)
-    }
-    let images = QRImageFixture()
+  func testARateLimitedCodeRequestWaitsWithoutRetryingThenAsksOnce() async throws {
+    let issue = "GET /v2/oauth2/oob/code"
+    fixtures.sequences[issue] = [
+      (429, Self.rateLimited), (200, #"{"code": "LATE1", "qr_code_url": null}"#),
+    ]
+    fixtures.fixtures["GET /v2/oauth2/oob/code/LATE1"] = (200, Self.pendingCode)
     let (store, _) = makeStore(
-      tokenStore: PutioInMemoryTokenStore(token: nil), loadImage: { try await images.load($0) })
-    let first = Task { await store.signInWithDeviceCode() }
-    try await waitUntil { await images.requested.contains("QRA01") }
-    XCTAssertEqual(store.deviceCodeSignIn, .awaitingApproval(PutioDeviceCode(code: "QRA01")))
+      tokenStore: PutioInMemoryTokenStore(token: nil),
+      deviceCodeRequestWindow: .milliseconds(600))
+    let signIn = Task { await store.signInWithDeviceCode() }
 
-    await images.deliver("QRA01", Self.png)
-    try await waitUntil { store.deviceCodeSignIn?.deviceCode?.qrCode != nil }
-    XCTAssertEqual(
-      store.deviceCodeSignIn, .awaitingApproval(PutioDeviceCode(code: "QRA01", qrCode: Self.png)))
+    try await waitUntil { store.deviceCodeSignIn == .rateLimited }
+    XCTAssertEqual(store.state, .authenticating)
+    await store.signInWithDeviceCode()
+    try await Task.sleep(for: .milliseconds(200))
+    XCTAssertEqual(store.deviceCodeSignIn, .rateLimited)
+    XCTAssertEqual(fixtures.requestCount(route: issue), 1, "nothing retries during the wait")
 
-    let second = Task { await store.signInWithDeviceCode() }
-    try await waitUntil { await images.requested.contains("QRB02") }
-    XCTAssertEqual(store.deviceCodeSignIn, .awaitingApproval(PutioDeviceCode(code: "QRB02")))
-    await images.deliver("QRB02", Data("not an image".utf8))
-    try await Task.sleep(for: .milliseconds(50))
-    XCTAssertEqual(
-      store.deviceCodeSignIn, .awaitingApproval(PutioDeviceCode(code: "QRB02")),
-      "an unreadable image must leave the code without a QR")
-    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/oauth2/oob/code"), 2)
+    try await waitUntil {
+      store.deviceCodeSignIn == .awaitingApproval(PutioDeviceCode(code: "LATE1"))
+    }
+    XCTAssertEqual(fixtures.requestCount(route: issue), 2)
     store.cancelSignIn()
-    await first.value
-    await second.value
+    await signIn.value
   }
 
-  func testAQRImageForAReplacedCodeNeverShows() async throws {
-    stubDeviceCodeIssue(["OLDQR", "NEWQR"], withQRCodes: true)
-    for code in ["OLDQR", "NEWQR"] {
-      fixtures.fixtures["GET /v2/oauth2/oob/code/\(code)"] = (200, Self.pendingCode)
+  func testNewCodesPastTheBudgetWaitWithoutAskingPutio() async throws {
+    let issue = "GET /v2/oauth2/oob/code"
+    stubDeviceCodeIssue(["BUD01", "BUD02", "BUD03"])
+    for code in ["BUD01", "BUD02", "BUD03"] {
+      fixtures.fixtures["GET /v2/oauth2/oob/code/\(code)"] = (404, Self.expiredCode)
     }
-    let images = QRImageFixture()
     let (store, _) = makeStore(
-      tokenStore: PutioInMemoryTokenStore(token: nil), loadImage: { try await images.load($0) })
-    let first = Task { await store.signInWithDeviceCode() }
-    try await waitUntil { await images.requested.contains("OLDQR") }
-    let second = Task { await store.signInWithDeviceCode() }
-    try await waitUntil { await images.requested.contains("NEWQR") }
+      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodeRequestLimit: 2,
+      deviceCodeRequestWindow: .seconds(2))
+    await store.signInWithDeviceCode()
+    await store.signInWithDeviceCode()
+    XCTAssertEqual(store.deviceCodeSignIn, .expired(PutioDeviceCode(code: "BUD02")))
 
-    await images.deliver("OLDQR", Self.png)
-    try await Task.sleep(for: .milliseconds(50))
-    XCTAssertEqual(store.deviceCodeSignIn, .awaitingApproval(PutioDeviceCode(code: "NEWQR")))
+    let third = Task { await store.signInWithDeviceCode() }
+    try await waitUntil { store.deviceCodeSignIn == .rateLimited }
+    XCTAssertEqual(fixtures.requestCount(route: issue), 2)
+    await third.value
+    XCTAssertEqual(store.deviceCodeSignIn, .expired(PutioDeviceCode(code: "BUD03")))
+    XCTAssertEqual(fixtures.requestCount(route: issue), 3)
+  }
+
+  func testCancellingDuringARateLimitWaitSendsNothingMore() async throws {
+    let issue = "GET /v2/oauth2/oob/code"
+    fixtures.fixtures[issue] = (429, Self.rateLimited)
+    let (store, _) = makeStore(
+      tokenStore: PutioInMemoryTokenStore(token: nil),
+      deviceCodeRequestWindow: .milliseconds(300))
+    let signIn = Task { await store.signInWithDeviceCode() }
+    try await waitUntil { store.deviceCodeSignIn == .rateLimited }
     store.cancelSignIn()
-    await first.value
-    await second.value
+    await signIn.value
+    try await Task.sleep(for: .milliseconds(500))
+    XCTAssertEqual(store.state, .signedOut(nil))
+    XCTAssertNil(store.deviceCodeSignIn)
+    XCTAssertEqual(fixtures.requestCount(route: issue), 1)
   }
 
   func testCancellingDeviceCodeSignInStopsPollingAndReturnsSignedOut() async throws {
@@ -1792,12 +1807,6 @@ final class PutioSessionStoreTests: XCTestCase {
 }
 
 extension PutioSessionStoreTests {
-  /// A one-pixel PNG.
-  fileprivate static let png = Data(
-    base64Encoded:
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-  )!
-
   fileprivate func waitUntil(
     timeout: Duration = .seconds(5), _ condition: @MainActor () async -> Bool
   ) async throws {
@@ -1809,21 +1818,5 @@ extension PutioSessionStoreTests {
       }
       try await Task.sleep(for: .milliseconds(5))
     }
-  }
-}
-
-/// Holds each QR image request until the test delivers its bytes.
-private actor QRImageFixture {
-  private(set) var requested: [String] = []
-  private var waiting: [String: CheckedContinuation<Data, Never>] = [:]
-
-  func load(_ url: URL) async throws -> Data {
-    let code = url.lastPathComponent
-    requested.append(code)
-    return await withCheckedContinuation { waiting[code] = $0 }
-  }
-
-  func deliver(_ code: String, _ data: Data) {
-    waiting.removeValue(forKey: code)?.resume(returning: data)
   }
 }

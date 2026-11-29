@@ -59,34 +59,32 @@ public enum PutioDeviceCodeSignInState: Equatable, Sendable {
   /// The code is no longer valid; the TV keeps showing it dimmed until
   /// `signInWithDeviceCode()` requests another.
   case expired(PutioDeviceCode)
+  /// put.io refused another code request, or this device used its budget.
+  /// The store requests again on its own once the wait ends.
+  case rateLimited
 
   /// The code on screen, live or expired.
   public var deviceCode: PutioDeviceCode? {
     switch self {
-    case .fetchingCode: nil
+    case .fetchingCode, .rateLimited: nil
     case .awaitingApproval(let code), .expired(let code): code
     }
   }
 }
 
-/// An activation code and, once put.io's image loads, the PNG of a QR code
-/// that opens put.io/link with this code filled in. A new code replaces both.
+/// An activation code and the put.io link page that approves it.
 public struct PutioDeviceCode: Equatable, Sendable {
   public let code: String
-  public internal(set) var qrCode: Data?
   /// The last check for approval could not reach put.io; checks continue.
   public internal(set) var isOffline: Bool
 
-  public init(code: String, qrCode: Data? = nil, isOffline: Bool = false) {
+  public init(code: String, isOffline: Bool = false) {
     self.code = code
-    self.qrCode = qrCode
     self.isOffline = isOffline
   }
-}
 
-/// Loads the bytes at a URL put.io returned, such as a device code's QR image.
-public typealias PutioImageLoader = @Sendable (URL) async throws -> Data
-public typealias PutioImageReadability = @Sendable (Data) -> Bool
+  public var link: URL { PutioWebLinks.deviceLink(code: code) }
+}
 
 @MainActor
 @Observable
@@ -125,6 +123,9 @@ public final class PutioSessionStore {
   private let callbackScheme: String
   private let callbackHost = "auth"
   private let deviceCodePollInterval: Duration
+  private let deviceCodeRequestLimit: Int
+  private let deviceCodeRequestWindow: Duration
+  private var deviceCodeRequests: [ContinuousClock.Instant] = []
   private let accountQuery: PutioAccountInfoQuery
   private let signOutIntentStore: PutioSignOutIntentStore
   private let accountSnapshotStore: PutioAccountSnapshotStore?
@@ -132,8 +133,6 @@ public final class PutioSessionStore {
   private var pendingOAuthState: String?
   private var pendingOAuthGeneration: UInt64?
   private var deviceCodeTask: Task<Void, Never>?
-  private let loadImage: PutioImageLoader
-  private let isImageReadable: PutioImageReadability
   public private(set) var isSignOutCleanupPending = false
 
   init(
@@ -143,13 +142,13 @@ public final class PutioSessionStore {
     accountSnapshotStore: PutioAccountSnapshotStore? = nil,
     callbackScheme: String = "putio",
     deviceCodePollInterval: Duration = .seconds(3),
-    supportIdentityPlatform: String? = nil,
-    loadImage: @escaping PutioImageLoader = PutioSessionStore.loadImage(using: .shared),
-    isImageReadable: @escaping PutioImageReadability
+    deviceCodeRequestLimit: Int = 5,
+    deviceCodeRequestWindow: Duration = .seconds(15 * 60),
+    supportIdentityPlatform: String? = nil
   ) {
     self.sdk = sdk
-    self.loadImage = loadImage
-    self.isImageReadable = isImageReadable
+    self.deviceCodeRequestLimit = deviceCodeRequestLimit
+    self.deviceCodeRequestWindow = deviceCodeRequestWindow
     self.tokenStore = tokenStore
     self.signOutIntentStore = signOutIntentStore
     self.accountSnapshotStore = accountSnapshotStore
@@ -392,7 +391,7 @@ public final class PutioSessionStore {
       // expires; it replaces the code and its QR together.
       switch deviceCodeSignIn {
       case .awaitingApproval, .expired: break
-      case .fetchingCode, nil: return
+      case .fetchingCode, .rateLimited, nil: return
       }
     case .signedIn, .signedInUnconfirmed, .signingOut:
       return
@@ -409,14 +408,8 @@ public final class PutioSessionStore {
 
   private func runDeviceCodeSignIn(generation: UInt64) async {
     do {
-      let issued = try await sdk.getAuthCode()
-      let code = issued.code
-      guard generation == authenticationGeneration else { return }
-      guard !code.isEmpty else { throw PutioDeviceCodeError.emptyCode }
+      let code = try await issueDeviceCode(generation: generation)
       deviceCodeSignIn = .awaitingApproval(PutioDeviceCode(code: code))
-      if let url = issued.qrCodeURL {
-        Task { await loadQRCode(from: url, code: code, generation: generation) }
-      }
       let authorization = try await awaitDeviceCodeAuthorization(code, generation: generation)
       guard generation == authenticationGeneration else { return }
       switch authorization {
@@ -438,15 +431,39 @@ public final class PutioSessionStore {
     }
   }
 
-  /// Adds put.io's QR image to the code it belongs to. A failed or unreadable
-  /// image leaves the code alone, and an image that arrives after the code
-  /// changed is dropped.
-  private func loadQRCode(from url: URL, code: String, generation: UInt64) async {
-    guard url.scheme == "https", let data = try? await loadImage(url),
-      isImageReadable(data),
-      generation == authenticationGeneration
-    else { return }
-    updateDeviceCode(code) { $0.qrCode = data }
+  private func issueDeviceCode(generation: UInt64) async throws -> String {
+    while true {
+      if let wait = deviceCodeRequestWait() {
+        try await waitOutRateLimit(wait, generation: generation)
+        continue
+      }
+      deviceCodeRequests.append(.now)
+      do {
+        let issued = try await sdk.getAuthCode()
+        guard generation == authenticationGeneration else { throw CancellationError() }
+        guard !issued.code.isEmpty else { throw PutioDeviceCodeError.emptyCode }
+        return issued.code
+      } catch let error as PutioSDKError where error.isRateLimited {
+        guard generation == authenticationGeneration else { throw CancellationError() }
+        try await waitOutRateLimit(deviceCodeRequestWindow, generation: generation)
+      }
+    }
+  }
+
+  private func deviceCodeRequestWait() -> Duration? {
+    let now = ContinuousClock.now
+    deviceCodeRequests.removeAll { now - $0 >= deviceCodeRequestWindow }
+    guard deviceCodeRequests.count >= deviceCodeRequestLimit,
+      let oldest = deviceCodeRequests.first
+    else { return nil }
+    return oldest + deviceCodeRequestWindow - now
+  }
+
+  private func waitOutRateLimit(_ wait: Duration, generation: UInt64) async throws {
+    deviceCodeSignIn = .rateLimited
+    try await Task.sleep(for: wait)
+    guard generation == authenticationGeneration else { throw CancellationError() }
+    deviceCodeSignIn = .fetchingCode
   }
 
   /// Waits for approval through the SDK while put.io is reachable. A network
@@ -506,16 +523,6 @@ public final class PutioSessionStore {
       return nil
     }
     return current
-  }
-
-  public nonisolated static func loadImage(using session: URLSession) -> PutioImageLoader {
-    { url in
-      let (data, response) = try await session.data(from: url)
-      guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-        throw URLError(.badServerResponse)
-      }
-      return data
-    }
   }
 
   private func abandonPendingSignIn() {

@@ -294,11 +294,27 @@ CodeAnswer(f) ==
      ELSE \/ /\ device' = "awaiting"
              /\ flows' = rest \cup {Flow("approval", f.g, None)}
              /\ UNCHANGED <<state, sdkTok>>
+          \/ /\ device' = "rateLimited"
+             /\ flows' = rest \cup {Flow("rateWait", f.g, None)}
+             /\ UNCHANGED <<state, sdkTok>>
           \/ /\ device' = "none"
              /\ flows' = rest
              /\ sdkTok' = None
              /\ state' = "authFailed"
   /\ UNCHANGED <<gen, keychain, intent, mark, snapshot, oauthGen, live, issued, excused, launched>>
+
+\* waitOutRateLimit(_:generation:): put.io answered 429 or the request
+\* budget is spent; the code is asked for again once the wait ends.
+RateWaitAnswer(f) ==
+  /\ f.k = "rateWait"
+  /\ LET rest == flows \ {f} IN
+     IF f.g # gen
+     THEN /\ flows' = rest
+          /\ UNCHANGED device
+     ELSE /\ device' = "fetching"
+          /\ flows' = rest \cup {Flow("code", f.g, None)}
+  /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen,
+                 live, issued, excused, launched>>
 
 \* A cancelled flow gets no grant here: put.io issuing a token to an
 \* abandoned device code is out of scope.
@@ -424,6 +440,7 @@ Reinstall ==
 ValidateDone == \E f \in flows : ValidateAnswer(f)
 BootstrapDone == \E f \in flows : BootstrapAnswer(f)
 CodeDone == \E f \in flows : CodeAnswer(f)
+RateWaitDone == \E f \in flows : RateWaitAnswer(f)
 ApprovalDone == \E f \in flows : ApprovalAnswer(f)
 RevokeNewDone == \E f \in flows : RevokeNewAnswer(f)
 LogoutDone == \E f \in flows : LogoutAnswer(f)
@@ -446,6 +463,7 @@ Next ==
   \/ ValidateDone
   \/ BootstrapDone
   \/ CodeDone
+  \/ RateWaitDone
   \/ ApprovalDone
   \/ RevokeNewDone
   \/ LogoutDone
@@ -493,6 +511,6 @@ TypeOK ==
   /\ mark \in BOOLEAN
   /\ mark => keychain # None
   /\ snapshot \in Grants \cup {None}
-  /\ device \in {"none", "fetching", "awaiting", "expired"}
+  /\ device \in {"none", "fetching", "awaiting", "expired", "rateLimited"}
   /\ live \subseteq issued
 =============================================================================

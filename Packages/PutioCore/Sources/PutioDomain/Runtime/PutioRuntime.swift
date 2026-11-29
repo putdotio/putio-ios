@@ -18,8 +18,7 @@ public final class PutioRuntime {
     accountSnapshotStore: PutioAccountSnapshotStore? = nil,
     urlSession: URLSession = .shared,
     deviceCodePollInterval: Duration = .seconds(3),
-    supportIdentityPlatform: String? = nil,
-    isImageReadable: @escaping PutioImageReadability
+    supportIdentityPlatform: String? = nil
   ) {
     let sdk = PutioSDK(
       config: PutioSDKConfig(clientID: clientID, clientName: clientName),
@@ -34,9 +33,7 @@ public final class PutioRuntime {
       accountSnapshotStore: accountSnapshotStore,
       callbackScheme: callbackScheme,
       deviceCodePollInterval: deviceCodePollInterval,
-      supportIdentityPlatform: supportIdentityPlatform,
-      loadImage: PutioSessionStore.loadImage(using: urlSession),
-      isImageReadable: isImageReadable
+      supportIdentityPlatform: supportIdentityPlatform
     )
   }
 

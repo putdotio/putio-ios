@@ -2656,6 +2656,17 @@
         }
       }
     },
+    "Please try again in a moment." : {
+      "comment" : "android: tv_error_rate_limited_recovery",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please try again in a moment."
+          }
+        }
+      }
+    },
     "Preparing audio" : {
       "comment" : "android: mobile_playback_loading_audio",
       "localizations" : {
@@ -2850,6 +2861,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This format doesn’t play on Apple TV. Scan to play it on the web."
+          }
+        }
+      }
+    },
+    "Too many requests" : {
+      "comment" : "android: tv_error_rate_limited_title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many requests"
           }
         }
       }

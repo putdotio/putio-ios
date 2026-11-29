@@ -57,4 +57,10 @@ public enum PutioWebLinks {
   public static func file(_ id: PutioFileID) -> URL {
     URL(string: "https://app.put.io/files/\(id.rawValue)")!
   }
+
+  public static func deviceLink(code: String) -> URL {
+    var components = URLComponents(string: "https://app.put.io/link")!
+    components.queryItems = [URLQueryItem(name: "code", value: code)]
+    return components.url!
+  }
 }

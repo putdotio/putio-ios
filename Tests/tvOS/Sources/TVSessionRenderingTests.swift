@@ -13,7 +13,7 @@ final class TVSessionRenderingTests: XCTestCase {
     let image = try assertRenderingSnapshot(
       name: "tv-sign-in-code",
       view: TVSignInScreen(
-        phase: .awaitingApproval(PutioDeviceCode(code: "FXWNPH", qrCode: Self.qrCode("FXWNPH"))),
+        phase: .awaitingApproval(PutioDeviceCode(code: "FXWNPH")),
         requestCode: {}, retryRestore: {}),
       size: viewport
     )
@@ -25,7 +25,7 @@ final class TVSessionRenderingTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-sign-in-expired",
       view: TVSignInScreen(
-        phase: .expired(PutioDeviceCode(code: "FXWNPH", qrCode: Self.qrCode("FXWNPH"))),
+        phase: .expired(PutioDeviceCode(code: "FXWNPH")),
         requestCode: {}, retryRestore: {}),
       size: viewport
     )
@@ -37,7 +37,7 @@ final class TVSessionRenderingTests: XCTestCase {
       name: "tv-sign-in-offline",
       view: TVSignInScreen(
         phase: .awaitingApproval(
-          PutioDeviceCode(code: "FXWNPH", qrCode: Self.qrCode("FXWNPH"), isOffline: true)),
+          PutioDeviceCode(code: "FXWNPH", isOffline: true)),
         requestCode: {}, retryRestore: {}),
       size: viewport
     )
@@ -48,7 +48,7 @@ final class TVSessionRenderingTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-sign-in-session-expired",
       view: TVSignInScreen(
-        phase: .awaitingApproval(PutioDeviceCode(code: "FXWNPH", qrCode: Self.qrCode("FXWNPH"))),
+        phase: .awaitingApproval(PutioDeviceCode(code: "FXWNPH")),
         sessionExpired: PutioSignedOutNotice(kind: .sessionExpired, device: .appleTV),
         requestCode: {}, retryRestore: {}),
       size: viewport
@@ -62,6 +62,15 @@ final class TVSessionRenderingTests: XCTestCase {
       view: TVSignInScreen(
         phase: .failed(PutioSignedOutNotice(kind: .restoreFailed(.sessionCheck), device: .appleTV)),
         requestCode: {}, retryRestore: {}),
+      size: viewport
+    )
+  }
+
+  @MainActor
+  func testSignInRateLimitedMatchesBaseline() throws {
+    _ = try assertRenderingSnapshot(
+      name: "tv-sign-in-rate-limited",
+      view: TVSignInScreen(phase: .rateLimited, requestCode: {}, retryRestore: {}),
       size: viewport
     )
   }
@@ -361,6 +370,8 @@ final class TVSessionRenderingTests: XCTestCase {
         state: .authenticating, deviceCodeSignIn: .expired(PutioDeviceCode(code: "AB12C"))),
       .expired(PutioDeviceCode(code: "AB12C")))
     XCTAssertEqual(
+      TVSignInPhase(state: .authenticating, deviceCodeSignIn: .rateLimited), .rateLimited)
+    XCTAssertEqual(
       TVSignInPhase(state: .signedOut(.authenticationFailed("nope")), deviceCodeSignIn: nil),
       .failed(PutioSignedOutNotice(kind: .signInFailed, device: .appleTV)))
     XCTAssertEqual(
@@ -392,24 +403,6 @@ final class TVSessionRenderingTests: XCTestCase {
   }
 
   private static let locale = Locale(identifier: "en_US")
-
-  private static func qrCode(_ code: String) -> Data? {
-    PutioQRCode.image(for: "https://app.put.io/link?code=\(code)").flatMap {
-      UIImage(cgImage: $0).pngData()
-    }
-  }
-
-  /// An image that does not decode leaves the code and manual entry alone.
-  @MainActor
-  func testSignInWithAnUnreadableQRImageMatchesTheCodeOnlyBaseline() throws {
-    _ = try assertRenderingSnapshot(
-      name: "tv-sign-in-code-without-qr",
-      view: TVSignInScreen(
-        phase: .awaitingApproval(PutioDeviceCode(code: "FXWNPH", qrCode: Data("x".utf8))),
-        requestCode: {}, retryRestore: {}),
-      size: viewport
-    )
-  }
 
   private static let trashNow = ISO8601DateFormatter().date(from: "2026-09-10T12:00:00Z")!
 
