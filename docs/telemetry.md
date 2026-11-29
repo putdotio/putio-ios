@@ -55,3 +55,21 @@ Player failures and rescues send one anonymous `playback_failure` event, schema
 2, shared with put.io's other players. It carries no user and only the tags in
 [`PutioPlaybackFailureReport.tagKeys`](../Packages/PutioCore/Sources/PutioDomain/Playback/PlaybackFailureReport.swift);
 the allowlist rebuilds its message and fingerprint from those tags.
+
+Other handled failures send one anonymous warning each, built by
+[`PutioDiagnosticReport`](../Packages/PutioCore/Sources/PutioDomain/Diagnostics/PutioDiagnosticReport.swift).
+The allowlist keeps only its `tagKeys` and rebuilds the message and
+fingerprint from them. No event carries a token, user, URL, or file name.
+
+| `telemetry_event`          | Sent when                                                       | Tags                                                      |
+| -------------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
+| `session_failure`          | restore, sign-in, or sign-out fails, or put.io ends the session | `phase`, `cause`, `http_status`, `keychain_status`, error |
+| `offline_download_failure` | an offline download fails for a reason other than going offline | error                                                     |
+| `audio_playback_failure`   | audio cannot start, resolve, or keep playing                    | `phase` (`session`, `resolve`, `engine`), error           |
+| `support_login`            | the support messenger rejects the login                         | error                                                     |
+
+"error" is `error_domain` and `error_code`, from the underlying error when
+there is one.
+
+App hangs report after 2 seconds, and only when the main thread is fully
+blocked. On iOS, MetricKit diagnostics report without the raw payload.

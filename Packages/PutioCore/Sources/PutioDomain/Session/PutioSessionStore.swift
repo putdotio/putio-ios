@@ -134,6 +134,7 @@ public final class PutioSessionStore {
   private var pendingOAuthGeneration: UInt64?
   private var deviceCodeTask: Task<Void, Never>?
   public private(set) var isSignOutCleanupPending = false
+  @ObservationIgnored public var reportFailure: (PutioDiagnosticReport) -> Void = { _ in }
 
   init(
     sdk: PutioSDK,
@@ -199,6 +200,7 @@ public final class PutioSessionStore {
       // instead of offering a fresh sign-in over a possibly valid session.
       sdk.clearToken()
       state = .signedOut(.restoreFailed(.secureStorage, message: message(for: error)))
+      reportFailure(.session(.restore, error))
       return
     }
     if signOutPending {
@@ -257,7 +259,7 @@ public final class PutioSessionStore {
 
   private func endOrHold(after error: any Error) -> (any Error)? {
     if isAuthRejection(error) {
-      expireSession()
+      expireSession(after: error)
       return nil
     }
     holdUnconfirmedSession(after: error)
@@ -272,6 +274,7 @@ public final class PutioSessionStore {
     }
     sdk.clearToken()
     state = .signedOut(.restoreFailed(.sessionCheck, message: message(for: error)))
+    reportFailure(.session(.restore, error))
   }
 
   /// Removes a saved credential that could not be restored so a fresh sign-in
@@ -289,6 +292,7 @@ public final class PutioSessionStore {
       state = .signedOut(nil)
     } catch {
       state = .signedOut(.restoreFailed(.secureStorage, message: message(for: error)))
+      reportFailure(.session(.restore, error))
     }
   }
 
@@ -346,6 +350,7 @@ public final class PutioSessionStore {
       guard generation == authenticationGeneration else { return }
       sdk.clearToken()
       state = .signedOut(.authenticationFailed(message(for: error)))
+      reportFailure(.session(.signIn, error))
       return
     }
     guard generation == authenticationGeneration else { return }
@@ -369,6 +374,7 @@ public final class PutioSessionStore {
       if sdk.config.token == token { sdk.clearToken() }
       guard generation == authenticationGeneration else { return false }
       state = .signedOut(.authenticationFailed(message(for: error)))
+      reportFailure(.session(.signIn, error))
       return false
     }
   }
@@ -433,6 +439,7 @@ public final class PutioSessionStore {
       deviceCodeSignIn = nil
       sdk.clearToken()
       state = .signedOut(.authenticationFailed(message(for: error)))
+      reportFailure(.session(.signIn, error))
     }
   }
 
@@ -548,6 +555,7 @@ public final class PutioSessionStore {
     _ = advanceAuthenticationGeneration()
     sdk.clearToken()
     state = .signedOut(.authenticationFailed(message(for: error)))
+    reportFailure(.session(.signIn, error))
   }
 
   // MARK: - Sign out
@@ -572,12 +580,18 @@ public final class PutioSessionStore {
       } catch {
         // An already rejected token no longer needs revocation.
         revoked = isAuthRejection(error)
+        if !revoked { reportFailure(.session(.signOut, error)) }
       }
       guard generation == authenticationGeneration else { return }
     }
     sdk.clearToken()
-    if revoked, (try? tokenStore.clear()) != nil {
-      setSignOutCleanupPending(false)
+    if revoked {
+      do {
+        try tokenStore.clear()
+        setSignOutCleanupPending(false)
+      } catch {
+        reportFailure(.session(.signOut, error))
+      }
     }
     state = .signedOut(.userSignedOut)
   }
@@ -591,7 +605,8 @@ public final class PutioSessionStore {
   // Removal is best effort: a session only ends here once put.io rejected its
   // credential, so a copy left behind fails validation on the next restore,
   // which removes it again.
-  func expireSession() {
+  func expireSession(after error: (any Error)? = nil) {
+    reportFailure(.session(.expiry, error))
     abandonPendingSignIn()
     _ = advanceAuthenticationGeneration()
     sdk.clearToken()
@@ -717,7 +732,7 @@ public final class PutioSessionStore {
     } catch {
       // A rejected credential ends the session even if the caller was cancelled.
       guard generation == authenticationGeneration, case .signedIn = state else { return false }
-      if isAuthRejection(error) { expireSession() }
+      if isAuthRejection(error) { expireSession(after: error) }
       return false
     }
   }

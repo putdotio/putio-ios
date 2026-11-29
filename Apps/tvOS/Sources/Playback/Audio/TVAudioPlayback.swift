@@ -24,7 +24,8 @@ enum TVAudioPlayback {
       resolve: { fileID in try await resolve(fileID, runtime: runtime) },
       loadNeighbours: { track in
         try await runtime.audioNeighbours(of: track.id, in: track.parentID)
-      }
+      },
+      reportFailure: { SentryTelemetry.report($0) }
     )
   }
 

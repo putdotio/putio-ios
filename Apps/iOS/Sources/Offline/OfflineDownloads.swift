@@ -54,6 +54,7 @@ final class PutioOfflineQueue {
   @ObservationIgnored private let isPlayable: PutioOfflinePlayabilityCheck
   @ObservationIgnored private let packageExists: @MainActor (String) -> Bool
   @ObservationIgnored private let notifyCompletion: @MainActor (PutioOfflineItem) -> Void
+  @ObservationIgnored private let reportFailure: @MainActor (PutioDiagnosticReport) -> Void
   @ObservationIgnored private let notifyFailure:
     @MainActor (PutioOfflineItem, PutioOfflineFailure) -> Void
   @ObservationIgnored private let isLive: @MainActor () -> Bool
@@ -115,6 +116,7 @@ final class PutioOfflineQueue {
     notifyFailure: @escaping @MainActor (PutioOfflineItem, PutioOfflineFailure) -> Void = {
       _, _ in
     },
+    reportFailure: @escaping @MainActor (PutioDiagnosticReport) -> Void = { _ in },
     isPlayable: @escaping PutioOfflinePlayabilityCheck = {
       await PutioOfflineQueue.assetIsPlayable(at: $0)
     },
@@ -149,6 +151,7 @@ final class PutioOfflineQueue {
     self.readTracks = readTracks
     self.notifyCompletion = notifyCompletion
     self.notifyFailure = notifyFailure
+    self.reportFailure = reportFailure
     self.isPlayable = isPlayable
     self.packageExists =
       packageExists ?? { [fileManager] in
@@ -1127,6 +1130,7 @@ final class PutioOfflineQueue {
         return
       }
       let failure: PutioOfflineFailure = outOfSpace ? .storage : .download
+      reportFailure(.offlineDownload(error))
       deleteLocalAsset(for: fileID)
       fail(fileID, failure)
       schedule()

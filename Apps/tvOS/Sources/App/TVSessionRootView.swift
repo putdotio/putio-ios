@@ -8,7 +8,9 @@ struct TVSessionRootView: View {
 
   init(scenario: HarnessScenario) {
     self.scenario = scenario
-    _runtime = State(initialValue: PutioRuntimeFactory.make(scenario: scenario))
+    let runtime = PutioRuntimeFactory.make(scenario: scenario)
+    runtime.session.reportFailure = { SentryTelemetry.report($0) }
+    _runtime = State(initialValue: runtime)
   }
 
   var body: some View {

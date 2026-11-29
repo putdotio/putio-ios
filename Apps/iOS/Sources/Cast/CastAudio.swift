@@ -7,7 +7,7 @@ typealias PutioCastAudioResolve = @MainActor @Sendable (PutioFileID) async throw
 final class PutioCastAudioEngine: PutioAudioEngine {
   var onReady: (@MainActor (_ startSeconds: Int) -> Void)?
   var onEnded: (@MainActor () -> Void)?
-  var onFailed: (@MainActor () -> Void)?
+  var onFailed: (@MainActor ((any Error)?) -> Void)?
   var onPositionChanged: (@MainActor (Int) -> Void)?
   var onPlayingChanged: (@MainActor (Bool) -> Void)?
 
@@ -69,7 +69,7 @@ final class PutioCastAudioEngine: PutioAudioEngine {
       pending = nil
       Task { @MainActor [weak self] in
         guard let self, request == generation else { return }
-        onFailed?()
+        onFailed?(nil)
       }
       return
     }
@@ -98,7 +98,7 @@ final class PutioCastAudioEngine: PutioAudioEngine {
       } catch {
         guard request == generation, !(error is CancellationError) else { return }
         pending = nil
-        onFailed?()
+        onFailed?(error)
       }
     }
   }
@@ -185,7 +185,7 @@ final class PutioCastAudioEngine: PutioAudioEngine {
     if PutioVideoPositionReporter.isAtEnd(positionSeconds: position, durationSeconds: duration) {
       onEnded?()
     } else {
-      onFailed?()
+      onFailed?(nil)
     }
   }
 
@@ -201,7 +201,7 @@ final class PutioCastAudioEngine: PutioAudioEngine {
         guard let self, request == generation, loaded != nil else { return }
         stopTicker()
         loaded = nil
-        onFailed?()
+        onFailed?(nil)
       }
     }
   }

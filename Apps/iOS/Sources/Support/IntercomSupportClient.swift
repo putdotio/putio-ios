@@ -26,7 +26,14 @@ struct IntercomSupportClient: SupportMessengerClient {
     let attributes = ICMUserAttributes()
     attributes.userId = identity.userID
     Intercom.loginUser(with: attributes) { result in
-      let succeeded = (try? result.get()) != nil
+      let succeeded: Bool
+      switch result {
+      case .success:
+        succeeded = true
+      case .failure(let error):
+        succeeded = false
+        SentryTelemetry.report(.supportLogin(error))
+      }
       Task { @MainActor in completion(succeeded) }
     }
   }

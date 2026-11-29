@@ -740,7 +740,8 @@ struct MainTabView: View {
           }
           return stored
         }
-      }
+      },
+      reportFailure: { SentryTelemetry.report($0) }
     )
     castAudio(model)
     audioPlayback.present(model)

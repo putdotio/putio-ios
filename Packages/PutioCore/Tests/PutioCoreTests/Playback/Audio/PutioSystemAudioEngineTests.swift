@@ -25,7 +25,7 @@ final class PutioSystemAudioEngineTests: XCTestCase {
     let engine = PutioSystemAudioEngine()
     let failed = expectation(description: "stopped item must not report failure")
     failed.isInverted = true
-    engine.onFailed = { failed.fulfill() }
+    engine.onFailed = { _ in failed.fulfill() }
     let url = FileManager.default.temporaryDirectory.appending(path: "putio-stopped-audio.m4a")
     engine.load(url: url, startFromSeconds: 0)
     let retiredItem = try XCTUnwrap(engine.player.currentItem)

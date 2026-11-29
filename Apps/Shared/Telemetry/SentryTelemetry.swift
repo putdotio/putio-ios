@@ -44,6 +44,13 @@ enum SentryTelemetry {
     options.maxBreadcrumbs = 0
     options.enableCaptureFailedRequests = false
     options.tracePropagationTargets = []
+    options.enableAppHangTracking = true
+    options.appHangTimeoutInterval = 2
+    options.enableReportNonFullyBlockingAppHangs = false
+    #if os(iOS)
+      options.enableMetricKit = true
+      options.enableMetricKitRawPayload = false
+    #endif
     options.beforeSend = { isCapturing ? allowlisted($0) : nil }
     return options
   }
@@ -51,6 +58,17 @@ enum SentryTelemetry {
   static func report(_ report: PutioPlaybackFailureReport) {
     guard isCapturing, SentrySDK.isEnabled else { return }
     SentrySDK.capture(event: event(for: report))
+  }
+
+  static func report(_ report: PutioDiagnosticReport) {
+    guard isCapturing, SentrySDK.isEnabled else { return }
+    SentrySDK.capture(event: event(for: report))
+  }
+
+  static func event(for report: PutioDiagnosticReport) -> Event {
+    let event = Event(level: .warning)
+    event.tags = report.tags
+    return event
   }
 
   static func reportPushRegistrationFailure(_ error: any Error) {
@@ -94,6 +112,13 @@ enum SentryTelemetry {
       sent.tags = tags
       sent.message = SentryMessage(formatted: PutioPlaybackFailureReport.message(tags: tags))
       sent.fingerprint = PutioPlaybackFailureReport.fingerprint(tags: tags)
+      return sent
+    }
+    if PutioDiagnosticReport.event(tags: event.tags) != nil {
+      let tags = event.tags?.filter { PutioDiagnosticReport.tagKeys.contains($0.key) } ?? [:]
+      sent.tags = tags
+      sent.message = SentryMessage(formatted: PutioDiagnosticReport.message(tags: tags))
+      sent.fingerprint = PutioDiagnosticReport.fingerprint(tags: tags)
       return sent
     }
     sent.user = event.user?.userId.map(Sentry.User.init(userId:))

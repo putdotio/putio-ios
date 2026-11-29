@@ -79,7 +79,7 @@ public protocol PutioNowPlayingSurface: AnyObject {
 public protocol PutioAudioEngine: AnyObject {
   var onReady: (@MainActor (_ startSeconds: Int) -> Void)? { get set }
   var onEnded: (@MainActor () -> Void)? { get set }
-  var onFailed: (@MainActor () -> Void)? { get set }
+  var onFailed: (@MainActor ((any Error)?) -> Void)? { get set }
   var onPositionChanged: (@MainActor (Int) -> Void)? { get set }
   var onPlayingChanged: (@MainActor (Bool) -> Void)? { get set }
   var durationSeconds: Int? { get }
@@ -167,6 +167,7 @@ public final class PutioAudioPlayerModel {
   @ObservationIgnored private var isTransitioning = false
   @ObservationIgnored private var holdsNextStart = false
   @ObservationIgnored private var requestedStartSeconds: Int?
+  @ObservationIgnored private let reportFailure: (PutioDiagnosticReport) -> Void
 
   public init(
     track: PutioAudioTrack,
@@ -183,8 +184,10 @@ public final class PutioAudioPlayerModel {
     },
     reportPosition: @escaping PutioPlaybackPositionReport,
     resolve: @escaping PutioAudioResolve,
-    loadNeighbours: @escaping PutioAudioNeighboursLoad
+    loadNeighbours: @escaping PutioAudioNeighboursLoad,
+    reportFailure: @escaping (PutioDiagnosticReport) -> Void = { _ in }
   ) {
+    self.reportFailure = reportFailure
     self.state = .loading(track)
     self.speed = speedStore.load()
     self.engine = engine
@@ -464,6 +467,7 @@ public final class PutioAudioPlayerModel {
       guard activateSession() else {
         holdsNextStart = false
         state = .failed(track, .playback)
+        reportFailure(.audioPlayback(.session, nil))
         publishNowPlaying()
         return
       }
@@ -491,6 +495,7 @@ public final class PutioAudioPlayerModel {
       guard requestGeneration == generation, !Task.isCancelled else { return }
       holdsNextStart = false
       state = .failed(track, PutioVideoPlaybackFailure.resolving(error) ?? .playback)
+      reportFailure(.audioPlayback(.resolve, error))
       publishNowPlaying()
     }
   }
@@ -592,11 +597,12 @@ public final class PutioAudioPlayerModel {
         break
       }
     }
-    engine.onFailed = { [weak self] in
+    engine.onFailed = { [weak self] error in
       // A failure from the retired item during a transition is stale.
       guard let self, !isTransitioning else { return }
       positionReporter?.playbackFailed()
       state = .failed(track, .playback)
+      reportFailure(.audioPlayback(.engine, error))
       publishNowPlaying()
     }
   }
