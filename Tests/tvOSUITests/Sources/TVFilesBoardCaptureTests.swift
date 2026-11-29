@@ -15,6 +15,7 @@ final class TVFilesBoardCaptureTests: XCTestCase {
     capture("rd-tvos-files-01-root")
     remote.press(.right)
     XCTAssertTrue(focus("files.panel.markUnwatched", moving: .down, limit: 6))
+    XCTAssertTrue(element("files.panel.length").waitForExistence(timeout: 5))
     capture("rd-tvos-files-03-panel-focus")
     remote.press(.left)
 

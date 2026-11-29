@@ -49,6 +49,7 @@ final class TVSearchBoardCaptureTests: XCTestCase {
     XCTAssertTrue(element("search.panel").waitForExistence(timeout: 5))
     pause(1)
     assertPanelClearsKeyboard()
+    XCTAssertTrue(element("search.panel.length").waitForExistence(timeout: 5))
     capture("rd-tvos-srch-05-results")
     remote.press(.right)
     XCTAssertTrue(focus("search.panel.play", moving: .up, limit: 6))
