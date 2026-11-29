@@ -30,6 +30,7 @@ struct TVLicenseTextView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .overlay(alignment: .bottomTrailing) { hints }
     .tvOverscanPadding()
+    .ignoresSafeArea(.container, edges: .top)
     .background(PutioTheme.Colors.background.ignoresSafeArea())
     .toolbar(.hidden, for: .tabBar)
     .defaultFocus($focused, paragraphs.first?.id)
@@ -155,7 +156,7 @@ private struct TVLicenseScrollBar: View {
 
 private enum TVLicenseTextLayout {
   static let textWidth: CGFloat = 1320
-  static let headerTop: CGFloat = 12
+  static let headerTop: CGFloat = 50
   static let headerGap: CGFloat = 68
   static let paragraphGap: CGFloat = 26
   static let barGap: CGFloat = 56
