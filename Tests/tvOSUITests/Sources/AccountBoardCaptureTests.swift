@@ -61,7 +61,7 @@ final class AccountBoardCaptureTests: XCTestCase {
     XCTAssertTrue(element("privacy.diagnostics").waitForExistence(timeout: 10))
     pause(1)
     attach("rd-tvos-acc-08-privacy")
-    remote.press(.menu)
+    XCTAssertTrue(leave("privacy.diagnostics"))
     XCTAssertTrue(element("account.privacy").waitForExistence(timeout: 10))
 
     XCTAssertTrue(focus("account.app-info", moving: .down, limit: 16))
@@ -154,6 +154,14 @@ final class AccountBoardCaptureTests: XCTestCase {
       remote.press(.down)
     }
     return isFocused()
+  }
+
+  private func leave(_ identifier: String) -> Bool {
+    for _ in 0..<3 {
+      remote.press(.menu)
+      if waitUntil(timeout: 3, { !self.element(identifier).exists }) { return true }
+    }
+    return false
   }
 
   private func element(_ identifier: String) -> XCUIElement {
