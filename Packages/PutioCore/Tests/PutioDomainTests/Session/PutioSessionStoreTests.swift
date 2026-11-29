@@ -1333,6 +1333,44 @@ final class PutioSessionStoreTests: XCTestCase {
     }
   }
 
+  func testAnOfflineSignOutReportsItsRevocationOnceAcrossRelaunches() async throws {
+    stubSignedInRoutes()
+    let tokenStore = PutioInMemoryTokenStore(token: "stored-token")
+    let intent = PutioInMemorySignOutIntentStore()
+    let (store, _) = makeStore(tokenStore: tokenStore, signOutIntentStore: intent)
+    var sent: [PutioDiagnosticReport] = []
+    store.reportFailure = { sent.append($0) }
+    await store.restore()
+    fixtures.networkFailureRoutes = ["POST /v2/oauth/grants/logout"]
+
+    await store.signOut()
+    for _ in 0..<2 {
+      let (relaunched, _) = makeStore(tokenStore: tokenStore, signOutIntentStore: intent)
+      relaunched.reportFailure = { sent.append($0) }
+      await relaunched.restore()
+      XCTAssertTrue(intent.isPending)
+    }
+
+    XCTAssertEqual(fixtures.requestCount(route: "POST /v2/oauth/grants/logout"), 3)
+    XCTAssertEqual(sent.map { $0.tags["phase"] }, ["sign_out"], "each launch reported again")
+    XCTAssertEqual(sent.first?.tags["cause"], "network")
+  }
+
+  func testAPendingSignOutReportsAnUnreadableCredential() async {
+    let tokenStore = KeychainFailureTokenStore(token: "stored-token", failingReads: true)
+    let intent = PutioInMemorySignOutIntentStore(pending: true)
+    let (store, _) = makeStore(tokenStore: tokenStore, signOutIntentStore: intent)
+    var sent: [PutioDiagnosticReport] = []
+    store.reportFailure = { sent.append($0) }
+
+    await store.restore()
+
+    XCTAssertEqual(store.state, .signedOut(.userSignedOut))
+    XCTAssertTrue(intent.isPending)
+    XCTAssertEqual(sent.map { $0.tags["phase"] }, ["sign_out"])
+    XCTAssertEqual(sent.first?.tags["cause"], "secure_storage")
+  }
+
   func testFailedRemovalAndRevocationNeverRestoreTheSessionOnRelaunch() async throws {
     stubSignedInRoutes()
     let tokenStore = FailingClearTokenStore()

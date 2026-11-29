@@ -192,10 +192,11 @@ public final class PutioSessionStore {
       setSignOutCleanupPending(true)
       do {
         let token = try tokenStore.read()
-        await finishSignOut(token: token, generation: generation)
+        await finishSignOut(token: token, generation: generation, reportsRevokeFailure: false)
       } catch {
         sdk.clearToken()
         state = .signedOut(.userSignedOut)
+        reportFailure(.session(.signOut, error))
       }
       return
     }
@@ -213,7 +214,7 @@ public final class PutioSessionStore {
     }
     if signOutPending {
       setSignOutCleanupPending(true)
-      await finishSignOut(token: storedToken, generation: generation)
+      await finishSignOut(token: storedToken, generation: generation, reportsRevokeFailure: false)
       return
     }
     guard let token = storedToken, !token.isEmpty else {
@@ -578,10 +579,10 @@ public final class PutioSessionStore {
     abandonPendingSignIn()
     let generation = advanceAuthenticationGeneration()
     state = .signingOut
-    await finishSignOut(token: token, generation: generation)
+    await finishSignOut(token: token, generation: generation, reportsRevokeFailure: true)
   }
 
-  private func finishSignOut(token: String?, generation: UInt64) async {
+  private func finishSignOut(token: String?, generation: UInt64, reportsRevokeFailure: Bool) async {
     var revoked = true
     if let token, !token.isEmpty {
       sdk.setToken(token: token)
@@ -590,7 +591,7 @@ public final class PutioSessionStore {
       } catch {
         // An already rejected token no longer needs revocation.
         revoked = isAuthRejection(error)
-        if !revoked { reportFailure(.session(.signOut, error)) }
+        if !revoked, reportsRevokeFailure { reportFailure(.session(.signOut, error)) }
       }
       guard generation == authenticationGeneration else { return }
     }
