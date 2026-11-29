@@ -23,7 +23,7 @@ struct TVLicenseTextView: View {
           .frame(width: TVLicenseTextLayout.textWidth)
         TVLicenseScrollBar(scroll: scroll)
           .padding(.top, TVLicenseTextLayout.barTop)
-          .padding(.bottom, TVLicenseTextLayout.fadeClear + TVLicenseTextLayout.fadeLength)
+          .padding(.bottom, TVLicenseTextLayout.barBottom)
       }
       .frame(maxHeight: .infinity, alignment: .top)
     }
@@ -75,10 +75,7 @@ struct TVLicenseTextView: View {
         }
       }
     }
-    .contentMargins(
-      .bottom, TVLicenseTextLayout.fadeClear + TVLicenseTextLayout.fadeLength,
-      for: .scrollContent
-    )
+    .contentMargins(.bottom, TVLicenseTextLayout.fadeLength, for: .scrollContent)
     .onScrollGeometryChange(for: TVLicenseScroll.self) {
       TVLicenseScroll(
         offset: $0.contentOffset.y + $0.contentInsets.top,
@@ -92,7 +89,6 @@ struct TVLicenseTextView: View {
         Rectangle()
         LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
           .frame(height: TVLicenseTextLayout.fadeLength)
-        Color.clear.frame(height: TVLicenseTextLayout.fadeClear)
       }
     }
     .accessibilityIdentifier("licenses.text-body")
@@ -160,16 +156,16 @@ private struct TVLicenseScrollBar: View {
 private enum TVLicenseTextLayout {
   static let textWidth: CGFloat = 1320
   static let headerTop: CGFloat = 12
-  static let headerGap: CGFloat = 80
+  static let headerGap: CGFloat = 68
   static let paragraphGap: CGFloat = 26
   static let barGap: CGFloat = 56
   static let barTop: CGFloat = 6
+  static let barBottom: CGFloat = 24
   static let barWidth: CGFloat = 6
   static let thumbMinimum: CGFloat = 120
   static let trackOpacity = 0.12
   static let thumbOpacity = 0.6
   static let fadeLength: CGFloat = 180
-  static let fadeClear: CGFloat = 60
   static let hintGap: CGFloat = 14
   static let hintIcon: CGFloat = 32
   static let body = PutioFontRole(
