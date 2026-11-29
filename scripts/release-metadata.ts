@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,17 +26,48 @@ export const metadataProblems = (plist: unknown, expected: Expected): string[] =
   return problems;
 };
 
+const record = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+
+export const iconProblems = (plist: unknown, catalogIcons: readonly string[] | undefined): string[] => {
+  const name = record(record(record(plist).CFBundleIcons).CFBundlePrimaryIcon).CFBundleIconName;
+  const problems: string[] = [];
+  if (typeof name !== "string" || name === "") problems.push("CFBundleIconName is missing");
+  if (catalogIcons === undefined) problems.push("Assets.car is missing");
+  else if (typeof name === "string" && name !== "" && !catalogIcons.includes(name)) {
+    problems.push(`Assets.car holds no icon named ${JSON.stringify(name)}`);
+  }
+  return problems;
+};
+
 const readInfoPlist = (app: string): unknown =>
   JSON.parse(execFileSync("plutil", ["-convert", "json", "-o", "-", join(app, "Info.plist")], { encoding: "utf8" }));
 
+const readCatalogIcons = (app: string): string[] | undefined => {
+  const catalog = join(app, "Assets.car");
+  if (!existsSync(catalog)) return undefined;
+  const entries: unknown = JSON.parse(execFileSync("assetutil", ["--info", catalog], { encoding: "utf8" }));
+  if (!Array.isArray(entries)) return [];
+  return entries.flatMap((entry) => {
+    const { AssetType, Name } = record(entry);
+    return AssetType === "Icon Image" && typeof Name === "string" ? [Name] : [];
+  });
+};
+
 const main = (): void => {
-  const [version, build, ...apps] = process.argv.slice(2);
+  const [version, build, ...rest] = process.argv.slice(2);
+  const split = rest.indexOf("--no-icon");
+  const iconApps = split === -1 ? rest : rest.slice(0, split);
+  const apps = rest.filter((arg) => arg !== "--no-icon");
   if (!version || !build || apps.length === 0) {
-    throw new Error("usage: release-metadata.ts <version> <build> <app>...");
+    throw new Error("usage: release-metadata.ts <version> <build> <app>... [--no-icon <app>...]");
   }
-  const failures = apps.flatMap((app) =>
-    metadataProblems(readInfoPlist(app), { version, build }).map((problem) => `${app}: ${problem}`),
-  );
+  const failures = apps.flatMap((app) => {
+    const plist = readInfoPlist(app);
+    const problems = metadataProblems(plist, { version, build });
+    if (iconApps.includes(app)) problems.push(...iconProblems(plist, readCatalogIcons(app)));
+    return problems.map((problem) => `${app}: ${problem}`);
+  });
   if (failures.length > 0) throw new Error(`release metadata check failed\n${failures.join("\n")}`);
   for (const app of apps) console.log(`release metadata: ${app} carries ${version} (${build})`);
 };
