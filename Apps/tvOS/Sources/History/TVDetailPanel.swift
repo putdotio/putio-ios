@@ -10,6 +10,19 @@ struct TVDetailPanel<Subtitle: View, Facts: View, Actions: View>: View {
   @ViewBuilder let actions: Actions
 
   var body: some View {
+    GeometryReader { proxy in
+      card
+        .padding(
+          .bottom, max(0, TVRowLayout.bottomClearance - proxy.safeAreaInsets.bottom))
+    }
+    .frame(width: TVDetailPanelLayout.width)
+    .frame(maxHeight: .infinity, alignment: .top)
+    .focusSection()
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier(identifier)
+  }
+
+  private var card: some View {
     VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.medium) {
       HStack(spacing: PutioTheme.TV.Spacing.medium) {
         Image(putioIcon: icon)
@@ -34,16 +47,21 @@ struct TVDetailPanel<Subtitle: View, Facts: View, Actions: View>: View {
             .lineLimit(1)
         }
       }
-      Grid(
-        alignment: .leading, horizontalSpacing: PutioTheme.TV.Spacing.medium,
-        verticalSpacing: PutioTheme.TV.Spacing.xs
-      ) {
-        facts
+      if Facts.self != EmptyView.self {
+        Grid(
+          alignment: .leading, horizontalSpacing: PutioTheme.TV.Spacing.medium,
+          verticalSpacing: PutioTheme.TV.Spacing.xs
+        ) {
+          facts
+        }
+        .putioFont(PutioTheme.TV.Typography.caption)
       }
-      .putioFont(PutioTheme.TV.Typography.caption)
-      VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xs) {
-        actions
+      ScrollView {
+        VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xs) {
+          actions
+        }
       }
+      .scrollIndicators(.hidden)
       .padding(.horizontal, -PutioTheme.TV.Spacing.small)
       .buttonStyle(TVRowButtonStyle())
     }
@@ -53,12 +71,6 @@ struct TVDetailPanel<Subtitle: View, Facts: View, Actions: View>: View {
       PutioTheme.Colors.surface,
       in: RoundedRectangle(cornerRadius: TVDetailPanelLayout.radius, style: .continuous)
     )
-    .padding(.bottom, TVRowLayout.bottomClearance)
-    .frame(width: TVDetailPanelLayout.width)
-    .frame(maxHeight: .infinity, alignment: .top)
-    .focusSection()
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier(identifier)
   }
 }
 
