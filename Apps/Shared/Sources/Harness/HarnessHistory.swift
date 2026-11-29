@@ -68,6 +68,34 @@ import Foundation
       }
     }
 
+    static let sharedFileID = 9_071
+    static let transferFileID = 9_061
+
+    static func fileResponse(method: String, url: URL) -> (Int, String)? {
+      guard mode != nil, method == "GET" else { return nil }
+      switch url.path {
+      case "/v2/files/\(sharedFileID)":
+        return file(
+          sharedFileID, name: "FFTT Tree Rings November 10, 2026.mp3", type: "AUDIO",
+          size: 52_000_000, duration: 3_482)
+      case "/v2/files/\(transferFileID)":
+        return file(
+          transferFileID, name: "Blue.Lights.S04E04.1080p.HDTV.H264-ORGANiC.mkv", type: "VIDEO",
+          size: 3_100_000_000, duration: 3_524)
+      default:
+        return nil
+      }
+    }
+
+    private static func file(
+      _ id: Int, name: String, type: String, size: Int64, duration: Int
+    ) -> (Int, String) {
+      (
+        200,
+        #"{"status":"OK","file":{"id":\#(id),"name":"\#(name)","file_type":"\#(type)","parent_id":0,"size":\#(size),"created_at":"2026-11-10T10:00:00Z","updated_at":"2026-11-10T10:00:00Z","start_from":0,"video_metadata":{"duration":\#(duration)}}}"#
+      )
+    }
+
     static func response(excluding deletedIDs: Set<Int>) -> (Int, String) {
       let (first, overlapsHeldList) = lock.withLock {
         if mode != .offline { rootListsServed += 1 }
@@ -109,12 +137,12 @@ import Foundation
         event(
           907, "file_shared", daysAgo: 0, hour: 18, minute: 15,
           fields:
-            #""file_name":"FFTT Tree Rings November 10, 2026.mp3","file_size":4096,"sharing_user_name":"Fixture Friend","file_id":0"#
+            #""file_name":"FFTT Tree Rings November 10, 2026.mp3","file_size":52000000,"sharing_user_name":"Fixture Friend","file_id":\#(sharedFileID)"#
         ),
         event(
           906, "transfer_completed", daysAgo: 0, hour: 14, minute: 2,
           fields:
-            #""transfer_name":"Blue.Lights.S04E04.1080p.HDTV.H264-ORGANiC.mkv","transfer_size":1073741824,"file_id":0"#
+            #""transfer_name":"Blue.Lights.S04E04.1080p.HDTV.H264-ORGANiC.mkv","transfer_size":3100000000,"file_id":\#(transferFileID)"#
         ),
         event(
           905, "upload", daysAgo: 1, hour: 20, minute: 36,

@@ -407,6 +407,21 @@ extension PutioRuntimeTests {
     }
   }
 
+  func testFileLookupCarriesTheLengthPutioReports() async throws {
+    let (runtime, _) = await makeSignedInRuntime()
+    let route = "GET /v2/files/441"
+    let fixture =
+      #"{"file":{"id":441,"name":"Episode.mkv","file_type":"VIDEO","parent_id":440,"size":3,"created_at":"2026-10-13T10:00:00Z","updated_at":"2026-10-13T10:00:00Z","video_metadata":{"duration":2989.4}}}"#
+    fixtures.setFixture(fixture, for: route)
+    let video = try await runtime.getFile(fileID: PutioFileID(rawValue: 441))
+    XCTAssertEqual(video.durationSeconds, 2989)
+    fixtures.setFixture(
+      fixture.replacingOccurrences(of: #","video_metadata":{"duration":2989.4}"#, with: ""),
+      for: route)
+    let unmeasured = try await runtime.getFile(fileID: PutioFileID(rawValue: 441))
+    XCTAssertNil(unmeasured.durationSeconds)
+  }
+
   func testVideoDetailsListLengthAndEachSubtitleLanguageOnce() async throws {
     let (runtime, _) = await makeSignedInRuntime()
     let fileRoute = "GET /v2/files/441"

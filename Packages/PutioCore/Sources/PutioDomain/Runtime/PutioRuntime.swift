@@ -177,7 +177,10 @@ public final class PutioRuntime {
       updatedAt: file.updatedAt,
       resumePositionSeconds: file.startFrom,
       isShared: file.isShared || file.isSharedRoot,
-      isSharedRoot: file.isSharedRoot
+      isSharedRoot: file.isSharedRoot,
+      durationSeconds: file.metaData.map { Int($0.duration.rounded()) }.flatMap {
+        $0 > 0 ? $0 : nil
+      }
     )
   }
 

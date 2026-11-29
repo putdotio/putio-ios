@@ -12,6 +12,7 @@ struct TVHistoryView: View {
   @State private var toast: PutioToast?
   @State private var shownEventID: Int?
   @State private var showsPanel = true
+  @State private var panelFile: PutioFileItem?
   @FocusState private var focus: Focus?
   private let locale: Locale
 
@@ -139,6 +140,12 @@ struct TVHistoryView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           if showsPanel, let event = shownEvent(in: page) {
             panel(event)
+              .task(id: event.id) {
+                panelFile = nil
+                let file = await model.file(for: event)
+                guard !Task.isCancelled else { return }
+                panelFile = file
+              }
           } else {
             Color.clear.frame(width: TVDetailPanelLayout.width)
           }
@@ -212,20 +219,40 @@ struct TVHistoryView: View {
     }
   }
 
+  private func factSize(
+    presentation: PutioHistoryEventPresentation, event: PutioHistoryEventItem,
+    file: PutioFileItem?
+  ) -> Int64? {
+    guard event.fileID != nil else { return nil }
+    if let size = presentation.sizeBytes, size > 0 { return size }
+    return file.flatMap { $0.sizeBytes > 0 ? $0.sizeBytes : nil }
+  }
+
   private func panel(_ event: PutioHistoryEventItem) -> some View {
     let presentation = PutioHistoryEventPresentation(event)
+    let file = panelFile.flatMap { $0.id == event.fileID ? $0 : nil }
+    let icon =
+      file.map {
+        PutioBrowserItemPresentation(item: $0, relativeTo: .now, locale: locale).row.kind.icon
+      }
+      ?? presentation.icon
     return TVDetailPanel(
-      icon: presentation.icon, title: presentation.name, identifier: "history.panel"
+      icon: icon, title: presentation.name, identifier: "history.panel"
     ) {
       TVHistoryEventLine(
         event: event, presentation: presentation, locale: locale,
         secondary: AnyShapeStyle(PutioTheme.TV.Colors.textSecondary),
         destructive: AnyShapeStyle(PutioTheme.Colors.destructiveText))
     } facts: {
-      if let size = presentation.sizeBytes, size > 0, event.fileID != nil {
+      if let size = factSize(presentation: presentation, event: event, file: file) {
         TVDetailFact(
           label: String(localized: "Size", bundle: .putioCore),
           value: PutioFileRowModel.sizeText(bytes: size, locale: locale))
+        if let seconds = file?.durationSeconds {
+          TVDetailFact(
+            label: String(localized: "Length", bundle: .putioCore),
+            value: PutioFileDetailText.clock(seconds: seconds))
+        }
       } else {
         TVDetailFact(
           label: String(localized: "Date", bundle: .putioCore),
