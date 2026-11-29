@@ -142,7 +142,9 @@ struct TVHistoryView: View {
             panel(event)
               .task(id: event.id) {
                 panelFile = nil
-                panelFile = await model.file(for: event)
+                let file = await model.file(for: event)
+                guard !Task.isCancelled else { return }
+                panelFile = file
               }
           } else {
             Color.clear.frame(width: TVDetailPanelLayout.width)
