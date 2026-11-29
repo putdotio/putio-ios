@@ -1063,7 +1063,7 @@ struct TVAccountStatusSection: View {
             .accessibilityIdentifier("account.saving")
         }
       }
-      .padding(.horizontal, PutioTheme.TV.Spacing.medium)
+      .padding(.horizontal, TVRowLayout.contentInset)
       .focusSection()
     }
   }
