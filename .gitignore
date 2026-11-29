@@ -31,8 +31,9 @@ node_modules/
 # Licensed brand fonts; checksummed public downloads, never committed
 Resources/BrandFonts/
 
-Putio/
+/Putio/
 dist/
+Config/Local.xcconfig
 
 # Generated from Config/OpenSourceLicenses.json and the resolved packages
 Apps/iOS/Generated/
