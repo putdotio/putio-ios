@@ -88,7 +88,7 @@ below, and prints the new digest.
 
 ## Coverage
 
-Sync digest: `3ff4309b3a8ec7f9178e1dcd7244d21b82a1cf3a13a222f26fcbfbc2a0d124a8`
+Sync digest: `cdcf56ea875829cad2178c92ec20d467eee836d9e59fa738d04479cb5b459b80`
 
 - `Packages/PutioCore/Sources/PutioDomain/Session/PutioSessionStore.swift` (all session transitions)
 - `Packages/PutioCore/Sources/PutioDomain/Session/PutioSignOutIntentStore.swift` (persisted sign-out intent)

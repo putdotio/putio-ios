@@ -9,7 +9,7 @@ enum TVSignInPhase: Equatable {
   case awaitingApproval(PutioDeviceCode)
   case expired(PutioDeviceCode)
   case signingIn(PutioDeviceCode)
-  case rateLimited
+  case rateLimited(until: Date)
   case failed(PutioSignedOutNotice)
 
   init(state: PutioSessionState, deviceCodeSignIn: PutioDeviceCodeSignInState?) {
@@ -27,7 +27,7 @@ enum TVSignInPhase: Equatable {
       case .awaitingApproval(let code): self = .awaitingApproval(code)
       case .expired(let code): self = .expired(code)
       case .signingIn(let code): self = .signingIn(code)
-      case .rateLimited: self = .rateLimited
+      case .rateLimited(let until): self = .rateLimited(until: until)
       case .fetchingCode, nil: self = .fetchingCode
       }
     default:
@@ -95,12 +95,14 @@ struct TVSignInScreen: View {
         TVSignInFailure(title: notice.title, message: notice.message) {
           failureActions(notice)
         }
-      case .rateLimited:
-        TVSignInFailure(
-          title: String(localized: "Too many requests", bundle: .putioCore),
-          message: String(localized: "Please try again in a moment.", bundle: .putioCore),
-          messageIdentifier: "auth.rate-limited"
-        ) {}
+      case .rateLimited(let until):
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+          TVSignInFailure(
+            title: String(localized: "Too many requests", bundle: .putioCore),
+            message: TVSignInPhase.rateLimitMessage(until: until, now: context.date),
+            messageIdentifier: "auth.rate-limited"
+          ) {}
+        }
       case .fetchingCode, .awaitingApproval, .expired, .signingIn:
         linkScreen
       }
@@ -235,6 +237,11 @@ extension TVSignInPhase {
     case .awaitingApproval(let code), .expired(let code), .signingIn(let code): code
     case .fetchingCode, .rateLimited, .failed: nil
     }
+  }
+
+  static func rateLimitMessage(until: Date, now: Date) -> String {
+    let minutes = Int(max(1, (until.timeIntervalSince(now) / 60).rounded(.up)))
+    return String(localized: "Try again in \(minutes) minutes.", bundle: .putioCore)
   }
 
   var isSigningIn: Bool {

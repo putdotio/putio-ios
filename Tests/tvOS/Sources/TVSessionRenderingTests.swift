@@ -80,7 +80,9 @@ final class TVSessionRenderingTests: XCTestCase {
   func testSignInRateLimitedMatchesBaseline() throws {
     _ = try assertRenderingSnapshot(
       name: "tv-sign-in-rate-limited",
-      view: TVSignInScreen(phase: .rateLimited, requestCode: {}, retryRestore: {}),
+      view: TVSignInScreen(
+        phase: .rateLimited(until: .now.addingTimeInterval(5 * 60)), requestCode: {},
+        retryRestore: {}),
       size: viewport
     )
   }
@@ -367,6 +369,18 @@ final class TVSessionRenderingTests: XCTestCase {
     return account.trashSizeBytes
   }
 
+  func testTheRateLimitWaitRoundsUpToWholeMinutes() {
+    let now = Date(timeIntervalSince1970: 1_000)
+    for (seconds, message) in [
+      (-5.0, "Try again in 1 minute."), (1, "Try again in 1 minute."),
+      (60, "Try again in 1 minute."), (61, "Try again in 2 minutes."),
+      (14 * 60 + 1, "Try again in 15 minutes."),
+    ] {
+      XCTAssertEqual(
+        TVSignInPhase.rateLimitMessage(until: now.addingTimeInterval(seconds), now: now), message)
+    }
+  }
+
   func testSignInPhaseFollowsTheSessionStore() {
     XCTAssertEqual(
       TVSignInPhase(state: .signedOut(nil), deviceCodeSignIn: nil), .fetchingCode)
@@ -379,8 +393,10 @@ final class TVSessionRenderingTests: XCTestCase {
       TVSignInPhase(
         state: .authenticating, deviceCodeSignIn: .expired(PutioDeviceCode(code: "AB12C"))),
       .expired(PutioDeviceCode(code: "AB12C")))
+    let until = Date(timeIntervalSince1970: 1_000)
     XCTAssertEqual(
-      TVSignInPhase(state: .authenticating, deviceCodeSignIn: .rateLimited), .rateLimited)
+      TVSignInPhase(state: .authenticating, deviceCodeSignIn: .rateLimited(until: until)),
+      .rateLimited(until: until))
     XCTAssertEqual(
       TVSignInPhase(
         state: .authenticating, deviceCodeSignIn: .signingIn(PutioDeviceCode(code: "AB12C"))),

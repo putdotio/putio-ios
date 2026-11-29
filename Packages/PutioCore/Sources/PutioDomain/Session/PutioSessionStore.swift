@@ -59,7 +59,7 @@ public enum PutioDeviceCodeSignInState: Equatable, Sendable {
   /// The code is no longer valid; the TV keeps showing it dimmed until
   /// `signInWithDeviceCode()` requests another.
   case expired(PutioDeviceCode)
-  case rateLimited
+  case rateLimited(until: Date)
   case signingIn(PutioDeviceCode)
 
   public var deviceCode: PutioDeviceCode? {
@@ -67,6 +67,11 @@ public enum PutioDeviceCodeSignInState: Equatable, Sendable {
     case .fetchingCode, .rateLimited: nil
     case .awaitingApproval(let code), .expired(let code), .signingIn(let code): code
     }
+  }
+
+  public var rateLimitedUntil: Date? {
+    if case .rateLimited(let until) = self { return until }
+    return nil
   }
 }
 
@@ -453,8 +458,8 @@ public final class PutioSessionStore {
 
   private func issueDeviceCode(generation: UInt64) async throws -> String {
     while true {
-      if let wait = deviceCodeRequestWait() {
-        try await waitOutRateLimit(wait, generation: generation)
+      if let until = deviceCodeRequestWait() {
+        try await waitOutRateLimit(until: until, generation: generation)
         continue
       }
       var budget = deviceCodeBudgetStore.read()
@@ -479,7 +484,7 @@ public final class PutioSessionStore {
     return TimeInterval(seconds) + TimeInterval(attoseconds) / 1e18
   }
 
-  private func deviceCodeRequestWait() -> Duration? {
+  private func deviceCodeRequestWait() -> Date? {
     let now = Date.now
     let window = deviceCodeRequestWindowSeconds
     let stored = deviceCodeBudgetStore.read()
@@ -494,13 +499,12 @@ public final class PutioSessionStore {
       let freed = requests[requests.count - deviceCodeRequestLimit].addingTimeInterval(window)
       until = max(until ?? freed, freed)
     }
-    guard let until else { return nil }
-    return .seconds(until.timeIntervalSince(now))
+    return until
   }
 
-  private func waitOutRateLimit(_ wait: Duration, generation: UInt64) async throws {
-    deviceCodeSignIn = .rateLimited
-    try await Task.sleep(for: wait)
+  private func waitOutRateLimit(until: Date, generation: UInt64) async throws {
+    deviceCodeSignIn = .rateLimited(until: until)
+    try await Task.sleep(for: .seconds(until.timeIntervalSinceNow))
     guard generation == authenticationGeneration else { throw CancellationError() }
     deviceCodeSignIn = .fetchingCode
   }
