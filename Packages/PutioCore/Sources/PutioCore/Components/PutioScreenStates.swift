@@ -176,6 +176,7 @@ public struct PutioErrorStateView: View {
   private let message: String?
   private let retry: PutioScreenStateAction?
   private var secondary: PutioScreenStateAction?
+  private var showsWarningIcon = false
 
   public init(
     title: String,
@@ -256,11 +257,25 @@ public struct PutioErrorStateView: View {
     return view
   }
 
+  #if os(tvOS)
+    public func warningIcon() -> Self {
+      var view = self
+      view.showsWarningIcon = true
+      return view
+    }
+  #endif
+
   public var body: some View {
     #if os(tvOS)
-      if icon == nil {
-        PutioTVLoadErrorContent(
-          title: title, message: message, action: retry, secondary: secondary)
+      if icon == nil, !showsWarningIcon {
+        PutioTVErrorLayout(kaomoji: .uneasy, title: title, message: message) {
+          if let retry {
+            PutioScreenStateButton(action: retry, size: PutioScreenStateLayout.actionSize)
+          }
+          if let secondary {
+            PutioScreenStateButton(action: secondary, size: PutioScreenStateLayout.actionSize)
+          }
+        }
       } else {
         content
       }
@@ -285,7 +300,11 @@ public struct PutioErrorStateView: View {
           icon: icon, tint: PutioTheme.Colors.textSecondary,
           size: PutioScreenStateLayout.errorIconSize)
       } else {
-        PutioScreenStateKaomoji(kaomoji: .knockedOut)
+        #if os(tvOS)
+          PutioScreenStateIcon(icon: .warningCircle, tint: PutioTheme.Colors.destructive)
+        #else
+          PutioScreenStateKaomoji(kaomoji: .knockedOut)
+        #endif
       }
     }
   }
@@ -529,16 +548,39 @@ private struct PutioScreenStateContent<Glyph: View>: View {
 #endif
 
 #if os(tvOS)
-  private struct PutioTVLoadErrorContent: View {
-    let title: String
-    let message: String?
-    let action: PutioScreenStateAction?
-    let secondary: PutioScreenStateAction?
+  extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
+    public static var putioTVScreen: Self { .named("putio.tv.screen") }
+  }
 
-    var body: some View {
+  public struct PutioTVErrorLayout<Actions: View>: View {
+    public enum Anchor: Sendable {
+      case screen
+      case container
+    }
+
+    private let kaomoji: PutioKaomoji
+    private let title: String
+    private let message: String?
+    private let messageIdentifier: String?
+    private let anchor: Anchor
+    private let actions: Actions
+
+    public init(
+      kaomoji: PutioKaomoji, title: String, message: String?, messageIdentifier: String? = nil,
+      anchor: Anchor = .screen, @ViewBuilder actions: () -> Actions
+    ) {
+      self.kaomoji = kaomoji
+      self.anchor = anchor
+      self.title = title
+      self.message = message
+      self.messageIdentifier = messageIdentifier
+      self.actions = actions()
+    }
+
+    public var body: some View {
       GeometryReader { proxy in
         VStack(spacing: PutioScreenStateLayout.errorGap) {
-          Text(verbatim: PutioKaomoji.uneasy.rawValue)
+          Text(verbatim: kaomoji.rawValue)
             .putioFont(PutioTVTypeScale.stateKaomoji)
             .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
             .accessibilityHidden(true)
@@ -556,27 +598,27 @@ private struct PutioScreenStateContent<Glyph: View>: View {
               .multilineTextAlignment(.center)
               .fixedSize(horizontal: false, vertical: true)
               .frame(maxWidth: PutioScreenStateLayout.errorMessageWidth)
+              .accessibilityIdentifier(messageIdentifier ?? "")
           }
-          if action != nil || secondary != nil {
-            HStack(spacing: PutioScreenStateLayout.contentGap) {
-              if let action {
-                PutioScreenStateButton(action: action, size: PutioScreenStateLayout.actionSize)
-              }
-              if let secondary {
-                PutioScreenStateButton(action: secondary, size: PutioScreenStateLayout.actionSize)
-              }
-            }
-            .padding(.top, PutioScreenStateLayout.errorActionGap)
+          HStack(spacing: PutioScreenStateLayout.contentGap) {
+            actions
           }
+          .padding(.top, PutioScreenStateLayout.errorActionGap)
         }
         .frame(maxWidth: .infinity)
-        .padding(
-          .top,
-          max(0, PutioScreenStateLayout.errorScreenTop - proxy.frame(in: .global).minY)
-        )
+        .padding(.top, topInset(proxy))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       }
       .accessibilityElement(children: .contain)
+    }
+
+    private func topInset(_ proxy: GeometryProxy) -> CGFloat {
+      switch anchor {
+      case .screen:
+        max(0, PutioScreenStateLayout.errorScreenTop - proxy.frame(in: .putioTVScreen).minY)
+      case .container:
+        proxy.size.height * PutioScreenStateLayout.errorTopFraction
+      }
     }
   }
 #endif
@@ -746,10 +788,12 @@ enum PutioScreenStateLayout {
     static let compactMessageFont = PutioTVTypeScale.caption
     static let compactGap = PutioTheme.TV.Spacing.xs + PutioTheme.TV.Spacing.xxs
     static let compactActionGap = PutioTheme.TV.Spacing.small
-    static let errorScreenTop: CGFloat = 300
-    static let errorGap: CGFloat = 18
-    static let errorTitleGap: CGFloat = 8
-    static let errorActionGap: CGFloat = 22
+    static let errorTopFraction: CGFloat = 0.155
+    static let errorScreenTop =
+      PutioTheme.TV.Spacing.xxl + PutioTheme.TV.Spacing.medium + PutioTheme.TV.Spacing.xs
+    static let errorGap = PutioTheme.TV.Spacing.small
+    static let errorTitleGap = PutioTheme.TV.Spacing.xs + PutioTheme.TV.Spacing.xxs
+    static let errorActionGap = PutioTheme.TV.Spacing.small + PutioTheme.TV.Spacing.xs
     static let errorMessageWidth: CGFloat = 1200
   #else
     static let messageFont = PutioTheme.Typography.body

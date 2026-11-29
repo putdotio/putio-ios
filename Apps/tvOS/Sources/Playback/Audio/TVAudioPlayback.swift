@@ -75,6 +75,7 @@ struct TVNowPlayingView: View {
       ) {
         Task { await model.retry() }
       }
+      .warningIcon()
       .secondaryAction(
         String(localized: "Back", bundle: .putioCore), identifier: "audio.back", perform: onClose)
     default:

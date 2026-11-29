@@ -176,15 +176,19 @@ struct TVSearchView: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     case .failed(let failure):
       let copy = PutioSearchResultPresentation.failed(failure)
-      PutioEmptyStateView(
+      PutioTVErrorLayout(
         kaomoji: copy.kaomoji ?? .knockedOut, title: copy.title, message: copy.message,
-        actionTitle: String(localized: "Try again", bundle: .putioCore),
-        actionIcon: .arrowsClockwise, actionIdentifier: "search.retry"
+        anchor: .container
       ) {
-        record(query)
-        Task { await model.refresh(query: query, revision: refreshRequests.revision) }
+        PutioButton(
+          String(localized: "Try again", bundle: .putioCore), icon: .arrowsClockwise,
+          tier: .secondary, size: .medium
+        ) {
+          record(query)
+          Task { await model.refresh(query: query, revision: refreshRequests.revision) }
+        }
+        .accessibilityIdentifier("search.retry")
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
     case .loaded(let page):
       if page.items.isEmpty, page.nextCursor == nil, model.refreshFailure == nil {
         let nothing = PutioSearchResultPresentation.nothingMatches(query)

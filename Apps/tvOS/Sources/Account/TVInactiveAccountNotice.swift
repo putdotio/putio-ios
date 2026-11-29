@@ -55,6 +55,7 @@ struct TVPlaybackAccountNotice: View {
       title: notice.title,
       message: notice.daysUntilFilesDeleted().map(PutioInactiveAccountNotice.filesDeletionMessage)
     )
+    .warningIcon()
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .focusable()
     .focusEffectDisabled()
