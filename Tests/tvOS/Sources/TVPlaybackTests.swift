@@ -1,6 +1,7 @@
 import AVFoundation
 import AVKit
 import AetherEngine
+import MediaAccessibility
 import PutioCore
 import SwiftUI
 import XCTest
@@ -54,13 +55,16 @@ final class TVPlaybackTests: XCTestCase {
   /// put.io shapes the subtitle renditions from the account: the first one
   /// `DEFAULT` with auto-selection on, none `DEFAULT` with it off, and none
   /// at all while subtitles are hidden. Applying that default changes only
-  /// the subtitle group, whichever audio track is playing.
+  /// the subtitle group, whichever audio track is playing, and sets the
+  /// caption display the system menu's On and Off rows read.
   func testDefaultSubtitleFollowsEachServerShapeWithoutMovingTheAudio() async throws {
     let (server, base) = try await serveMedia()
     defer { server.stop() }
-    for (manifest, expected) in [
-      ("multi-subtitles", "en"), ("multi-subtitles-unselected", "off"),
-      ("multi-subtitles-hidden", "unavailable"),
+    for (manifest, expected, before, after) in [
+      ("multi-subtitles", "en", MACaptionAppearanceDisplayType.automatic, .alwaysOn),
+      ("multi-subtitles-unselected", "off", .alwaysOn, .forcedOnly),
+      ("multi-subtitles-unselected", "off", .automatic, .automatic),
+      ("multi-subtitles-hidden", "unavailable", .alwaysOn, .alwaysOn),
     ] {
       let item = AVPlayerItem(url: base.appending(path: "multi-audio/\(manifest).m3u8"))
       let player = AVPlayer(playerItem: item)
@@ -70,8 +74,11 @@ final class TVPlaybackTests: XCTestCase {
       let turkish = try XCTUnwrap(
         audible.options.first { PutioMediaSelection.languageCode(of: $0) == "tr" })
       item.select(turkish, in: audible)
+      var display = before
+      let captions = TVCaptionDisplay(read: { display }, write: { display = $0 })
 
-      await TVVideoPlayerCoordinator.selectDefaultSubtitle(in: item, for: player)
+      await TVVideoPlayerCoordinator.selectDefaultSubtitle(
+        in: item, for: player, captions: captions)
 
       await waitUntil("\(manifest) subtitle") {
         await PutioMediaSelection.selectedSubtitle(in: item) == expected
@@ -80,6 +87,7 @@ final class TVPlaybackTests: XCTestCase {
       let audio = await PutioMediaSelection.selectedAudioLanguage(in: item)
       XCTAssertEqual(subtitle, expected, manifest)
       XCTAssertEqual(audio, "tr", "\(manifest): the subtitle default moved the audio")
+      XCTAssertEqual(display, after, "\(manifest): the subtitles menu disagrees with the pick")
       player.replaceCurrentItem(with: nil)
     }
   }

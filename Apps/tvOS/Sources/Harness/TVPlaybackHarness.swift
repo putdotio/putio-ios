@@ -102,7 +102,11 @@ final class TVPlaybackProbes {
     if let audioLanguage {
       values.append(Probe("video.audio-language", "Selected audio language", audioLanguage))
     }
-    if let subtitle { values.append(Probe("video.subtitle", "Selected subtitle", subtitle)) }
+    if let subtitle {
+      values.append(Probe("video.subtitle", "Selected subtitle", subtitle))
+      let display = TVCaptionDisplay.system.read()
+      values.append(Probe("video.captions", "Subtitles menu", display == .alwaysOn ? "on" : "off"))
+    }
     if let speed { values.append(Probe("video.speed", "Selected speed", Self.format(speed))) }
     if let rate { values.append(Probe("video.rate", "Current rate", Self.format(rate))) }
     if let controlsShown {

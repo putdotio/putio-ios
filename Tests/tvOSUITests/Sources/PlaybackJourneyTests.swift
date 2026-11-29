@@ -204,6 +204,7 @@ final class PlaybackJourneyTests: XCTestCase {
     XCTAssertTrue(probe("video.ready").waitForExistence(timeout: 30))
     XCTAssertFalse(element("video.resume.continue").exists, "no saved position, no question")
     XCTAssertTrue(waitUntil(timeout: 10) { self.probeValue("video.subtitle") == "en" })
+    XCTAssertEqual(probeValue("video.captions"), "on", "the subtitles menu shows On")
     XCTAssertEqual(probeValue("video.audio-language"), "en")
     XCTAssertEqual(probeValue("video.speed"), "1", "a new session starts at 1x")
     XCTAssertEqual(probeValue("video.speeds"), "0.25,0.5,0.75,1,1.25,1.5,2,3,4")
