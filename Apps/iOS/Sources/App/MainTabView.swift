@@ -152,11 +152,18 @@ struct MainTabView: View {
       .badge(offlineQueue.persistenceFailure == nil ? nil : Text("!"))
       if account.historyEnabled {
         Tab(value: SelectedTab.history) {
-          HistoryView(
-            runtime: runtime,
-            trashEnabled: account.trashEnabled,
-            refreshRequests: folderRefreshRequests,
-            onFileSelected: { route in selectFile(route) }
+          folderActionEnvironment(
+            HistoryView(
+              runtime: runtime,
+              trashEnabled: account.trashEnabled,
+              tracksWatched: account.rememberVideoTime,
+              refreshRequests: folderRefreshRequests,
+              onFileSelected: { route in selectFile(route) },
+              onExternalPlayback: vlcAction,
+              onDownload: { route in requestDownload(route) },
+              onBulkDownload: { routes in requestDownloads(routes) },
+              offlineFiles: offlineFolderFiles
+            )
           )
           .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
           .id(historyRevision)
@@ -201,18 +208,20 @@ struct MainTabView: View {
       .customizationID("shell.tab.account")
       .customizationBehavior(.disabled, for: .sidebar, .tabBar)
       Tab(value: SelectedTab.search, role: .search) {
-        FilesSearchView(
-          runtime: runtime,
-          trashEnabled: account.trashEnabled,
-          tracksWatched: account.rememberVideoTime,
-          refreshRequests: folderRefreshRequests,
-          pins: pins,
-          onFileSelected: { route in selectFile(route) },
-          onExternalPlayback: vlcAction,
-          onDownload: { route in requestDownload(route) }
+        folderActionEnvironment(
+          FilesSearchView(
+            runtime: runtime,
+            trashEnabled: account.trashEnabled,
+            tracksWatched: account.rememberVideoTime,
+            refreshRequests: folderRefreshRequests,
+            pins: pins,
+            onFileSelected: { route in selectFile(route) },
+            onExternalPlayback: vlcAction,
+            onDownload: { route in requestDownload(route) },
+            onBulkDownload: { routes in requestDownloads(routes) },
+            offlineFiles: offlineFolderFiles
+          )
         )
-        .putioToast($externalPlayback.toast)
-        .environment(\.putioFileShare, fileShare)
         .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
       } label: {
         Label {
@@ -815,22 +824,23 @@ struct MainTabView: View {
   }
 
   private var filesBrowser: some View {
-    FilesBrowserView(
-      runtime: runtime,
-      trashEnabled: account.trashEnabled,
-      accountID: account.id,
-      pins: pins,
-      tracksWatched: account.rememberVideoTime,
-      onFileSelected: { route in selectFile(route) },
-      onExternalPlayback: vlcAction,
-      onDownload: { route in requestDownload(route) },
-      onBulkDownload: { routes in requestDownloads(routes) },
-      refreshRequests: folderRefreshRequests,
-      navigationRequest: filesNavigation,
-      accountNotice: PutioInactiveAccountNotice(account: account),
-      offlineFiles: PutioOfflineFolderFiles(queue: offlineQueue, open: openOffline)
+    folderActionEnvironment(
+      FilesBrowserView(
+        runtime: runtime,
+        trashEnabled: account.trashEnabled,
+        accountID: account.id,
+        pins: pins,
+        tracksWatched: account.rememberVideoTime,
+        onFileSelected: { route in selectFile(route) },
+        onExternalPlayback: vlcAction,
+        onDownload: { route in requestDownload(route) },
+        onBulkDownload: { routes in requestDownloads(routes) },
+        refreshRequests: folderRefreshRequests,
+        navigationRequest: filesNavigation,
+        accountNotice: PutioInactiveAccountNotice(account: account),
+        offlineFiles: offlineFolderFiles
+      )
     )
-    .putioToast($externalPlayback.toast)
     .environment(
       \.putioContinueWatching,
       PutioContinueWatchingContext(
@@ -841,26 +851,43 @@ struct MainTabView: View {
     .task(id: folderRefreshRequests.revision) {
       await reconcileContinueWatching()
     }
-    .environment(
-      \.putioPreviewOpen,
-      PutioPreviewOpenAction { route, source in selectFile(route, in: source) }
-    )
-    .environment(\.putioFileShare, fileShare)
-    .environment(
-      \.putioPlayWithOtherMethod,
-      appConfig.config.map { config in
-        PutioPlayWithOtherMethod(method: config.playbackMethod.other) { route, method in
-          playVideo(route, with: method)
+  }
+
+  private var offlineFolderFiles: PutioOfflineFolderFiles {
+    PutioOfflineFolderFiles(queue: offlineQueue, open: openOffline)
+  }
+
+  private func folderActionEnvironment(_ content: some View) -> some View {
+    content
+      .putioToast($externalPlayback.toast)
+      .environment(
+        \.putioPreviewOpen,
+        PutioPreviewOpenAction { route, source in selectFile(route, in: source) }
+      )
+      .environment(\.putioFileShare, fileShare)
+      .environment(\.putioExclusiveLink, PutioExclusiveLinkActions(runtime: runtime))
+      .environment(
+        \.putioPinnedFiles,
+        PutioPinnedFilesContext(model: pins) {
+          selectedTab = .files
+          filesNavigation = PutioFilesNavigationRequest(path: [.pinnedList])
         }
-      }
-    )
-    .environment(
-      \.putioDownloadWithOtherMethod,
-      appConfig.config.map { config in
-        PutioDownloadWithOtherMethod(method: config.playbackMethod.other) { route, method in
-          requestDownload(route, with: method)
+      )
+      .environment(
+        \.putioPlayWithOtherMethod,
+        appConfig.config.map { config in
+          PutioPlayWithOtherMethod(method: config.playbackMethod.other) { route, method in
+            playVideo(route, with: method)
+          }
         }
-      })
+      )
+      .environment(
+        \.putioDownloadWithOtherMethod,
+        appConfig.config.map { config in
+          PutioDownloadWithOtherMethod(method: config.playbackMethod.other) { route, method in
+            requestDownload(route, with: method)
+          }
+        })
   }
 
   private var fileShare: PutioFileShareAction {

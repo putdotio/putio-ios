@@ -1954,6 +1954,10 @@ enum BrowserJourneyContract {
       ],
       timeAllowance: 180),
     JourneyPreflight(
+      "history-folder-actions",
+      "HistoryJourneyTests/testFoldersFromHistoryAndSearchOfferTheActionsFilesDoes",
+      attachmentNames: ["runtime-history-folder-actions"], timeAllowance: 150),
+    JourneyPreflight(
       "history-states", "HistoryJourneyTests/testHistoryFirstLoadStates",
       attachmentNames: [
         "runtime-history-loading", "runtime-history-first-empty", "runtime-history-first-error",
