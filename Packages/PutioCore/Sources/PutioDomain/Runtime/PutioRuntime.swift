@@ -93,7 +93,7 @@ public final class PutioRuntime {
         authenticationGeneration == session.authenticationGeneration,
         case .signedIn = session.state
       {
-        session.expireSession()
+        session.expireSession(after: error)
         throw PutioRuntimeError.sessionExpired
       }
 

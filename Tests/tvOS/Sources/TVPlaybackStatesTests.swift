@@ -140,7 +140,7 @@ final class TVPlaybackStatesTests: XCTestCase {
 private final class FixedAudioEngine: PutioAudioEngine {
   var onReady: (@MainActor (Int) -> Void)?
   var onEnded: (@MainActor () -> Void)?
-  var onFailed: (@MainActor () -> Void)?
+  var onFailed: (@MainActor ((any Error)?) -> Void)?
   var onPositionChanged: (@MainActor (Int) -> Void)?
   var onPlayingChanged: (@MainActor (Bool) -> Void)?
   private(set) var durationSeconds: Int?

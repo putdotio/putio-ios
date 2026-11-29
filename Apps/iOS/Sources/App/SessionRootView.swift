@@ -12,6 +12,7 @@ struct SessionRootView: View {
   init(scenario: HarnessScenario) {
     self.scenario = scenario
     let runtime = PutioRuntimeFactory.make(scenario: scenario)
+    runtime.session.reportFailure = { SentryTelemetry.report($0) }
     _runtime = State(initialValue: runtime)
     _cast = State(
       initialValue: PutioCastControllerFactory.makeModel(runtime: runtime, scenario: scenario))

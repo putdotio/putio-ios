@@ -48,6 +48,7 @@ enum PutioOfflineQueueFactory {
         guard !harness else { return }
         PutioOfflineNotifications.notifyFailure(item, failure)
       },
+      reportFailure: { SentryTelemetry.report($0) },
       packageExists: seeded?.packageExists,
       resolve: seeded?.resolve ?? { fileID, kind in
         switch kind {

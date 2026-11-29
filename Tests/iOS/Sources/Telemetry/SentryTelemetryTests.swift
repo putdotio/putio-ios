@@ -133,6 +133,89 @@ final class SentryTelemetryTests: XCTestCase {
     XCTAssertEqual(sent.fingerprint, ["ios", "failed", "network", "-1009"])
   }
 
+  func testDiagnosticReportsSendOnlyTheirTagsAndNoUser() throws {
+    let token = "synthetic-token-5f1c9e"
+    let fileName = "Synthetic.Feature.Title.2001.mkv"
+    let url = "https://media.example.invalid/download/\(fileName)?oauth_token=\(token)"
+    let userID = "synthetic-user-7731"
+    let leaking = NSError(
+      domain: NSURLErrorDomain, code: NSURLErrorTimedOut,
+      userInfo: [
+        NSLocalizedDescriptionKey: "\(fileName) \(token)", NSURLErrorFailingURLStringErrorKey: url,
+        "user": userID,
+      ])
+    let reports: [(PutioDiagnosticReport, [String: String])] = [
+      (
+        .session(.restore, PutioTokenStoreError.keychainFailure(-25308)),
+        [
+          "telemetry_event": "session_failure", "phase": "restore", "cause": "secure_storage",
+          "keychain_status": "-25308",
+        ]
+      ),
+      (
+        .session(.signIn, leaking),
+        [
+          "telemetry_event": "session_failure", "phase": "sign_in", "cause": "other",
+          "error_domain": NSURLErrorDomain, "error_code": "-1001",
+        ]
+      ),
+      (
+        .offlineDownload("download", leaking),
+        [
+          "telemetry_event": "offline_download_failure", "cause": "download",
+          "error_domain": NSURLErrorDomain,
+          "error_code": "-1001",
+        ]
+      ),
+      (
+        .audioPlayback(.engine, leaking),
+        [
+          "telemetry_event": "audio_playback_failure", "phase": "engine",
+          "error_domain": NSURLErrorDomain, "error_code": "-1001",
+        ]
+      ),
+      (
+        .supportLogin(leaking),
+        [
+          "telemetry_event": "support_login", "error_domain": NSURLErrorDomain,
+          "error_code": "-1001",
+        ]
+      ),
+    ]
+    allowCapture(true)
+    let options = SentryTelemetry.options(try XCTUnwrap(configuration))
+
+    for (report, expected) in reports {
+      let event = SentryTelemetry.event(for: report)
+      event.tags?["file_name"] = fileName
+      event.extra = ["url": url]
+      event.user = Sentry.User(userId: userID)
+      let sent = try XCTUnwrap(options.beforeSend?(event))
+      let json = String(
+        decoding: try JSONSerialization.data(withJSONObject: sent.serialize()), as: UTF8.self)
+
+      for leaked in [token, fileName, "media.example.invalid", userID] {
+        XCTAssertFalse(json.contains(leaked), "\(leaked) left the device: \(json)")
+      }
+      XCTAssertEqual(sent.level, .warning)
+      XCTAssertNil(sent.user)
+      for (key, value) in expected {
+        XCTAssertEqual(sent.tags?[key], value, "\(report.tags) sent \(key)")
+      }
+      XCTAssertNil(sent.tags?["file_name"])
+      XCTAssertEqual(sent.message?.formatted.hasPrefix(expected["telemetry_event"] ?? "-"), true)
+    }
+  }
+
+  func testMetricKitSendsNoRawPayloadAndOnlyFullyBlockingHangsReport() throws {
+    let options = SentryTelemetry.options(try XCTUnwrap(configuration))
+    XCTAssertTrue(options.enableMetricKit)
+    XCTAssertFalse(options.enableMetricKitRawPayload)
+    XCTAssertTrue(options.enableAppHangTracking)
+    XCTAssertEqual(options.appHangTimeoutInterval, 2)
+    XCTAssertFalse(options.enableReportNonFullyBlockingAppHangs)
+  }
+
   func testARescueIsAWarningNamedByItsReason() throws {
     let source = PutioPlaybackSource(
       url: try XCTUnwrap(URL(string: "https://media.example.invalid/stream")),

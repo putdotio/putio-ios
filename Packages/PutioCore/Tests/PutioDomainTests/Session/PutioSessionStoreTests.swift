@@ -912,6 +912,23 @@ final class PutioSessionStoreTests: XCTestCase {
     XCTAssertEqual(fixtures.requests.count, requests)
   }
 
+  func testAnUnreadableKeychainReportsItsStatusOnce() async {
+    stubSignedInRoutes()
+    let tokenStore = KeychainFailureTokenStore(token: "stored-token", failingReads: true)
+    let (store, _) = makeStore(tokenStore: tokenStore)
+    var sent: [PutioDiagnosticReport] = []
+    store.reportFailure = { sent.append($0) }
+
+    await store.restore()
+    await store.retryUnreadableRestore()
+
+    XCTAssertEqual(sent.count, 1)
+    XCTAssertEqual(sent.first?.tags["telemetry_event"], "session_failure")
+    XCTAssertEqual(sent.first?.tags["phase"], "restore")
+    XCTAssertEqual(sent.first?.tags["cause"], "secure_storage")
+    XCTAssertEqual(sent.first?.tags["keychain_status"], String(interactionNotAllowed))
+  }
+
   func testRestoreFailureBlocksFreshSignInUntilRetrySucceeds() async {
     stubSignedInRoutes()
     let tokenStore = KeychainFailureTokenStore(token: "stored-token", failingReads: true)

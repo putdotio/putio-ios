@@ -8,7 +8,7 @@
     private static let logger = Logger(subsystem: "io.put", category: "AudioPlayback")
     public var onReady: (@MainActor (_ startSeconds: Int) -> Void)?
     public var onEnded: (@MainActor () -> Void)?
-    public var onFailed: (@MainActor () -> Void)?
+    public var onFailed: (@MainActor ((any Error)?) -> Void)?
     public var onPositionChanged: (@MainActor (Int) -> Void)?
     public var onPlayingChanged: (@MainActor (Bool) -> Void)?
 
@@ -183,7 +183,7 @@
         )
         cause = current.userInfo[NSUnderlyingErrorKey] as? NSError
       }
-      onFailed?()
+      onFailed?(error)
     }
 
     private static func seconds(_ time: CMTime) -> Int? {

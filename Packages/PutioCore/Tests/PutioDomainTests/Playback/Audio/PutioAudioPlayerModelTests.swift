@@ -7,7 +7,7 @@ import XCTest
 private final class AudioEngineSpy: PutioAudioEngine {
   var onReady: (@MainActor (_ startSeconds: Int) -> Void)?
   var onEnded: (@MainActor () -> Void)?
-  var onFailed: (@MainActor () -> Void)?
+  var onFailed: (@MainActor ((any Error)?) -> Void)?
   var onPositionChanged: (@MainActor (Int) -> Void)?
   var onPlayingChanged: (@MainActor (Bool) -> Void)?
   var durationSeconds: Int? = 240
@@ -165,7 +165,8 @@ final class PutioAudioPlayerModelTests: XCTestCase {
         startFromSeconds: 12)
     },
     loadNeighbours: PutioAudioNeighboursLoad? = nil,
-    remembersPlaybackPosition: @escaping PutioPlaybackPositionSetting = { true }
+    remembersPlaybackPosition: @escaping PutioPlaybackPositionSetting = { true },
+    reportFailure: @escaping (PutioDiagnosticReport) -> Void = { _ in }
   ) -> Harness {
     let engine = AudioEngineSpy()
     let nowPlaying = NowPlayingSpy()
@@ -192,7 +193,8 @@ final class PutioAudioPlayerModelTests: XCTestCase {
         track.id == current.id
           ? PutioAudioNeighbours(next: successor, folderName: "Music")
           : PutioAudioNeighbours(previous: current, folderName: "Music")
-      }
+      },
+      reportFailure: reportFailure
     )
     return Harness(
       model: model, engine: engine, nowPlaying: nowPlaying, session: session,
@@ -514,12 +516,32 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     h.engine.onPositionChanged?(12)
     h.engine.onPositionChanged?(73)
 
-    h.engine.onFailed?()
+    h.engine.onFailed?(nil)
     h.clock.tick()
     await h.pipeline.waitForPendingReports(fileID: track.id)
 
     XCTAssertEqual(h.model.state, .failed(track, .playback))
     XCTAssertEqual(h.reports.reports.map(\.1), [73])
+  }
+
+  func testEngineFailureReportsOnlyItsErrorDomainAndCode() async {
+    var sent: [PutioDiagnosticReport] = []
+    let h = makeHarness(reportFailure: { sent.append($0) })
+    await h.model.start()
+
+    h.engine.onFailed?(
+      NSError(
+        domain: "AVFoundationErrorDomain", code: -11800,
+        userInfo: [NSURLErrorFailingURLStringErrorKey: "https://media.example.test/a.m4a"]))
+
+    XCTAssertEqual(
+      sent.map(\.tags),
+      [
+        [
+          "telemetry_event": "audio_playback_failure", "phase": "engine",
+          "error_domain": "AVFoundationErrorDomain", "error_code": "-11800",
+        ]
+      ])
   }
 
   func testAWatchedTrackStartsFromTheBeginning() async {
@@ -919,7 +941,7 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     await waitUntil { h.model.canSkipToNext }
 
     h.model.skipToNext()
-    h.engine.onFailed?()
+    h.engine.onFailed?(nil)
     let next = PutioAudioTrack(id: successor.id, parentID: .root, title: successor.name)
     await waitUntil { h.model.state == .playing(next) }
 

@@ -161,6 +161,21 @@ final class PutioRuntimeTests: XCTestCase {
     }
   }
 
+  func testARejectedTokenReportsTheExpiryWithItsStatus() async {
+    let (runtime, _) = await makeSignedInRuntime()
+    var sent: [PutioDiagnosticReport] = []
+    runtime.session.reportFailure = { sent.append($0) }
+    fixtures.setFixture(
+      #"{"status":"ERROR","error_type":"invalid_token"}"#, statusCode: 401,
+      for: Self.searchProbeRoute)
+
+    await assertRuntimeError(.sessionExpired) { _ = try await runtime.searchFiles(query: "video") }
+
+    XCTAssertEqual(sent.map { $0.tags["phase"] }, ["expiry"])
+    XCTAssertEqual(sent.first?.tags["cause"], "rejected")
+    XCTAssertEqual(sent.first?.tags["http_status"], "401")
+  }
+
   func testRuntimeClassifiesExpectedSDKFailures() async {
     let (runtime, _) = await makeSignedInRuntime()
 

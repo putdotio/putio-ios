@@ -167,6 +167,7 @@ final class OfflineDownloadsTests: XCTestCase {
   private var conversionStatuses: [PutioVideoConversionStatus] = []
   private var conversionStarts = 0
   private var failuresNotified: [(Int, PutioOfflineFailure)] = []
+  private var reportsSent: [PutioDiagnosticReport] = []
   private var runtimeCalls: [String] = []
   private var sessionConfirmed = true
   private var freeBytes: Int64 = 0
@@ -187,6 +188,7 @@ final class OfflineDownloadsTests: XCTestCase {
     conversionStatuses = []
     conversionStarts = 0
     failuresNotified = []
+    reportsSent = []
     runtimeCalls = []
     serverWatched = [:]
     watchedThrottled = false
@@ -301,6 +303,7 @@ final class OfflineDownloadsTests: XCTestCase {
         ([PutioOfflineTrack(languageCode: "en", displayName: "English")], [])
       },
       notifyFailure: { self.failuresNotified.append(($0.id.rawValue, $1)) },
+      reportFailure: { self.reportsSent.append($0) },
       isPlayable: { url in
         !url.lastPathComponent.hasPrefix("partial")
           && PutioOfflineQueue.directorySize(url, fileManager: .default) > 0
@@ -1223,6 +1226,29 @@ final class OfflineDownloadsTests: XCTestCase {
 
     queue.setOnline(true)
     XCTAssertEqual(queue.item(for: first)?.stage, .downloading(progress: 0.4))
+  }
+
+  func testAFailedDownloadReportsOnlyItsErrorDomainAndCode() async {
+    let queue = makeQueue()
+    let fileID = PutioFileID(rawValue: 1)
+    queue.enqueue(fileID: fileID, parentID: .root, name: "Synthetic.Title.mkv", kind: .video)
+    await settle()
+
+    engine.onFinished?(
+      fileID,
+      URLError(
+        .badServerResponse,
+        userInfo: [NSURLErrorFailingURLStringErrorKey: "https://media.test/Synthetic.Title.mkv"]))
+
+    XCTAssertEqual(
+      reportsSent.map(\.tags),
+      [
+        [
+          "telemetry_event": "offline_download_failure", "cause": "download",
+          "error_domain": NSURLErrorDomain,
+          "error_code": String(URLError.badServerResponse.rawValue),
+        ]
+      ])
   }
 
   func testARetryWithoutNetworkFailsAsALostConnection() async {
@@ -2673,6 +2699,7 @@ final class OfflineDownloadsTests: XCTestCase {
     queue.enqueue(fileID: PutioFileID(rawValue: 6), parentID: .root, name: "d", kind: .video)
     await settle()
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 6))?.stage, .failed(.conversion))
+    XCTAssertEqual(reportsSent.map { $0.tags["cause"] }, ["conversion"])
     queue.retry(fileID: PutioFileID(rawValue: 6))
     await settle()
     XCTAssertEqual(conversionStarts, 2)
