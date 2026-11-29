@@ -156,6 +156,29 @@
         }
       }
     },
+    "%lld files" : {
+      "comment" : "ios-only: subtitle file count on the tvOS file panel board",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld hours" : {
       "comment" : "ios-only: hours left on an exclusive link row; Android shows a short 71h, the board spells out hours",
       "localizations" : {

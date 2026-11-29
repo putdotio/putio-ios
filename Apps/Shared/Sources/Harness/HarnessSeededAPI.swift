@@ -814,6 +814,13 @@ import Foundation
       ProcessInfo.processInfo.arguments.contains("--putio-harness-tv-browse")
     }
     static let tvEmptyFolderID = 423
+    private static var servesNestedMovieSubtitle: Bool {
+      #if os(tvOS)
+        true
+      #else
+        false
+      #endif
+    }
     private static var usesFolderStates: Bool {
       ProcessInfo.processInfo.arguments.contains("--putio-harness-folder-states")
     }
@@ -2244,6 +2251,15 @@ import Foundation
           id: Int(url.deletingLastPathComponent().lastPathComponent) ?? 0)
       case "GET /v2/files/412/hls/media.m3u8", "GET /v2/files/441/hls/media.m3u8":
         return (200, castMasterPlaylist(url: url))
+      case "GET /v2/files/411/subtitles" where servesNestedMovieSubtitle:
+        return (
+          200,
+          """
+          {"default":"en","subtitles":[
+            {"key":"en","language":"English","language_code":"eng","name":"Nested Movie.en.srt","source":"folder","format":"srt","url":"https://api.put.io/v2/files/411/subtitles/en"}
+          ]}
+          """
+        )
       case "GET /v2/files/412/subtitles":
         return (
           200,

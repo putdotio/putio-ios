@@ -252,14 +252,16 @@ extension PutioRuntime {
   /// subtitles, leaves `subtitles` nil.
   public func videoDetails(fileID: PutioFileID) async throws -> PutioVideoDetails {
     guard fileID.rawValue > 0 else { throw PutioRuntimeError.invalidResponse }
-    async let subtitles = subtitleLanguages(fileID: fileID)
+    async let subtitles = subtitleTracks(fileID: fileID)
     let file = try await performAuthenticatedOperation {
       try await sdk.getFile(fileID: fileID.rawValue, query: Self.fileMetadataQuery)
     }
     guard file.id == fileID.rawValue else { throw PutioRuntimeError.invalidResponse }
     let duration = file.metaData.map { Int($0.duration.rounded()) }.flatMap { $0 > 0 ? $0 : nil }
+    let tracks = await subtitles
     return PutioVideoDetails(
-      resumePositionSeconds: file.startFrom, durationSeconds: duration, subtitles: await subtitles,
+      resumePositionSeconds: file.startFrom, durationSeconds: duration,
+      subtitles: tracks?.languages, subtitleFileCount: tracks?.fileCount,
       screenshotURL: Self.screenshotURL(file.screenshot))
   }
 
@@ -280,15 +282,20 @@ extension PutioRuntime {
       needsConversion: file.needConvert)
   }
 
-  private func subtitleLanguages(fileID: PutioFileID) async -> [String]? {
+  private func subtitleTracks(fileID: PutioFileID) async -> (
+    languages: [String], fileCount: Int
+  )? {
     guard case .signedIn(let account) = session.state, !account.hideSubtitles else { return nil }
     guard
       let response = try? await performAuthenticatedOperation({
         try await sdk.getSubtitles(fileID: fileID.rawValue)
       })
     else { return nil }
-    return PutioFileDetailText.subtitleLanguages(
-      response.subtitles.map { (language: $0.language, name: $0.name) })
+    return (
+      PutioFileDetailText.subtitleLanguages(
+        response.subtitles.map { (language: $0.language, name: $0.name) }),
+      response.subtitles.count
+    )
   }
 
   /// Resolves the download-token URL for previews and external players.

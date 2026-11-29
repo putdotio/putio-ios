@@ -1,21 +1,24 @@
 import Foundation
 
 /// What a video's detail lists beyond its row: the saved position, the
-/// length when put.io reports one, the subtitle languages, or `nil` when
-/// they could not load, and the poster frame when put.io has one.
+/// length when put.io reports one, the subtitle languages and how many
+/// subtitle files put.io lists, or `nil` when they could not load, and the
+/// poster frame when put.io has one.
 public struct PutioVideoDetails: Equatable, Sendable {
   public let resumePositionSeconds: Int
   public let durationSeconds: Int?
   public let subtitles: [String]?
+  public let subtitleFileCount: Int?
   public let screenshotURL: URL?
 
   public init(
     resumePositionSeconds: Int, durationSeconds: Int?, subtitles: [String]?,
-    screenshotURL: URL? = nil
+    subtitleFileCount: Int? = nil, screenshotURL: URL? = nil
   ) {
     self.resumePositionSeconds = resumePositionSeconds
     self.durationSeconds = durationSeconds
     self.subtitles = subtitles
+    self.subtitleFileCount = subtitleFileCount
     self.screenshotURL = screenshotURL
   }
 }
@@ -36,6 +39,15 @@ public enum PutioFileDetailText {
 
   public static func folderPath(_ titles: [String]) -> String {
     titles.joined(separator: " / ")
+  }
+
+  /// The languages as a list, then the subtitle file count when put.io
+  /// lists any: `English · 1 file`.
+  public static func subtitles(_ languages: [String], fileCount: Int?, locale: Locale) -> String {
+    let list = languages.formatted(.list(type: .and, width: .narrow).locale(locale))
+    guard let fileCount, fileCount > 0 else { return list }
+    let files = String(localized: "\(fileCount) files", bundle: .module, locale: locale)
+    return "\(list) · \(files)"
   }
 
   /// Subtitle languages in the server's order, each once. A track without a

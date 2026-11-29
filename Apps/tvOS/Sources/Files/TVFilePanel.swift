@@ -78,7 +78,9 @@ struct TVFilePanel: View {
       if let subtitles = shownDetails?.subtitles, !subtitles.isEmpty {
         TVDetailFact(
           label: String(localized: "Subtitles", bundle: .putioCore),
-          value: subtitles.formatted(.list(type: .and, width: .narrow).locale(locale)))
+          value: PutioFileDetailText.subtitles(
+            subtitles, fileCount: shownDetails?.subtitleFileCount, locale: locale),
+          identifier: "\(identifier).subtitles")
       }
     } actions: {
       ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
