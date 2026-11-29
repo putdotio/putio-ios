@@ -97,6 +97,11 @@ final class SentryTelemetryTests: XCTestCase {
     XCTAssertEqual(sent.releaseName, "io.put.synthetic@1.0+1")
   }
 
+  func testAppRequestsCarryNoTraceHeaders() throws {
+    let options = SentryTelemetry.options(try XCTUnwrap(configuration))
+    XCTAssertTrue(options.tracePropagationTargets.isEmpty)
+  }
+
   func testAPlaybackFailureSendsOnlyTheContractsTagsAndNoUser() throws {
     let source = PutioPlaybackSource(
       url: try XCTUnwrap(URL(string: "https://media.example.invalid/hls/master.m3u8")),

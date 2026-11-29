@@ -261,6 +261,60 @@ final class HistoryJourneyTests: XCTestCase {
     return day.formatted(sameYear ? style : style.year())
   }
 
+  func testFoldersFromHistoryAndSearchOfferTheActionsFilesDoes() {
+    app.launch()
+    signIn()
+    let filesFolder = element("files.item.410")
+    XCTAssertTrue(filesFolder.appears(within: 10))
+    filesFolder.tap()
+    let files = folderActions()
+
+    app.buttons["History"].tap()
+    let folderEvent = element("history.item.810")
+    XCTAssertTrue(folderEvent.appears(within: 10))
+    folderEvent.tap()
+    XCTAssertEqual(folderActions(), files, "a folder from History lost Files actions")
+    addScreenshot(named: "runtime-history-folder-actions")
+
+    app.buttons["Search"].tap()
+    let searchField = app.searchFields.firstMatch
+    XCTAssertTrue(searchField.appears(within: 5))
+    searchField.tap()
+    searchField.typeText("Harness\n")
+    let folderResult = element("files.search-item.410")
+    XCTAssertTrue(folderResult.appears(within: 10))
+    folderResult.tap()
+    XCTAssertEqual(folderActions(), files, "a folder from Search lost Files actions")
+  }
+
+  private static let rowActionLabels: Set<String> = [
+    "Play", "Download", "Open in VLC", "Share", "Select", "Pin", "Unpin", "Mark as watched",
+    "Mark as unwatched", "Rename", "Move", "Exclusive link", "Make a copy", "Move to trash",
+    "Delete",
+  ]
+
+  private func folderActions() -> [String] {
+    XCTAssertTrue(element("files.screen.410").appears(within: 10))
+    let row = element("files.item.411")
+    XCTAssertTrue(row.appears(within: 10))
+    XCTAssertTrue(waitUntilHittable(row))
+    row.press(forDuration: 1)
+    let select = app.buttons["Select"]
+    XCTAssertTrue(select.appears(within: 5), "the row menu never opened")
+    let rowActions = app.buttons.allElementsBoundByIndex
+      .filter { Self.rowActionLabels.contains($0.label) && $0.isHittable }
+      .sorted { $0.frame.minY < $1.frame.minY }
+      .map(\.label)
+    select.tap()
+    XCTAssertTrue(element("selection.close").appears(within: 5))
+    let bulkActions = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier BEGINSWITH %@", "selection.action."))
+      .allElementsBoundByIndex.map(\.identifier).sorted()
+    app.buttons["selection.close"].tap()
+    XCTAssertTrue(element("selection.close").disappears(within: 5))
+    return rowActions + bulkActions
+  }
+
   private func signIn() {
     let signIn = element("auth.sign-in")
     XCTAssertTrue(signIn.appears(within: 10))

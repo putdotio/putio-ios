@@ -265,7 +265,7 @@ final class AccountJourneyTests: XCTestCase {
     struct Manifest: Decodable {
       struct Notice: Decodable {
         let name: String
-        let version: String
+        let version: String?
       }
       let packages: [Notice]
     }
@@ -275,7 +275,10 @@ final class AccountJourneyTests: XCTestCase {
     let data = try Data(
       contentsOf: root.appending(path: "Apps/iOS/Generated/OpenSourceLicenses.json"))
     let manifest = try JSONDecoder().decode(Manifest.self, from: data)
-    return ["put.io "] + manifest.packages.map { "\($0.name) \($0.version)" }
+    return ["put.io "]
+      + manifest.packages.map { notice in
+        notice.version.map { "\(notice.name) \($0)" } ?? notice.name
+      }
   }
 
   private var deviceNoun: String {
