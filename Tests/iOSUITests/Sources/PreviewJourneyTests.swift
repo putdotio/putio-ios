@@ -449,8 +449,11 @@ final class PreviewJourneyTests: XCTestCase {
       save.isHittable, "the share sheet offers no Save Image: \(sheet.debugDescription)")
     save.tap()
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    let deny = springboard.alerts.buttons["Don’t Allow"]
-    if deny.appears(within: 5) { deny.tap() }
+    let deny = springboard.buttons["kTCCServicePhotosAdd-deny-button"].firstMatch
+    XCTAssertTrue(
+      deny.appears(within: 10),
+      "Save Image did not ask to add to Photos: \(springboard.alerts.firstMatch.debugDescription)")
+    deny.tap()
     XCTAssertTrue(
       app.wait(for: .runningForeground, timeout: 5), "Save Image ended the app: \(app.state)")
     XCTAssertTrue(sheet.disappears(within: 10), "the share sheet stayed open after Save Image")
