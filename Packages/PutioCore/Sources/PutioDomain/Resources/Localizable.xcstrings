@@ -2733,17 +2733,6 @@
         }
       }
     },
-    "Please try again in a moment." : {
-      "comment" : "android: tv_error_rate_limited_recovery",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Please try again in a moment."
-          }
-        }
-      }
-    },
     "Preparing audio" : {
       "comment" : "android: mobile_playback_loading_audio",
       "localizations" : {
@@ -4578,6 +4567,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Try again"
+          }
+        }
+      }
+    },
+    "Try again in %lld minutes." : {
+      "comment" : "ios-only: the tvOS sign-in counts down put.io's code-request wait; Android shows no wait",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Try again in %lld minute."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Try again in %lld minutes."
+                }
+              }
+            }
           }
         }
       }
