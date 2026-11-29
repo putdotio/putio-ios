@@ -340,7 +340,8 @@ public struct PutioErrorStateView: View {
       messageFont: icon == nil
         ? PutioScreenStateLayout.stateMessageFont : PutioScreenStateLayout.errorMessageFont,
       actionSize: icon == nil
-        ? PutioScreenStateLayout.actionSize : PutioScreenStateLayout.prominentActionSize
+        ? PutioScreenStateLayout.actionSize : PutioScreenStateLayout.prominentActionSize,
+      messageWidth: icon == nil ? nil : PutioScreenStateLayout.iconedMessageWidth
     ) {
       if let icon {
         PutioScreenStateIcon(
@@ -505,6 +506,7 @@ private struct PutioScreenStateContent<Glyph: View>: View {
   var titleFont = PutioScreenStateLayout.titleFont
   var messageFont = PutioScreenStateLayout.stateMessageFont
   var actionSize = PutioScreenStateLayout.actionSize
+  var messageWidth: CGFloat? = nil
   @ViewBuilder let glyph: Glyph
 
   private var secondarySize: PutioButtonSize {
@@ -536,6 +538,7 @@ private struct PutioScreenStateContent<Glyph: View>: View {
         Text(message)
           .putioFont(messageFont)
           .putioScreenStateForeground(PutioTheme.Colors.textSecondary)
+          .frame(maxWidth: messageWidth)
       }
     } actions: {
       HStack(spacing: PutioScreenStateLayout.contentGap) {
@@ -875,6 +878,7 @@ enum PutioScreenStateLayout {
     static let errorTitleGap = PutioTheme.TV.Spacing.xs + PutioTheme.TV.Spacing.xxs
     static let errorActionGap = PutioTheme.TV.Spacing.small + PutioTheme.TV.Spacing.xs
     static let errorMessageWidth: CGFloat = 1200
+    static let iconedMessageWidth: CGFloat? = nil
   #else
     static let messageFont = PutioTheme.Typography.body
     #if os(iOS)
@@ -903,6 +907,12 @@ enum PutioScreenStateLayout {
     static let errorIconSize = PutioMetricRole(value: 28, relativeTo: .title)
     static let errorTitleFont = PutioTheme.Typography.subheading
     static let errorMessageFont = PutioTheme.Typography.caption
+    #if os(iOS)
+      static let iconedMessageWidth: CGFloat? =
+        PutioTheme.Spacing.space7 - PutioTheme.Spacing.space3
+    #else
+      static let iconedMessageWidth: CGFloat? = nil
+    #endif
     static let bannerIconSize = PutioMetricRole(
       value: PutioTheme.Typography.sizeMd, relativeTo: .body)
     static let bannerVerticalPadding = PutioTheme.Spacing.space2 + PutioTheme.Spacing.space1
