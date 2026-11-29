@@ -1606,6 +1606,30 @@ final class PutioSessionStoreTests: XCTestCase {
     XCTAssertEqual(accountRequest.value(forHTTPHeaderField: "Authorization"), "token device-token")
   }
 
+  func testAnApprovedCodeStaysOnScreenWhileTheAccountLoads() async throws {
+    stubSignedInRoutes()
+    stubDeviceCodeIssue(["SIGN1"])
+    fixtures.fixtures["GET /v2/oauth2/oob/code/SIGN1"] = (200, Self.approvedCode)
+    let account = "GET /v2/account/info"
+    fixtures.gate(account)
+    defer { fixtures.release(account) }
+    let (store, _) = makeStore(token: nil)
+    let signIn = Task { await store.signInWithDeviceCode() }
+
+    try await waitUntil { self.fixtures.requestCount(route: account) == 1 }
+    XCTAssertEqual(store.state, .authenticating)
+    XCTAssertEqual(store.deviceCodeSignIn, .signingIn(PutioDeviceCode(code: "SIGN1")))
+    await store.signInWithDeviceCode()
+    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/oauth2/oob/code"), 1)
+
+    fixtures.release(account)
+    await signIn.value
+    guard case .signedIn = store.state else {
+      return XCTFail("expected signedIn, got \(store.state)")
+    }
+    XCTAssertNil(store.deviceCodeSignIn)
+  }
+
   func testAnUnreachablePollKeepsTheCodeOfflineAndSignsInOncePutioAnswers() async throws {
     stubSignedInRoutes()
     stubDeviceCodeIssue(["NET01"])

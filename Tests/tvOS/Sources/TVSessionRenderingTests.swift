@@ -67,6 +67,16 @@ final class TVSessionRenderingTests: XCTestCase {
   }
 
   @MainActor
+  func testSignInSigningInMatchesBaseline() throws {
+    _ = try assertRenderingSnapshot(
+      name: "tv-sign-in-signing-in",
+      view: TVSignInScreen(
+        phase: .signingIn(PutioDeviceCode(code: "FXWNPH")), requestCode: {}, retryRestore: {}),
+      size: viewport
+    )
+  }
+
+  @MainActor
   func testSignInRateLimitedMatchesBaseline() throws {
     _ = try assertRenderingSnapshot(
       name: "tv-sign-in-rate-limited",
@@ -371,6 +381,10 @@ final class TVSessionRenderingTests: XCTestCase {
       .expired(PutioDeviceCode(code: "AB12C")))
     XCTAssertEqual(
       TVSignInPhase(state: .authenticating, deviceCodeSignIn: .rateLimited), .rateLimited)
+    XCTAssertEqual(
+      TVSignInPhase(
+        state: .authenticating, deviceCodeSignIn: .signingIn(PutioDeviceCode(code: "AB12C"))),
+      .signingIn(PutioDeviceCode(code: "AB12C")))
     XCTAssertEqual(
       TVSignInPhase(state: .signedOut(.authenticationFailed("nope")), deviceCodeSignIn: nil),
       .failed(PutioSignedOutNotice(kind: .signInFailed, device: .appleTV)))

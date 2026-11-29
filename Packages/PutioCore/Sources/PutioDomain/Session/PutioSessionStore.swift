@@ -62,12 +62,15 @@ public enum PutioDeviceCodeSignInState: Equatable, Sendable {
   /// put.io refused another code request, or this device used its budget.
   /// The store requests again on its own once the wait ends.
   case rateLimited
+  /// put.io approved the code; the store saves the token and loads the
+  /// account while the TV keeps the code on screen.
+  case signingIn(PutioDeviceCode)
 
-  /// The code on screen, live or expired.
+  /// The code on screen, live, expired, or approved.
   public var deviceCode: PutioDeviceCode? {
     switch self {
     case .fetchingCode, .rateLimited: nil
-    case .awaitingApproval(let code), .expired(let code): code
+    case .awaitingApproval(let code), .expired(let code), .signingIn(let code): code
     }
   }
 }
@@ -399,7 +402,7 @@ public final class PutioSessionStore {
       // expires; it replaces the code and its QR together.
       switch deviceCodeSignIn {
       case .awaitingApproval, .expired: break
-      case .fetchingCode, .rateLimited, nil: return
+      case .fetchingCode, .rateLimited, .signingIn, nil: return
       }
     case .signedIn, .signedInUnconfirmed, .signingOut:
       return
@@ -426,9 +429,13 @@ public final class PutioSessionStore {
         expired.isOffline = false
         deviceCodeSignIn = .expired(expired)
       case .authorized(let token):
-        deviceCodeSignIn = nil
-        guard await storeSignInToken(token, generation: generation) else { return }
-        await bootstrap(generation: generation)
+        var approved = currentDeviceCode(code) ?? PutioDeviceCode(code: code)
+        approved.isOffline = false
+        deviceCodeSignIn = .signingIn(approved)
+        if await storeSignInToken(token, generation: generation) {
+          _ = await bootstrap(generation: generation)
+        }
+        if generation == authenticationGeneration { deviceCodeSignIn = nil }
       }
     } catch {
       // Cancellation already moved the state on and advanced the generation.

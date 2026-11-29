@@ -2788,6 +2788,17 @@
         }
       }
     },
+    "Signing you in" : {
+      "comment" : "android: tv_link_validating",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing you in"
+          }
+        }
+      }
+    },
     "Size and timing" : {
       "comment" : "android: playback_size_and_timing",
       "localizations" : {

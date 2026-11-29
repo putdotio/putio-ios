@@ -8,6 +8,7 @@ enum TVSignInPhase: Equatable {
   case fetchingCode
   case awaitingApproval(PutioDeviceCode)
   case expired(PutioDeviceCode)
+  case signingIn(PutioDeviceCode)
   case rateLimited
   case failed(PutioSignedOutNotice)
 
@@ -25,6 +26,7 @@ enum TVSignInPhase: Equatable {
       switch deviceCodeSignIn {
       case .awaitingApproval(let code): self = .awaitingApproval(code)
       case .expired(let code): self = .expired(code)
+      case .signingIn(let code): self = .signingIn(code)
       case .rateLimited: self = .rateLimited
       case .fetchingCode, nil: self = .fetchingCode
       }
@@ -99,7 +101,7 @@ struct TVSignInScreen: View {
           message: String(localized: "Please try again in a moment.", bundle: .putioCore),
           messageIdentifier: "auth.rate-limited"
         ) {}
-      case .fetchingCode, .awaitingApproval, .expired:
+      case .fetchingCode, .awaitingApproval, .expired, .signingIn:
         linkScreen
       }
     }
@@ -183,7 +185,7 @@ struct TVSignInScreen: View {
         String(localized: "Get a new code", bundle: .putioCore), icon: .arrowCounterClockwise,
         tier: .primary, action: requestCode
       )
-      .disabled(phase.deviceCode == nil)
+      .disabled(phase.deviceCode == nil || phase.isSigningIn)
       .accessibilityIdentifier("auth.new-code")
     }
   }
@@ -213,6 +215,9 @@ struct TVSignInScreen: View {
       TVSignInStatus(
         String(localized: "Waiting for authentication…", bundle: .putioCore),
         identifier: "auth.awaiting-approval")
+    case .signingIn:
+      TVSignInStatus(
+        String(localized: "Signing you in", bundle: .putioCore), identifier: "auth.signing-in")
     case .expired:
       Text("This code expired.", bundle: .putioCore)
         .putioFont(PutioTheme.TV.Typography.caption)
@@ -227,9 +232,14 @@ struct TVSignInScreen: View {
 extension TVSignInPhase {
   var deviceCode: PutioDeviceCode? {
     switch self {
-    case .awaitingApproval(let code), .expired(let code): code
+    case .awaitingApproval(let code), .expired(let code), .signingIn(let code): code
     case .fetchingCode, .rateLimited, .failed: nil
     }
+  }
+
+  var isSigningIn: Bool {
+    if case .signingIn = self { return true }
+    return false
   }
 
   var isExpired: Bool {
