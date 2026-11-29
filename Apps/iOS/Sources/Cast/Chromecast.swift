@@ -104,6 +104,7 @@ protocol PutioCastControlling: AnyObject {
   var onConnectionChanged: ((PutioCastConnection) -> Void)? { get set }
   var onDiscoveryChanged: ((PutioCastDiscovery) -> Void)? { get set }
   var onMediaStatusChanged: ((PutioCastMediaStatus?) -> Void)? { get set }
+  var onMediaResumed: ((PutioFileID) -> Void)? { get set }
   func startDiscovery()
   func connect(toDevice id: PutioCastDevice.ID)
   func load(_ media: PutioCastMedia, startSeconds: Int, autoplay: Bool, activeTrackIDs: [Int])
@@ -115,6 +116,13 @@ protocol PutioCastControlling: AnyObject {
   func seek(toSeconds seconds: Double) async throws
   func stop() async throws
   func endSession()
+}
+
+extension PutioCastControlling {
+  var onMediaResumed: ((PutioFileID) -> Void)? {
+    get { nil }
+    set {}
+  }
 }
 
 struct PutioCastFailure: Equatable, Sendable {
@@ -202,6 +210,8 @@ final class PutioCastModel {
   @ObservationIgnored private var statusReceivedAt: ContinuousClock.Instant?
   @ObservationIgnored private weak var audioReceiver: PutioCastAudioEngine?
   @ObservationIgnored private let wait: PutioVideoWaitModel
+  @ObservationIgnored private var resumedFileID: PutioFileID?
+  @ObservationIgnored private var resumeSaves: PutioCastPositionSaves?
 
   init(
     controller: PutioCastControlling,
@@ -234,6 +244,9 @@ final class PutioCastModel {
     controller.onMediaStatusChanged = { [weak self] status in
       self?.statusChanged(status)
     }
+    controller.onMediaResumed = { [weak self] fileID in
+      self?.mediaResumed(fileID)
+    }
     backgroundObservation = NotificationCenter.default.addObserver(
       forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
     ) { [weak self] _ in
@@ -243,7 +256,8 @@ final class PutioCastModel {
       forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
     ) { [weak self] _ in
       MainActor.assumeIsolated {
-        guard let self, self.media != nil else { return }
+        guard let self else { return }
+        guard self.media != nil else { return self.adoptResumedMedia() }
         self.controller.refreshStatus()
       }
     }
@@ -501,6 +515,56 @@ final class PutioCastModel {
     self.connection = connection
     if connection == .unavailable || connection == .localNetworkDenied { presentsPicker = false }
     if lostSession { clearSession() }
+    if connection.isConnected {
+      adoptResumedMedia()
+    } else {
+      resumedFileID = nil
+    }
+  }
+
+  func resumesSessions(saving saves: PutioCastPositionSaves) {
+    resumeSaves = saves
+    adoptResumedMedia()
+  }
+
+  func stopsResumingSessions() {
+    resumeSaves = nil
+    resumedFileID = nil
+  }
+
+  private func mediaResumed(_ fileID: PutioFileID) {
+    resumedFileID = fileID
+    adoptResumedMedia()
+  }
+
+  private func adoptResumedMedia() {
+    guard let fileID = resumedFileID, let saves = resumeSaves, castsVideo, route == nil,
+      activity == .idle
+    else { return }
+    resumedFileID = nil
+    generation &+= 1
+    let request = generation
+    castTask?.cancel()
+    castTask = Task { @MainActor [weak self] in
+      await self?.adopt(fileID, saves: saves, generation: request)
+    }
+  }
+
+  private func adopt(
+    _ fileID: PutioFileID, saves: PutioCastPositionSaves, generation request: UInt64
+  ) async {
+    let resolution = try? await resolve(fileID)
+    guard request == generation, castsVideo, route == nil else { return }
+    guard case .ready(let media)? = resolution, case .video = media.kind else {
+      if resolution == nil { resumedFileID = fileID }
+      return
+    }
+    route = PutioVideoRoute(id: media.id, parentID: media.parentID, title: media.title)
+    self.saves = saves
+    self.media = media
+    armStallDetection()
+    startSaving(media)
+    controller.refreshStatus()
   }
 
   private func handBack() {

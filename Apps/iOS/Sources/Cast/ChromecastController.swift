@@ -15,12 +15,15 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
   var onConnectionChanged: ((PutioCastConnection) -> Void)?
   var onDiscoveryChanged: ((PutioCastDiscovery) -> Void)?
   var onMediaStatusChanged: ((PutioCastMediaStatus?) -> Void)?
+  var onMediaResumed: ((PutioFileID) -> Void)?
 
   private let localNetwork = PutioLocalNetworkProbe()
   private var pendingDeviceID: PutioCastDevice.ID?
   private var localNetworkDenied = false
 
   private var loadedFileID: PutioFileID?
+  private var adoptsReceiverMedia = false
+  private static let resumableSessionKey = "cast.resumableSession"
   private static let putioReceiverAppID = PutioCastReceiver.putioAppID()
   private static var contextReceiverAppID: String?
   private var castStateObservation: NSObjectProtocol?
@@ -83,6 +86,10 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
     }
     if let client = context.sessionManager.currentCastSession?.remoteMediaClient {
       client.add(self)
+      adoptsReceiverMedia = true
+      _ = client.requestStatus()
+    } else if UserDefaults.standard.bool(forKey: Self.resumableSessionKey) {
+      startDiscovery()
     }
     castStateChanged()
     discoveryChanged()
@@ -151,6 +158,7 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
     guard let client = remoteMediaClient else { throw PutioCastControllerError(failure: .receiver) }
     abandonPendingRequests()
     loadedFileID = nil
+    adoptsReceiverMedia = false
     let sessionAppID =
       GCKCastContext.sharedInstance().sessionManager.currentCastSession?.applicationMetadata?
       .applicationID ?? Self.contextReceiverAppID
@@ -241,6 +249,7 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
 
   func stop() async throws {
     loadedFileID = nil
+    adoptsReceiverMedia = false
     guard let client = remoteMediaClient else { return }
     try await perform(client.stop())
   }
@@ -253,6 +262,7 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
   private func endCurrentSession() {
     abandonPendingRequests()
     loadedFileID = nil
+    adoptsReceiverMedia = false
     _ = GCKCastContext.sharedInstance().sessionManager.endSessionAndStopCasting(true)
   }
 
@@ -434,7 +444,20 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
     ).customData
   }
 
+  private func adoptReceiverMedia(_ mediaStatus: GCKMediaStatus?) {
+    guard adoptsReceiverMedia, loadedFileID == nil, let mediaStatus,
+      [.playing, .paused, .buffering].contains(mediaStatus.playerState),
+      let tag = mediaStatus.mediaInformation?.customData as? [String: Any],
+      let rawValue = tag[Self.fileIDKey] as? Int
+    else { return }
+    adoptsReceiverMedia = false
+    let fileID = PutioFileID(rawValue: rawValue)
+    loadedFileID = fileID
+    onMediaResumed?(fileID)
+  }
+
   private func publishStatus(_ mediaStatus: GCKMediaStatus?) {
+    adoptReceiverMedia(mediaStatus)
     guard let mediaStatus, let fileID = loadedFileID,
       let tag = mediaStatus.mediaInformation?.customData as? [String: Any],
       tag[Self.fileIDKey] as? Int == fileID.rawValue
@@ -475,6 +498,8 @@ extension PutioGoogleCastController: GCKSessionManagerListener {
   nonisolated func sessionManager(_ sessionManager: GCKSessionManager, didStart session: GCKSession)
   {
     MainActor.assumeIsolated {
+      UserDefaults.standard.set(true, forKey: Self.resumableSessionKey)
+      adoptsReceiverMedia = false
       session.remoteMediaClient?.add(self)
       castStateChanged()
     }
@@ -484,9 +509,12 @@ extension PutioGoogleCastController: GCKSessionManagerListener {
     _ sessionManager: GCKSessionManager, didResumeSession session: GCKSession
   ) {
     MainActor.assumeIsolated {
+      UserDefaults.standard.set(true, forKey: Self.resumableSessionKey)
+      adoptsReceiverMedia = loadedFileID == nil
       session.remoteMediaClient?.add(self)
       castStateChanged()
       publishStatus(session.remoteMediaClient?.mediaStatus)
+      _ = session.remoteMediaClient?.requestStatus()
     }
   }
 
@@ -494,7 +522,9 @@ extension PutioGoogleCastController: GCKSessionManagerListener {
     _ sessionManager: GCKSessionManager, didEnd session: GCKSession, withError error: Error?
   ) {
     MainActor.assumeIsolated {
+      UserDefaults.standard.set(false, forKey: Self.resumableSessionKey)
       loadedFileID = nil
+      adoptsReceiverMedia = false
       abandonPendingRequests()
       castStateChanged()
       startPendingSession()

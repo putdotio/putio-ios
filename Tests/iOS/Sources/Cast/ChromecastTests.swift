@@ -14,6 +14,7 @@ private final class CastControllerStub: PutioCastControlling {
   var onConnectionChanged: ((PutioCastConnection) -> Void)?
   var onDiscoveryChanged: ((PutioCastDiscovery) -> Void)?
   var onMediaStatusChanged: ((PutioCastMediaStatus?) -> Void)?
+  var onMediaResumed: ((PutioFileID) -> Void)?
   private(set) var loads: [(media: PutioCastMedia, startSeconds: Int, activeTrackIDs: [Int])] =
     []
   private(set) var trackSwitches: [[Int]] = []
@@ -337,6 +338,67 @@ final class ChromecastTests: XCTestCase {
     controller.report(status(.playing))
     XCTAssertEqual(model.phase, .playing)
     XCTAssertTrue(model.isPlaying)
+  }
+
+  func testARelaunchMidCastBringsBackTheCastAndItsPositionSaves() async throws {
+    let controller = CastControllerStub()
+    let (model, box) = makeModel(
+      controller: controller, resolutions: [.success(.ready(media(start: 0)))])
+    controller.onMediaResumed?(route.id)
+    controller.report(status(.playing, position: 700))
+    XCTAssertNil(model.castingRoute, "a resumed cast showed before the shell could save")
+
+    model.resumesSessions(saving: box.saves)
+    let fileID = route.id
+    try await expect({ model.castingRoute?.id == fileID && model.media != nil })
+    XCTAssertEqual(box.resolveRequests, [route.id])
+    XCTAssertTrue(controller.loads.isEmpty, "a resumed cast reloaded the receiver")
+    XCTAssertEqual(controller.statusRefreshes, 1, "the resumed cast never asked for status")
+    XCTAssertEqual(model.currentTitle, "Movie.mkv")
+
+    controller.report(status(.playing, position: 700))
+    XCTAssertEqual(model.phase, .playing)
+    box.ticks.fire()
+    try await expect({ box.reports.map(\.1) == [700] }, "the resumed cast saves no position")
+    await model.togglePlayback()?.value
+    XCTAssertEqual(controller.commands.last, "pause")
+    controller.approximatePositionSeconds = 900
+    await model.seek(toSeconds: 900)?.value
+    XCTAssertEqual(controller.commands.last, "seek:900")
+    model.stopCasting()
+    XCTAssertNil(model.castingRoute)
+    try await expect({ controller.commands.last == "stop" })
+  }
+
+  func testAResumedCastThatFailsToResolveTriesAgainInTheForeground() async throws {
+    let controller = CastControllerStub()
+    let (model, box) = makeModel(
+      controller: controller,
+      resolutions: [.failure(.transient), .success(.ready(media(start: 0)))])
+    model.resumesSessions(saving: box.saves)
+    controller.onMediaResumed?(route.id)
+    try await expect({ box.resolveRequests.count == 1 })
+    try await Task.sleep(for: .milliseconds(30))
+    XCTAssertNil(model.castingRoute)
+
+    NotificationCenter.default.post(
+      name: UIApplication.willEnterForegroundNotification, object: nil)
+    let fileID = route.id
+    try await expect({ model.castingRoute?.id == fileID }, "the resumed cast never came back")
+    XCTAssertEqual(box.resolveRequests, [route.id, route.id])
+  }
+
+  func testAResumedCastIsDroppedWhenTheConnectionEndsFirst() async throws {
+    let controller = CastControllerStub()
+    let (model, box) = makeModel(
+      controller: controller, resolutions: [.success(.ready(media()))])
+    controller.onMediaResumed?(route.id)
+    controller.connect(.disconnected)
+    model.resumesSessions(saving: box.saves)
+    controller.connect(.connected(deviceName: "Living Room"))
+    try await Task.sleep(for: .milliseconds(40))
+    XCTAssertNil(model.castingRoute)
+    XCTAssertTrue(box.resolveRequests.isEmpty)
   }
 
   func testCastWaitsForThePhonesPendingSaveBeforeResolving() async throws {
