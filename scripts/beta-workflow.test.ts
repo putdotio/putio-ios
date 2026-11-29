@@ -67,8 +67,11 @@ test("both apps archive in the release Environment from the one SHA the ref chec
   assert.equal(archive.environment, "release");
   assert.equal(archive.strategy?.["fail-fast"], false);
   assert.deepEqual(
-    archive.strategy?.matrix?.include?.map((leg) => [leg.platform, leg["asc-platform"], leg.dsyms]),
-    [["ios", "IOS", "Putio PutioWatch"], ["tvos", "TV_OS", "PutioTV"]],
+    archive.strategy?.matrix?.include?.map((leg) => [leg.platform, leg["asc-platform"], leg.dsyms, leg["app-record"]]),
+    [
+      ["ios", "IOS", "Putio PutioWatch", "PUTIO_IOS_APP_STORE_CONNECT_APP_ID"],
+      ["tvos", "TV_OS", "PutioTV", "PUTIO_TVOS_APP_STORE_CONNECT_APP_ID"],
+    ],
   );
   assert.equal(archive.env?.PUTIO_BETA_BUILD_NUMBER, "${{ needs.validate.outputs.build-number }}", "one build number for both apps");
   const checkout = steps[at(/actions\/checkout@/)];
@@ -82,7 +85,8 @@ test("a missing app record stops a leg before it checks out, signs, or builds", 
   assert.match(first?.run ?? "", /exit 1/);
   assert.equal(
     archive.env?.PUTIO_APP_STORE_CONNECT_APP_ID,
-    "${{ matrix.platform == 'ios' && vars.PUTIO_IOS_APP_STORE_CONNECT_APP_ID || vars.PUTIO_TVOS_APP_STORE_CONNECT_APP_ID }}",
+    "${{ vars[matrix.app-record] }}",
+    "an unset record never falls back to the other app's",
   );
 });
 
