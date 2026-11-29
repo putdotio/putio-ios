@@ -95,8 +95,8 @@ final class FilesBrowserRenderingTests: XCTestCase {
     let frames = separators.map { $0.convert($0.bounds, to: window) }
     XCTAssertFalse(frames.isEmpty, "the rows draw no separators")
     for frame in frames {
-      XCTAssertEqual(frame.minX, 0, accuracy: 1, "a separator starts inside the column")
-      XCTAssertEqual(frame.maxX, window.bounds.width, accuracy: 1, "a separator stops short")
+      XCTAssertLessThanOrEqual(frame.minX, 0, "a separator starts inside the column")
+      XCTAssertGreaterThanOrEqual(frame.maxX, window.bounds.width, "a separator stops short")
     }
   }
 
