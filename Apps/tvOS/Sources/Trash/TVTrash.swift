@@ -256,6 +256,7 @@ struct TVTrashView: View {
             guard model.canMutate else { return }
             Task { await model.refresh() }
           }
+          .accessibilityElement(children: .contain)
           .accessibilityIdentifier("trash.empty-state")
         }
       } else {
