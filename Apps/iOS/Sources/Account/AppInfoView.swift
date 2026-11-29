@@ -115,6 +115,20 @@ struct OpenSourceLicenseTextView: View {
   }
 
   var body: some View {
+    Group {
+      if paragraphs.isEmpty {
+        PutioErrorStateView(title: PutioScreenErrorKind.failed.title)
+          .accessibilityIdentifier("licenses.text-unavailable")
+      } else {
+        text
+      }
+    }
+    .navigationTitle(notice.name)
+    .navigationBarTitleDisplayMode(.inline)
+    .putioContentBackground()
+  }
+
+  private var text: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: LicenseTextLayout.paragraphGap) {
         ForEach(paragraphs) { paragraph in
@@ -127,18 +141,27 @@ struct OpenSourceLicenseTextView: View {
       }
       .padding(.horizontal, LicenseTextLayout.readingInset)
       .padding(.top, PutioTheme.Spacing.space1)
-      .padding(.bottom, PutioTheme.Spacing.space3)
+      .padding(.bottom, LicenseTextLayout.fadeLength + LicenseTextLayout.fadeGap)
       .accessibilityIdentifier("licenses.text-body")
     }
-    .navigationTitle(notice.name)
-    .navigationBarTitleDisplayMode(.inline)
-    .putioContentBackground()
+    .mask {
+      VStack(spacing: 0) {
+        Rectangle()
+          .ignoresSafeArea(edges: .top)
+        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+          .frame(height: LicenseTextLayout.fadeLength)
+        Color.clear
+          .frame(height: LicenseTextLayout.fadeGap)
+      }
+    }
   }
 }
 
 private enum LicenseTextLayout {
   static let readingInset: CGFloat = 20
   static let paragraphGap: CGFloat = 14
+  static let fadeLength: CGFloat = 50
+  static let fadeGap = PutioTheme.Spacing.space3
   static let heading = PutioFontRole(
     fontName: PutioTheme.Typography.subheading.fontName,
     size: PutioTheme.Typography.body.size,

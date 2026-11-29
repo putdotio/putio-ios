@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  bundledTextsPath,
+  bundleTexts,
   buildManifest,
   configPath,
   licensesDirectory,
@@ -142,4 +145,45 @@ test("the app notice bundles the repository license", async () => {
     await readFile(join(root, licensesDirectory, "app/LICENSE"), "utf8"),
     await readFile(join(root, "LICENSE"), "utf8"),
   );
+});
+
+const scratchLicenses = async (files: Record<string, string>): Promise<string> => {
+  const scratch = await mkdtemp(join(tmpdir(), "licenses-"));
+  for (const [path, contents] of Object.entries(files)) {
+    await mkdir(dirname(join(scratch, licensesDirectory, path)), { recursive: true });
+    await writeFile(join(scratch, licensesDirectory, path), contents);
+  }
+  return scratch;
+};
+
+test("dotfiles are not license texts and stay out of the bundle", async () => {
+  const scratch = await scratchLicenses({
+    ".DS_Store": "x",
+    "libdovi/LICENSE": "MIT",
+    "libdovi/.DS_Store": "x",
+    "libdovi/._LICENSE": "x",
+  });
+  try {
+    assert.deepEqual(await vendoredLicenses(scratch), new Map([["libdovi", ["LICENSE"]]]));
+    const notice = { name: "libdovi", license: "MIT", copyright: "c", licenseText: "https://x" };
+    await bundleTexts(scratch, {
+      app: { ...notice, texts: ["Licenses/libdovi/LICENSE"] },
+      packages: [],
+    });
+    assert.deepEqual(await readdir(join(scratch, bundledTextsPath, "libdovi")), ["LICENSE"]);
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+});
+
+test("an empty vendored text stops generation", async () => {
+  const scratch = await scratchLicenses({ "libdovi/LICENSE": " \n" });
+  try {
+    await assert.rejects(
+      vendoredLicenses(scratch),
+      new RegExp(`${licensesDirectory}/libdovi/LICENSE is empty`),
+    );
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
 });

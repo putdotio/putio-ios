@@ -1,7 +1,6 @@
 import PutioCore
 import SwiftUI
 
-/// A notice's bundled license text, full screen, scrolled with the remote.
 struct TVLicenseTextView: View {
   let notice: PutioLicenseNotice
   private let paragraphs: [PutioLicenseParagraph]
@@ -18,17 +17,24 @@ struct TVLicenseTextView: View {
     VStack(alignment: .leading, spacing: TVLicenseTextLayout.headerGap) {
       header
         .padding(.top, TVLicenseTextLayout.headerTop)
-      HStack(alignment: .top, spacing: TVLicenseTextLayout.barGap) {
-        text
-          .frame(width: TVLicenseTextLayout.textWidth)
-        TVLicenseScrollBar(scroll: scroll)
-          .padding(.top, TVLicenseTextLayout.barTop)
-          .padding(.bottom, TVLicenseTextLayout.barBottom)
+      if paragraphs.isEmpty {
+        PutioErrorStateView(title: PutioScreenErrorKind.failed.title)
+          .accessibilityIdentifier("licenses.text-unavailable")
+      } else {
+        HStack(alignment: .top, spacing: TVLicenseTextLayout.barGap) {
+          text
+            .frame(width: TVLicenseTextLayout.textWidth)
+          TVLicenseScrollBar(scroll: scroll)
+            .padding(.top, TVLicenseTextLayout.barTop)
+            .padding(.bottom, TVLicenseTextLayout.barBottom)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
       }
-      .frame(maxHeight: .infinity, alignment: .top)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .overlay(alignment: .bottomTrailing) { hints }
+    .overlay(alignment: .bottomTrailing) {
+      if !paragraphs.isEmpty { hints }
+    }
     .tvOverscanPadding()
     .ignoresSafeArea(.container, edges: .top)
     .background(PutioTheme.Colors.background.ignoresSafeArea())

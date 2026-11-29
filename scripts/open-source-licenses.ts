@@ -1,5 +1,5 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export type Notice = {
@@ -38,6 +38,7 @@ export const configPath = "Config/OpenSourceLicenses.json";
 export const outputPath = "Apps/iOS/Generated/OpenSourceLicenses.json";
 export const licensesDirectory = "Config/Licenses";
 const bundledLicensesDirectory = "Licenses";
+export const bundledTextsPath = `Apps/iOS/Generated/${bundledLicensesDirectory}`;
 export const appIdentity = "app";
 const resolvedFiles = ["Packages/PutioCore/Package.resolved", "Tuist/Package.resolved"];
 const appPackage = "PutioCore";
@@ -169,20 +170,31 @@ export const licenseTextProblems = (
   return problems;
 };
 
+const visible = (name: string): boolean => !name.startsWith(".");
+
 export const vendoredLicenses = async (root: string): Promise<Map<string, string[]>> => {
   const vendored = new Map<string, string[]>();
+  const empty: string[] = [];
   const directory = join(root, licensesDirectory);
   for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (!visible(entry.name)) continue;
     if (!entry.isDirectory()) {
       vendored.set(entry.name, []);
       continue;
     }
-    const files = await readdir(join(directory, entry.name), { withFileTypes: true });
+    const files = (await readdir(join(directory, entry.name), { withFileTypes: true })).filter(
+      (file) => visible(file.name),
+    );
+    for (const file of files.filter((file) => file.isFile())) {
+      const contents = await readFile(join(directory, entry.name, file.name), "utf8");
+      if (contents.trim() === "") empty.push(`${licensesDirectory}/${entry.name}/${file.name}`);
+    }
     vendored.set(
       entry.name,
       files.map((file) => (file.isFile() ? file.name : `${file.name}/`)),
     );
   }
+  if (empty.length > 0) throw new Error(empty.map((file) => `${file} is empty`).join("\n"));
   return vendored;
 };
 
@@ -272,6 +284,16 @@ export const resolveRepository = async (root: string): Promise<Map<string, strin
   return resolved;
 };
 
+export const bundleTexts = async (root: string, manifest: LicenseManifest): Promise<void> => {
+  const bundled = join(root, bundledTextsPath);
+  await rm(bundled, { recursive: true, force: true });
+  for (const text of [manifest.app, ...manifest.packages].flatMap((notice) => notice.texts)) {
+    const file = relative(bundledLicensesDirectory, text);
+    await mkdir(dirname(join(bundled, file)), { recursive: true });
+    await copyFile(join(root, licensesDirectory, file), join(bundled, file));
+  }
+};
+
 export const generate = async (root: string): Promise<LicenseManifest> => {
   const config = parseConfig(JSON.parse(await readFile(join(root, configPath), "utf8")));
   const manifest = buildManifest(
@@ -281,6 +303,7 @@ export const generate = async (root: string): Promise<LicenseManifest> => {
   );
   await mkdir(dirname(join(root, outputPath)), { recursive: true });
   await writeFile(join(root, outputPath), `${JSON.stringify(manifest, null, 2)}\n`);
+  await bundleTexts(root, manifest);
   return manifest;
 };
 
