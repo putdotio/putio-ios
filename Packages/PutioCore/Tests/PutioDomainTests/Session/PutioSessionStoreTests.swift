@@ -285,7 +285,8 @@ final class PutioSessionStoreTests: XCTestCase {
     supportIdentityPlatform: String? = nil,
     deviceCodePollInterval: Duration = .seconds(3),
     deviceCodeRequestLimit: Int = 5,
-    deviceCodeRequestWindow: Duration = .seconds(15 * 60)
+    deviceCodeRequestWindow: Duration = .seconds(15 * 60),
+    deviceCodeBudgetStore: PutioDeviceCodeBudgetStore = PutioInMemoryDeviceCodeBudgetStore()
   ) -> (PutioSessionStore, PutioSDK) {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [SessionMockURLProtocol.self]
@@ -301,6 +302,7 @@ final class PutioSessionStoreTests: XCTestCase {
         deviceCodePollInterval: deviceCodePollInterval,
         deviceCodeRequestLimit: deviceCodeRequestLimit,
         deviceCodeRequestWindow: deviceCodeRequestWindow,
+        deviceCodeBudgetStore: deviceCodeBudgetStore,
         supportIdentityPlatform: supportIdentityPlatform),
       sdk
     )
@@ -1836,6 +1838,39 @@ final class PutioSessionStoreTests: XCTestCase {
     await third.value
     XCTAssertEqual(store.deviceCodeSignIn, .expired(PutioDeviceCode(code: "BUD03")))
     XCTAssertEqual(fixtures.requestCount(route: issue), 3)
+  }
+
+  func testARelaunchKeepsTheRateLimitWaitAndTheUsedBudget() async throws {
+    let issue = "GET /v2/oauth2/oob/code"
+    let suite = "PutioSessionStoreTests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let budget = PutioUserDefaultsDeviceCodeBudgetStore(defaults: defaults)
+    fixtures.fixtures[issue] = (429, Self.rateLimited)
+    let (limited, _) = makeStore(
+      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodeBudgetStore: budget)
+    let first = Task { await limited.signInWithDeviceCode() }
+    try await waitUntil { limited.deviceCodeSignIn == .rateLimited }
+    limited.cancelSignIn()
+    await first.value
+
+    stubDeviceCodeIssue(["SPENT"])
+    for (label, persisted) in [
+      ("a 429 wait", budget.read()),
+      ("a used budget", PutioDeviceCodeBudget(requests: Array(repeating: .now, count: 5))),
+    ] {
+      budget.write(persisted)
+      let (relaunched, _) = makeStore(
+        tokenStore: PutioInMemoryTokenStore(token: nil),
+        deviceCodeBudgetStore: PutioUserDefaultsDeviceCodeBudgetStore(defaults: defaults))
+      let signIn = Task { await relaunched.signInWithDeviceCode() }
+      try await waitUntil { relaunched.deviceCodeSignIn == .rateLimited }
+      try await Task.sleep(for: .milliseconds(100))
+      XCTAssertEqual(
+        fixtures.requestCount(route: issue), 1, "a relaunch asked put.io again after \(label)")
+      relaunched.cancelSignIn()
+      await signIn.value
+    }
   }
 
   func testCancellingDuringARateLimitWaitSendsNothingMore() async throws {

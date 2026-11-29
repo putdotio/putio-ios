@@ -18,6 +18,7 @@ public final class PutioRuntime {
     accountSnapshotStore: PutioAccountSnapshotStore? = nil,
     urlSession: URLSession = .shared,
     deviceCodePollInterval: Duration = .seconds(3),
+    deviceCodeBudgetStore: PutioDeviceCodeBudgetStore = PutioInMemoryDeviceCodeBudgetStore(),
     supportIdentityPlatform: String? = nil
   ) {
     let sdk = PutioSDK(
@@ -33,6 +34,7 @@ public final class PutioRuntime {
       accountSnapshotStore: accountSnapshotStore,
       callbackScheme: callbackScheme,
       deviceCodePollInterval: deviceCodePollInterval,
+      deviceCodeBudgetStore: deviceCodeBudgetStore,
       supportIdentityPlatform: supportIdentityPlatform
     )
   }
