@@ -405,10 +405,10 @@ private struct PutioNowPlayingDetails: View {
         Button {
           model.setSpeed(speed)
         } label: {
-          if speed == model.speed {
-            Label(speed.title, systemImage: "checkmark")
-          } else {
+          Label {
             Text(speed.title)
+          } icon: {
+            Image(uiImage: .putioMenuCheck(speed == model.speed))
           }
         }
         .accessibilityIdentifier("audio.speed.\(speed.identifier)")
@@ -491,10 +491,10 @@ private struct PutioSleepTimerChip: View {
     _ title: String, isChecked: Bool, action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
-      if isChecked {
-        Label(title, systemImage: "checkmark")
-      } else {
+      Label {
         Text(title)
+      } icon: {
+        Image(uiImage: .putioMenuCheck(isChecked))
       }
     }
   }

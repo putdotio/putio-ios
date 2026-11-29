@@ -1684,7 +1684,7 @@ private struct PutioVideoChipMenu: UIViewRepresentable {
   ) -> UIMenuElement {
     switch item {
     case .choice(let choice):
-      let action = UIAction(title: choice.title, state: choice.selected ? .on : .off) { _ in
+      let action = UIAction(title: choice.title, image: .putioMenuCheck(choice.selected)) { _ in
         choice.select()
         onChange()
       }
