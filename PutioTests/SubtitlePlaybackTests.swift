@@ -12,6 +12,13 @@ final class SubtitlePlaybackTests: XCTestCase {
         XCTAssertEqual(queryValue("subtitle_key", in: url), "all")
     }
 
+    func testOfflineDownloadsAskTheManifestForEverySubtitle() {
+        let url = stream.requestingEverySubtitle()
+
+        XCTAssertEqual(queryValue("max_subtitle_count", in: url), "-1")
+        XCTAssertEqual(queryValue("subtitle_key", in: url), "all")
+    }
+
     func testShownSubtitlesKeepTheStreamURL() {
         XCTAssertEqual(stream.applyingSubtitlePreference(hideSubtitles: false), stream)
     }
