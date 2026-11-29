@@ -530,15 +530,28 @@ private struct PutioChoiceRow: View {
       HStack(spacing: PutioTheme.Spacing.space2) {
         PutioSettingsLabel(title: choice.title, subtitle: choice.description, icon: nil)
           .frame(maxWidth: .infinity, alignment: .leading)
-        if isSelected {
+        #if os(iOS)
           Image(systemName: "checkmark")
             .foregroundStyle(PutioTheme.Colors.textPrimary)
+            .opacity(isSelected ? 1 : 0)
             .accessibilityHidden(true)
-        }
+        #else
+          if isSelected {
+            Image(systemName: "checkmark")
+              .foregroundStyle(PutioTheme.Colors.textPrimary)
+              .accessibilityHidden(true)
+          }
+        #endif
       }
       .contentShape(Rectangle())
     }
     .accessibilityAddTraits(isSelected ? .isSelected : [])
+    #if os(iOS)
+      .listRowInsets(
+        .vertical,
+        choice.description == nil ? nil : PutioSettingsLayout.describedChoiceVerticalInset
+      )
+    #endif
   }
 }
 
@@ -940,6 +953,9 @@ private struct PutioNeutralSwitchTint: ViewModifier {
 
 enum PutioSettingsLayout {
   static let iconGap = PutioTheme.Spacing.space3
+  #if os(iOS)
+    static let describedChoiceVerticalInset: CGFloat = 10
+  #endif
   #if os(tvOS)
     static let iconSize = PutioMetricRole(
       value: PutioTheme.TV.Typography.label.size,
