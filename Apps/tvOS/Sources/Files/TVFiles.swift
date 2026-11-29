@@ -596,9 +596,11 @@ struct TVFileScreen: View {
     VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.medium) {
       TVScreenHeader(title: item.name) {}
       PutioEmptyStateView(
-        icon: .xCircle, title: "Unsupported file type",
-        message: "We currently only support video files in this app (for now).",
-        actionTitle: "Go back", action: { dismiss() }
+        icon: .xCircle, title: String(localized: "Unsupported file type", bundle: .putioCore),
+        message: String(
+          localized: "We currently only support video files in this app (for now).",
+          bundle: .putioCore),
+        actionTitle: String(localized: "Go back", bundle: .putioCore), action: { dismiss() }
       )
       .accessibilityIdentifier("file.unsupported")
       .frame(maxWidth: .infinity, maxHeight: .infinity)

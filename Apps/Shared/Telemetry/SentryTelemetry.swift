@@ -55,9 +55,11 @@ enum SentryTelemetry {
     return options
   }
 
-  static func report(_ report: PutioPlaybackFailureReport) {
-    guard isCapturing, SentrySDK.isEnabled else { return }
+  @discardableResult
+  static func report(_ report: PutioPlaybackFailureReport) -> Bool {
+    guard isCapturing, SentrySDK.isEnabled else { return false }
     SentrySDK.capture(event: event(for: report))
+    return true
   }
 
   static func report(_ report: PutioDiagnosticReport) {

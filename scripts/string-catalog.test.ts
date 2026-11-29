@@ -82,7 +82,6 @@ const run = async (changes: {
   core?: string;
   coreCatalog?: Record<string, Entry>;
   tv?: string;
-  tvPath?: string;
 }) => {
   const root = await mkdtemp(join(tmpdir(), "putio-string-catalog-"));
   try {
@@ -110,7 +109,7 @@ const run = async (changes: {
     await write("Apps/iOS/Sources/Cast/CastView.swift", changes.swift ?? baseSwift);
     await write("Packages/PutioCore/Sources/PutioDomain/Components/Badge.swift", changes.core ?? baseCore);
     await write("Packages/PutioCore/Sources/PutioCore/Support/Export.swift", "@_exported import PutioDomain\n");
-    await write(changes.tvPath ?? "Apps/tvOS/Sources/App/TVBadge.swift", changes.tv ?? baseTV);
+    await write("Apps/tvOS/Sources/App/TVBadge.swift", changes.tv ?? baseTV);
     await write("Apps/Shared/Sources/App/RuntimeFactory.swift", "enum RuntimeFactory {}\n");
     return spawnSync(process.execPath, [join(root, "scripts/string-catalog.ts"), "--check"], { encoding: "utf8" });
   } finally {
@@ -123,14 +122,6 @@ test("a fully recorded catalog passes and lists ios-only strings", async () => {
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /\[iOS\] Loading on %@ — no Android string for the iOS Chromecast controls/);
   assert.match(result.stdout, /5 catalog keys: 3 mapped to Android \(1 intended differences\), 2 ios-only/);
-});
-
-test("listed tvOS files may keep bare literals", async () => {
-  const result = await run({
-    tvPath: "Apps/tvOS/Sources/Files/TVSearch.swift",
-    tv: baseTV.replace('Text(String(localized: "Watched", bundle: .putioCore))', 'Text("Watched")\n  var error: String { "Could not search files" }'),
-  });
-  assert.equal(result.status, 0, result.stderr);
 });
 
 test("keys that differ only in their format specifiers are both used", async () => {
@@ -210,11 +201,6 @@ test("check fails on each broken rule", async (t) => {
       "tvOS lookup without the PutioCore bundle",
       { tv: baseTV.replace(", bundle: .putioCore", "") },
       /TVBadge.swift:\d+: "Watched" must look up in PutioCore with bundle: .putioCore/,
-    ],
-    [
-      "localized file still listed as unlocalized",
-      { tvPath: "Apps/tvOS/Sources/Files/TVSearch.swift" },
-      /TVSearch.swift: its copy is localized; remove it from unlocalizedTVOSFiles/,
     ],
     ["PutioCore lookup without its bundle", { core: baseCore.replace(", bundle: .module", "") }, /"Watched" must look up in PutioCore with bundle: .module/],
     [

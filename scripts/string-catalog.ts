@@ -67,12 +67,6 @@ export const excludedPaths = [
   "Packages/PutioCore/Sources/PutioCore/Components/PutioComponentGallery.swift",
 ];
 
-export const unlocalizedTVOSFiles: { file: string; epic: string }[] = [
-  { file: "Apps/tvOS/Sources/Files/TVFiles.swift", epic: "#1304" },
-  { file: "Apps/tvOS/Sources/Files/TVSearch.swift", epic: "#1304" },
-  { file: "Apps/tvOS/Sources/Playback/TVPlayback.swift", epic: "#1297" },
-];
-
 export const exemptLiterals: { file: string; text: string; reason: string }[] = [
   {
     file: "Packages/PutioCore/Sources/PutioDomain/Session/SignedOutPresentation.swift",
@@ -629,11 +623,7 @@ export const checkRepository = async (root: string): Promise<CheckResult> => {
         }
         for (const key of keys) used.add(key);
       }
-      if (!unlocalizedTVOSFiles.some((pending) => pending.file === file)) {
-        problems.push(...fileProblems);
-      } else if (fileProblems.length === 0) {
-        problems.push(`${file}: its copy is localized; remove it from unlocalizedTVOSFiles`);
-      }
+      problems.push(...fileProblems);
     }
     for (const key of Object.keys(catalog.strings)) {
       if (!used.has(key)) {

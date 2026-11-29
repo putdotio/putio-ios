@@ -216,6 +216,24 @@ final class SentryTelemetryTests: XCTestCase {
     XCTAssertFalse(options.enableReportNonFullyBlockingAppHangs)
   }
 
+  func testAReportIsNotSentWhileDiagnosticsAreOffOrSentryIsStopped() throws {
+    let source = PutioPlaybackSource(
+      url: try XCTUnwrap(URL(string: "https://media.example.invalid/stream")),
+      startFromSeconds: 0,
+      facts: PutioPlaybackFacts(method: .standard, sourceKind: .hls, deviceCheck: .skipped))
+    let report = PutioPlaybackFailureReport(
+      platform: .tvos, fileID: PutioFileID(rawValue: 42), source: source,
+      error: PutioPlayerError(
+        avPlayerError: NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)),
+      playbackStarted: true, outcome: .failed)
+    XCTAssertFalse(SentrySDK.isEnabled)
+
+    allowCapture(false)
+    XCTAssertFalse(SentryTelemetry.report(report))
+    allowCapture(true)
+    XCTAssertFalse(SentryTelemetry.report(report))
+  }
+
   func testARescueIsAWarningNamedByItsReason() throws {
     let source = PutioPlaybackSource(
       url: try XCTUnwrap(URL(string: "https://media.example.invalid/stream")),

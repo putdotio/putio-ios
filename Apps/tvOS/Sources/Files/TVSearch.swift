@@ -319,7 +319,7 @@ struct TVSearchView: View {
             await model.loadMore()
           }
         } else {
-          ProgressView("Loading more results")
+          ProgressView(String(localized: "Loading more results", bundle: .putioCore))
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("search.load-more")
             .task(
