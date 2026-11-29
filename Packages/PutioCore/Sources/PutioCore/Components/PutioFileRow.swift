@@ -298,7 +298,7 @@ public struct PutioFileRow: View {
 enum PutioFileRowLayout {
   #if os(tvOS)
     static let nameFont = PutioTVTypeScale.rowTitle
-    static let detailFont = PutioTVTypeScale.numeric
+    static let detailFont = PutioTabularFontRole(base: PutioTVTypeScale.caption)
     static let iconSize = PutioMetricRole(value: 40, relativeTo: .body)
     static let indicatorSize = PutioMetricRole(
       value: PutioTVTypeScale.caption.size,
