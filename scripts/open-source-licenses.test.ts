@@ -19,7 +19,10 @@ test("every bundled package in the resolved graph gets one notice with its resol
   const pinned = (identity: string) =>
     tuist.pins.find((pin: { identity: string }) => pin.identity === identity)?.state.version;
   assert.deepEqual(
-    manifest.packages.map((notice) => `${notice.name} ${notice.version}`).sort(),
+    manifest.packages
+      .filter((notice) => notice.version !== undefined)
+      .map((notice) => `${notice.name} ${notice.version}`)
+      .sort(),
     [
       `AetherEngine ${/AetherEngine", exact: "([^"]+)"/.exec(await readFile(join(root, "Tuist/Package.swift"), "utf8"))?.[1]}`,
       `FFmpeg ${pinned("ffmpegbuild")}`,
@@ -55,4 +58,31 @@ test("notices accept only https links", () => {
   const raw = JSON.parse(configText);
   raw.packages.SentrySDK.licenseText = "http://example.com/LICENSE";
   assert.throws(() => parseConfig(raw), /SentrySDK.licenseText must be an https URL/);
+});
+
+test("each package link names the resolved version", async () => {
+  const manifest = buildManifest(config(), await resolveRepository(root));
+  for (const notice of manifest.packages.filter((notice) => notice.version !== undefined)) {
+    for (const url of [notice.source, notice.licenseText]) {
+      if (url === undefined || new URL(url).hostname !== "github.com") continue;
+      assert.match(url, new RegExp(`/(v)?${notice.version?.replaceAll(".", "\\.")}(/|$)`), url);
+    }
+  }
+});
+
+test("a link that names another version stops generation", async () => {
+  const raw = JSON.parse(configText);
+  raw.packages.aetherengine.source = "https://github.com/superuser404notfound/AetherEngine/tree/7.65.0";
+  const resolved = await resolveRepository(root);
+  assert.throws(
+    () => buildManifest(parseConfig(raw), resolved),
+    new RegExp(`aetherengine.source names 7.65.0, but ${resolved.get("aetherengine")} is resolved`),
+  );
+});
+
+test("assets that are not packages get a notice", async () => {
+  const manifest = buildManifest(config(), await resolveRepository(root));
+  const phosphor = manifest.packages.find((notice) => notice.name === "Phosphor Icons");
+  assert.equal(phosphor?.license, "MIT");
+  assert.equal(phosphor?.version, undefined);
 });
