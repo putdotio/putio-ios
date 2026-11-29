@@ -113,6 +113,8 @@ private let supportMicrophoneUsage: Plist.Value =
 private let supportPhotoLibraryUsage: Plist.Value = "Attach photos to support conversations."
 private let supportLocationUsage: Plist.Value =
   "Share your location in a support conversation when you choose to."
+private let photoLibraryAddUsage: Plist.Value =
+  "Save photos and videos from put.io to your library."
 private let versionBuildSettings: SettingsDictionary = [
   "MARKETING_VERSION": "1.0.0",
   "CURRENT_PROJECT_VERSION": "1",
@@ -192,6 +194,7 @@ let project = Project(
         "NSMicrophoneUsageDescription": supportMicrophoneUsage,
         "NSPhotoLibraryUsageDescription": supportPhotoLibraryUsage,
         "NSLocationWhenInUseUsageDescription": supportLocationUsage,
+        "NSPhotoLibraryAddUsageDescription": photoLibraryAddUsage,
       ]),
       resources: .resources(
         brandFontResourceElements(for: "ios") + [
@@ -282,6 +285,7 @@ let project = Project(
         "NSMicrophoneUsageDescription": supportMicrophoneUsage,
         "NSPhotoLibraryUsageDescription": supportPhotoLibraryUsage,
         "NSLocationWhenInUseUsageDescription": supportLocationUsage,
+        "NSPhotoLibraryAddUsageDescription": photoLibraryAddUsage,
       ]),
       resources: .resources(
         brandFontResourceElements(for: "ios") + [

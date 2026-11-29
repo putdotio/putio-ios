@@ -160,6 +160,7 @@ final class PreviewJourneyTests: XCTestCase {
     XCTAssertTrue(poster.exists)
     assertImageGestures(poster)
     assertShares("Harness Poster.png", from: app.buttons["preview.share"], capture: "image")
+    assertSavesToPhotos("Harness Poster.png", from: app.buttons["preview.share"])
     app.buttons["preview.back"].tap()
     XCTAssertTrue(element("preview.screen.406").disappears(within: 5))
 
@@ -433,6 +434,27 @@ final class PreviewJourneyTests: XCTestCase {
     let sheet = app.openShareSheet(from: control, sharing: name)
     if let capture { screenshot("runtime-preview-share-\(capture)") }
     app.dismissShareSheet(sheet)
+  }
+
+  private func assertSavesToPhotos(_ name: String, from control: XCUIElement) {
+    let sheet = app.openShareSheet(from: control, sharing: name)
+    let save = sheet.descendants(matching: .any)
+      .matching(NSPredicate(format: "label == %@", "Save Image")).firstMatch
+    var swipes = 0
+    while !save.isHittable, swipes < 4 {
+      sheet.swipeUp()
+      swipes += 1
+    }
+    XCTAssertTrue(
+      save.isHittable, "the share sheet offers no Save Image: \(sheet.debugDescription)")
+    save.tap()
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let deny = springboard.alerts.buttons["Don’t Allow"]
+    if deny.appears(within: 5) { deny.tap() }
+    XCTAssertTrue(
+      app.wait(for: .runningForeground, timeout: 5), "Save Image ended the app: \(app.state)")
+    XCTAssertTrue(sheet.disappears(within: 10), "the share sheet stayed open after Save Image")
+    XCTAssertTrue(control.appears(within: 5))
   }
 
   private func copyLine(_ line: Int, in text: XCUIElement) {
