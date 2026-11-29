@@ -89,6 +89,12 @@ struct TVSignInScreen: View {
   var discardCredential: () -> Void = {}
 
   var body: some View {
+    GeometryReader { proxy in
+      screen.environment(\.putioTVScreenSpaceTop, proxy.safeAreaInsets.top)
+    }
+  }
+
+  private var screen: some View {
     Group {
       switch phase {
       case .failed(let notice):

@@ -552,6 +552,10 @@ private struct PutioScreenStateContent<Glyph: View>: View {
     public static var putioTVScreen: Self { .named("putio.tv.screen") }
   }
 
+  extension EnvironmentValues {
+    @Entry public var putioTVScreenSpaceTop: CGFloat = 0
+  }
+
   public struct PutioTVErrorLayout<Actions: View>: View {
     public enum Anchor: Sendable {
       case screen
@@ -564,6 +568,7 @@ private struct PutioScreenStateContent<Glyph: View>: View {
     private let messageIdentifier: String?
     private let anchor: Anchor
     private let actions: Actions
+    @Environment(\.putioTVScreenSpaceTop) private var screenSpaceTop
 
     public init(
       kaomoji: PutioKaomoji, title: String, message: String?, messageIdentifier: String? = nil,
@@ -615,7 +620,10 @@ private struct PutioScreenStateContent<Glyph: View>: View {
     private func topInset(_ proxy: GeometryProxy) -> CGFloat {
       switch anchor {
       case .screen:
-        max(0, PutioScreenStateLayout.errorScreenTop - proxy.frame(in: .putioTVScreen).minY)
+        max(
+          0,
+          PutioScreenStateLayout.errorScreenTop - screenSpaceTop
+            - proxy.frame(in: .putioTVScreen).minY)
       case .container:
         proxy.size.height * PutioScreenStateLayout.errorTopFraction
       }
