@@ -349,7 +349,8 @@ final class ChromecastTests: XCTestCase {
     XCTAssertNil(model.castingRoute, "a resumed cast showed before the shell could save")
 
     model.resumesSessions(saving: box.saves)
-    try await expect({ model.castingRoute?.id == route.id && model.media != nil })
+    let fileID = route.id
+    try await expect({ model.castingRoute?.id == fileID && model.media != nil })
     XCTAssertEqual(box.resolveRequests, [route.id])
     XCTAssertTrue(controller.loads.isEmpty, "a resumed cast reloaded the receiver")
     XCTAssertEqual(controller.statusRefreshes, 1, "the resumed cast never asked for status")
