@@ -4320,6 +4320,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(
       app.navigationBars["Sentry"].appears(within: 5), "Sentry's license text never opened")
     XCTAssertTrue(app.staticTexts["The MIT License (MIT)"].appears(within: 5))
+    app.swipeUp()
     showSettledTabBar()
     try captureBoard("rd-ios-acc-63-license-text")
   }
