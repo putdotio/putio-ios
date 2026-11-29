@@ -11,11 +11,7 @@ final class TVRowFocusRenderingTests: XCTestCase {
       name: "tv-row-destructive-focused",
       view: Button {
       } label: {
-        Text(verbatim: "Sign out")
-          .putioFont(PutioTVTypeScale.rowTitle)
-          .foregroundStyle(.putioRowDestructive)
-          .tvRowPadding()
-          .frame(maxWidth: .infinity, alignment: .leading)
+        TVSignOutRowLabel()
       }
       .buttonStyle(TVRowButtonStyle())
       .environment(\.putioTVRowState, .focused)

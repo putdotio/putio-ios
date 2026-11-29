@@ -20,6 +20,15 @@ final class TVFilesTests: XCTestCase {
       Array(searchRows), [.play, .startOver, .openInVLC, .markUnwatched, .pin, .move])
   }
 
+  func testSizesUnderAKilobyteAndOfflineSearchUseTheBoardCopy() throws {
+    XCTAssertEqual(
+      PutioFileRowModel.sizeText(bytes: 140, locale: Locale(identifier: "en_US")), "140 B")
+    let offline = try XCTUnwrap(PutioBrowserErrorPresentation(error: PutioFolderLoadError.offline))
+    XCTAssertEqual(
+      PutioSearchResultPresentation.failed(offline).message,
+      "Check your internet connection and try again.")
+  }
+
   func testAFolderWithoutItsOwnSortFollowsTheAccountDefault() {
     XCTAssertEqual(
       TVFilePresentation.effectiveSort(.sizeAscending, account: Self.account(defaultSort: nil)),
