@@ -607,9 +607,9 @@ struct TVAccountScreen: View {
         text: appInfo.supportMailto)
     case .manageAccount:
       content.description = String(
-        localized: "Plan, billing, security and sessions live on the web. Scan with your phone.",
+        localized: "Security and sessions live on the web. Scan with your phone.",
         bundle: .putioCore)
-      content.qr = TVAccountPanelQR(text: TVAccountLayout.accountURL.absoluteString)
+      content.qr = TVAccountPanelQR(text: PutioAccountWeb.securityURL.absoluteString)
     case .signOut:
       content.description = String(
         localized: "Signs this Apple TV out. Your files and settings stay on your account.",
@@ -647,7 +647,6 @@ enum TVAccountLayout {
   static let panelIconSize: CGFloat = 44
   static let rowIconSize: CGFloat = 32
   static let qrSize: CGFloat = 220
-  static let accountURL = URL(string: "https://app.put.io/account")!
 }
 
 /// The account's avatar, name, email, and storage meter, with a warning once
