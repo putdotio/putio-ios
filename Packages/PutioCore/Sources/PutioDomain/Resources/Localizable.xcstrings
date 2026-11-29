@@ -2238,6 +2238,17 @@
         }
       }
     },
+    "It’s already here. Press Back." : {
+      "comment" : "ios-only: the Move sheet's empty Here now folder, where Move here is off (#1411); Android TV shows no copy for it",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s already here. Press Back."
+          }
+        }
+      }
+    },
     "Item deleted" : {
       "comment" : "ios-only: no Android string for the shared file actions and sorting",
       "localizations" : {

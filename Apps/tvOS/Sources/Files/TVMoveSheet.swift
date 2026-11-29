@@ -264,7 +264,9 @@ struct TVMoveSheet: View {
       let folders = PutioMovePickerPolicy.folders(in: contents)
       if folders.isEmpty, contents.nextCursor == nil {
         PutioEmptyStateView(
-          kaomoji: .emptyFolder, title: TVMoveCopy.emptyTitle, message: TVMoveCopy.emptyMessage
+          kaomoji: .emptyFolder, title: TVMoveCopy.emptyTitle,
+          message: policy.state(along: path) == .currentFolder
+            ? TVMoveCopy.alreadyHere : TVMoveCopy.emptyMessage
         )
         .compact()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -594,6 +596,9 @@ enum TVMoveCopy {
   static var emptyTitle: String { String(localized: "No folders here.", bundle: .putioCore) }
   static var emptyMessage: String {
     String(localized: "Move here, or press Back.", bundle: .putioCore)
+  }
+  static var alreadyHere: String {
+    String(localized: "It’s already here. Press Back.", bundle: .putioCore)
   }
   static func nameTaken(_ name: String) -> String {
     String(
