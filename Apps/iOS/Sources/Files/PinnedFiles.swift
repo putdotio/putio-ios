@@ -118,6 +118,7 @@ struct PutioPinnedRows: View {
       NavigationLink(value: PutioFolderRoute(id: pin.item.id, title: pin.item.name)) {
         label
       }
+      .navigationLinkIndicatorVisibility(.hidden)
       .disabled(isDisabled)
       .accessibilityIdentifier("files.pinned.item.\(pin.id.rawValue)")
     } else {
@@ -248,6 +249,7 @@ struct PutioPinnedListScreen: View {
         onLink: linkAction)
     }
     .listStyle(.plain)
+    .putioFilesListMargins()
     .refreshable { await model.load() }
     .navigationTitle(PutioFolderRoute.pinnedList.title)
     .navigationBarTitleDisplayMode(.inline)

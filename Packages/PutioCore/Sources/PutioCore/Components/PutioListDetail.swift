@@ -46,7 +46,6 @@
           .environment(\.putioListDetailSelection, selection.map(AnyHashable.init))
           .environment(\.putioListDetailShowsOpenRow, horizontalSizeClass == .regular)
           .environment(\.putioListDetailOpen, openAction)
-          .overlay(alignment: .trailing) { divider }
           .background(PutioListColumnWidth(columns: columns))
           .toolbar(removing: .sidebarToggle)
       } detail: {
@@ -66,15 +65,6 @@
         guard sizeClass == .regular else { return }
         columnVisibility = .all
         if selection == nil, let retainedSelection { selection = retainedSelection }
-      }
-    }
-
-    @ViewBuilder private var divider: some View {
-      if columns.showsDivider {
-        PutioTheme.Colors.separator
-          .frame(width: PutioListDetailLayout.dividerWidth)
-          .ignoresSafeArea()
-          .accessibilityHidden(true)
       }
     }
 
@@ -191,7 +181,7 @@
       listIdealWidth: PutioTheme.Spacing.space7 + PutioTheme.Spacing.space6
         + PutioTheme.Spacing.space5,
       detailMaxWidth: nil,
-      showsDivider: false)
+      showsDivider: true)
 
     public static let readable = PutioListDetailColumns(
       listMinimumWidth: PutioTheme.Spacing.space7 + PutioTheme.Spacing.space6,
@@ -291,7 +281,37 @@
         split.maximumPrimaryColumnWidth = widths.maximum
         split.preferredPrimaryColumnWidth = widths.preferred
       }
+
+      override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard columns.showsDivider,
+          let column = splitViewController?.viewController(for: .primary)?.view
+        else { return }
+        let divider =
+          column.subviews.first { $0 is PutioColumnDivider } ?? PutioColumnDivider(in: column)
+        let width = PutioListDetailLayout.dividerWidth
+        let top = column.safeAreaInsets.top
+        let frame = CGRect(
+          x: column.bounds.width - width, y: top, width: width,
+          height: max(0, column.bounds.height - top))
+        if divider.frame != frame { divider.frame = frame }
+      }
     }
+  }
+
+  private final class PutioColumnDivider: UIView {
+    init(in column: UIView) {
+      super.init(frame: .zero)
+      backgroundColor = UIColor(PutioTheme.Colors.separator)
+      isUserInteractionEnabled = false
+      autoresizingMask = [.flexibleLeftMargin, .flexibleHeight]
+      accessibilityIdentifier = "putio.list-detail.divider"
+      layer.zPosition = 1
+      column.addSubview(self)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
   }
 
   enum PutioListDetailLayout {

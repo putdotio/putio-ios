@@ -415,6 +415,7 @@ struct PutioFolderScreen: View {
       }
     }
     .listStyle(.plain)
+    .putioFilesListMargins()
     .refreshable {
       _ = await model.refresh()
       await pinnedSectionContext?.model.load()
@@ -543,6 +544,7 @@ struct PutioFolderScreen: View {
           PutioFileRow(presentation.row)
             .putioFilesRowLabel()
         }
+        .navigationLinkIndicatorVisibility(.visible)
         .disabled(navigationLocked)
         .accessibilityIdentifier("files.item.\(presentation.id.rawValue)")
       )

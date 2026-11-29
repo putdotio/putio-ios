@@ -37,6 +37,38 @@ final class FilesBrowserRenderingTests: XCTestCase {
     XCTAssertLessThan(list.visibleCells.count, 50, "the list laid out rows past the viewport")
   }
 
+  @MainActor
+  func testSplitColumnsDrawADividerBesideTheList() async throws {
+    let controller = UIHostingController(
+      rootView: PutioListDetail(selection: .constant(Int?.none)) { _ in
+        List { Text("Row") }
+      } detail: { _ in
+        Text("Detail")
+      })
+    controller.traitOverrides.horizontalSizeClass = .regular
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1210, height: 834))
+    window.rootViewController = controller
+    window.isHidden = false
+    defer { window.isHidden = true }
+    controller.view.frame = window.bounds
+
+    let deadline = ContinuousClock.now + .seconds(5)
+    var divider: UIView?
+    while divider == nil, ContinuousClock.now < deadline {
+      window.layoutIfNeeded()
+      divider = Self.descendants(of: window).first {
+        $0.accessibilityIdentifier == "putio.list-detail.divider"
+      }
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    let line = try XCTUnwrap(divider, "the split columns have no divider")
+    let frame = line.convert(line.bounds, to: window)
+    XCTAssertFalse(line.isHidden)
+    XCTAssertGreaterThan(frame.height, window.bounds.height / 2)
+    XCTAssertGreaterThan(frame.minX, 0)
+    XCTAssertLessThan(frame.maxX, window.bounds.width / 2)
+  }
+
   private static func descendants(of view: UIView) -> [UIView] {
     view.subviews.flatMap { [$0] + descendants(of: $0) }
   }

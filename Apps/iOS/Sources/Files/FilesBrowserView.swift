@@ -332,6 +332,7 @@ struct FilesBrowserView: View {
         }
       }
     }
+    .environment(\.putioFilesWideList, !showsDetail && horizontalSizeClass == .regular)
     .id(appliedNavigationRequest)
   }
 

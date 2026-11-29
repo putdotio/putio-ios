@@ -13,6 +13,22 @@ extension View {
   func putioCompactFilesRowPitch() -> some View {
     modifier(PutioCompactFilesRowPitch())
   }
+
+  func putioFilesListMargins() -> some View {
+    modifier(PutioFilesListMargins())
+  }
+}
+
+extension EnvironmentValues {
+  @Entry var putioFilesWideList = false
+}
+
+private struct PutioFilesListMargins: ViewModifier {
+  @Environment(\.putioFilesWideList) private var wideList
+
+  func body(content: Content) -> some View {
+    content.safeAreaPadding(.horizontal, wideList ? PutioFilesRowLayout.wideListMargin : 0)
+  }
 }
 
 private struct PutioCompactFilesRowPitch: ViewModifier {
@@ -32,6 +48,7 @@ private struct PutioCompactFilesRowPitch: ViewModifier {
 
 private enum PutioFilesRowLayout {
   static let minHeight = PutioMetricRole(value: 60, relativeTo: .body)
+  static let wideListMargin: CGFloat = 24
 }
 
 private struct PutioFilesRowLabel: ViewModifier {
@@ -44,9 +61,14 @@ private struct PutioFilesRowLabel: ViewModifier {
 
 private struct PutioFilesRowPitch: ViewModifier {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+  @Environment(\.putioFilesWideList) private var wideList
 
   func body(content: Content) -> some View {
-    if horizontalSizeClass == .regular {
+    if wideList {
+      content
+        .listRowInsets(.vertical, PutioTheme.Spacing.space0)
+        .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
+    } else if horizontalSizeClass == .regular {
       content
         .listRowInsets(.vertical, PutioTheme.Spacing.space0)
         .alignmentGuide(.listRowSeparatorLeading) { -$0.width }
