@@ -181,7 +181,7 @@ jobs:
     name: PutioDomain on Linux
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.linux == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     container:
       image: swift:6.3.3-bookworm@sha256:b9e0e29363c4463ea1726ccc9d9b6a0b37ade2c8794dcec6e2c8fdcf1eef7a99
@@ -201,7 +201,7 @@ jobs:
     name: App Store tooling
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.store == 'true' }}
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 10
     env:
       ASC_TELEMETRY_DISABLED: "1"
