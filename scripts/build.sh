@@ -25,7 +25,7 @@ for scheme_platform in "${scheme_platforms[@]}"; do
       ;;
   esac
   apps=("$products/$scheme.app")
-  [[ "$scheme" == PutioTV || "$scheme" == PutioWatch ]] && apps=(--no-icon "${apps[@]}")
+  [[ "$scheme" == PutioWatch ]] && apps=(--no-icon "${apps[@]}")
   xcodebuild build -quiet \
     -workspace Putio.xcworkspace \
     -scheme "$scheme" \

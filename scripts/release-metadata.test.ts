@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { iconProblems, metadataProblems } from "./release-metadata.ts";
+import { iconProblems, metadataProblems, tvIconProblems } from "./release-metadata.ts";
 
 const expected = { version: "9.9.9", build: "42" };
 const built = {
@@ -47,4 +47,32 @@ test("an app with no icon name or no compiled catalog fails", () => {
 
 test("an icon name the compiled catalog lacks fails", () => {
   assert.deepEqual(iconProblems(withIcon, ["Other"]), ['Assets.car holds no icon named "AppIcon"']);
+});
+
+const tv = {
+  ...built,
+  CFBundleIcons: { CFBundlePrimaryIcon: "App Icon" },
+  TVTopShelfImage: { TVTopShelfPrimaryImage: "Top Shelf Image", TVTopShelfPrimaryImageWide: "Top Shelf Image Wide" },
+};
+const tvCatalog = [
+  { type: "ImageStack", name: "App Icon" },
+  { type: "Image", name: "Top Shelf Image" },
+  { type: "Image", name: "Top Shelf Image Wide" },
+];
+
+test("a tvOS plist whose layered icon and Top Shelf images are compiled passes", () => {
+  assert.deepEqual(tvIconProblems(tv, tvCatalog), []);
+});
+
+test("a tvOS app with no icon, no Top Shelf image, or a flat icon fails", () => {
+  assert.deepEqual(tvIconProblems(built, undefined), [
+    "CFBundlePrimaryIcon is missing",
+    "TVTopShelfPrimaryImage is missing",
+    "TVTopShelfPrimaryImageWide is missing",
+    "Assets.car is missing",
+  ]);
+  assert.deepEqual(tvIconProblems(tv, [{ type: "Image", name: "App Icon" }, { type: "Image", name: "Top Shelf Image" }]), [
+    'Assets.car holds no ImageStack named "App Icon"',
+    'Assets.car holds no Image named "Top Shelf Image Wide"',
+  ]);
 });

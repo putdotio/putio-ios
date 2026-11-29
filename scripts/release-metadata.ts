@@ -40,19 +40,45 @@ export const iconProblems = (plist: unknown, catalogIcons: readonly string[] | u
   return problems;
 };
 
+export type CatalogAsset = Readonly<{ type: string; name: string }>;
+
+export const tvIconProblems = (plist: unknown, catalog: readonly CatalogAsset[] | undefined): string[] => {
+  const info = record(plist);
+  const shelf = record(info.TVTopShelfImage);
+  const wanted = [
+    ["CFBundlePrimaryIcon", "ImageStack", record(info.CFBundleIcons).CFBundlePrimaryIcon],
+    ["TVTopShelfPrimaryImage", "Image", shelf.TVTopShelfPrimaryImage],
+    ["TVTopShelfPrimaryImageWide", "Image", shelf.TVTopShelfPrimaryImageWide],
+  ] as const;
+  const problems: string[] = [];
+  for (const [key, type, name] of wanted) {
+    if (typeof name !== "string" || name === "") problems.push(`${key} is missing`);
+    else if (catalog !== undefined && !catalog.some((asset) => asset.type === type && asset.name === name)) {
+      problems.push(`Assets.car holds no ${type} named ${JSON.stringify(name)}`);
+    }
+  }
+  if (catalog === undefined) problems.push("Assets.car is missing");
+  return problems;
+};
+
 const readInfoPlist = (app: string): unknown =>
   JSON.parse(execFileSync("plutil", ["-convert", "json", "-o", "-", join(app, "Info.plist")], { encoding: "utf8" }));
 
-export const readCatalogIcons = (app: string): string[] | undefined => {
+const readCatalog = (app: string): CatalogAsset[] | undefined => {
   const catalog = join(app, "Assets.car");
   if (!existsSync(catalog)) return undefined;
   const entries: unknown = JSON.parse(execFileSync("assetutil", ["--info", catalog], { encoding: "utf8" }));
   if (!Array.isArray(entries)) return [];
   return entries.flatMap((entry) => {
     const { AssetType, Name } = record(entry);
-    return AssetType === "Icon Image" && typeof Name === "string" ? [Name] : [];
+    return typeof AssetType === "string" && typeof Name === "string" ? [{ type: AssetType, name: Name }] : [];
   });
 };
+
+export const readCatalogIcons = (app: string): string[] | undefined =>
+  readCatalog(app)
+    ?.filter((asset) => asset.type === "Icon Image")
+    .map((asset) => asset.name);
 
 const main = (): void => {
   const [version, build, ...rest] = process.argv.slice(2);
@@ -65,7 +91,10 @@ const main = (): void => {
   const failures = apps.flatMap((app) => {
     const plist = readInfoPlist(app);
     const problems = metadataProblems(plist, { version, build });
-    if (iconApps.includes(app)) problems.push(...iconProblems(plist, readCatalogIcons(app)));
+    if (iconApps.includes(app)) {
+      const tv = String(record(plist).DTPlatformName).startsWith("appletv");
+      problems.push(...(tv ? tvIconProblems(plist, readCatalog(app)) : iconProblems(plist, readCatalogIcons(app))));
+    }
     return problems.map((problem) => `${app}: ${problem}`);
   });
   if (failures.length > 0) throw new Error(`release metadata check failed\n${failures.join("\n")}`);
