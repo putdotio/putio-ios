@@ -48,10 +48,12 @@ final class TVSearchBoardCaptureTests: XCTestCase {
     XCTAssertTrue(focus("search.item.411", moving: .down, limit: 6))
     XCTAssertTrue(element("search.panel").waitForExistence(timeout: 5))
     pause(1)
+    assertPanelClearsKeyboard()
     capture("rd-tvos-srch-05-results")
     remote.press(.right)
     XCTAssertTrue(focus("search.panel.play", moving: .up, limit: 6))
     pause(1)
+    assertPanelClearsKeyboard()
     capture("rd-tvos-srch-06-result-actions")
   }
 
@@ -95,6 +97,17 @@ final class TVSearchBoardCaptureTests: XCTestCase {
       remote.press(.up)
     }
     return keyboard.exists && keyboard.hasFocus
+  }
+
+  private func assertPanelClearsKeyboard() {
+    let panel = element("search.panel").frame
+    let keyboard = app.keyboards.firstMatch.frame
+    XCTAssertGreaterThanOrEqual(
+      panel.minY, keyboard.maxY, "the result panel starts below the keyboard row")
+    for action in element("search.panel").buttons.allElementsBoundByIndex {
+      XCTAssertLessThanOrEqual(
+        action.frame.maxY, panel.maxY, "\(action.identifier) fits inside the panel")
+    }
   }
 
   private func menuItem(_ title: String) -> XCUIElement {
