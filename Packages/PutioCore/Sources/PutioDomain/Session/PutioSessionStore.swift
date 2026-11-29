@@ -59,8 +59,6 @@ public enum PutioDeviceCodeSignInState: Equatable, Sendable {
   /// The code is no longer valid; the TV keeps showing it dimmed until
   /// `signInWithDeviceCode()` requests another.
   case expired(PutioDeviceCode)
-  /// put.io refused another code request, or this device used its budget.
-  /// The store requests again on its own once the wait ends.
   case rateLimited
   case signingIn(PutioDeviceCode)
 
@@ -72,7 +70,6 @@ public enum PutioDeviceCodeSignInState: Equatable, Sendable {
   }
 }
 
-/// An activation code and the put.io link page that approves it.
 public struct PutioDeviceCode: Equatable, Sendable {
   public let code: String
   /// The last check for approval could not reach put.io; checks continue.
@@ -125,7 +122,7 @@ public final class PutioSessionStore {
   private let deviceCodePollInterval: Duration
   private let deviceCodeRequestLimit: Int
   private let deviceCodeRequestWindow: Duration
-  private var deviceCodeRequests: [ContinuousClock.Instant] = []
+  private let deviceCodeBudgetStore: PutioDeviceCodeBudgetStore
   private let accountQuery: PutioAccountInfoQuery
   private let signOutIntentStore: PutioSignOutIntentStore
   private let accountSnapshotStore: PutioAccountSnapshotStore?
@@ -146,9 +143,11 @@ public final class PutioSessionStore {
     deviceCodePollInterval: Duration = .seconds(3),
     deviceCodeRequestLimit: Int = 5,
     deviceCodeRequestWindow: Duration = .seconds(15 * 60),
+    deviceCodeBudgetStore: PutioDeviceCodeBudgetStore = PutioInMemoryDeviceCodeBudgetStore(),
     supportIdentityPlatform: String? = nil
   ) {
     self.sdk = sdk
+    self.deviceCodeBudgetStore = deviceCodeBudgetStore
     self.deviceCodeRequestLimit = deviceCodeRequestLimit
     self.deviceCodeRequestWindow = deviceCodeRequestWindow
     self.tokenStore = tokenStore
@@ -405,8 +404,6 @@ public final class PutioSessionStore {
     case .unknown, .signedOut:
       break
     case .authenticating:
-      // A new code is offered while the current one waits, as well as after it
-      // expires; it replaces the code and its QR together.
       switch deviceCodeSignIn {
       case .awaitingApproval, .expired: break
       case .fetchingCode, .rateLimited, .signingIn, nil: return
@@ -460,7 +457,9 @@ public final class PutioSessionStore {
         try await waitOutRateLimit(wait, generation: generation)
         continue
       }
-      deviceCodeRequests.append(.now)
+      var budget = deviceCodeBudgetStore.read()
+      budget.requests.append(.now)
+      deviceCodeBudgetStore.write(budget)
       do {
         let issued = try await sdk.getAuthCode()
         guard generation == authenticationGeneration else { throw CancellationError() }
@@ -468,18 +467,35 @@ public final class PutioSessionStore {
         return issued.code
       } catch let error as PutioSDKError where error.isRateLimited {
         guard generation == authenticationGeneration else { throw CancellationError() }
-        try await waitOutRateLimit(deviceCodeRequestWindow, generation: generation)
+        var budget = deviceCodeBudgetStore.read()
+        budget.blockedUntil = Date.now.addingTimeInterval(deviceCodeRequestWindowSeconds)
+        deviceCodeBudgetStore.write(budget)
       }
     }
   }
 
+  private var deviceCodeRequestWindowSeconds: TimeInterval {
+    let (seconds, attoseconds) = deviceCodeRequestWindow.components
+    return TimeInterval(seconds) + TimeInterval(attoseconds) / 1e18
+  }
+
   private func deviceCodeRequestWait() -> Duration? {
-    let now = ContinuousClock.now
-    deviceCodeRequests.removeAll { now - $0 >= deviceCodeRequestWindow }
-    guard deviceCodeRequests.count >= deviceCodeRequestLimit,
-      let oldest = deviceCodeRequests.first
-    else { return nil }
-    return oldest + deviceCodeRequestWindow - now
+    let now = Date.now
+    let window = deviceCodeRequestWindowSeconds
+    let stored = deviceCodeBudgetStore.read()
+    let budget = PutioDeviceCodeBudget(
+      requests: stored.requests.map { min($0, now) }.filter { now.timeIntervalSince($0) < window },
+      blockedUntil: stored.blockedUntil.map { min($0, now.addingTimeInterval(window)) }
+        .flatMap { $0 > now ? $0 : nil })
+    if budget != stored { deviceCodeBudgetStore.write(budget) }
+    var until = budget.blockedUntil
+    let requests = budget.requests.sorted()
+    if requests.count >= deviceCodeRequestLimit {
+      let freed = requests[requests.count - deviceCodeRequestLimit].addingTimeInterval(window)
+      until = max(until ?? freed, freed)
+    }
+    guard let until else { return nil }
+    return .seconds(until.timeIntervalSince(now))
   }
 
   private func waitOutRateLimit(_ wait: Duration, generation: UInt64) async throws {

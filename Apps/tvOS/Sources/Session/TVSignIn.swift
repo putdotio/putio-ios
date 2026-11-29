@@ -380,8 +380,6 @@ private struct TVSignInCodeTiles: View {
   }
 }
 
-/// A QR code that opens put.io's link page for the code on screen, dimmed
-/// once the code expires.
 struct TVSignInQRCode: View {
   let link: URL
   var isDimmed = false
