@@ -4309,6 +4309,21 @@ final class BoardCaptureTests: XCTestCase {
     try captureBoard("rd-ios-acc-10-licenses")
   }
 
+  func testAccountLicenseText() throws {
+    openAccountSettings()
+    let licenses = app.revealed("account.licenses")
+    XCTAssertTrue(licenses.appears(within: 5))
+    licenses.tap()
+    let sentry = app.revealed("licenses.text.Sentry", maximumSwipes: 16)
+    XCTAssertTrue(sentry.appears(within: 5), "Sentry's License text row never showed")
+    sentry.tap()
+    XCTAssertTrue(
+      app.navigationBars["Sentry"].appears(within: 5), "Sentry's license text never opened")
+    XCTAssertTrue(app.staticTexts["The MIT License (MIT)"].appears(within: 5))
+    showSettledTabBar()
+    try captureBoard("rd-ios-acc-63-license-text")
+  }
+
   private func openAppInfo() {
     openAccountSettings()
     let about = app.revealed("account.about")

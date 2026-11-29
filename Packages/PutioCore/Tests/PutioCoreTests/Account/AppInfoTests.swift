@@ -45,8 +45,8 @@ final class AppInfoTests: XCTestCase {
   func testLicenseNoticesPutTheAppFirstWithTheRunningVersion() throws {
     let json = Data(
       #"""
-      {"app":{"name":"put.io","license":"MIT","copyright":"put.io","licenseText":"https://put.io/license"},
-       "packages":[{"name":"Sentry","version":"9.1.0","license":"MIT","copyright":"Sentry","licenseText":"https://sentry.io/license"}]}
+      {"app":{"name":"put.io","license":"MIT","copyright":"put.io","licenseText":"https://put.io/license","texts":["Licenses/app/LICENSE"]},
+       "packages":[{"name":"Sentry","version":"9.1.0","license":"MIT","copyright":"Sentry","licenseText":"https://sentry.io/license","texts":["Licenses/SentrySDK/LICENSE.md"]}]}
       """#.utf8)
     let manifest = try JSONDecoder().decode(PutioLicenseManifest.self, from: json)
     let notices = manifest.notices(appVersion: "3.2.0")

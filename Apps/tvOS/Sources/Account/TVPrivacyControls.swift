@@ -157,8 +157,7 @@ struct TVLicensesView: View {
             .padding(.horizontal, PutioTheme.TV.Spacing.medium)
             .fixedSize(horizontal: false, vertical: true)
           ForEach(notices) { notice in
-            Button {
-            } label: {
+            NavigationLink(value: TVRoute.licenseText(notice)) {
               TVValueRow(title: notice.title, value: notice.license)
             }
             .focused($focused, equals: notice.id)

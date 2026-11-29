@@ -10,6 +10,7 @@
     ".agents/skills/xcode-build-fixer/**",
     ".agents/skills/xcode-build-orchestrator/**",
     ".agents/skills/xcode-compilation-analyzer/**",
-    ".agents/skills/xcode-project-analyzer/**"
+    ".agents/skills/xcode-project-analyzer/**",
+    "Config/Licenses/**"
   ]
 }

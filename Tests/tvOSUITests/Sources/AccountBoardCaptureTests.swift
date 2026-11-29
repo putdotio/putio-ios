@@ -88,6 +88,24 @@ final class AccountBoardCaptureTests: XCTestCase {
     XCTAssertTrue(TVTabBar(app).item("Home").waitForExistence(timeout: 5))
   }
 
+  func testLicenseTextBoard() {
+    openAccount()
+    XCTAssertTrue(focus("account.licenses", moving: .down, limit: 24))
+    remote.press(.select)
+    XCTAssertTrue(element("licenses.FFmpeg").waitForExistence(timeout: 10))
+    XCTAssertTrue(focus("licenses.FFmpeg", moving: .down, limit: 6))
+    remote.press(.select)
+    XCTAssertTrue(element("licenses.text-body").waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["GNU LESSER GENERAL PUBLIC LICENSE"].waitForExistence(timeout: 5))
+    pause(1)
+    attach("rd-tvos-acc-16-license-text")
+    remote.press(.down)
+    remote.press(.down)
+    remote.press(.menu)
+    XCTAssertTrue(
+      element("licenses.FFmpeg").waitForExistence(timeout: 10), "Back left the text open")
+  }
+
   func testAlmostFullStorage() {
     openAccount(arguments: ["--putio-harness-account-storage-almost-full"])
     XCTAssertTrue(element("account.storage-warning").waitForExistence(timeout: 10))

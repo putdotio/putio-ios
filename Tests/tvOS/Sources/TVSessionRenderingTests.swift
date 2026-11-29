@@ -190,6 +190,16 @@ final class TVSessionRenderingTests: XCTestCase {
       size: viewport)
   }
 
+  /// rd-tvos-acc-16: a notice's bundled license text, full screen.
+  @MainActor
+  func testLicenseTextMatchesBaseline() throws {
+    let notice = try XCTUnwrap(
+      PutioLicenseManifest.load(.main)?.packages.first { $0.name == "FFmpeg" })
+    _ = try assertRenderingSnapshot(
+      name: "tv-license-text", view: NavigationStack { TVLicenseTextView(notice: notice) },
+      size: viewport)
+  }
+
   /// A privacy change whose account refresh failed says so and offers a
   /// refresh, with both controls held until it succeeds.
   @MainActor

@@ -56,6 +56,17 @@
         }
       }
     },
+    "Back to return" : {
+      "comment" : "ios-only: tvOS license text hint (rd-tvos-acc-16-license-text); Android TV has no license text screen",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to return"
+          }
+        }
+      }
+    },
     "Cancel playing %@" : {
       "comment" : "ios-only: VoiceOver label for the Up next cancel action",
       "localizations" : {
@@ -2905,6 +2916,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stop playback"
+          }
+        }
+      }
+    },
+    "Swipe to scroll" : {
+      "comment" : "ios-only: tvOS license text hint (rd-tvos-acc-16-license-text); Android TV has no license text screen",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe to scroll"
           }
         }
       }

@@ -90,7 +90,10 @@ struct OpenSourceLicensesView: View {
           if let source = notice.source {
             PutioLinkRow(String(localized: "Source code")) { openURL(source) }
           }
-          PutioLinkRow(String(localized: "License text")) { openURL(notice.licenseText) }
+          PutioNavigationRow(String(localized: "License text")) {
+            OpenSourceLicenseTextView(notice: notice)
+          }
+          .accessibilityIdentifier("licenses.text.\(notice.id)")
         }
       }
       .listRowBackground(PutioTheme.Colors.surface)
@@ -100,4 +103,45 @@ struct OpenSourceLicensesView: View {
     .putioFont(PutioTheme.Typography.body)
     .putioContentBackground()
   }
+}
+
+struct OpenSourceLicenseTextView: View {
+  let notice: PutioLicenseNotice
+  private let paragraphs: [PutioLicenseParagraph]
+
+  init(notice: PutioLicenseNotice, bundle: Bundle = .main) {
+    self.notice = notice
+    paragraphs = PutioLicenseText.load(notice, bundle: bundle) ?? []
+  }
+
+  var body: some View {
+    ScrollView {
+      LazyVStack(alignment: .leading, spacing: LicenseTextLayout.paragraphGap) {
+        ForEach(paragraphs) { paragraph in
+          Text(paragraph.text)
+            .putioFont(paragraph.isHeading ? LicenseTextLayout.heading : PutioTheme.Typography.body)
+            .foregroundStyle(PutioTheme.Colors.textPrimary)
+            .accessibilityAddTraits(paragraph.isHeading ? .isHeader : [])
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+      }
+      .padding(.horizontal, LicenseTextLayout.readingInset)
+      .padding(.top, PutioTheme.Spacing.space1)
+      .padding(.bottom, PutioTheme.Spacing.space3)
+      .accessibilityIdentifier("licenses.text-body")
+    }
+    .navigationTitle(notice.name)
+    .navigationBarTitleDisplayMode(.inline)
+    .putioContentBackground()
+  }
+}
+
+private enum LicenseTextLayout {
+  static let readingInset: CGFloat = 20
+  static let paragraphGap: CGFloat = 14
+  static let heading = PutioFontRole(
+    fontName: PutioTheme.Typography.subheading.fontName,
+    size: PutioTheme.Typography.body.size,
+    lineHeight: PutioTheme.Typography.body.lineHeight,
+    textStyle: PutioTheme.Typography.body.textStyle)
 }
