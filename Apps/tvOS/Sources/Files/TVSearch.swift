@@ -84,7 +84,6 @@ struct TVSearchView: View {
   var body: some View {
     content
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-      .modifier(TVSearchKeyboardClearance())
       .tvOverscanPadding()
       .background(PutioTheme.Colors.background.ignoresSafeArea())
       .searchable(text: $query, prompt: PutioSearchResultPresentation.prompt)
@@ -443,18 +442,4 @@ struct TVSearchView: View {
 private struct TVRecentRemoval: Equatable {
   let term: String
   let next: String?
-}
-
-private struct TVSearchKeyboardClearance: ViewModifier {
-  @State private var keyboardInset: CGFloat = 0
-
-  func body(content: Content) -> some View {
-    GeometryReader { proxy in
-      content
-        .padding(.top, max(0, keyboardInset - proxy.safeAreaInsets.top))
-        .onChange(of: proxy.safeAreaInsets.top, initial: true) { _, top in
-          keyboardInset = max(keyboardInset, top)
-        }
-    }
-  }
 }
