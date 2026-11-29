@@ -16,7 +16,7 @@ final class FileMenuSharingTests: XCTestCase {
     let video = BrowserTestFixtures.item(id: 412, resumePositionSeconds: 12)
     XCTAssertEqual(
       PutioFileMenu(item: video, capabilities: tv).sections,
-      [[.play, .startOver, .openInVLC], [.pin, .markUnwatched], [.rename, .move], [.trash]])
+      [[.play, .startOver, .openInVLC], [.markUnwatched, .pin], [.rename, .move], [.trash]])
     let fresh = BrowserTestFixtures.item(id: 413)
     XCTAssertFalse(PutioFileMenu(item: fresh, capabilities: tv).contains(.startOver))
   }
