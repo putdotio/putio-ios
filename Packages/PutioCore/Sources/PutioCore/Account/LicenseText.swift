@@ -1,14 +1,11 @@
 import Foundation
 
-/// One paragraph of a bundled license, reflowed from the file's hard line
-/// breaks for display.
 public struct PutioLicenseParagraph: Equatable, Identifiable, Sendable {
   public let id: Int
   public let text: String
   public let isHeading: Bool
 }
 
-/// The verbatim license files a notice bundles, read as paragraphs.
 public enum PutioLicenseText {
   static let headingIndent = 8
   static let headingLength = 72

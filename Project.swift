@@ -50,7 +50,7 @@ private let openSourceLicenses = ResourceFileElement.glob(
   pattern: .relativeToManifest("Apps/iOS/Generated/OpenSourceLicenses.json"))
 
 private let licenseTexts = ResourceFileElement.folderReference(
-  path: .relativeToManifest("Config/Licenses"))
+  path: .relativeToManifest("Apps/iOS/Generated/Licenses"))
 
 private func privacyManifest(_ platformFolder: String) -> ResourceFileElement {
   .glob(pattern: .relativeToManifest("Apps/\(platformFolder)/Resources/PrivacyInfo.xcprivacy"))

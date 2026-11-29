@@ -192,7 +192,6 @@ final class TVSessionRenderingTests: XCTestCase {
       size: viewport)
   }
 
-  /// rd-tvos-acc-16: a notice's bundled license text, full screen.
   @MainActor
   func testLicenseTextMatchesBaseline() throws {
     let notice = try XCTUnwrap(
