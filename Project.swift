@@ -317,7 +317,7 @@ let project = Project(
         "UIAppFonts": brandFontInfoPlist(for: "watchos"),
         "WKApplication": true,
         "WKCompanionAppBundleIdentifier": "$(PUTIO_IOS_BUNDLE_ID)",
-        "WKRunsIndependentlyOfCompanionApp": false,
+        "WKRunsIndependentlyOfCompanionApp": true,
         "WKWatchOnly": false,
       ]),
       resources: .resources(
