@@ -98,7 +98,7 @@ struct TVFilePanel: View {
     .task(id: item.id) {
       guard item.kind == .video, let loadDetails, shownDetails == nil else { return }
       let id = item.id
-      guard let loaded = try? await loadDetails(id) else { return }
+      guard let loaded = try? await loadDetails(id), !Task.isCancelled else { return }
       details = (id, loaded)
     }
   }
