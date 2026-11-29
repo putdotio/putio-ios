@@ -55,9 +55,10 @@ recovery applies.
   generation; a rejection expires the session. The iOS root calls it when the
   network returns, and account refresh calls it when the scene activates.
 - Send requests through `performAuthenticatedOperation`, which revalidates
-  first. While put.io stays unreachable the request fails as transient
-  without being sent: the download token and the support identity are empty
-  until put.io confirms the session.
+  first and drops the request if the session generation changed meanwhile.
+  While put.io stays unreachable the request fails without being sent, as
+  offline for folder loads and as transient otherwise: the download token and
+  the support identity are empty until put.io confirms the session.
 - Sign-out, expiry, discarding the credential, and a new sign-in remove the
   snapshot, so it never outlives its credential.
 

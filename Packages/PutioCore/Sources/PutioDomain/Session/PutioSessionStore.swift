@@ -123,7 +123,7 @@ public final class PutioSessionStore {
   private let accountQuery: PutioAccountInfoQuery
   private let signOutIntentStore: PutioSignOutIntentStore
   private let accountSnapshotStore: PutioAccountSnapshotStore?
-  private var revalidation: Task<Void, Never>?
+  private var revalidation: Task<(any Error)?, Never>?
   private var pendingOAuthState: String?
   private var pendingOAuthGeneration: UInt64?
   private var deviceCodeTask: Task<Void, Never>?
@@ -214,37 +214,44 @@ public final class PutioSessionStore {
   /// Asks put.io again about a session restore could not confirm. The shell
   /// calls it when the scene activates or the network returns, and every
   /// request calls it first. Overlapping calls share one check.
-  public func revalidate() async {
-    guard case .signedInUnconfirmed = state else { return }
+  /// Returns the failure that kept the session unconfirmed, if one did.
+  @discardableResult
+  public func revalidate() async -> (any Error)? {
+    guard case .signedInUnconfirmed = state else { return nil }
     if let revalidation {
-      await revalidation.value
-      return
+      return await revalidation.value
     }
     let generation = authenticationGeneration
     let token = sdk.config.token
     let task = Task { await checkSavedSession(token: token, generation: generation) }
     revalidation = task
-    await task.value
+    let failure = await task.value
     if revalidation == task { revalidation = nil }
+    return failure
   }
 
-  private func checkSavedSession(token: String, generation: UInt64) async {
+  private func checkSavedSession(token: String, generation: UInt64) async -> (any Error)? {
     do {
       let validation = try await sdk.validateToken(token: token)
-      guard generation == authenticationGeneration else { return }
+      guard generation == authenticationGeneration else { return nil }
       guard validation.result else {
         expireSession()
-        return
+        return nil
       }
-      await bootstrap(generation: generation)
+      return await bootstrap(generation: generation)
     } catch {
-      guard generation == authenticationGeneration else { return }
-      if isAuthRejection(error) {
-        expireSession()
-      } else {
-        holdUnconfirmedSession(after: error)
-      }
+      guard generation == authenticationGeneration else { return nil }
+      return endOrHold(after: error)
     }
+  }
+
+  private func endOrHold(after error: any Error) -> (any Error)? {
+    if isAuthRejection(error) {
+      expireSession()
+      return nil
+    }
+    holdUnconfirmedSession(after: error)
+    return error
   }
 
   private func holdUnconfirmedSession(after error: Error) {
@@ -700,18 +707,16 @@ public final class PutioSessionStore {
   // Every caller has a saved token. A transient failure keeps it: a fresh
   // sign-in would overwrite a grant put.io still accepts, leaving a session
   // the app can no longer revoke.
-  private func bootstrap(generation: UInt64) async {
+  @discardableResult
+  private func bootstrap(generation: UInt64) async -> (any Error)? {
     do {
       let account = try await sdk.getAccountInfo(query: accountQuery)
-      guard generation == authenticationGeneration else { return }
+      guard generation == authenticationGeneration else { return nil }
       apply(account)
+      return nil
     } catch {
-      guard generation == authenticationGeneration else { return }
-      if isAuthRejection(error) {
-        expireSession()
-      } else {
-        holdUnconfirmedSession(after: error)
-      }
+      guard generation == authenticationGeneration else { return nil }
+      return endOrHold(after: error)
     }
   }
 

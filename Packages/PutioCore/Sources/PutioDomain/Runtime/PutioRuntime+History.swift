@@ -4,7 +4,7 @@ import PutioSDK
 extension PutioRuntime {
   public func listHistory(before: Int? = nil) async throws -> PutioHistoryPage {
     if let before, before <= 0 { throw PutioRuntimeError.invalidResponse }
-    let response = try await performAuthenticatedOperation {
+    let response = try await performAuthenticatedOperation(loadsFolder: true) {
       do {
         return try await sdk.getHistoryEvents(
           query: PutioHistoryEventsQuery(perPage: 50, before: before))

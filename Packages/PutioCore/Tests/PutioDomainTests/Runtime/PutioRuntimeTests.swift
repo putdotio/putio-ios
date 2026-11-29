@@ -434,6 +434,60 @@ final class PutioRuntimeTests: XCTestCase {
     XCTAssertFalse(source.url.absoluteString.isEmpty)
   }
 
+  func testFolderLoadsStayOfflineWhilePutioCannotConfirmTheSession() async {
+    let (runtime, _, _) = await makeUnconfirmedRuntime()
+    fixtures.setFixture(Self.filesList(cursor: nil), for: Self.filesRoute)
+    for load in [
+      { _ = try await runtime.listFiles() },
+      { _ = try await runtime.searchFiles(query: "video") },
+      { _ = try await runtime.listHistory() },
+      { _ = try await runtime.listTrash() },
+    ] as [() async throws -> Void] {
+      do {
+        try await load()
+        XCTFail("a folder load left before put.io confirmed the session")
+      } catch {
+        XCTAssertEqual(error as? PutioFolderLoadError, .offline)
+      }
+    }
+    let sent = fixtures.capturedRequests().compactMap(\.url?.path)
+    XCTAssertFalse(sent.contains("/v2/files/list"))
+  }
+
+  func testARequestWaitingForConfirmationDoesNotRunInANewSession() async throws {
+    let (runtime, _, _) = await makeUnconfirmedRuntime()
+    let validate = "GET /v2/oauth2/validate"
+    let route = "GET /v2/files/443"
+    fixtures.setFixture(#"{"status":"OK"}"#, for: route)
+    let earlier = fixtures.capturedRequests().count { $0.url?.path == "/v2/oauth2/validate" }
+    fixtures.setNetworkFailure(false, for: validate)
+    fixtures.gateFixture(Self.validValidation, for: validate)
+
+    let waiting = Task { try await runtime.getFile(fileID: PutioFileID(rawValue: 443)) }
+    guard await waitForRequest(validate, count: earlier + 1) else {
+      waiting.cancel()
+      return XCTFail("the request did not ask put.io to confirm the session")
+    }
+
+    await runtime.session.signOut()
+    let signInRequest = try runtime.session.beginSignIn()
+    let oauthState = try XCTUnwrap(oauthState(from: signInRequest.url))
+    let callback = try XCTUnwrap(
+      URL(string: "putio://auth#access_token=fresh-token&state=\(oauthState)"))
+    await runtime.session.completeSignIn(callbackURL: callback)
+    guard case .signedIn = runtime.session.state else {
+      fixtures.releaseFixture(for: validate)
+      return XCTFail("fresh session did not sign in, got \(runtime.session.state)")
+    }
+    fixtures.releaseFixture(for: validate)
+
+    await assertRuntimeError(.authenticationRequired) {
+      _ = try await waiting.value
+    }
+    let sent = fixtures.capturedRequests().compactMap(\.url?.path)
+    XCTAssertFalse(sent.contains("/v2/files/443"), "an old request ran in the new session")
+  }
+
   func testARejectedSessionCheckBeforeARequestExpiresAnUnconfirmedSession() async {
     let (runtime, tokenStore, accounts) = await makeUnconfirmedRuntime()
     fixtures.setNetworkFailure(false, for: "GET /v2/oauth2/validate")
