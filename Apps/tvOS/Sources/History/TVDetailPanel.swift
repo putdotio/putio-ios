@@ -36,7 +36,7 @@ struct TVDetailPanel<Subtitle: View, Facts: View, Actions: View>: View {
             in: RoundedRectangle(cornerRadius: PutioTheme.TV.radius, style: .continuous)
           )
           .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xxs) {
+        VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xs) {
           Text(title)
             .putioFont(PutioTheme.TV.Typography.label)
             .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
@@ -57,7 +57,7 @@ struct TVDetailPanel<Subtitle: View, Facts: View, Actions: View>: View {
         .putioFont(PutioTheme.TV.Typography.caption)
       }
       ScrollView {
-        VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xxs) {
+        VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xs) {
           actions
         }
       }
