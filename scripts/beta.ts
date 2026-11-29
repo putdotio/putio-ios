@@ -110,17 +110,6 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
         }),
         services: (values) => [`_${required(values, "PUTIO_CHROMECAST_RECEIVER_APP_ID")}._googlecast._tcp`],
       },
-      {
-        path: "Putio.app/Watch/PutioWatch.app",
-        bundleId: `${iosBundleId}.watchkitapp`,
-        profileType: "IOS_APP_STORE",
-        profileSetting: "PUTIO_WATCH_PROVISIONING_PROFILE",
-        sdk: "watchos",
-        fonts: "watchos",
-        icon: "catalog",
-        plist: () => ({ WKCompanionAppBundleIdentifier: iosBundleId }),
-        services: () => [],
-      },
     ],
   },
   tvos: {
@@ -379,6 +368,8 @@ export const appProblems = (app: App, snapshot: AppSnapshot, expected: Expected,
     const found = snapshot.files.find((file) => pattern.test(file));
     if (found) problems.push(`${finding}: ${found}`);
   }
+  const embedded = snapshot.files.find((file) => /(^|\/)[^/]+\.app\//.test(file));
+  if (embedded) problems.push(`embeds an app this lane does not ship: ${embedded}`);
 
   if (expected.signed) {
     if (!files.has("embedded.mobileprovision")) problems.push("embedded.mobileprovision is missing");
@@ -420,10 +411,10 @@ const readEntitlements = (app: string): unknown => {
   }
 };
 
-const snapshotApp = (path: string, nested: readonly string[], manifest: FontManifest, signed: boolean): AppSnapshot => {
+const snapshotApp = (path: string, manifest: FontManifest, signed: boolean): AppSnapshot => {
   const info = readPlist(join(path, "Info.plist"));
   const executable = isDictionary(info) && typeof info.CFBundleExecutable === "string" ? info.CFBundleExecutable : basename(path, ".app");
-  const files = listFiles(path).filter((file) => !nested.some((app) => file.startsWith(`${app}/`)));
+  const files = listFiles(path);
   const linked = execFileSync("otool", ["-L", join(path, executable)], { encoding: "utf8" })
     .split("\n")
     .map((line) => /^\s+@rpath\/(\S+)/.exec(line)?.[1])
@@ -454,10 +445,7 @@ const validateArchive = (platform: string, version: string, build: string, archi
       problems.push(`${app.path}: the archive does not contain this app`);
       continue;
     }
-    const nested = lane.apps.flatMap((other) =>
-      other.path.startsWith(`${app.path}/`) ? [other.path.slice(app.path.length + 1)] : [],
-    );
-    const snapshot = snapshotApp(path, nested, manifest, signed);
+    const snapshot = snapshotApp(path, manifest, signed);
     const found = appProblems(app, snapshot, { version, build, values: release.values, signed }, manifest);
     problems.push(...found.map((problem) => `${app.path}: ${problem}`));
     for (const file of Object.keys(snapshot.privacy)) console.log(`beta: privacy manifest ${app.path}/${file}`);
