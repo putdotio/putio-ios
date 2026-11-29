@@ -420,7 +420,12 @@ let project = Project(
         "PUTIO_SENTRY_ENVIRONMENT": "$(PUTIO_SENTRY_ENVIRONMENT)",
       ]),
       resources: .resources(
-        brandFontResourceElements(for: "tvos") + [openSourceLicenses, privacyManifest("tvOS")]),
+        brandFontResourceElements(for: "tvos") + [
+          openSourceLicenses,
+          privacyManifest("tvOS"),
+          .glob(pattern: .relativeToManifest("Apps/tvOS/Resources/Assets.xcassets")),
+        ]
+      ),
       buildableFolders: ["Apps/tvOS/Sources", "Apps/Shared/Sources", "Apps/Shared/Telemetry"],
       scripts: [
         .post(
@@ -451,7 +456,8 @@ let project = Project(
       ],
       settings: .settings(
         base: oauthBuildSettings.merging(sentryBuildSettings) { $1 }
-          .merging(provisioningProfile("PUTIO_TVOS_PROVISIONING_PROFILE")) { $1 },
+          .merging(provisioningProfile("PUTIO_TVOS_PROVISIONING_PROFILE")) { $1 }
+          .merging(["ASSETCATALOG_COMPILER_APPICON_NAME": "App Icon & Top Shelf Image"]) { $1 },
         configurations: sentrySettings(releaseEnvironment: "production"))
     ),
     .target(
