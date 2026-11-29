@@ -1761,6 +1761,14 @@ final class BoardCaptureTests: XCTestCase {
       speed.frame.maxY, element("video.scrubber").frame.minY, "the chips overlap the scrubber")
     XCTAssertGreaterThanOrEqual(
       speed.frame.minY, playPause.frame.maxY, "the chips overlap the transport buttons")
+    if orientation != .portrait, UIDevice.current.userInterfaceIdiom == .phone {
+      let cue = element("video.subtitle-cue")
+      XCTAssertTrue(cue.waitForExistence(timeout: 10), "the player draws no subtitle cue")
+      XCTAssertGreaterThanOrEqual(
+        cue.frame.minY, playPause.frame.maxY, "the subtitle cue touches the transport buttons")
+      XCTAssertLessThanOrEqual(
+        cue.frame.maxY, speed.frame.minY, "the subtitle cue covers the chips")
+    }
     if orientation == .portrait, UIDevice.current.userInterfaceIdiom == .phone {
       app.revealVideoControls(showing: app.videoClose)
       XCTAssertGreaterThanOrEqual(

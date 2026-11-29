@@ -1772,6 +1772,8 @@ enum PutioVideoMetrics {
   static let chromeFill = Color(red: 0x2C / 255, green: 0x2C / 255, blue: 0x2E / 255)
     .opacity(0.82)
   static let transportFill = Color.black.opacity(0.3)
+  static let landscapeCaptionInset =
+    PutioTheme.Spacing.space5 + PutioTheme.Spacing.space4 + PutioTheme.Spacing.space1
   static let close: CGFloat = 44
   static let airPlayIcon: CGFloat = 32
   static let chipHeight: CGFloat = 34
