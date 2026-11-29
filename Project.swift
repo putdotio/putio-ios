@@ -120,6 +120,16 @@ private let versionBuildSettings: SettingsDictionary = [
 private let appIconBuildSettings: SettingsDictionary = [
   "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon"
 ]
+private let identityBuildSettings: SettingsDictionary = [
+  "PUTIO_IOS_BUNDLE_ID": "io.put.dev.ios",
+  "PUTIO_TVOS_BUNDLE_ID": "io.put.dev.tvos",
+  "PUTIO_IOS_PROVISIONING_PROFILE": "",
+  "PUTIO_WATCH_PROVISIONING_PROFILE": "",
+  "PUTIO_TVOS_PROVISIONING_PROFILE": "",
+]
+private func provisioningProfile(_ setting: String) -> SettingsDictionary {
+  ["PROVISIONING_PROFILE_SPECIFIER": .string("$(\(setting))")]
+}
 private let releaseInfoPlist: [String: Plist.Value] = [
   "CFBundleShortVersionString": "$(MARKETING_VERSION)",
   "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
@@ -143,13 +153,13 @@ let project = Project(
   packages: [
     .local(path: "Packages/PutioCore")
   ],
-  settings: .settings(base: versionBuildSettings),
+  settings: .settings(base: versionBuildSettings.merging(identityBuildSettings) { $1 }),
   targets: [
     .target(
       name: "Putio",
       destinations: .iOS,
       product: .app,
-      bundleId: "io.put.dev.ios",
+      bundleId: "$(PUTIO_IOS_BUNDLE_ID)",
       deploymentTargets: .iOS("26.0"),
       infoPlist: appInfoPlist([
         "CFBundleDisplayName": "put.io",
@@ -235,7 +245,8 @@ let project = Project(
           .merging(appStoreBuildSettings) { $1 }
           .merging(sentryBuildSettings) { $1 }
           .merging(intercomBuildSettings) { $1 }
-          .merging(appIconBuildSettings) { $1 },
+          .merging(appIconBuildSettings) { $1 }
+          .merging(provisioningProfile("PUTIO_IOS_PROVISIONING_PROFILE")) { $1 },
         configurations: sentrySettings(releaseEnvironment: "production"))
     ),
     // The nightly flavor: same iOS sources, its own bundle ID so it installs
@@ -300,13 +311,13 @@ let project = Project(
       name: "PutioWatch",
       destinations: .watchOS,
       product: .app,
-      bundleId: "io.put.dev.ios.watchkitapp",
+      bundleId: "$(PUTIO_IOS_BUNDLE_ID).watchkitapp",
       deploymentTargets: .watchOS("26.0"),
       infoPlist: appInfoPlist([
         "CFBundleDisplayName": "put.io",
         "UIAppFonts": brandFontInfoPlist(for: "watchos"),
         "WKApplication": true,
-        "WKCompanionAppBundleIdentifier": "io.put.dev.ios",
+        "WKCompanionAppBundleIdentifier": "$(PUTIO_IOS_BUNDLE_ID)",
         "WKRunsIndependentlyOfCompanionApp": false,
         "WKWatchOnly": false,
       ]),
@@ -315,7 +326,8 @@ let project = Project(
       buildableFolders: ["Apps/watchOS/Sources", "Apps/Shared/Sources"],
       dependencies: [
         .package(product: "PutioCore")
-      ]
+      ],
+      settings: .settings(base: provisioningProfile("PUTIO_WATCH_PROVISIONING_PROFILE"))
     ),
     .target(
       name: "PutioSnapshotTests",
@@ -394,7 +406,7 @@ let project = Project(
       name: "PutioTV",
       destinations: .tvOS,
       product: .app,
-      bundleId: "io.put.dev.tvos",
+      bundleId: "$(PUTIO_TVOS_BUNDLE_ID)",
       deploymentTargets: .tvOS("26.0"),
       infoPlist: appInfoPlist([
         "CFBundleDisplayName": "put.io",
@@ -439,7 +451,8 @@ let project = Project(
         .external(name: "AetherEngine"),
       ],
       settings: .settings(
-        base: oauthBuildSettings.merging(sentryBuildSettings) { $1 },
+        base: oauthBuildSettings.merging(sentryBuildSettings) { $1 }
+          .merging(provisioningProfile("PUTIO_TVOS_PROVISIONING_PROFILE")) { $1 },
         configurations: sentrySettings(releaseEnvironment: "production"))
     ),
     .target(

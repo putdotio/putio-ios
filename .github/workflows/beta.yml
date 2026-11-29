@@ -1,0 +1,201 @@
+name: Beta
+run-name: Next beta ${{ inputs.version }} from ${{ inputs.expected_sha }}${{ inputs.dry_run && ' (dry run)' || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact commit SHA at the head of protected next
+        required: true
+        type: string
+      version:
+        description: Marketing version of both apps, such as 1.0.0
+        required: true
+        type: string
+      dry_run:
+        description: Sign, archive, and validate both apps without uploading to TestFlight
+        required: false
+        default: true
+        type: boolean
+      groups:
+        description: Comma-separated TestFlight groups; empty uploads the build without distributing it
+        required: false
+        default: ""
+        type: string
+      processing_timeout_minutes:
+        description: Minutes to wait for App Store Connect processing before failing
+        required: false
+        default: "30"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-next
+  cancel-in-progress: false
+
+env:
+  ASC_TELEMETRY_DISABLED: "1"
+  ASC_SKILLS_AUTO_CHECK: "0"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  validate:
+    name: Validate protected next
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.dispatch.outputs.sha }}
+      build-number: ${{ steps.dispatch.outputs.build-number }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: "2026.11.14"
+          cache_save: false
+          install_args: node
+
+      - name: Check the ref, its Next CI run, and the inputs
+        id: dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_REF: ${{ github.ref }}
+          RUN_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          BETA_VERSION: ${{ inputs.version }}
+          BETA_GROUPS: ${{ inputs.groups }}
+          PROCESSING_TIMEOUT_MINUTES: ${{ inputs.processing_timeout_minutes }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/branches/next" > "$RUNNER_TEMP/branch.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-next.yml/runs?head_sha=$RUN_SHA&event=push&status=success&per_page=1" \
+            > "$RUNNER_TEMP/runs.json"
+          node scripts/beta.ts check-dispatch "$RUNNER_TEMP/branch.json" "$RUNNER_TEMP/runs.json"
+          {
+            echo "sha=$RUN_SHA"
+            echo "build-number=$(node scripts/beta.ts build-number)"
+          } >> "$GITHUB_OUTPUT"
+
+  archive:
+    name: ${{ matrix.name }} beta
+    needs: validate
+    runs-on: xcode-27
+    environment: release
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ios
+            name: iOS
+            asc-platform: IOS
+            app-record: PUTIO_IOS_APP_STORE_CONNECT_APP_ID
+            dsyms: Putio PutioWatch
+          - platform: tvos
+            name: tvOS
+            asc-platform: TV_OS
+            app-record: PUTIO_TVOS_APP_STORE_CONNECT_APP_ID
+            dsyms: PutioTV
+    env:
+      PUTIO_BETA_PLATFORM: ${{ matrix.platform }}
+      PUTIO_BETA_VERSION: ${{ inputs.version }}
+      PUTIO_BETA_BUILD_NUMBER: ${{ needs.validate.outputs.build-number }}
+      PUTIO_APP_STORE_CONNECT_APP_ID: ${{ vars[matrix.app-record] }}
+
+    steps:
+      - name: Require the App Store Connect app ID
+        env:
+          VARIABLE: ${{ matrix.app-record }}
+        run: |
+          if ! [[ "$PUTIO_APP_STORE_CONNECT_APP_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error title=Missing app record::Set the $VARIABLE variable on the release Environment to the Apple ID of the app's App Store Connect record."
+            exit 1
+          fi
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          persist-credentials: false
+
+      - name: Set up the Apple toolchain
+        uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
+
+      - name: Install the App Store distribution identity
+        env:
+          APPLE_DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
+          APPLE_DISTRIBUTION_P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
+          PUTIO_DEVELOPMENT_TEAM: ${{ secrets.PUTIO_DEVELOPMENT_TEAM }}
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+          ASC_BYPASS_KEYCHAIN: "1"
+        run: |
+          asc telemetry status --output json | jq -e '.enabled == false' > /dev/null
+          ./scripts/install-signing.sh "$PUTIO_BETA_PLATFORM"
+
+      - name: Archive, validate, and export
+        env:
+          PUTIO_DEVELOPMENT_TEAM: ${{ secrets.PUTIO_DEVELOPMENT_TEAM }}
+          PUTIO_SENTRY_DSN: ${{ secrets.PUTIO_SENTRY_DSN }}
+          PUTIO_INTERCOM_API_KEY: ${{ matrix.platform == 'ios' && secrets.PUTIO_INTERCOM_API_KEY || '' }}
+          PUTIO_INTERCOM_APP_ID: ${{ matrix.platform == 'ios' && secrets.PUTIO_INTERCOM_APP_ID || '' }}
+          PUTIO_CHROMECAST_RECEIVER_APP_ID: ${{ matrix.platform == 'ios' && secrets.PUTIO_CHROMECAST_RECEIVER_APP_ID || '' }}
+        run: |
+          ./scripts/beta-archive.sh "$PUTIO_BETA_PLATFORM" "$PUTIO_BETA_VERSION" "$PUTIO_BETA_BUILD_NUMBER" "$RUNNER_TEMP/beta"
+
+      - name: Keep the dSYMs
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dsyms-next-${{ matrix.platform }}-${{ inputs.version }}-${{ needs.validate.outputs.build-number }}
+          path: ${{ runner.temp }}/beta/dSYMs
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload dSYMs to Sentry
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          DSYMS: ${{ matrix.dsyms }}
+        run: |
+          read -ra apps <<< "$DSYMS"
+          mise run upload-dsyms "$RUNNER_TEMP/beta/dSYMs" "${apps[@]}"
+
+      - name: Upload to TestFlight
+        if: ${{ !inputs.dry_run }}
+        env:
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+          ASC_BYPASS_KEYCHAIN: "1"
+          ASC_PLATFORM: ${{ matrix.asc-platform }}
+          BETA_GROUPS: ${{ inputs.groups }}
+          PROCESSING_TIMEOUT_MINUTES: ${{ inputs.processing_timeout_minutes }}
+        run: |
+          asc telemetry status --output json | jq -e '.enabled == false' > /dev/null
+          distribution=(--upload-only)
+          if [[ -n "$BETA_GROUPS" ]]; then
+            distribution=(--group "$BETA_GROUPS" --notify)
+          fi
+          asc publish testflight --app "$PUTIO_APP_STORE_CONNECT_APP_ID" --platform "$ASC_PLATFORM" \
+            --ipa "$RUNNER_TEMP/beta/$PUTIO_BETA_PLATFORM.ipa" --wait --timeout "${PROCESSING_TIMEOUT_MINUTES}m" \
+            "${distribution[@]}" --output markdown | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete the signing keychain
+        if: always() && env.PUTIO_SIGNING_KEYCHAIN != ''
+        run: |
+          [ ! -e "$PUTIO_SIGNING_KEYCHAIN" ] || asc signing keychain delete --keychain "$PUTIO_SIGNING_KEYCHAIN" --confirm --output json > /dev/null

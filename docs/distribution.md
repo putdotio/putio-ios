@@ -1,9 +1,60 @@
 # Distribution
 
 The native SwiftUI rewrite lives on `next`.
-[Next CI](../.github/workflows/ci-next.yml) verifies it without signing or publishing.
-The App Store app lives on protected `main`, whose workflows own signing,
-versioning, App Store Connect, and the GitHub `release` Environment.
+[Next CI](../.github/workflows/ci-next.yml) verifies it without signing or publishing,
+and its [Beta lane](#beta-from-next) signs it and uploads it to TestFlight.
+The App Store app lives on protected `main`, whose workflows own its signing,
+versioning, and App Store Connect record. Both lines share the GitHub `release`
+Environment.
+
+## Beta from next
+
+[Beta](../.github/workflows/beta.yml) archives Putio, with its Watch app, and
+PutioTV from one commit and uploads both to TestFlight. GitHub resolves
+`beta.yml` at the dispatched ref, so `--ref next` runs this lane and
+`--ref main` runs the App Store app's. `dry_run` defaults to `true`: it signs,
+archives, and validates both apps and uploads nothing.
+
+```bash
+sha="$(gh api repos/putdotio/putio-ios/branches/next --jq .commit.sha)"
+gh workflow run beta.yml --repo putdotio/putio-ios --ref next -f expected_sha="$sha" -f version=<x.y.z>
+gh workflow run beta.yml --repo putdotio/putio-ios --ref next -f expected_sha="$sha" -f version=<x.y.z> -f dry_run=false
+```
+
+The lane refuses any ref but the head of protected `next`, and waits for that
+commit's Next CI push run to pass. [The beta tool](../scripts/beta.ts) owns the
+rest: the identities, the release values each app takes, and the archive checks.
+
+| App        | Bundle ID                      | OAuth client | App record variable                   |
+| ---------- | ------------------------------ | ------------ | ------------------------------------- |
+| Putio      | `io.put.putio.ios`             | 3001         | `PUTIO_IOS_APP_STORE_CONNECT_APP_ID`  |
+| PutioWatch | `io.put.putio.ios.watchkitapp` | none         | ships inside Putio                    |
+| PutioTV    | `io.put.putio.tvos`            | 2951         | `PUTIO_TVOS_APP_STORE_CONNECT_APP_ID` |
+
+Each variable holds the Apple ID of that app's App Store Connect record and
+lives on the `release` Environment. A leg stops at its first step while its
+variable is unset. The iOS value also becomes `PUTIO_APP_STORE_ID`, the listing
+behind the rating link.
+
+The Environment's `PUTIO_SENTRY_DSN`, `PUTIO_DEVELOPMENT_TEAM`,
+`PUTIO_INTERCOM_API_KEY`, `PUTIO_INTERCOM_APP_ID`, and
+`PUTIO_CHROMECAST_RECEIVER_APP_ID` reach `xcodebuild` as arguments; tvOS takes
+only the first two. A missing, empty, or malformed value stops the leg before it
+builds. `PUTIO_APP_IDENTIFIER` and `PUTIO_OAUTH_CLIENT_ID` belong to the App
+Store app on `main`; this lane never reads them.
+
+The archive fails unless each app carries its production bundle ID, the
+dispatched version and the shared build number, an app icon, every brand font,
+its privacy manifest, every framework it links, and each release value, and
+carries no harness media, test bundle, or debug dylib. dSYMs go to Sentry and to
+a 90-day run artifact.
+
+Check the archive path without credentials; it validates and exports nothing:
+
+```bash
+PUTIO_BETA_UNSIGNED=1 PUTIO_DEVELOPMENT_TEAM=<team> PUTIO_SENTRY_DSN=<dsn> PUTIO_APP_STORE_CONNECT_APP_ID=<id> \
+  ./scripts/beta-archive.sh tvos 1.0.0 "$(node scripts/beta.ts build-number)" build/beta/tvos
+```
 
 ## Releases from main
 
@@ -87,12 +138,22 @@ never run in CI.
 
 ### Signing
 
-`main` keeps fastlane `match --readonly` for signing. asc can't read
-the match repository: `asc signing sync pull` only reads its own `*.enc`
-envelopes, and App Store Connect never returns a certificate's private key.
-Moving to `asc signing sync` means decrypting the distribution identity from
-match locally and pushing it with `asc signing sync push --identity`, without
-creating or revoking a certificate. Do that when the rewrite starts signing.
+Both lines sign with the Apple Distribution identity in the `release`
+Environment and one active App Store profile per bundle ID. On `next`,
+[install-signing.sh](../scripts/install-signing.sh) installs the identity in a
+keychain the job deletes, and
+[check-signing-profile.ts](../scripts/check-signing-profile.ts) picks each
+profile from `asc profiles list`: it must name the bundle ID, the team, and the
+identity's certificate. The lane creates and revokes nothing in App Store
+Connect, so a new bundle ID needs its App ID and profile first:
+
+```bash
+asc bundle-ids create --identifier io.put.putio.ios --name "put.io iOS" --platform IOS
+asc certificates list --certificate-type DISTRIBUTION
+asc profiles create --name "put.io iOS App Store" --profile-type IOS_APP_STORE --bundle <bundle-id-resource> --certificate <certificate-id>
+```
+
+The Watch profile is also `IOS_APP_STORE`; PutioTV's is `TVOS_APP_STORE`.
 
 ### App Privacy
 

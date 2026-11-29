@@ -55,3 +55,8 @@ run = "node scripts/formal-session.ts"
 [verify]
 description = "Run the full gate; pass lanes from scripts/verify.sh to run a subset"
 run = "./scripts/verify.sh"
+
+[upload-dsyms]
+description = "Upload an archive's dSYMs to Sentry with the pinned sentry-cli"
+tools = { sentry-cli = "3.8.2" }
+run = "./scripts/upload-dsyms.sh"
