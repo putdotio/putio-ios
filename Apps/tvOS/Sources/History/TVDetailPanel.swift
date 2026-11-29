@@ -41,9 +41,12 @@ struct TVDetailPanel<Subtitle: View, Facts: View, Actions: View>: View {
         facts
       }
       .putioFont(PutioTheme.TV.Typography.caption)
-      VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xs) {
-        actions
+      ScrollView {
+        VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xs) {
+          actions
+        }
       }
+      .scrollIndicators(.hidden)
       .padding(.horizontal, -PutioTheme.TV.Spacing.small)
       .buttonStyle(TVRowButtonStyle())
     }

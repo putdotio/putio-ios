@@ -233,6 +233,33 @@ final class TVSessionRenderingTests: XCTestCase {
   }
 
   @MainActor
+  func testFilesVideoPanelMatchesBaseline() async throws {
+    HarnessSeededAPI.resetPlaybackPositions()
+    let runtime = try await Self.seededRuntime()
+    let model = PutioFolderModel(
+      folderID: .root,
+      load: { try await runtime.listFiles(parentID: $0) },
+      continueLoad: { try await runtime.continueFiles(cursor: $0) },
+      actions: PutioFileActions(runtime: runtime))
+    await model.loadIfNeeded()
+    await model.loadMore()
+    let pins = PutioPinnedFilesModel(
+      actions: PutioPinnedFilesActions(runtime: runtime), rootName: TVFolderCopy.yourFiles)
+    await pins.load()
+
+    _ = try assertRenderingSnapshot(
+      name: "tv-files-video-panel",
+      view: TVFolderView(
+        route: .root, model: model, pins: pins,
+        externalPlayback: TVExternalPlayback.model(runtime: runtime),
+        moveSource: TVMoveSource(runtime: runtime), account: Self.account, now: Self.trashNow,
+        locale: Self.locale, loadsOnAppear: false, shownItemID: PutioFileID(rawValue: 412),
+        open: { _ in }, play: { _, _ in }),
+      size: viewport
+    )
+  }
+
+  @MainActor
   func testUnsupportedFileMatchesBaseline() throws {
     _ = try assertRenderingSnapshot(
       name: "tv-file-unsupported",
