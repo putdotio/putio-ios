@@ -51,7 +51,6 @@ struct TVPrivacyControlsScreen: View {
             .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
             .accessibilityAddTraits(.isHeader)
         }
-        .padding(.horizontal, PutioTheme.TV.Spacing.medium)
         TVAccountStatusSection(status: status, retry: retry)
         TVRowList {
           TVPrivacyRow(
@@ -59,6 +58,7 @@ struct TVPrivacyControlsScreen: View {
             value: String(localized: "Always on", bundle: .putioCore)
           )
           .tvRowPadding()
+          .padding(.leading, -TVRowLayout.leadingOutset)
           .accessibilityElement(children: .combine)
           .accessibilityIdentifier("privacy.strictly-necessary")
           toggle(
@@ -70,7 +70,7 @@ struct TVPrivacyControlsScreen: View {
           Text(PutioPrivacyControls.groupFooter)
             .putioFont(PutioTVTypeScale.caption)
             .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
-            .padding(.horizontal, PutioTheme.TV.Spacing.medium)
+            .padding(.horizontal, TVRowLayout.contentInset)
             .fixedSize(horizontal: false, vertical: true)
         }
       }
@@ -149,12 +149,11 @@ struct TVLicensesView: View {
     HStack(alignment: .top, spacing: TVAccountLayout.columnGap) {
       VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.small) {
         TVScreenHeader(title: TVAccountRow.licenses.title) {}
-          .padding(.horizontal, PutioTheme.TV.Spacing.medium)
         TVRowList {
           Text(PutioLicenseManifest.summary)
             .putioFont(PutioTVTypeScale.caption)
             .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
-            .padding(.horizontal, PutioTheme.TV.Spacing.medium)
+            .padding(.horizontal, TVRowLayout.contentInset)
             .fixedSize(horizontal: false, vertical: true)
           ForEach(notices) { notice in
             NavigationLink(value: TVRoute.licenseText(notice)) {

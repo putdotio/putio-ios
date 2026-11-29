@@ -45,7 +45,7 @@ struct TVRowList<Content: View>: View {
       .padding(
         .bottom, max(0, TVRowLayout.bottomClearance - proxy.safeAreaInsets.bottom))
     }
-    .buttonStyle(TVRowButtonStyle())
+    .buttonStyle(TVRowButtonStyle(leadingOutset: TVRowLayout.leadingOutset))
   }
 }
 
@@ -95,13 +95,16 @@ struct TVRowViewport: Equatable {
 }
 
 struct TVRowButtonStyle: ButtonStyle {
+  var leadingOutset: CGFloat = 0
+
   func makeBody(configuration: Configuration) -> some View {
-    TVRowButtonBody(configuration: configuration)
+    TVRowButtonBody(configuration: configuration, leadingOutset: leadingOutset)
   }
 }
 
 private struct TVRowButtonBody: View {
   let configuration: ButtonStyleConfiguration
+  let leadingOutset: CGFloat
   @Environment(\.isFocused) private var isFocused
   @Environment(\.putioTVRowState) private var inherited
 
@@ -119,6 +122,7 @@ private struct TVRowButtonBody: View {
             color: .black.opacity(state == .focused ? TVRowLayout.shadowOpacity : 0),
             radius: TVRowLayout.shadowRadius, y: TVRowLayout.shadowOffset)
       }
+      .padding(.leading, -leadingOutset)
       .opacity(configuration.isPressed ? TVRowLayout.pressedOpacity : 1)
       .animation(.easeOut(duration: TVRowLayout.focusDuration), value: state)
   }
@@ -143,7 +147,7 @@ struct TVSectionHeader: View {
 
   var body: some View {
     Text(title)
-      .putioFont(PutioTVTypeScale.caption)
+      .putioFont(PutioTVTypeScale.label)
       .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
       .padding(.top, PutioTheme.TV.Spacing.small)
       .accessibilityAddTraits(.isHeader)
@@ -193,6 +197,8 @@ struct TVScreenHeader<Actions: View>: View {
 
 enum TVRowLayout {
   static let iconSize: CGFloat = 40
+  static let leadingOutset = PutioTheme.TV.Spacing.medium - PutioTheme.TV.Spacing.xs
+  static let contentInset = PutioTheme.TV.Spacing.medium - leadingOutset
   static let disclosureSize = PutioTheme.TV.Typography.caption.size
   static let bottomClearance: CGFloat = 60
   static let settleRoom: CGFloat = 140
