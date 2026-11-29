@@ -300,7 +300,6 @@ private struct PutioMoveLevel: View {
           } label: {
             HStack(spacing: PutioTheme.Spacing.space2) {
               PutioFileRow(PutioBrowserItemPresentation(item: folder).row)
-                .putioFilesRowLabel()
               Image(putioIcon: .caretRight)
                 .resizable()
                 .scaledToFit()
@@ -318,7 +317,7 @@ private struct PutioMoveLevel: View {
             folder.id == folders.last?.id && !contents.hasMore ? .hidden : .automatic,
             edges: .bottom
           )
-          .listRowInsets(.vertical, PutioTheme.Spacing.space0)
+          .putioCompactFilesRowPitch()
           .listRowBackground(Color.clear)
         }
         if contents.hasMore {
