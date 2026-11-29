@@ -61,7 +61,7 @@ final class AccountBoardCaptureTests: XCTestCase {
     XCTAssertTrue(element("privacy.diagnostics").waitForExistence(timeout: 10))
     pause(1)
     attach("rd-tvos-acc-08-privacy")
-    remote.press(.menu)
+    XCTAssertTrue(leave("privacy.diagnostics"))
     XCTAssertTrue(element("account.privacy").waitForExistence(timeout: 10))
 
     XCTAssertTrue(focus("account.app-info", moving: .down, limit: 16))
@@ -156,6 +156,14 @@ final class AccountBoardCaptureTests: XCTestCase {
     return isFocused()
   }
 
+  private func leave(_ identifier: String) -> Bool {
+    for _ in 0..<3 {
+      remote.press(.menu)
+      if waitUntil(timeout: 3, { !self.element(identifier).exists }) { return true }
+    }
+    return false
+  }
+
   private func element(_ identifier: String) -> XCUIElement {
     app.descendants(matching: .any).matching(identifier: identifier).firstMatch
   }
@@ -194,9 +202,16 @@ final class AccountBoardCaptureTests: XCTestCase {
     let list = app.scrollViews.containing(
       NSPredicate(format: "identifier BEGINSWITH 'account.'")
     ).firstMatch
-    let top = element("account.panel").frame.minY
-    let parts = list.buttons.allElementsBoundByIndex + list.staticTexts.allElementsBoundByIndex
-    return !parts.contains { $0.frame.minY < top - 1 && $0.frame.maxY > top + 1 }
+    let top = list.frame.minY
+    guard let snapshot = try? list.snapshot() else { return false }
+    return !Self.partFrames(in: snapshot).contains { $0.minY < top - 1 && $0.maxY > top + 1 }
+  }
+
+  private static func partFrames(in snapshot: any XCUIElementSnapshot) -> [CGRect] {
+    snapshot.children.flatMap { child in
+      let own = [.button, .staticText].contains(child.elementType) ? [child.frame] : []
+      return own + partFrames(in: child)
+    }
   }
 
   private func pause(_ seconds: TimeInterval) {

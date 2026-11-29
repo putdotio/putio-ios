@@ -12,7 +12,7 @@ struct TVRowList<Content: View>: View {
   var body: some View {
     GeometryReader { proxy in
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.small) {
+        LazyVStack(alignment: .leading, spacing: TVRowLayout.rowGap) {
           Group(subviews: content) { subviews in
             ForEach(subviews) { row in
               row
@@ -197,6 +197,7 @@ struct TVScreenHeader<Actions: View>: View {
 
 enum TVRowLayout {
   static let iconSize: CGFloat = 40
+  static let rowGap = PutioTheme.TV.Spacing.xxs
   static let leadingOutset = PutioTheme.TV.Spacing.medium - PutioTheme.TV.Spacing.xs
   static let contentInset = PutioTheme.TV.Spacing.medium - leadingOutset
   static let disclosureSize = PutioTheme.TV.Typography.caption.size

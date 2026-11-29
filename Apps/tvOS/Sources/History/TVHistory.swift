@@ -336,7 +336,7 @@ struct TVHistoryEventRow: View {
         .frame(width: TVRowLayout.iconSize, height: TVRowLayout.iconSize)
         .foregroundStyle(.putioRowIcon)
         .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xxs) {
+      VStack(alignment: .leading, spacing: 0) {
         Text(presentation.name)
           .putioFont(PutioTVTypeScale.rowTitle)
           .foregroundStyle(.putioRowPrimary)
