@@ -181,26 +181,34 @@
   }
 
   public struct PutioListDetailColumns: Sendable {
+    let listMinimumWidth: CGFloat
     let listIdealWidth: CGFloat
     let detailMaxWidth: CGFloat?
     let showsDivider: Bool
 
     public static let standard = PutioListDetailColumns(
+      listMinimumWidth: PutioTheme.Spacing.space7 + PutioTheme.Spacing.space6,
       listIdealWidth: PutioTheme.Spacing.space7 + PutioTheme.Spacing.space6
         + PutioTheme.Spacing.space5,
       detailMaxWidth: nil,
       showsDivider: false)
 
     public static let readable = PutioListDetailColumns(
+      listMinimumWidth: PutioTheme.Spacing.space7 + PutioTheme.Spacing.space6,
       listIdealWidth: PutioTheme.Spacing.space7 + PutioTheme.Spacing.space6
         + PutioTheme.Spacing.space4 + PutioTheme.Spacing.space1,
       detailMaxWidth: PutioTheme.Spacing.space8 + PutioTheme.Spacing.space5
         + PutioTheme.Spacing.space3 + PutioTheme.Spacing.space2,
       showsDivider: true)
 
-    func listWidth(in splitWidth: CGFloat) -> CGFloat {
-      guard splitWidth < PutioListDetailLayout.narrowSplitWidth else { return listIdealWidth }
-      return (splitWidth * PutioListDetailLayout.narrowListFraction).rounded()
+    func listWidths(in splitWidth: CGFloat) -> (
+      minimum: CGFloat, maximum: CGFloat, preferred: CGFloat
+    ) {
+      guard splitWidth < PutioListDetailLayout.narrowSplitWidth else {
+        return (listMinimumWidth, UISplitViewController.automaticDimension, listIdealWidth)
+      }
+      let width = (splitWidth * PutioListDetailLayout.narrowListFraction).rounded()
+      return (width, width, width)
     }
   }
 
@@ -272,18 +280,16 @@
 
       override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        guard let split = splitViewController else { return }
-        let containerWidth = split.view.window?.bounds.width ?? split.view.bounds.width
-        guard containerWidth > 0 else { return }
-        let width = columns.listWidth(in: containerWidth)
+        guard let split = splitViewController, split.view.bounds.width > 0 else { return }
+        let widths = columns.listWidths(in: split.view.bounds.width)
         guard
-          split.minimumPrimaryColumnWidth != width
-            || split.maximumPrimaryColumnWidth != width
-            || split.preferredPrimaryColumnWidth != width
+          split.minimumPrimaryColumnWidth != widths.minimum
+            || split.maximumPrimaryColumnWidth != widths.maximum
+            || split.preferredPrimaryColumnWidth != widths.preferred
         else { return }
-        split.minimumPrimaryColumnWidth = width
-        split.maximumPrimaryColumnWidth = width
-        split.preferredPrimaryColumnWidth = width
+        split.minimumPrimaryColumnWidth = widths.minimum
+        split.maximumPrimaryColumnWidth = widths.maximum
+        split.preferredPrimaryColumnWidth = widths.preferred
       }
     }
   }
