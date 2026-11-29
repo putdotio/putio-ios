@@ -272,15 +272,10 @@ private struct TVSignInFailure: View {
 
 private struct TVSignInGreeting: View {
   var body: some View {
-    VStack(spacing: PutioTheme.TV.Spacing.xs) {
-      Text(verbatim: TVSignInLayout.greetingKaomoji)
-        .putioFont(PutioTVTypeScale.kaomoji)
-        .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
-      Text("Paste a magnet.", bundle: .putioCore)
-        .putioFont(PutioTVTypeScale.tagline)
-        .foregroundStyle(PutioTheme.Colors.accent)
-    }
-    .accessibilityHidden(true)
+    Text(verbatim: TVSignInLayout.greetingKaomoji)
+      .putioFont(PutioTVTypeScale.kaomoji)
+      .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
+      .accessibilityHidden(true)
   }
 }
 
