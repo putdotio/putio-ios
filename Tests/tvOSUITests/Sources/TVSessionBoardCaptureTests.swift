@@ -25,7 +25,7 @@ final class TVSessionBoardCaptureTests: XCTestCase {
   func testWaitingBoard() {
     continueAfterFailure = false
     let app = XCUIApplication()
-    app.launchArguments = ["--putio-harness-scenario", "device-sign-in"]
+    app.launchArguments = ["--putio-harness-scenario", "signed-out"]
     app.launch()
 
     XCTAssertTrue(app.staticTexts["auth.awaiting-approval"].waitForExistence(timeout: 15))
