@@ -198,6 +198,7 @@ struct TVScreenHeader<Actions: View>: View {
 enum TVRowLayout {
   static let iconSize: CGFloat = 40
   static let leadingOutset = PutioTheme.TV.Spacing.medium - PutioTheme.TV.Spacing.xs
+  static let contentInset = PutioTheme.TV.Spacing.medium - leadingOutset
   static let disclosureSize = PutioTheme.TV.Typography.caption.size
   static let bottomClearance: CGFloat = 60
   static let settleRoom: CGFloat = 140
