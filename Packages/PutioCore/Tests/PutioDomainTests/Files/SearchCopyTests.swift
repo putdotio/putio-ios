@@ -24,6 +24,14 @@ final class SearchCopyTests: XCTestCase {
     XCTAssertEqual(PutioSearchResultPresentation.nothingMatches("x").copy.kaomoji, .shrug)
   }
 
+  func testOfflineSearchAsksForARetry() async throws {
+    let failure = try XCTUnwrap(
+      PutioBrowserErrorPresentation(error: PutioFolderLoadError.offline))
+    XCTAssertEqual(
+      PutioSearchResultPresentation.failed(failure).message,
+      "Check your connection and try again.")
+  }
+
   func testRecentSearchesAndPinnedCopy() async {
     XCTAssertEqual(PutioRecentSearchesCopy.remove("sintel"), "Remove sintel from recent searches")
     XCTAssertEqual(PutioPinnedCopy.location("Movies"), "in Movies")
