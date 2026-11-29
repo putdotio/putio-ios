@@ -146,10 +146,11 @@ struct FilesSearchView: View {
           filterChip(option)
         }
       }
-      .padding(.horizontal, PutioTheme.Spacing.space4)
+      .padding(.horizontal, PutioTheme.Spacing.space3)
       .padding(.vertical, PutioTheme.Spacing.space2)
     }
     .scrollIndicators(.hidden)
+    .clipped()
     .background(PutioTheme.Colors.background)
     .accessibilityIdentifier("files.search-filters")
   }
@@ -170,10 +171,15 @@ struct FilesSearchView: View {
           .fontWeight(isSelected ? .semibold : .regular)
       }
       .putioFont(PutioTheme.Components.Button.label)
+      .foregroundStyle(PutioTheme.Colors.textPrimary)
+      .padding(.horizontal, PutioTheme.Spacing.space3)
+      .padding(.vertical, PutioTheme.Spacing.space2)
+      .background(
+        isSelected ? PutioTheme.Colors.surfaceActive : PutioTheme.Colors.surface, in: Capsule()
+      )
+      .contentShape(Capsule())
     }
-    .buttonStyle(.bordered)
-    .buttonBorderShape(.capsule)
-    .tint(PutioTheme.Colors.textPrimary)
+    .buttonStyle(.plain)
     .accessibilityAddTraits(isSelected ? .isSelected : [])
     .accessibilityIdentifier("files.search-filter.\(option.rawValue)")
   }
@@ -261,8 +267,8 @@ struct FilesSearchView: View {
               .accessibilityIdentifier("files.search-total")
               .listRowInsets(
                 EdgeInsets(
-                  top: PutioTheme.Spacing.space2, leading: PutioTheme.Spacing.space4,
-                  bottom: 0, trailing: PutioTheme.Spacing.space4)
+                  top: PutioTheme.Spacing.space2, leading: PutioTheme.Spacing.space3,
+                  bottom: 0, trailing: PutioTheme.Spacing.space3)
               )
               .listRowSeparator(.hidden)
               .listRowBackground(PutioTheme.Colors.background)
@@ -302,6 +308,7 @@ struct FilesSearchView: View {
           }
         }
         .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, PutioTheme.Spacing.space0)
         .refreshable { await refresh() }
       }
     }
@@ -337,8 +344,8 @@ struct FilesSearchView: View {
         .accessibilityIdentifier("files.search-group.\(id)")
         .listRowInsets(
           EdgeInsets(
-            top: PutioTheme.Spacing.space3, leading: PutioTheme.Spacing.space4,
-            bottom: 0, trailing: PutioTheme.Spacing.space4)
+            top: PutioTheme.Spacing.space3, leading: PutioTheme.Spacing.space3,
+            bottom: 0, trailing: PutioTheme.Spacing.space3)
         )
         .listRowSeparator(.hidden)
         .listRowBackground(PutioTheme.Colors.background)
