@@ -1,5 +1,6 @@
 import AVFoundation
 import AVKit
+import MediaAccessibility
 import PutioCore
 import SwiftUI
 
@@ -1156,21 +1157,46 @@ final class TVVideoPlayerCoordinator {
   /// remembered language. The tvOS player re-applies automatic selection once
   /// playback starts, so the legible criteria name the pick's language before
   /// it is selected. Only the legible group changes: audio keeps the system's
-  /// automatic choice.
+  /// automatic choice. The system menu's On and Off rows read the caption
+  /// display type, so the pick writes it as a menu pick would.
   static func selectStartSubtitle(
     in item: AVPlayerItem, for player: AVPlayer?, policy: PutioSubtitleStartupPolicy,
-    remembered: PutioRememberedSubtitle?
+    remembered: PutioRememberedSubtitle?, captions: TVCaptionDisplay = .system
   ) async {
-    await PutioVideoTracks.selectStartSubtitle(in: item, policy: policy, remembered: remembered) {
+    let picked = await PutioVideoTracks.selectStartSubtitle(
+      in: item, policy: policy, remembered: remembered
+    ) {
+      captions.write(.alwaysOn)
       guard let language = $0.extendedLanguageTag ?? $0.locale?.identifier else { return }
       player?.setMediaSelectionCriteria(
         AVPlayerMediaSelectionCriteria(
           preferredLanguages: [language], preferredMediaCharacteristics: nil),
         forMediaCharacteristic: .legible)
     }
+    guard picked == nil, captions.read() == .alwaysOn,
+      let group = try? await item.asset.loadMediaSelectionGroup(for: .legible),
+      !PutioMediaSelection.subtitleOptions(of: group).isEmpty
+    else { return }
+    captions.write(.forcedOnly)
   }
 
-  static func selectDefaultSubtitle(in item: AVPlayerItem, for player: AVPlayer) async {
-    await selectStartSubtitle(in: item, for: player, policy: .accountDefault, remembered: nil)
+  static func selectDefaultSubtitle(
+    in item: AVPlayerItem, for player: AVPlayer, captions: TVCaptionDisplay = .system
+  ) async {
+    await selectStartSubtitle(
+      in: item, for: player, policy: .accountDefault, remembered: nil, captions: captions)
+  }
+}
+
+/// The system-wide caption display type: AVKit's subtitles menu checks On
+/// for `alwaysOn` and Off otherwise, and writes it when the viewer picks.
+struct TVCaptionDisplay {
+  let read: @MainActor () -> MACaptionAppearanceDisplayType
+  let write: @MainActor (MACaptionAppearanceDisplayType) -> Void
+
+  static var system: TVCaptionDisplay {
+    TVCaptionDisplay(
+      read: { MACaptionAppearanceGetDisplayType(.user) },
+      write: { MACaptionAppearanceSetDisplayType(.user, $0) })
   }
 }
