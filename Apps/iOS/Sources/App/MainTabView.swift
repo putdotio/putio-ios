@@ -77,6 +77,7 @@ struct MainTabView: View {
   }
   @State private var selectedTab: SelectedTab = .files
   @State private var tabCustomization = TabViewCustomization()
+  @State private var offersSidebar = false
   @State private var filesNavigation: PutioFilesNavigationRequest?
   @State private var accountNavigationRevision: UInt64 = 0
   @State private var showsLinkDevice = false
@@ -125,7 +126,7 @@ struct MainTabView: View {
     TabView(selection: tabSelection) {
       Tab(value: SelectedTab.files) {
         filesBrowser
-          .shellTabContent(shellToast, miniPlayer: miniPlayer)
+          .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
       } label: {
         Label {
           Text("Files")
@@ -137,7 +138,7 @@ struct MainTabView: View {
       .customizationBehavior(.disabled, for: .sidebar, .tabBar)
       Tab(value: SelectedTab.downloads) {
         downloads
-          .shellTabContent(shellToast, miniPlayer: miniPlayer)
+          .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
       } label: {
         Label {
           Text("Downloads")
@@ -157,7 +158,7 @@ struct MainTabView: View {
             refreshRequests: folderRefreshRequests,
             onFileSelected: { route in selectFile(route) }
           )
-          .shellTabContent(shellToast, miniPlayer: miniPlayer)
+          .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
           .id(historyRevision)
         } label: {
           Label {
@@ -188,7 +189,7 @@ struct MainTabView: View {
             if committed, categories.contains(.files) { offlineQueue.purgeAccountStorage() }
           }
         )
-        .shellTabContent(shellToast, miniPlayer: miniPlayer)
+        .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
         .id(accountNavigationRevision)
       } label: {
         Label {
@@ -212,7 +213,7 @@ struct MainTabView: View {
         )
         .putioToast($externalPlayback.toast)
         .environment(\.putioFileShare, fileShare)
-        .shellTabContent(shellToast, miniPlayer: miniPlayer)
+        .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
       } label: {
         Label {
           Text("Search")
@@ -222,7 +223,7 @@ struct MainTabView: View {
       }
       .customizationID("shell.tab.search")
       .customizationBehavior(.disabled, for: .sidebar, .tabBar)
-      if !pins.sectionItems.isEmpty {
+      if offersSidebar, !pins.sectionItems.isEmpty {
         TabSection {
           ForEach(pins.sectionItems) { pin in
             Tab(value: SelectedTab.pin(pin.id)) {
@@ -1263,12 +1264,25 @@ private final class PutioOfflineQueueHolder {
 
 extension View {
   fileprivate func shellTabContent(
-    _ toast: Binding<PutioToast?>, miniPlayer: PutioAudioMiniPlayerSlot
+    _ toast: Binding<PutioToast?>, miniPlayer: PutioAudioMiniPlayerSlot,
+    offersSidebar: Binding<Bool>
   ) -> some View {
     putioToast(toast)
       .tint(PutioTheme.Colors.textPrimary)
       .modifier(ShellTabBarVisibility())
       .modifier(PutioAudioMiniPlayerInset(slot: miniPlayer))
+      .modifier(ShellSidebarReader(offersSidebar: offersSidebar))
+  }
+}
+
+private struct ShellSidebarReader: ViewModifier {
+  @Binding var offersSidebar: Bool
+  @Environment(\.tabBarPlacement) private var tabBarPlacement
+
+  func body(content: Content) -> some View {
+    content.onChange(of: tabBarPlacement, initial: true) { _, placement in
+      offersSidebar = placement == .topBar || placement == .sidebar
+    }
   }
 }
 
