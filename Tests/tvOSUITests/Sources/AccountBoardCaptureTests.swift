@@ -174,7 +174,7 @@ final class AccountBoardCaptureTests: XCTestCase {
     let list = app.scrollViews.containing(
       NSPredicate(format: "identifier BEGINSWITH 'account.'")
     ).firstMatch
-    let top = list.frame.minY
+    let top = element("account.panel").frame.minY
     let parts = list.buttons.allElementsBoundByIndex + list.staticTexts.allElementsBoundByIndex
     return !parts.contains { $0.frame.minY < top - 1 && $0.frame.maxY > top + 1 }
   }
