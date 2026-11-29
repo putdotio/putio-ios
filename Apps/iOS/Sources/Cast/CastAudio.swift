@@ -201,7 +201,7 @@ final class PutioCastAudioEngine: PutioAudioEngine {
         guard let self, request == generation, loaded != nil else { return }
         stopTicker()
         loaded = nil
-        onFailed?(nil)
+        onFailed?(error)
       }
     }
   }

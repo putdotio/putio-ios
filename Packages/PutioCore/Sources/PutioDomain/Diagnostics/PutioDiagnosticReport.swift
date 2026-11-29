@@ -44,8 +44,8 @@ public struct PutioDiagnosticReport: Equatable, Sendable {
     return Self(.sessionFailure, tags.merging(errorTags(error)) { kept, _ in kept })
   }
 
-  public static func offlineDownload(_ error: any Error) -> Self {
-    Self(.offlineDownloadFailure, errorTags(error))
+  public static func offlineDownload(_ cause: String, _ error: (any Error)?) -> Self {
+    Self(.offlineDownloadFailure, errorTags(error).merging(["cause": cause]) { $1 })
   }
 
   public static func audioPlayback(_ stage: AudioStage, _ error: (any Error)?) -> Self {

@@ -160,9 +160,10 @@ final class SentryTelemetryTests: XCTestCase {
         ]
       ),
       (
-        .offlineDownload(leaking),
+        .offlineDownload("download", leaking),
         [
-          "telemetry_event": "offline_download_failure", "error_domain": NSURLErrorDomain,
+          "telemetry_event": "offline_download_failure", "cause": "download",
+          "error_domain": NSURLErrorDomain,
           "error_code": "-1001",
         ]
       ),

@@ -64,7 +64,7 @@ fingerprint from them. No event carries a token, user, URL, or file name.
 | `telemetry_event`          | Sent when                                                       | Tags                                                      |
 | -------------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
 | `session_failure`          | restore, sign-in, or sign-out fails, or put.io ends the session | `phase`, `cause`, `http_status`, `keychain_status`, error |
-| `offline_download_failure` | an offline download fails for a reason other than going offline | error                                                     |
+| `offline_download_failure` | an offline download fails for a reason other than going offline | `cause` (the failure kind), error                         |
 | `audio_playback_failure`   | audio cannot start, resolve, or keep playing                    | `phase` (`session`, `resolve`, `engine`), error           |
 | `support_login`            | the support messenger rejects the login                         | error                                                     |
 

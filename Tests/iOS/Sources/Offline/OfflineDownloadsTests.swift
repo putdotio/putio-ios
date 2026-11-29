@@ -1244,7 +1244,8 @@ final class OfflineDownloadsTests: XCTestCase {
       reportsSent.map(\.tags),
       [
         [
-          "telemetry_event": "offline_download_failure", "error_domain": NSURLErrorDomain,
+          "telemetry_event": "offline_download_failure", "cause": "download",
+          "error_domain": NSURLErrorDomain,
           "error_code": String(URLError.badServerResponse.rawValue),
         ]
       ])
@@ -2698,6 +2699,7 @@ final class OfflineDownloadsTests: XCTestCase {
     queue.enqueue(fileID: PutioFileID(rawValue: 6), parentID: .root, name: "d", kind: .video)
     await settle()
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 6))?.stage, .failed(.conversion))
+    XCTAssertEqual(reportsSent.map { $0.tags["cause"] }, ["conversion"])
     queue.retry(fileID: PutioFileID(rawValue: 6))
     await settle()
     XCTAssertEqual(conversionStarts, 2)

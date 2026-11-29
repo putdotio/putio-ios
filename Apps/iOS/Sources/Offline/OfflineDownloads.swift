@@ -930,9 +930,9 @@ final class PutioOfflineQueue {
       // Cancellation before the engine started leaves nothing to cancel; a
       // successor worker may already own a task for this id.
       return
-    } catch is PutioOfflineConversionError {
+    } catch let error as PutioOfflineConversionError {
       guard isLive(), !Task.isCancelled else { return }
-      fail(fileID, .conversion)
+      fail(fileID, .conversion, after: error)
     } catch PutioRuntimeError.transient where !isOnline {
       guard isLive(), !Task.isCancelled else { return }
       update(fileID) {
@@ -946,7 +946,8 @@ final class PutioOfflineQueue {
         PutioOfflineFailure.resolving(error)
           ?? PutioOfflineFailure(
             kind: .unexpected,
-            message: String(localized: "put.io could not prepare this file. Try again.")))
+            message: String(localized: "put.io could not prepare this file. Try again.")),
+        after: error)
     }
   }
 
@@ -980,7 +981,9 @@ final class PutioOfflineQueue {
         fileManager: fileManager)
     } catch {
       try? fileManager.removeItem(at: directory)
-      fail(fileID, PutioOfflinePersistenceFailure.isOutOfSpace(error) ? .storage : .download)
+      fail(
+        fileID, PutioOfflinePersistenceFailure.isOutOfSpace(error) ? .storage : .download,
+        after: error)
       return
     }
     let relativePath = Self.relativePath(for: directory)
@@ -1130,9 +1133,8 @@ final class PutioOfflineQueue {
         return
       }
       let failure: PutioOfflineFailure = outOfSpace ? .storage : .download
-      reportFailure(.offlineDownload(error))
       deleteLocalAsset(for: fileID)
-      fail(fileID, failure)
+      fail(fileID, failure, after: error)
       schedule()
       return
     }
@@ -1235,7 +1237,9 @@ final class PutioOfflineQueue {
 
   /// A failure that lands after the user paused keeps the pause; the retry
   /// path re-queues from there.
-  private func fail(_ fileID: PutioFileID, _ failure: PutioOfflineFailure) {
+  private func fail(
+    _ fileID: PutioFileID, _ failure: PutioOfflineFailure, after error: (any Error)? = nil
+  ) {
     var newlyFailed = false
     update(fileID) {
       if case .paused = $0.stage { return }
@@ -1248,6 +1252,7 @@ final class PutioOfflineQueue {
       $0.stage = .failed(failure)
     }
     guard newlyFailed, isLive(), let failed = item(for: fileID) else { return }
+    reportFailure(.offlineDownload(failure.kind.rawValue, error))
     notifyFailure(failed, failure)
   }
 
