@@ -115,7 +115,7 @@ HoldUnconfirmed ==
 (* restore(): at launch (state .unknown), from the restore-failed screen's *)
 (* "Try again", and from retryUnreadableRestore() after a keychain failure *)
 (* on scene activation or protected data. The state does not change while  *)
-(* it validates.                                                           *)
+(* it validates. A call while one runs waits for it (`restoration`).       *)
 (* checkSavedSession(token:generation:) takes the validateToken answer,    *)
 (* for restore() and for revalidate().                                     *)
 (* With the sign-out intent set, or the saved credential marked, it runs   *)
@@ -123,6 +123,7 @@ HoldUnconfirmed ==
 RestoreStart ==
   /\ \/ state = "unknown" /\ ~launched
      \/ state \in RestoreFailed
+  /\ ~\E f \in flows : f.g = gen /\ f.k \in {"validate", "bootstrap", "logout"}
   /\ launched' = TRUE
   /\ AbandonAndAdvance
   /\ IF intent /\ Variant # "restoreIgnoresSignOutIntent"

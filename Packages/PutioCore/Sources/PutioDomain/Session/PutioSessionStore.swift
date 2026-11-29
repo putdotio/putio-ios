@@ -130,6 +130,7 @@ public final class PutioSessionStore {
   private let signOutIntentStore: PutioSignOutIntentStore
   private let accountSnapshotStore: PutioAccountSnapshotStore?
   private var revalidation: Task<(any Error)?, Never>?
+  private var restoration: Task<Void, Never>?
   private var pendingOAuthState: String?
   private var pendingOAuthGeneration: UInt64?
   private var deviceCodeTask: Task<Void, Never>?
@@ -171,12 +172,20 @@ public final class PutioSessionStore {
   // MARK: - Launch restore
 
   public func restore() async {
+    if let restoration { return await restoration.value }
     switch state {
     case .unknown, .signedOut:
       break
     case .authenticating, .signedIn, .signedInUnconfirmed, .signingOut:
       return
     }
+    let task = Task { await runRestore() }
+    restoration = task
+    await task.value
+    if restoration == task { restoration = nil }
+  }
+
+  private func runRestore() async {
     abandonPendingSignIn()
     let generation = advanceAuthenticationGeneration()
     if signOutIntentStore.isPending {
