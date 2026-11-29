@@ -571,7 +571,9 @@ private struct PutioScreenStateContent<Glyph: View>: View {
         }
         .frame(maxWidth: .infinity)
         .padding(
-          .top, max(0, PutioScreenStateLayout.errorScreenTop - proxy.frame(in: .global).minY))
+          .top,
+          max(0, PutioScreenStateLayout.errorScreenTop - proxy.frame(in: .global).minY)
+        )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       }
       .accessibilityElement(children: .contain)
