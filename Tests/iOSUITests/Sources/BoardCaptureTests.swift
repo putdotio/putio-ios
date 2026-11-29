@@ -1235,7 +1235,16 @@ final class BoardCaptureTests: XCTestCase {
   func testPinned() throws {
     try reachPins("three")
     XCTAssertFalse(element("files.pinned.see-all").exists, "three pins offered See all")
+    assertPinsStayOutOfTheTabBar()
     try captureBoard("rd-ios-18-pinned")
+  }
+
+  private func assertPinsStayOutOfTheTabBar(file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertTrue(
+      app.buttons["Account"].exists, "Account left the tab bar", file: file, line: line)
+    XCTAssertFalse(app.buttons["More"].exists, "the tab bar grew More", file: file, line: line)
+    XCTAssertFalse(app.buttons["Pinned"].exists, "Pinned became a tab", file: file, line: line)
+    XCTAssertTrue(sidebarPins().isEmpty, "a pin became a tab", file: file, line: line)
   }
 
   func testPinnedLongPress() throws {
@@ -2846,6 +2855,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(
       app.staticTexts["No file selected"].exists, "the empty detail is missing beside the root")
     XCTAssertTrue(app.staticTexts["Tap a file to see it here."].exists)
+    assertPinsStayOutOfTheTabBar()
     try captureBoard("rd-ios-26-ipad-root")
   }
 
