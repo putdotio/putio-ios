@@ -3273,17 +3273,6 @@
         }
       }
     },
-    "Paste a magnet." : {
-      "comment" : "android: tv_welcome_caption_magnet",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paste a magnet."
-          }
-        }
-      }
-    },
     "Pause download" : {
       "comment" : "android: mobile_downloads_ring_pause",
       "localizations" : {
