@@ -16,4 +16,18 @@ final class HarnessLaunchTests: XCTestCase {
         .signedOut)
     }
   }
+
+  func testOnlyAHarnessRunThatAsksMeetsTheAnalyticsPrompt() {
+    XCTAssertFalse(HarnessLaunch.allowsProductAnalyticsPrompt([]))
+    XCTAssertFalse(HarnessLaunch.allowsProductAnalyticsPrompt(["Putio"]))
+    XCTAssertFalse(
+      HarnessLaunch.allowsProductAnalyticsPrompt(
+        ["Putio", HarnessScenario.launchArgument, "files-browser"]))
+    XCTAssertTrue(
+      HarnessLaunch.allowsProductAnalyticsPrompt(
+        ["Putio", HarnessScenario.launchArgument, "files-browser", HarnessLaunch.analyticsPromptArgument]))
+    let release = HarnessLaunch.honoredArguments(
+      ["Putio", HarnessLaunch.analyticsPromptArgument], isEnabled: false)
+    XCTAssertFalse(HarnessLaunch.allowsProductAnalyticsPrompt(release))
+  }
 }

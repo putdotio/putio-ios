@@ -14,12 +14,13 @@ enum HarnessLaunch {
   static let arguments = honoredArguments(ProcessInfo.processInfo.arguments, isEnabled: isEnabled)
   static var scenario: HarnessScenario { HarnessScenario.parse(arguments: arguments) }
 
-  /// Harness runs, live ones included, meet the product analytics prompt
-  /// only when they ask for it.
+  /// The apps send no product analytics yet, so only a harness run that asks
+  /// for it meets the product analytics prompt.
   static let analyticsPromptArgument = "--putio-harness-analytics-prompt"
-  static var allowsProductAnalyticsPrompt: Bool {
-    !arguments.contains(HarnessScenario.launchArgument)
-      || arguments.contains(analyticsPromptArgument)
+  static var allowsProductAnalyticsPrompt: Bool { allowsProductAnalyticsPrompt(arguments) }
+
+  static func allowsProductAnalyticsPrompt(_ honoredArguments: [String]) -> Bool {
+    honoredArguments.contains(analyticsPromptArgument)
   }
 
   static func honoredArguments(_ launchArguments: [String], isEnabled: Bool) -> [String] {

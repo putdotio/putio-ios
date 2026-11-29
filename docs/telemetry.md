@@ -24,9 +24,12 @@ starts Sentry at launch and on every session change, including the Account ›
 Privacy toggle, so turning Diagnostics off closes the SDK in the running app.
 A failed restore that keeps the credential leaves the answer as it was.
 
-Product analytics is opt-in. The signed-in shell asks once per launch, through
+The apps send no product analytics ([#1454](https://github.com/putdotio/putio-ios/issues/1454)).
+Account › Privacy still saves `product_analytics_enabled`. The launch prompt,
 [ProductAnalyticsPromptView](../Apps/iOS/Sources/Account/ProductAnalyticsPromptView.swift),
-when `product_analytics_enabled` is off and `/v2/config` has no
+shows only to harness runs that pass `--putio-harness-analytics-prompt`
+([HarnessLaunch](../Apps/Shared/Sources/Harness/HarnessLaunch.swift)). There it
+asks when `product_analytics_enabled` is off and `/v2/config` has no
 `dismissed.product_analytics_prompt`. put.io keeps that document per OAuth app,
 so an answer on the web doesn't reach this app; a value the app can't read
 counts as answered, and a launch that opens a link skips the ask. Answering

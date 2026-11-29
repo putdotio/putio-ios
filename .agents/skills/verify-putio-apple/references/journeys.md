@@ -40,8 +40,8 @@ What is real and what is a fixture:
   [loopback server](../../../../Tools/PutioHarness/Sources/PutioHarnessKit/HarnessMediaServer.swift)
   serves the media.
 - Cast uses a [stub receiver](../../../../Apps/iOS/Sources/Harness/ChromecastHarness.swift).
-- Harness launches, live ones included, skip the product analytics prompt
-  unless `--putio-harness-analytics-prompt` asks for it.
+- Only a launch with `--putio-harness-analytics-prompt` meets the product
+  analytics prompt; other launches, live and Release ones included, skip it.
 - Accessibility preflights run at the largest Dynamic Type size, which the app
   caps at XX Large. They turn on Reduce Motion in the simulator's Settings and
   restore it afterward.
