@@ -682,7 +682,7 @@ public struct PutioSettingsFailedRows: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+    .modifier(PutioSettingsSeparatorLeading())
     .accessibilityElement(children: .combine)
     .accessibilityIdentifier(identifier)
     Button(action: retry) {
