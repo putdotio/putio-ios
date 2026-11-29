@@ -373,6 +373,7 @@ struct TVAccountLoadFailure: View {
       message: String(
         localized: "Check your internet connection and try again.", bundle: .putioCore),
       actionTitle: String(localized: "Try again", bundle: .putioCore),
+      actionIcon: .arrowsClockwise,
       action: retry
     )
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -528,10 +529,7 @@ struct TVAccountScreen: View {
       Button {
         confirmation = .signOut
       } label: {
-        Text(row.title)
-          .putioFont(PutioTVTypeScale.rowTitle)
-          .foregroundStyle(.putioRowDestructive)
-          .tvRowPadding()
+        TVSignOutRowLabel()
       }
       .accessibilityIdentifier(row.identifier)
     case .trash, .history, .showHome, .resume, .autoplay, .showSubtitles, .subtitleSelection:
@@ -1066,5 +1064,14 @@ struct TVAccountStatusSection: View {
       .padding(.horizontal, TVRowLayout.contentInset)
       .focusSection()
     }
+  }
+}
+
+struct TVSignOutRowLabel: View {
+  var body: some View {
+    Text(TVAccountRow.signOut.title)
+      .putioFont(PutioTVTypeScale.rowTitle)
+      .foregroundStyle(.putioRowDestructive)
+      .tvRowPadding()
   }
 }
