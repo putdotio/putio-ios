@@ -76,6 +76,7 @@ struct MainTabView: View {
     case pin(PutioFileID)
   }
   @State private var selectedTab: SelectedTab = .files
+  @State private var tabCustomization = TabViewCustomization()
   @State private var filesNavigation: PutioFilesNavigationRequest?
   @State private var accountNavigationRevision: UInt64 = 0
   @State private var showsLinkDevice = false
@@ -132,6 +133,8 @@ struct MainTabView: View {
           tabIcon(.folderFill, for: .files)
         }
       }
+      .customizationID("shell.tab.files")
+      .customizationBehavior(.disabled, for: .sidebar, .tabBar)
       Tab(value: SelectedTab.downloads) {
         downloads
           .shellTabContent(shellToast, miniPlayer: miniPlayer)
@@ -142,6 +145,8 @@ struct MainTabView: View {
           tabIcon(.arrowCircleDown, for: .downloads)
         }
       }
+      .customizationID("shell.tab.downloads")
+      .customizationBehavior(.disabled, for: .sidebar, .tabBar)
       // Stays while a write is unsaved, in case its alert could not present.
       .badge(offlineQueue.persistenceFailure == nil ? nil : Text("!"))
       if account.historyEnabled {
@@ -161,6 +166,8 @@ struct MainTabView: View {
             tabIcon(.clockCounterClockwise, for: .history)
           }
         }
+        .customizationID("shell.tab.history")
+        .customizationBehavior(.disabled, for: .sidebar, .tabBar)
       }
       Tab(value: SelectedTab.account) {
         AccountScreen(
@@ -190,6 +197,8 @@ struct MainTabView: View {
           tabIcon(.userCircle, for: .account)
         }
       }
+      .customizationID("shell.tab.account")
+      .customizationBehavior(.disabled, for: .sidebar, .tabBar)
       Tab(value: SelectedTab.search, role: .search) {
         FilesSearchView(
           runtime: runtime,
@@ -211,6 +220,8 @@ struct MainTabView: View {
           tabIcon(systemName: "magnifyingglass", for: .search)
         }
       }
+      .customizationID("shell.tab.search")
+      .customizationBehavior(.disabled, for: .sidebar, .tabBar)
       if !pins.sectionItems.isEmpty {
         TabSection {
           ForEach(pins.sectionItems) { pin in
@@ -224,14 +235,20 @@ struct MainTabView: View {
                   putioIcon: PutioBrowserItemPresentation.rowKind(for: pin.item.kind).icon)
               }
             }
+            .customizationID("shell.pinned.item.\(pin.id.rawValue)")
             .defaultVisibility(.hidden, for: .tabBar)
+            .customizationBehavior(.disabled, for: .sidebar, .tabBar)
             .accessibilityIdentifier("shell.pinned.item.\(pin.id.rawValue)")
           }
         } header: {
           Text("Pinned")
         }
+        .customizationID("shell.pinned")
+        .defaultVisibility(.hidden, for: .tabBar)
+        .customizationBehavior(.disabled, for: .sidebar, .tabBar)
       }
     }
+    .tabViewCustomization($tabCustomization)
     .tint(PutioTheme.Colors.accent)
     .tabViewStyle(.sidebarAdaptable)
     .defaultAdaptableTabBarPlacement(.tabBar)
