@@ -76,14 +76,23 @@ struct TVDetailPanel<Subtitle: View, Facts: View, Actions: View>: View {
 struct TVDetailFact: View {
   let label: String
   let value: String
+  var identifier: String?
 
   var body: some View {
     GridRow {
       Text(label)
         .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
-      Text(value)
-        .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
+      if let identifier {
+        valueText.accessibilityIdentifier(identifier)
+      } else {
+        valueText
+      }
     }
+  }
+
+  private var valueText: some View {
+    Text(value)
+      .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
   }
 }
 

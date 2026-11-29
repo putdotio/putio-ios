@@ -444,7 +444,13 @@ extension PutioRuntimeTests {
       details,
       PutioVideoDetails(
         resumePositionSeconds: 1122, durationSeconds: 2989,
-        subtitles: ["English", "Episode.tr.srt"]))
+        subtitles: ["English", "Episode.tr.srt"], subtitleFileCount: 3))
+    let locale = Locale(identifier: "en_US")
+    XCTAssertEqual(
+      PutioFileDetailText.subtitles(["English"], fileCount: 1, locale: locale), "English · 1 file")
+    XCTAssertEqual(
+      PutioFileDetailText.subtitles(["English", "Turkish"], fileCount: 2, locale: locale),
+      "English, Turkish · 2 files")
     XCTAssertEqual(PutioFileDetailText.clock(seconds: 2989), "49:49")
     XCTAssertEqual(PutioFileDetailText.clock(seconds: 3723), "1:02:03")
 
