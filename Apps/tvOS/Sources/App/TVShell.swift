@@ -157,6 +157,7 @@ struct TVSignedInShell: View {
         }
       }
     }
+    .coordinateSpace(.putioTVScreen)
     .overlay(alignment: .topLeading) {
       if !navigation.showsFullScreen { TVWordmark() }
     }

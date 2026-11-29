@@ -89,6 +89,12 @@ struct TVSignInScreen: View {
   var discardCredential: () -> Void = {}
 
   var body: some View {
+    GeometryReader { proxy in
+      screen.environment(\.putioTVScreenSpaceTop, proxy.safeAreaInsets.top)
+    }
+  }
+
+  private var screen: some View {
     Group {
       switch phase {
       case .failed(let notice):
@@ -110,6 +116,7 @@ struct TVSignInScreen: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .tvOverscanPadding()
     .background(PutioTheme.Colors.background.ignoresSafeArea())
+    .coordinateSpace(.putioTVScreen)
   }
 
   @ViewBuilder
@@ -280,23 +287,9 @@ private struct TVSignInFailure<Actions: View>: View {
   var body: some View {
     VStack(spacing: PutioTheme.TV.Spacing.medium) {
       TVSignInWordmark()
-      Spacer()
-      Text(verbatim: PutioKaomoji.knockedOut.rawValue)
-        .putioFont(PutioTVTypeScale.kaomoji)
-        .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
-        .accessibilityHidden(true)
-      VStack(spacing: PutioTheme.TV.Spacing.small) {
-        Text(title)
-          .putioFont(PutioTheme.TV.Typography.label)
-          .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
-        Text(message)
-          .putioFont(PutioTheme.TV.Typography.caption)
-          .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
-          .accessibilityIdentifier(messageIdentifier)
-      }
-      .multilineTextAlignment(.center)
-      actions()
-      Spacer()
+      PutioTVErrorLayout(
+        kaomoji: .knockedOut, title: title, message: message,
+        messageIdentifier: messageIdentifier, actions: actions)
     }
   }
 }

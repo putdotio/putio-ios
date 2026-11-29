@@ -1200,6 +1200,7 @@ enum TVBoardCaptureContract {
       ]),
     test("TVSearchBoardCaptureTests/testSearchingBoard", ["rd-tvos-srch-04-searching"]),
     test("TVSearchBoardCaptureTests/testOfflineBoard", ["rd-tvos-srch-08-offline"]),
+    test("TVSessionBoardCaptureTests/testOfflineBoard", ["rd-tvos-ses-06-offline"]),
     test(
       "TVHistoryBoardCaptureTests/testHistoryListPanelAndFileGoneBoards",
       [
