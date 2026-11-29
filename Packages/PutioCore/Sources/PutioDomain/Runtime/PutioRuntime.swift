@@ -89,7 +89,7 @@ public final class PutioRuntime {
       let sdkError = error as? PutioSDKError
       // put.io rejected the credential even if the caller no longer wants the
       // result; the session still has to end.
-      if sdkError?.isAuthenticationFailure == true,
+      if sdkError?.rejectsToken == true,
         authenticationGeneration == session.authenticationGeneration,
         case .signedIn = session.state
       {

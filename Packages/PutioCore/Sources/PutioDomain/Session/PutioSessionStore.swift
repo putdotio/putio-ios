@@ -216,6 +216,11 @@ public final class PutioSessionStore {
     await checkSavedSession(token: token, generation: generation)
   }
 
+  public func retryUnreadableRestore() async {
+    guard case .signedOut(.restoreFailed(.secureStorage, _)) = state else { return }
+    await restore()
+  }
+
   /// Asks put.io again about a session restore could not confirm. The shell
   /// calls it when the scene activates or the network returns, and every
   /// request calls it first. Overlapping calls share one check.
@@ -764,7 +769,7 @@ public final class PutioSessionStore {
   }
 
   private func isAuthRejection(_ error: Error) -> Bool {
-    (error as? PutioSDKError)?.isAuthenticationFailure == true
+    (error as? PutioSDKError)?.rejectsToken == true
   }
 
   private func snapshot(_ account: PutioAccount) -> PutioAccountSnapshot {
