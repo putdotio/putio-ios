@@ -338,12 +338,12 @@ private struct TVHomeCardBody: View {
       .background {
         RoundedRectangle(cornerRadius: TVHomeLayout.cardRadius, style: .continuous)
           .fill(isFocused ? PutioTVRowFocus.fill : PutioTheme.Colors.surfaceActive)
+          .shadow(
+            color: .black.opacity(isFocused ? TVHomeLayout.shadowOpacity : 0),
+            radius: TVHomeLayout.shadowRadius, y: TVHomeLayout.shadowOffset
+          )
       }
       .scaleEffect(isFocused ? TVHomeLayout.focusScale : 1)
-      .shadow(
-        color: .black.opacity(isFocused ? TVHomeLayout.shadowOpacity : 0),
-        radius: TVHomeLayout.shadowRadius, y: TVHomeLayout.shadowOffset
-      )
       .opacity(configuration.isPressed ? TVRowLayout.pressedOpacity : 1)
       .animation(.easeOut(duration: TVRowLayout.focusDuration), value: isFocused)
   }
