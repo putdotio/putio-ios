@@ -70,6 +70,7 @@ Report skipped or unavailable checks.
 | Shell logic, components, or theming | `mise run harness -- test --platform <ios\|tvos>`; intentional visual changes require inspected, re-recorded baselines |
 | iOS Files browser                   | `mise run harness -- journey --platform ios --scenario files-browser`                                                  |
 | tvOS shell or sign-in               | `mise run harness -- journey --platform tvos --scenario device-sign-in`                                                |
+| tvOS design boards                  | `mise run harness -- journey --platform tvos --boards <ids>`                                                           |
 | Recorded platform proof             | `mise run harness -- proof --platform <ios\|watchos\|tvos\|all>`                                                       |
 | tvOS device launch and rendering    | `mise run harness -- proof --platform tvos --device <udid>` on a [paired Apple TV][apple-tv]                           |
 | iOS redesign                        | [Redesign proof](#redesign-proof)                                                                                      |

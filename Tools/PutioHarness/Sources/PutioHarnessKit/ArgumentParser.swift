@@ -10,6 +10,7 @@ public enum HarnessArgumentParser {
       putio-harness journey --platform ios --scenario files-browser [--only CHECK[,CHECK...]] [--simulators N] [--run-id ID] [--output text|json]
       putio-harness journey --platform ios --boards BOARD[,BOARD...] [--device iphone|ipad|duo-folded|duo-open] [--orientation portrait|landscape] [--xxl] [--run-id ID] [--output text|json]
       putio-harness journey --platform tvos --scenario device-sign-in [--only CHECK[,CHECK...]] [--run-id ID] [--output text|json]
+      putio-harness journey --platform tvos --boards BOARD[,BOARD...] [--run-id ID] [--output text|json]
       putio-harness journey --platform ios --scenario live-files-browser [--run-id ID] [--output text|json]
       putio-harness journey --platform tvos --scenario live-device-sign-in [--run-id ID] [--output text|json]
       putio-harness auth-status [--output text|json]
@@ -54,8 +55,22 @@ public enum HarnessArgumentParser {
     case "journey" where options.value("boards") != nil:
       try options.rejectUnknown(
         allowing: ["platform", "boards", "device", "orientation", "xxl", "run-id", "output"])
-      guard try options.required("platform") == HarnessPlatform.ios.rawValue else {
-        throw HarnessFailure("journey --boards runs only on ios")
+      let ids = try options.required("boards").split(separator: ",").map(String.init)
+      let runID = options.value("run-id")
+      if let runID { try validateIdentifier(runID, label: "run id") }
+      guard let platform = HarnessPlatform(rawValue: try options.required("platform")),
+        platform == .ios || platform == .tvos
+      else {
+        throw HarnessFailure("journey --boards: --platform must be ios or tvos")
+      }
+      if platform == .tvos {
+        if let option = ["device", "orientation", "xxl"].first(where: { options.value($0) != nil })
+        {
+          throw HarnessFailure(
+            "journey --boards: --\(option) is supported only with --platform ios")
+        }
+        _ = try TVBoardCaptureContract.resolve(ids)
+        return .boards(platform: .tvos, ids: ids, runID: runID, output: output)
       }
       let device = try options.value("device").map { value in
         guard let device = BoardDevice(rawValue: value) else {
@@ -73,10 +88,7 @@ public enum HarnessArgumentParser {
         }
         return orientation
       }
-      let ids = try options.required("boards").split(separator: ",").map(String.init)
       let boards = try BoardCaptureContract.resolve(ids, device: device, orientation: orientation)
-      let runID = options.value("run-id")
-      if let runID { try validateIdentifier(runID, label: "run id") }
       return .boards(
         ids: boards.map(\.id), xxl: options.flag("xxl"), device: device,
         orientation: orientation, runID: runID, output: output)

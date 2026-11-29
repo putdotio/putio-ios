@@ -65,16 +65,25 @@ public struct HarnessService {
           message: run.message
         )
       )
-    case .boards(let ids, let xxl, let device, let orientation, let requestedRunID, _):
-      let boards = try BoardCaptureContract.resolve(
-        ids, device: device, orientation: orientation)
-      let runID = try requestedRunID ?? simulator.defaultRunID()
-      let sourceRevision = try simulator.pinProofSourceRevision()
-      let run = try simulator.captureBoards(
-        boards, xxl: xxl,
-        command: BoardCaptureContract.command(
-          ids: boards.map(\.id), device: device, orientation: orientation, xxl: xxl),
-        runID: runID, sourceRevision: sourceRevision)
+    case .boards(
+      let platform, let ids, let xxl, let device, let orientation, let requestedRunID, _):
+      let command = BoardCaptureContract.command(
+        ids: ids, device: device, orientation: orientation, xxl: xxl)
+      let run: SurfaceRun
+      if platform == .tvos {
+        let tests = try TVBoardCaptureContract.resolve(ids)
+        let runID = try requestedRunID ?? simulator.defaultRunID()
+        run = try simulator.captureTVBoards(
+          tests, command: command, runID: runID,
+          sourceRevision: try simulator.pinProofSourceRevision())
+      } else {
+        let boards = try BoardCaptureContract.resolve(
+          ids, device: device, orientation: orientation)
+        let runID = try requestedRunID ?? simulator.defaultRunID()
+        run = try simulator.captureBoards(
+          boards, xxl: xxl, command: command, runID: runID,
+          sourceRevision: try simulator.pinProofSourceRevision())
+      }
       return .result(
         HarnessResult(
           command: "journey --boards",
@@ -177,7 +186,7 @@ public enum HarnessOutput {
     case .surface(_, _, _, _, _, let output, _): output
     case .test(_, _, let output): output
     case .journey(_, _, _, _, _, let output): output
-    case .boards(_, _, _, _, _, let output): output
+    case .boards(_, _, _, _, _, _, let output): output
     case .authStatus(let output): output
     case .liveFixture(let output): output
     }

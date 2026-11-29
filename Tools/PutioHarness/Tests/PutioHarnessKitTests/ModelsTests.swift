@@ -1,4 +1,6 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import Testing
 
 @testable import PutioHarnessKit
@@ -411,6 +413,80 @@ import Testing
   }
 }
 
+@Test func boardCaptureAcceptsASparseLoadingScreenAndRejectsABlankOne() throws {
+  let directory = FileManager.default.temporaryDirectory.appending(
+    path: "putio-board-pixels-\(UUID().uuidString)")
+  try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: directory) }
+  let harness = SimulatorHarness(context: RepositoryContext(root: directory))
+  let width = 3840
+  let height = 2160
+  let background: UInt8 = 22
+  let chrome = [
+    BoardPixelRect(x: 160, y: 80, width: 600, height: 110),
+    BoardPixelRect(x: 160, y: 300, width: 300, height: 60),
+  ]
+  let spinner = BoardPixelRect(x: 1897, y: 1057, width: 46, height: 46)
+
+  let loading = directory.appending(path: "loading.png")
+  try writeBoardPNG(
+    to: loading, width: width, height: height, background: background, lit: chrome + [spinner])
+  let pixels = try harness.requireBoardPixels(loading, board: "rd-tvos-files-05-loading")
+  #expect(pixels.width == width)
+  #expect(pixels.height == height)
+  #expect(throws: HarnessFailure.self) {
+    try harness.requireMeaningfulScreenshot(loading, context: "centre crop")
+  }
+
+  for (name, fill, lit) in [
+    ("black", UInt8(0), [BoardPixelRect]()),
+    ("background", background, []),
+    ("spinner-only", background, [spinner]),
+  ] {
+    let blank = directory.appending(path: "\(name).png")
+    try writeBoardPNG(to: blank, width: width, height: height, background: fill, lit: lit)
+    let failure = #expect(throws: HarnessFailure.self) {
+      try harness.requireBoardPixels(blank, board: "rd-tvos-files-05-loading")
+    }
+    #expect(failure?.message.contains("has no meaningful visible content") == true)
+  }
+}
+
+private struct BoardPixelRect {
+  let x: Int
+  let y: Int
+  let width: Int
+  let height: Int
+}
+
+private func writeBoardPNG(
+  to url: URL, width: Int, height: Int, background: UInt8, lit: [BoardPixelRect]
+) throws {
+  var bytes = [UInt8](repeating: background, count: width * height * 4)
+  for offset in stride(from: 3, to: bytes.count, by: 4) { bytes[offset] = 255 }
+  for rect in lit {
+    for y in rect.y..<(rect.y + rect.height) {
+      for x in rect.x..<(rect.x + rect.width) {
+        let index = (y * width + x) * 4
+        bytes[index] = 235
+        bytes[index + 1] = 235
+        bytes[index + 2] = 235
+      }
+    }
+  }
+  let provider = try #require(CGDataProvider(data: Data(bytes) as CFData))
+  let image = try #require(
+    CGImage(
+      width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+      bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+      provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+  let destination = try #require(
+    CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
+  CGImageDestinationAddImage(destination, image, nil)
+  #expect(CGImageDestinationFinalize(destination))
+}
+
 @Test func boardAttachmentsSelectTheLayoutJSON() throws {
   let manifest = Data(
     #"""
@@ -435,4 +511,88 @@ import Testing
   #expect(BrowserJourneyContract.simulatorCount(requested: 4, preflights: 1) == 1)
   #expect(BrowserJourneyContract.simulatorCount(requested: 3, preflights: 2) == 2)
   #expect(BrowserJourneyContract.simulatorCount(requested: 4, preflights: 0) == 1)
+}
+
+@Test func tvBoardsRunEachNeededTestOnceAndExportOnlyTheRequestedBoards() throws {
+  let tests = try TVBoardCaptureContract.resolve([
+    "rd-tvos-acc-13-storage-full", "rd-tvos-files-04-sort", "rd-tvos-files-01-root",
+  ])
+  #expect(
+    tests == [
+      TVBoardCaptureTest(
+        "PutioTVUITests/TVFilesBoardCaptureTests/testFilesListPanelSortAndTrashBoards",
+        ["rd-tvos-files-04-sort", "rd-tvos-files-01-root"]),
+      TVBoardCaptureTest(
+        "PutioTVUITests/AccountBoardCaptureTests/testAlmostFullStorage",
+        ["rd-tvos-acc-13-storage-full"]),
+    ])
+  #expect(tests[0].name == "TVFilesBoardCaptureTests-testFilesListPanelSortAndTrashBoards")
+  #expect(throws: HarnessFailure.self) { try TVBoardCaptureContract.resolve([]) }
+  #expect(throws: HarnessFailure.self) {
+    try TVBoardCaptureContract.resolve(["rd-tvos-home-06-empty", "rd-tvos-home-06-empty"])
+  }
+  #expect {
+    try TVBoardCaptureContract.resolve(["rd-tvos-home-06-empty", "rd-ios-02-folder"])
+  } throws: { error in
+    (error as? HarnessFailure)?.message.hasPrefix(
+      "no board table entry for rd-ios-02-folder; known boards: rd-tvos-home-01-launch, ") == true
+  }
+}
+
+@Test func tvBoardTableMatchesTheBoardsItsTestsCapture() throws {
+  let sources = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent()
+    .appending(path: "Tests/tvOSUITests/Sources")
+  var captured: [String: [String]] = [:]
+  for file in try FileManager.default.contentsOfDirectory(atPath: sources.path).sorted()
+  where file.hasSuffix("BoardCaptureTests.swift") {
+    var test = ""
+    for line in try String(contentsOf: sources.appending(path: file), encoding: .utf8)
+      .split(separator: "\n")
+    {
+      if let method = line.firstMatch(of: /func (test\w+)\(/) {
+        test = "PutioTVUITests/\(file.dropLast(6))/\(method.1)"
+      }
+      for board in line.matches(of: /"(rd-tvos-[a-z0-9-]+)"/) {
+        captured[test, default: []].append(String(board.1))
+      }
+    }
+  }
+  #expect(
+    Dictionary(
+      uniqueKeysWithValues: TVBoardCaptureContract.tests.map { ($0.testIdentifier, $0.boards) })
+      == captured)
+  #expect(Set(TVBoardCaptureContract.boards).count == TVBoardCaptureContract.boards.count)
+  #expect(TVBoardCaptureContract.boards.count == 67)
+}
+
+@Test func boardRunFailsNamingEveryBoardWithoutACapture() throws {
+  try requireBoardCaptures([], requested: 3)
+  #expect {
+    try requireBoardCaptures(
+      [
+        BoardCaptureFailure(
+          boards: ["rd-tvos-hist-05-clear", "rd-tvos-hist-10-clear-failed"],
+          error: HarnessFailure("test failed"))
+      ], requested: 3)
+  } throws: { error in
+    (error as? HarnessFailure)?.message
+      == "2 of 3 boards produced no capture: rd-tvos-hist-05-clear, rd-tvos-hist-10-clear-failed"
+      + "\n\n[rd-tvos-hist-05-clear, rd-tvos-hist-10-clear-failed] test failed"
+  }
+}
+
+@Test func tvBoardArtifactsOmitTheIOSOnlyManifestFields() throws {
+  let artifact = BoardArtifact(
+    board: "rd-tvos-files-01-root", device: nil, orientation: nil, textSize: .standard,
+    deviceType: "Apple TV 4K (3rd generation)", pointWidth: nil, pointHeight: nil,
+    path: "build/proof/run/tvos/rd-tvos-files-01-root.png", sha256: "digest")
+  let encoder = JSONEncoder()
+  encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+  #expect(
+    String(decoding: try encoder.encode(artifact), as: UTF8.self)
+      == #"{"board":"rd-tvos-files-01-root","deviceType":"Apple TV 4K (3rd generation)","#
+      + #""path":"build/proof/run/tvos/rd-tvos-files-01-root.png","sha256":"digest","#
+      + #""textSize":"standard"}"#)
 }

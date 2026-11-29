@@ -1794,24 +1794,11 @@ public struct SimulatorHarness {
     sourceRevision: String
   ) throws -> SurfaceRun {
     let platform = HarnessPlatform.ios
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try regenerateWorkspace()
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try requireGeneratedWorkspace()
-    try fileManager.createDirectory(at: context.derivedData, withIntermediateDirectories: true)
-
-    let platformDirectory = context.proofRoot.appending(path: runID).appending(
-      path: platform.rawValue)
-    guard !fileManager.fileExists(atPath: platformDirectory.path) else {
-      throw HarnessFailure(
-        "proof path already exists: \(platformDirectory.path); choose a new --run-id")
-    }
-    try fileManager.createDirectory(at: platformDirectory, withIntermediateDirectories: true)
+    let platformDirectory = try prepareBoardDirectory(
+      platform: platform, runID: runID, sourceRevision: sourceRevision)
 
     var captured: [BoardArtifact] = []
-    var failures: [(board: String, failure: Error)] = []
+    var failures: [BoardCaptureFailure] = []
     var runtimeName = ""
     for device in BoardDevice.allCases {
       let group = boards.filter { $0.device == device }
@@ -1835,7 +1822,7 @@ public struct SimulatorHarness {
                   board, session: session, mediaBaseURL: mediaBaseURL,
                   environment: postureEnvironment, directory: deviceDirectory))
             } catch {
-              failures.append((board.captureName, error))
+              failures.append(BoardCaptureFailure(boards: [board.captureName], error: error))
             }
           }
           guard xxl else { return }
@@ -1847,19 +1834,109 @@ public struct SimulatorHarness {
                     board, textSize: .xxl, session: session, mediaBaseURL: mediaBaseURL,
                     environment: postureEnvironment, directory: deviceDirectory))
               } catch {
-                failures.append(("\(board.captureName)-xxl", error))
+                failures.append(
+                  BoardCaptureFailure(boards: ["\(board.captureName)-xxl"], error: error))
               }
             }
           }
         }
       }
     }
-    guard failures.isEmpty else {
-      throw HarnessFailure(
-        "\(failures.count) of \(boards.count) boards produced no capture: "
-          + failures.map(\.board).joined(separator: ", ") + "\n\n"
-          + failures.map { "[\($0.board)] \($0.failure)" }.joined(separator: "\n\n"))
+    return try finishBoards(
+      captured, failures: failures, requested: boards.count, platform: platform,
+      directory: platformDirectory, command: command, runID: runID,
+      sourceRevision: sourceRevision, runtime: runtimeName,
+      fixtureSet: BoardCaptureContract.fixtureSet)
+  }
+
+  func captureTVBoards(
+    _ tests: [TVBoardCaptureTest], command: String, runID: String, sourceRevision: String
+  ) throws -> SurfaceRun {
+    let platform = HarnessPlatform.tvos
+    let platformDirectory = try prepareBoardDirectory(
+      platform: platform, runID: runID, sourceRevision: sourceRevision)
+
+    var captured: [BoardArtifact] = []
+    var failures: [BoardCaptureFailure] = []
+    var runtimeName = ""
+    try withSession(platform: platform, runID: runID) { session in
+      runtimeName = session.runtime.name
+      try buildJourneyTests(platform: platform, session: session)
+      for test in tests {
+        do {
+          captured += try captureTVBoards(in: test, session: session, directory: platformDirectory)
+        } catch {
+          failures.append(BoardCaptureFailure(boards: test.boards, error: error))
+        }
+      }
     }
+    return try finishBoards(
+      captured, failures: failures, requested: tests.flatMap(\.boards).count, platform: platform,
+      directory: platformDirectory, command: command, runID: runID,
+      sourceRevision: sourceRevision, runtime: runtimeName,
+      fixtureSet: TVBoardCaptureContract.fixtureSet)
+  }
+
+  private func captureTVBoards(
+    in test: TVBoardCaptureTest, session: SimulatorSession, directory: URL
+  ) throws -> [BoardArtifact] {
+    let resultBundle = directory.appending(path: ".\(test.name).xcresult")
+    let screenshots = try runJourneyPreflightTest(
+      identifier: test.testIdentifier,
+      platform: .tvos,
+      session: session,
+      resultBundle: resultBundle,
+      attachmentNames: test.boards,
+      artifactDirectory: directory,
+      defaultExecutionTimeAllowance: TVBoardCaptureContract.allowance.default,
+      maximumExecutionTimeAllowance: TVBoardCaptureContract.allowance.maximum
+    )
+    let artifacts = try zip(test.boards, screenshots).map { board, screenshot in
+      _ = try requireBoardPixels(screenshot, board: board)
+      let artifact = try artifact(for: screenshot)
+      return BoardArtifact(
+        board: board,
+        device: nil,
+        orientation: nil,
+        textSize: .standard,
+        deviceType: session.deviceType.name,
+        pointWidth: nil,
+        pointHeight: nil,
+        path: artifact.path,
+        sha256: artifact.sha256
+      )
+    }
+    try? fileManager.removeItem(at: resultBundle)
+    return artifacts
+  }
+
+  private func prepareBoardDirectory(
+    platform: HarnessPlatform, runID: String, sourceRevision: String
+  ) throws -> URL {
+    try requireCleanSource()
+    try requireRevision(sourceRevision)
+    try regenerateWorkspace()
+    try requireCleanSource()
+    try requireRevision(sourceRevision)
+    try requireGeneratedWorkspace()
+    try fileManager.createDirectory(at: context.derivedData, withIntermediateDirectories: true)
+
+    let platformDirectory = context.proofRoot.appending(path: runID).appending(
+      path: platform.rawValue)
+    guard !fileManager.fileExists(atPath: platformDirectory.path) else {
+      throw HarnessFailure(
+        "proof path already exists: \(platformDirectory.path); choose a new --run-id")
+    }
+    try fileManager.createDirectory(at: platformDirectory, withIntermediateDirectories: true)
+    return platformDirectory
+  }
+
+  private func finishBoards(
+    _ captured: [BoardArtifact], failures: [BoardCaptureFailure], requested: Int,
+    platform: HarnessPlatform, directory platformDirectory: URL, command: String, runID: String,
+    sourceRevision: String, runtime: String, fixtureSet: String
+  ) throws -> SurfaceRun {
+    try requireBoardCaptures(failures, requested: requested)
 
     try requireCleanSource()
     try requireRevision(sourceRevision)
@@ -1869,8 +1946,8 @@ public struct SimulatorHarness {
       commit: sourceRevision,
       createdAt: ISO8601DateFormatter().string(from: Date()),
       command: command,
-      runtime: runtimeName,
-      fixtureSet: BoardCaptureContract.fixtureSet,
+      runtime: runtime,
+      fixtureSet: fixtureSet,
       boards: captured
     )
     let manifestURL = platformDirectory.appending(path: "manifest.json")
@@ -1927,8 +2004,7 @@ public struct SimulatorHarness {
     guard files.count == 2 else {
       throw HarnessFailure("board \(name) exported \(files.count) attachments, expected 2")
     }
-    let pixels = try requireMeaningfulScreenshot(
-      files[0], context: "board \(name)", wholeFrame: true)
+    let pixels = try requireBoardPixels(files[0], board: name)
     let layout = try JSONDecoder().decode(BoardLayout.self, from: Data(contentsOf: files[1]))
     try requireBoardScreenshot(
       pixelWidth: pixels.width, pixelHeight: pixels.height, matches: layout, board: name)
@@ -3091,6 +3167,25 @@ public struct SimulatorHarness {
     }
     return pixels
   }
+
+  func requireBoardPixels(_ url: URL, board: String) throws -> DecodedPixels {
+    try requireMeaningfulScreenshot(url, context: "board \(board)", wholeFrame: true)
+  }
+}
+
+struct BoardCaptureFailure {
+  let boards: [String]
+  let error: Error
+}
+
+func requireBoardCaptures(_ failures: [BoardCaptureFailure], requested: Int) throws {
+  guard !failures.isEmpty else { return }
+  let boards = failures.flatMap(\.boards)
+  throw HarnessFailure(
+    "\(boards.count) of \(requested) boards produced no capture: "
+      + boards.joined(separator: ", ") + "\n\n"
+      + failures.map { "[\($0.boards.joined(separator: ", "))] \($0.error)" }
+      .joined(separator: "\n\n"))
 }
 
 func requireBoardScreenshot(

@@ -479,3 +479,54 @@ import Testing
     ])
   }
 }
+
+@Test func parsesTVBoardCaptures() throws {
+  #expect(
+    try HarnessArgumentParser.parse([
+      "journey", "--platform", "tvos", "--boards",
+      "rd-tvos-files-04-sort,rd-tvos-acc-01-account", "--run-id", "tv-boards-1",
+    ])
+      == .boards(
+        platform: .tvos, ids: ["rd-tvos-files-04-sort", "rd-tvos-acc-01-account"],
+        runID: "tv-boards-1", output: .text))
+}
+
+@Test func rejectsTVBoardsWithoutATableEntry() {
+  for boards in [
+    "rd-tvos-files-01-root,rd-tvos-files-99-unknown",
+    "rd-tvos-files-01-root,rd-tvos-files-01-root",
+    "rd-ios-02-folder",
+  ] {
+    #expect(throws: HarnessFailure.self) {
+      try HarnessArgumentParser.parse(["journey", "--platform", "tvos", "--boards", boards])
+    }
+  }
+  #expect {
+    try HarnessArgumentParser.parse([
+      "journey", "--platform", "watchos", "--boards", "rd-tvos-files-01-root",
+    ])
+  } throws: { error in
+    (error as? HarnessFailure)?.message == "journey --boards: --platform must be ios or tvos"
+  }
+  #expect(throws: HarnessFailure.self) {
+    try HarnessArgumentParser.parse([
+      "journey", "--platform", "ios", "--boards", "rd-tvos-files-01-root",
+    ])
+  }
+}
+
+@Test func rejectsIOSOnlyBoardOptionsOnTVOS() {
+  for (option, arguments) in [
+    ("device", ["--device", "ipad"]),
+    ("orientation", ["--orientation", "landscape"]),
+    ("xxl", ["--xxl"]),
+  ] {
+    #expect {
+      try HarnessArgumentParser.parse(
+        ["journey", "--platform", "tvos", "--boards", "rd-tvos-files-01-root"] + arguments)
+    } throws: { error in
+      (error as? HarnessFailure)?.message
+        == "journey --boards: --\(option) is supported only with --platform ios"
+    }
+  }
+}
