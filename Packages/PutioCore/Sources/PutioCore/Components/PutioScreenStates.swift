@@ -263,7 +263,7 @@ public struct PutioErrorStateView: View {
       titleFont: icon == nil
         ? PutioScreenStateLayout.titleFont : PutioScreenStateLayout.errorTitleFont,
       messageFont: icon == nil
-        ? PutioScreenStateLayout.messageFont : PutioScreenStateLayout.errorMessageFont,
+        ? PutioScreenStateLayout.stateMessageFont : PutioScreenStateLayout.errorMessageFont,
       actionSize: icon == nil
         ? PutioScreenStateLayout.actionSize : PutioScreenStateLayout.prominentActionSize
     ) {
@@ -377,7 +377,7 @@ public struct PutioErrorStateView: View {
 
     private var messageText: some View {
       Text(message)
-        .putioFont(PutioScreenStateLayout.messageFont)
+        .putioFont(PutioScreenStateLayout.stateMessageFont)
         .foregroundStyle(PutioTheme.Colors.textSecondary)
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -428,7 +428,7 @@ private struct PutioScreenStateContent<Glyph: View>: View {
   let action: PutioScreenStateAction?
   var secondary: PutioScreenStateAction?
   var titleFont = PutioScreenStateLayout.titleFont
-  var messageFont = PutioScreenStateLayout.messageFont
+  var messageFont = PutioScreenStateLayout.stateMessageFont
   var actionSize = PutioScreenStateLayout.actionSize
   @ViewBuilder let glyph: Glyph
 
@@ -666,6 +666,7 @@ enum PutioScreenStateLayout {
   #if os(tvOS)
     static let titleFont = PutioTheme.TV.Typography.label
     static let messageFont = PutioTheme.TV.Typography.body
+    static let stateMessageFont = messageFont
     static let contentGap = PutioTheme.TV.Spacing.medium
     static let spinnerTint = PutioTheme.TV.Colors.textSecondary
     static let actionSize = PutioButtonSize.medium
@@ -684,9 +685,14 @@ enum PutioScreenStateLayout {
     static let compactGap = PutioTheme.TV.Spacing.xs + PutioTheme.TV.Spacing.xxs
     static let compactActionGap = PutioTheme.TV.Spacing.small
   #else
-    static let titleFont = PutioTheme.Typography.heading
     static let messageFont = PutioTheme.Typography.body
-    #if os(iOS) || os(watchOS)
+    #if os(iOS)
+      static let titleFont = PutioTheme.Typography.stateTitle
+      static let stateMessageFont = PutioTheme.Typography.stateMessage
+      static let kaomojiFont = PutioTheme.Typography.stateKaomoji
+    #elseif os(watchOS)
+      static let titleFont = PutioTheme.Typography.heading
+      static let stateMessageFont = messageFont
       static let kaomojiFont = PutioFontRole(
         fontName: PutioTheme.Typography.mono.fontName,
         size: PutioTheme.Typography.sizeXl,
@@ -694,6 +700,8 @@ enum PutioScreenStateLayout {
         textStyle: .title
       )
     #else
+      static let titleFont = PutioTheme.Typography.heading
+      static let stateMessageFont = messageFont
       static let kaomojiFont = PutioTheme.Typography.heading
     #endif
     static let contentGap = PutioTheme.Spacing.space3

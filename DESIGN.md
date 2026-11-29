@@ -25,7 +25,8 @@ sets the platform rules. Change tokens through
   iOS owns its text sizes in
   [PutioIOSTypeScale](Packages/PutioCore/Sources/PutioCore/Components/PutioIOSTypeScale.swift):
   body 17 pt for row names, caption 13 pt for kinds and section headers, mono
-  13 pt for times and sizes. Text stops growing at XX Large through the window override in
+  13 pt for times and sizes; empty and error states set the kaomoji at 28 pt,
+  the title at 22 pt, and the message at 15 pt, which toasts share. Text stops growing at XX Large through the window override in
   [PutioApp](Apps/iOS/Sources/App/PutioApp.swift).
 - **Layout follows size classes.** Compact width is one pane; regular width
   adds a detail column. No device checks.
