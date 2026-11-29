@@ -89,6 +89,21 @@ final class TVEmptyStateRenderingTests: XCTestCase {
     )
   }
 
+  func testLoadingTrashMatchesBaseline() throws {
+    let model = PutioTrashModel(
+      actions: PutioTrashActions(
+        load: { _ in throw PutioRuntimeError.unknown },
+        restore: { _ in throw PutioRuntimeError.unknown },
+        permanentlyDelete: { _ in throw PutioRuntimeError.unknown },
+        empty: { throw PutioRuntimeError.unknown }))
+
+    _ = try assertRenderingSnapshot(
+      name: "tv-trash-loading",
+      view: TVTrashView(model: model, now: now, locale: locale, loadsOnAppear: false),
+      size: viewport
+    )
+  }
+
   func testEmptyHomeMatchesBaseline() throws {
     _ = try assertRenderingSnapshot(
       name: "tv-home-empty",
