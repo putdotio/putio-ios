@@ -69,6 +69,37 @@ final class FilesBrowserRenderingTests: XCTestCase {
     XCTAssertLessThan(frame.maxX, window.bounds.width / 2)
   }
 
+  @MainActor
+  func testSplitColumnSeparatorsReachTheColumnEdge() throws {
+    let controller = UIHostingController(
+      rootView: List {
+        ForEach(1...3, id: \.self) { row in
+          Text("Row \(row)")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .putioFilesRowPitch()
+        }
+      }
+      .listStyle(.plain))
+    controller.traitOverrides.horizontalSizeClass = .regular
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 600))
+    window.rootViewController = controller
+    window.isHidden = false
+    defer { window.isHidden = true }
+    controller.view.frame = window.bounds
+    window.layoutIfNeeded()
+
+    let separators = Self.descendants(of: controller.view).filter {
+      String(describing: type(of: $0)).localizedCaseInsensitiveContains("separator")
+        && !$0.isHidden && $0.bounds.width > 0
+    }
+    let frames = separators.map { $0.convert($0.bounds, to: window) }
+    XCTAssertFalse(frames.isEmpty, "the rows draw no separators")
+    for frame in frames {
+      XCTAssertLessThanOrEqual(frame.minX, 0, "a separator starts inside the column")
+      XCTAssertGreaterThanOrEqual(frame.maxX, window.bounds.width, "a separator stops short")
+    }
+  }
+
   private static func descendants(of view: UIView) -> [UIView] {
     view.subviews.flatMap { [$0] + descendants(of: $0) }
   }

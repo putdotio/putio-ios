@@ -14,6 +14,7 @@ struct HistoryView: View {
   let offlineFiles: PutioOfflineFolderFiles?
 
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.locale) private var locale
   @State private var groupingDate = Date.now
   @State private var model: PutioHistoryModel
@@ -248,7 +249,9 @@ struct HistoryView: View {
             .padding(.trailing, PutioTheme.Spacing.space1)
             .listRowInsets(.vertical, PutioTheme.Spacing.space2)
             .listRowInsets(.trailing, 0)
-            .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
+            .alignmentGuide(.listRowSeparatorTrailing) {
+              horizontalSizeClass == .regular ? $0.width * 2 : $0[.trailing]
+            }
             .listRowSeparator(
               event.id == day.items.last?.id ? .hidden : .automatic, edges: .bottom
             )
