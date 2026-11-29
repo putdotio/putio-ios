@@ -27,6 +27,8 @@ struct FilesSearchView: View {
   @State private var toast: PutioToast?
   @State private var preparingToast: PutioToast.ID?
   @Environment(\.putioFileShare) private var fileShare
+  @Environment(\.putioExclusiveLink) private var exclusiveLink
+  @State private var linkItem: PutioFileItem?
   @Environment(\.putioPlayWithOtherMethod) private var playWithOtherMethod
   @Environment(\.putioDownloadWithOtherMethod) private var downloadWithOtherMethod
   @Environment(\.locale) private var locale
@@ -135,6 +137,7 @@ struct FilesSearchView: View {
           preparingToast = nil
         }
         .onDisappear { share.leave() }
+        .putioExclusiveLinkSheet($linkItem)
         .putioToast($toast)
     }
   }
@@ -273,8 +276,12 @@ struct FilesSearchView: View {
               .listRowSeparator(.hidden)
               .listRowBackground(PutioTheme.Colors.background)
           }
-          group(String(localized: "Folders"), id: "folders", items: groups.folders)
-          group(String(localized: "Files"), id: "files", items: groups.files)
+          group(
+            String(localized: "Folders"), id: "folders", items: groups.folders,
+            endsList: groups.files.isEmpty && page.nextCursor == nil)
+          group(
+            String(localized: "Files"), id: "files", items: groups.files,
+            endsList: page.nextCursor == nil)
           if let cursor = page.nextCursor, model.refreshFailure == nil {
             Group {
               if model.loadMoreFailure != nil {
@@ -335,7 +342,9 @@ struct FilesSearchView: View {
   }
 
   @ViewBuilder
-  private func group(_ title: String, id: String, items: [PutioFileItem]) -> some View {
+  private func group(
+    _ title: String, id: String, items: [PutioFileItem], endsList: Bool = false
+  ) -> some View {
     if !items.isEmpty {
       Text(title)
         .putioFont(PutioTheme.Typography.caption)
@@ -351,6 +360,8 @@ struct FilesSearchView: View {
         .listRowBackground(PutioTheme.Colors.background)
       ForEach(items) { item in
         resultRow(item)
+          .listRowSeparator(
+            item.id == items.last?.id && endsList ? .hidden : .automatic, edges: .bottom)
       }
     }
   }
@@ -401,6 +412,7 @@ struct FilesSearchView: View {
         vlcInstalled: onExternalPlayback != nil,
         tracksWatched: tracksWatched,
         canShare: fileShare != nil,
+        canLink: exclusiveLink != nil,
         pinned: pins.isPinned(item.id),
         otherPlaybackMethod: playWithOtherMethod?.method),
       isDownloaded: PutioFileShareSource.dependsOnDownload(item)
@@ -465,7 +477,9 @@ struct FilesSearchView: View {
       }
     case .move:
       return action("move", isDisabled: editingBlocked) { itemAction = .move(item) }
-    case .open, .startOver, .select, .rename, .exclusiveLink, .trash, .makeCopy:
+    case .exclusiveLink:
+      return .exclusiveLink(isDisabled: editingBlocked) { linkItem = item }
+    case .open, .startOver, .select, .rename, .trash, .makeCopy:
       return nil
     }
   }

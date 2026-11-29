@@ -97,6 +97,7 @@ struct PutioPinnedRows: View {
         .putioItemActions(menu(for: pin.item))
         .putioListDetailRow(pin.id)
         .putioFilesRowPitch()
+        .listRowSeparator(pin.id == pins.last?.id ? .hidden : .automatic, edges: .bottom)
         .selectionDisabled()
     }
     .onChange(of: pins) { _, pins in

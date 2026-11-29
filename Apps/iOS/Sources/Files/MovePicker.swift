@@ -313,6 +313,10 @@ private struct PutioMoveLevel: View {
           .disabled(model.activeAction != nil || isMoving)
           .accessibilityIdentifier("files.move-folder.\(folder.id.rawValue)")
           .listSectionSeparator(.hidden, edges: .top)
+          .listRowSeparator(
+            folder.id == folders.last?.id && !contents.hasMore ? .hidden : .automatic,
+            edges: .bottom
+          )
           .listRowBackground(Color.clear)
         }
         if contents.hasMore {

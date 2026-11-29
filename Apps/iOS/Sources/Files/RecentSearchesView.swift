@@ -18,6 +18,7 @@ struct RecentSearchesView: View {
           } onRemove: {
             Task { await model.remove(term) }
           }
+          .listRowSeparator(term == model.terms.last ? .hidden : .automatic, edges: .bottom)
         }
       }
       .listStyle(.plain)
