@@ -419,10 +419,10 @@ const readEntitlements = (app: string): unknown => {
   }
 };
 
-const snapshotApp = (path: string, manifest: FontManifest, signed: boolean): AppSnapshot => {
+const snapshotApp = (path: string, nested: readonly string[], manifest: FontManifest, signed: boolean): AppSnapshot => {
   const info = readPlist(join(path, "Info.plist"));
   const executable = isDictionary(info) && typeof info.CFBundleExecutable === "string" ? info.CFBundleExecutable : basename(path, ".app");
-  const files = listFiles(path);
+  const files = listFiles(path).filter((file) => !nested.some((app) => file.startsWith(`${app}/`)));
   const linked = execFileSync("otool", ["-L", join(path, executable)], { encoding: "utf8" })
     .split("\n")
     .map((line) => /^\s+@rpath\/(\S+)/.exec(line)?.[1])
@@ -452,7 +452,10 @@ const validateArchive = (platform: string, version: string, build: string, archi
       problems.push(`${app.path}: the archive does not contain this app`);
       continue;
     }
-    const snapshot = snapshotApp(path, manifest, signed);
+    const nested = lane.apps.flatMap((other) =>
+      other.path.startsWith(`${app.path}/`) ? [other.path.slice(app.path.length + 1)] : [],
+    );
+    const snapshot = snapshotApp(path, nested, manifest, signed);
     const found = appProblems(app, snapshot, { version, build, values: release.values, signed }, manifest);
     problems.push(...found.map((problem) => `${app.path}: ${problem}`));
     for (const file of Object.keys(snapshot.privacy)) console.log(`beta: privacy manifest ${app.path}/${file}`);
