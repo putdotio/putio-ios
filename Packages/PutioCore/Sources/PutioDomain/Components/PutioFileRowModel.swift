@@ -17,6 +17,7 @@ public struct PutioFileRowModel: Equatable, Sendable {
   public let locationText: String?
   public let sizeText: String?
   public let dateText: String?
+  public let dateNumerals: [String]
   public let secondaryText: String?
   public let isOnDevice: Bool
   public let isWatched: Bool
@@ -29,6 +30,7 @@ public struct PutioFileRowModel: Equatable, Sendable {
     locationText: String? = nil,
     sizeText: String? = nil,
     dateText: String? = nil,
+    dateNumerals: [String] = [],
     secondaryText: String? = nil,
     isOnDevice: Bool = false,
     isWatched: Bool = false,
@@ -40,6 +42,7 @@ public struct PutioFileRowModel: Equatable, Sendable {
     self.locationText = locationText
     self.sizeText = sizeText
     self.dateText = dateText
+    self.dateNumerals = dateNumerals
     self.secondaryText = secondaryText
     self.isOnDevice = isOnDevice
     self.isWatched = isWatched
@@ -49,7 +52,21 @@ public struct PutioFileRowModel: Equatable, Sendable {
 
   public static func sizeText(bytes: Int64, locale: Locale = .current) -> String {
     guard bytes > 0 else { return "0 B" }
-    return bytes.formatted(ByteCountFormatStyle(style: .file, locale: locale))
+    return oneDecimal(bytes).formatted(ByteCountFormatStyle(style: .file, locale: locale))
+  }
+
+  private static func oneDecimal(_ bytes: Int64) -> Int64 {
+    #if os(tvOS)
+      return bytes
+    #else
+      let step: Int64 =
+        switch bytes {
+        case 999_950_000_000...: 100_000_000_000
+        case 999_950_000...: 100_000_000
+        default: 1
+        }
+      return (bytes + step / 2) / step * step
+    #endif
   }
 
   package var icon: PutioIcon { kind.icon }

@@ -131,7 +131,7 @@ struct MainTabView: View {
         Label {
           Text("Files")
         } icon: {
-          tabIcon(.folderFill, for: .files)
+          tabIcon(selectedTab == .files ? .folderFill : .folder, for: .files)
         }
       }
       .customizationID("shell.tab.files")

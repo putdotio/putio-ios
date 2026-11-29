@@ -204,7 +204,11 @@ public struct PutioFileRow: View {
             separator(PutioTheme.Colors.textSecondary)
           }
           if let dateText = model.dateText {
-            segmentText(dateText, isNumeric: false, color: PutioTheme.Colors.textSecondary)
+            if model.dateNumerals.isEmpty {
+              segmentText(dateText, isNumeric: false, color: PutioTheme.Colors.textSecondary)
+            } else {
+              mixedText(dateText, numerals: model.dateNumerals)
+            }
           }
           if model.isOnDevice {
             marker(.arrowCircleDownFill)
@@ -248,6 +252,18 @@ public struct PutioFileRow: View {
           .lineLimit(wrapsDetails ? nil : 1)
           .fixedSize(horizontal: false, vertical: true)
       }
+    }
+
+    @ViewBuilder
+    private func mixedText(_ text: String, numerals: [String]) -> some View {
+      #if os(iOS) || os(watchOS)
+        PutioMixedNumericText(text, numerals: numerals)
+          .foregroundStyle(PutioTheme.Colors.textSecondary)
+          .lineLimit(wrapsDetails ? nil : 1)
+          .fixedSize(horizontal: false, vertical: true)
+      #else
+        segmentText(text, isNumeric: false, color: PutioTheme.Colors.textSecondary)
+      #endif
     }
 
     @ViewBuilder

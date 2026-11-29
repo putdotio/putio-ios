@@ -205,10 +205,12 @@ struct AccountView: View {
   }
 
   private var storageUsage: some View {
-    Text(account.storage.statusSummary(locale: locale))
-      .putioFont(PutioTheme.Typography.numeric)
-      .foregroundStyle(PutioTheme.Colors.textSecondary)
-      .accessibilityIdentifier("account.storage-used")
+    PutioMixedNumericText(
+      account.storage.statusSummary(locale: locale),
+      numerals: account.storage.summaryNumerals(locale: locale)
+    )
+    .foregroundStyle(PutioTheme.Colors.textSecondary)
+    .accessibilityIdentifier("account.storage-used")
   }
 
   private var filesSection: some View {

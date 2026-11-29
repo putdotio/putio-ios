@@ -117,7 +117,8 @@ struct PublicLinksView: View {
         PutioFileRowModel(
           name: link.fileName,
           kind: PutioBrowserItemPresentation.rowKind(for: link.kind),
-          dateText: link.expiryText(at: now)
+          dateText: link.expiryText(at: now),
+          dateNumerals: link.expiryNumerals(at: now)
         )
       )
       .contentShape(Rectangle())

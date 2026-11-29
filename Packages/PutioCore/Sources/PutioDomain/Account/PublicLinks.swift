@@ -55,9 +55,17 @@ public struct PutioPublicLink: Identifiable, Hashable, Sendable {
   }
 
   public static func expiryText(expiresAt: Date, at now: Date) -> String {
+    String(localized: "Expires in \(remainingText(expiresAt: expiresAt, at: now))", bundle: .module)
+  }
+
+  public func expiryNumerals(at now: Date) -> [String] {
+    guard let expiresAt else { return [] }
+    return [Self.remainingText(expiresAt: expiresAt, at: now)]
+  }
+
+  private static func remainingText(expiresAt: Date, at now: Date) -> String {
     let hours = max(1, Int(max(0, expiresAt.timeIntervalSince(now)) / 3600))
-    let remaining = String(localized: "\(hours) hours", bundle: .module)
-    return String(localized: "Expires in \(remaining)", bundle: .module)
+    return String(localized: "\(hours) hours", bundle: .module)
   }
 }
 

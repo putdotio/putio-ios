@@ -192,7 +192,7 @@ final class PutioFileRouteTests: XCTestCase {
     XCTAssertEqual(presentation.row.name, item.name)
     XCTAssertEqual(presentation.row.kind, .video)
     XCTAssertTrue(presentation.row.isWatched)
-    XCTAssertEqual(presentation.row.sizeText, "4.68 GB")
+    XCTAssertEqual(presentation.row.sizeText, "4.7 GB")
     XCTAssertNotNil(presentation.row.dateText)
   }
 
@@ -249,7 +249,7 @@ final class PutioFileRouteTests: XCTestCase {
       relativeTo: BrowserTestFixtures.referenceDate,
       locale: Locale(identifier: "en_US")
     ).row
-    XCTAssertEqual(row.sizeText, "4.68 GB")
+    XCTAssertEqual(row.sizeText, "4.7 GB")
     XCTAssertEqual(row.dateText, "yesterday")
   }
 

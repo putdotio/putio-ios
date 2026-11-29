@@ -126,6 +126,8 @@ final class PublicLinksTests: XCTestCase {
     XCTAssertEqual(link(1, hours: 71.99).expiryText(at: now), "Expires in 71 hours")
     XCTAssertEqual(link(1, hours: 0.4).expiryText(at: now), "Expires in 1 hour")
     XCTAssertEqual(link(1, hours: nil).expiryText(at: now), "Expires within 72 hours")
+    XCTAssertEqual(link(1, hours: 71.99).expiryNumerals(at: now), ["71 hours"])
+    XCTAssertEqual(link(1, hours: nil).expiryNumerals(at: now), [])
     XCTAssertTrue(link(1, hours: 0).isExpired(at: now))
     XCTAssertFalse(link(1, hours: nil).isExpired(at: now))
   }
