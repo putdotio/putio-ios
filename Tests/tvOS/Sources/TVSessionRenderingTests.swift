@@ -68,8 +68,21 @@ final class TVSessionRenderingTests: XCTestCase {
 
   @MainActor
   func testCheckingSessionMatchesBaseline() throws {
-    _ = try assertRenderingSnapshot(
+    let rendered = try assertRenderingSnapshot(
       name: "tv-session-checking", view: TVSessionCheckingView(), size: viewport)
+    let spinner = try XCTUnwrap(
+      rendered.cgImage?.cropping(to: CGRect(x: 920, y: 500, width: 80, height: 80)))
+    try assertBaseline(UIImage(cgImage: spinner), named: "tv-session-checking-spinner")
+  }
+
+  @MainActor
+  func testAppSpinnerStyleMatchesBaseline() throws {
+    _ = try assertRenderingSnapshot(
+      name: "tv-app-spinner",
+      view: ProgressView().progressViewStyle(TVNeutralProgressStyle())
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(PutioTheme.Colors.background),
+      size: CGSize(width: 120, height: 120))
   }
 
   /// rd-tvos-acc-01: the profile and Library, with Manage your trash
