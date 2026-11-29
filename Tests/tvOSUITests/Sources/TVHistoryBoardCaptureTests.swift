@@ -20,8 +20,8 @@ final class TVHistoryBoardCaptureTests: XCTestCase {
     XCTAssertTrue(focusRow(906))
     capture("rd-tvos-hist-03-transfer")
     XCTAssertTrue(focusRow(904))
+    XCTAssertTrue(waitUntil(timeout: 2, listTopIsWhole), "the scrolled list cuts its top row")
     capture("rd-tvos-hist-04-failed-event")
-    XCTAssertTrue(listTopIsWhole(), "the scrolled list cuts its top row")
     XCTAssertTrue(focusRow(901))
     remote.press(.select)
     XCTAssertTrue(label(containing: "File not found").waitForExistence(timeout: 5))
@@ -64,8 +64,8 @@ final class TVHistoryBoardCaptureTests: XCTestCase {
   func testHistoryMoreFailedBoard() {
     openHistory("more-fails")
     XCTAssertTrue(focus("history.more-retry", moving: .down, limit: 16))
+    XCTAssertTrue(waitUntil(timeout: 2, listTopIsWhole), "the scrolled list cuts its top row")
     capture("rd-tvos-hist-09-more-failed")
-    XCTAssertTrue(listTopIsWhole(), "the scrolled list cuts its top row")
   }
 
   private func listTopIsWhole() -> Bool {

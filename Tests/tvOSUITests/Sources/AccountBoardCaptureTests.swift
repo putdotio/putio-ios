@@ -27,6 +27,7 @@ final class AccountBoardCaptureTests: XCTestCase {
     pause(1)
 
     XCTAssertTrue(focus("account.resume"))
+    XCTAssertTrue(waitUntil(timeout: 2, listTopIsWhole), "the scrolled list cuts its top row")
     attach("rd-tvos-acc-04-playback")
     remote.press(.select)
     XCTAssertTrue(element("account.resume-disable-confirm").waitForExistence(timeout: 5))
@@ -52,6 +53,7 @@ final class AccountBoardCaptureTests: XCTestCase {
     pause(1)
 
     XCTAssertTrue(focus("account.subtitle-selection"))
+    XCTAssertTrue(waitUntil(timeout: 2, listTopIsWhole), "the scrolled list cuts its top row")
     attach("rd-tvos-acc-07-subtitles")
 
     XCTAssertTrue(focus("account.privacy"))
@@ -63,8 +65,10 @@ final class AccountBoardCaptureTests: XCTestCase {
     XCTAssertTrue(element("account.privacy").waitForExistence(timeout: 10))
 
     XCTAssertTrue(focus("account.app-info", moving: .down, limit: 16))
+    XCTAssertTrue(waitUntil(timeout: 2, listTopIsWhole), "the scrolled list cuts its top row")
     attach("rd-tvos-acc-09-app-info")
     XCTAssertTrue(focus("account.manage-account", moving: .down, limit: 8))
+    XCTAssertTrue(waitUntil(timeout: 2, listTopIsWhole), "the scrolled list cuts its top row")
     attach("rd-tvos-acc-10-manage")
 
     XCTAssertTrue(focus("auth.sign-out", moving: .down, limit: 8))
@@ -164,6 +168,15 @@ final class AccountBoardCaptureTests: XCTestCase {
       remote.press(direction)
     }
     return waitUntil(timeout: 1.5) { self.hasFocus(identifier) }
+  }
+
+  private func listTopIsWhole() -> Bool {
+    let list = app.scrollViews.containing(
+      NSPredicate(format: "identifier BEGINSWITH 'account.'")
+    ).firstMatch
+    let top = list.frame.minY
+    let parts = list.buttons.allElementsBoundByIndex + list.staticTexts.allElementsBoundByIndex
+    return !parts.contains { $0.frame.minY < top - 1 && $0.frame.maxY > top + 1 }
   }
 
   private func pause(_ seconds: TimeInterval) {
