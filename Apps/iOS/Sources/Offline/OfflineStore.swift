@@ -19,20 +19,35 @@ struct PutioOfflineStore: Sendable {
   }
 
   let directory: URL
+  let backupExclusionRoot: URL
+
+  static var defaultRoot: URL {
+    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+      .appending(path: "OfflineDownloads", directoryHint: .isDirectory)
+  }
 
   /// Each account keeps its own queue so a later sign-in never sees, plays,
   /// or deletes another account's downloads.
   init(directory: URL? = nil, accountID: Int? = nil) {
     if let directory {
       self.directory = directory
+      backupExclusionRoot = directory
     } else {
-      var base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appending(path: "OfflineDownloads", directoryHint: .isDirectory)
+      var base = Self.defaultRoot
+      backupExclusionRoot = base
       if let accountID {
         base = base.appending(path: "account-\(accountID)", directoryHint: .isDirectory)
       }
       self.directory = base
     }
+  }
+
+  func excludeFromBackup(fileManager: FileManager = .default) throws {
+    try fileManager.createDirectory(at: backupExclusionRoot, withIntermediateDirectories: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    var root = backupExclusionRoot
+    try root.setResourceValues(values)
   }
 
   private var fileURL: URL { directory.appending(path: "queue.json") }

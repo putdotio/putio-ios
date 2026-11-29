@@ -1120,6 +1120,52 @@ final class OfflineDownloadsTests: XCTestCase {
       "a finished download leaves the row to its on-device marker")
   }
 
+  func testADirectPlayOriginalThatDoesNotFitWaitsAndStartsWhenSpaceFrees() async {
+    freeBytes = 500_000_000
+    let original = URL(string: "https://api.test/v2/files/412/download")!
+    let queue = PutioOfflineQueue(
+      store: PutioOfflineStore(directory: directory), engine: engine,
+      conversionPollInterval: .zero, sleep: { _ in }, availableStorage: { self.freeBytes },
+      notifyFailure: { self.failuresNotified.append(($0.id.rawValue, $1)) },
+      resolve: { _, _ in .conversionRequired },
+      resolveOriginal: { fileID in
+        PutioOfflineOriginal(
+          file: PutioFileDownloadSource(id: fileID, kind: .video, name: "Movie.mp4", url: original),
+          subtitles: [], startFromSeconds: 0, defaultSubtitleKey: nil, durationSeconds: 5400)
+      },
+      startConversion: { _ in }, conversionStatus: { _ in .completed },
+      reportPosition: { _, _ in })
+    let fileID = PutioFileID(rawValue: 412)
+    queue.enqueue(
+      fileID: fileID, parentID: .root, name: "Movie.mp4", kind: .video,
+      estimatedBytes: 900_000_000, playbackMethod: .directPlay)
+    await settle()
+    XCTAssertEqual(queue.item(for: fileID)?.stage, .waitingForStorage)
+    XCTAssertTrue(failuresNotified.isEmpty, "a storage wait was reported as a failure")
+    XCTAssertTrue(engine.startedOriginals.isEmpty)
+
+    freeBytes = 2_000_000_000
+    queue.refreshStorage()
+    await settle()
+    XCTAssertEqual(engine.startedOriginals.map(\.0), [fileID])
+    XCTAssertEqual(queue.item(for: fileID)?.stage, .downloading(progress: 0))
+  }
+
+  func testTheDownloadsDirectoryStaysOutOfBackups() throws {
+    _ = makeQueue()
+    XCTAssertEqual(
+      try directory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = false
+    var restored: URL = directory
+    try restored.setResourceValues(values)
+    _ = makeQueue()
+    XCTAssertEqual(
+      try directory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true,
+      "an existing install kept its downloads in backups")
+  }
+
   func testAStorageWaitStartsOnItsOwnOnceSpaceFrees() async {
     freeBytes = 500_000_000
     let queue = makeQueue(availableStorage: { self.freeBytes })

@@ -40,4 +40,17 @@ final class OfflineNotificationsTests: XCTestCase {
     XCTAssertEqual(content.subtitle, "Episode 1.mkv")
     XCTAssertEqual(content.body, "Connection lost")
   }
+
+  func testADownloadNotificationShowsInTheForegroundAndOthersStayQuiet() {
+    XCTAssertEqual(
+      PutioOfflineNotifications.presentationOptions(identifier: "offline-412"), [.banner, .list])
+    XCTAssertEqual(PutioOfflineNotifications.presentationOptions(identifier: "intercom-1"), [])
+  }
+
+  func testTappingADownloadNotificationOpensThatDownload() throws {
+    let link = try XCTUnwrap(PutioOfflineNotifications.link(identifier: "offline-412"))
+    XCTAssertEqual(PutioDeepLink.parse(link), .downloads(PutioFileID(rawValue: 412)))
+    XCTAssertNil(PutioOfflineNotifications.link(identifier: "intercom-412"))
+    XCTAssertNil(PutioOfflineNotifications.link(identifier: "offline-abc"))
+  }
 }

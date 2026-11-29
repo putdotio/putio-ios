@@ -6,6 +6,18 @@ import UserNotifications
 
 enum PutioOfflineNotifications {
   static let deniedArgument = "--putio-harness-notifications-denied"
+  static let identifierPrefix = "offline-"
+
+  static func presentationOptions(identifier: String) -> UNNotificationPresentationOptions {
+    identifier.hasPrefix(identifierPrefix) ? [.banner, .list] : []
+  }
+
+  static func link(identifier: String) -> URL? {
+    guard identifier.hasPrefix(identifierPrefix),
+      let id = Int(identifier.dropFirst(identifierPrefix.count)), id >= 0
+    else { return nil }
+    return URL(string: "putio:///downloads/\(id)")
+  }
 
   static func requestPermissionIfNeeded(center: UNUserNotificationCenter = .current()) async {
     let settings = await center.notificationSettings()
@@ -51,8 +63,25 @@ enum PutioOfflineNotifications {
     center: UNUserNotificationCenter
   ) {
     let request = UNNotificationRequest(
-      identifier: "offline-\(item.id.rawValue)", content: content, trigger: nil)
+      identifier: "\(identifierPrefix)\(item.id.rawValue)", content: content, trigger: nil)
     center.add(request)
+  }
+}
+
+@MainActor
+@Observable
+final class PutioNotificationLinks {
+  static let shared = PutioNotificationLinks()
+
+  private(set) var pending: URL?
+
+  func deliver(_ url: URL) {
+    pending = url
+  }
+
+  func take() -> URL? {
+    defer { pending = nil }
+    return pending
   }
 }
 

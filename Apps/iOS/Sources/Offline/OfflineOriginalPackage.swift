@@ -24,10 +24,8 @@ enum PutioOfflineOriginalPackage {
   static let avPlayerExtensions: Set<String> = ["mp4", "m4v", "mov"]
 
   nonisolated static func directory(accountID: Int, fileID: PutioFileID) -> URL {
-    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-      .appending(
-        path: "OfflineDownloads/originals/\(accountID)-\(fileID.rawValue)",
-        directoryHint: .isDirectory)
+    PutioOfflineStore.defaultRoot.appending(
+      path: "originals/\(accountID)-\(fileID.rawValue)", directoryHint: .isDirectory)
   }
 
   nonisolated static func transferURL(in directory: URL) -> URL {
