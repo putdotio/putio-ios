@@ -381,6 +381,9 @@ struct MainTabView: View {
       while !Task.isCancelled { try? await Task.sleep(for: .seconds(86_400)) }
       cast.stopsResumingSessions()
     }
+    .onChange(of: account.rememberVideoTime) {
+      cast.resumesSessions(saving: castSaves)
+    }
     .onChange(of: cast.isConnected) { _, connected in
       guard let model = audioPlayback.model else { return }
       if connected {

@@ -1,3 +1,4 @@
+import GoogleCast
 import PutioCore
 import XCTest
 
@@ -114,5 +115,37 @@ final class PutioCastReceiverTests: XCTestCase {
       return url
     }
     return try XCTUnwrap(bundle.url(forResource: name, withExtension: "json"))
+  }
+
+  func testARelaunchAdoptsOnlyAnActivePutioVideo() {
+    func information(_ type: GCKMediaMetadataType, tag: Int?) -> GCKMediaInformation {
+      let builder = GCKMediaInformationBuilder()
+      builder.contentID = "42"
+      builder.metadata = GCKMediaMetadata(metadataType: type)
+      if let tag { builder.customData = ["putio_file_id": tag] }
+      return builder.build()
+    }
+    let adopt = PutioGoogleCastController.resumedVideoID
+    XCTAssertEqual(
+      adopt(.playing, information(.movie, tag: 42)), PutioFileID(rawValue: 42))
+    XCTAssertEqual(
+      adopt(.paused, information(.movie, tag: 42)), PutioFileID(rawValue: 42))
+    XCTAssertNil(adopt(.playing, information(.musicTrack, tag: 42)), "adopted an audio cast")
+    XCTAssertNil(adopt(.idle, information(.movie, tag: 42)))
+    XCTAssertNil(adopt(.playing, information(.movie, tag: nil)))
+    XCTAssertNil(adopt(.playing, nil))
+  }
+
+  func testALaunchTakesTheResumableSessionMarkOnce() throws {
+    let suite = "PutioCastReceiverTests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    XCTAssertFalse(PutioGoogleCastController.takeResumableSession(defaults))
+
+    defaults.set(true, forKey: PutioGoogleCastController.resumableSessionKey)
+    XCTAssertTrue(PutioGoogleCastController.takeResumableSession(defaults))
+    XCTAssertFalse(
+      PutioGoogleCastController.takeResumableSession(defaults),
+      "a launch that found no session kept the mark for the next one")
   }
 }

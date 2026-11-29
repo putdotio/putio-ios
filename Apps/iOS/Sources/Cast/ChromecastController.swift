@@ -23,7 +23,7 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
 
   private var loadedFileID: PutioFileID?
   private var adoptsReceiverMedia = false
-  private static let resumableSessionKey = "cast.resumableSession"
+  static let resumableSessionKey = "cast.resumableSession"
   private static let putioReceiverAppID = PutioCastReceiver.putioAppID()
   private static var contextReceiverAppID: String?
   private var castStateObservation: NSObjectProtocol?
@@ -88,7 +88,7 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
       client.add(self)
       adoptsReceiverMedia = true
       _ = client.requestStatus()
-    } else if UserDefaults.standard.bool(forKey: Self.resumableSessionKey) {
+    } else if Self.takeResumableSession() {
       startDiscovery()
     }
     castStateChanged()
@@ -444,14 +444,29 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
     ).customData
   }
 
+  static func takeResumableSession(_ defaults: UserDefaults = .standard) -> Bool {
+    let resumable = defaults.bool(forKey: resumableSessionKey)
+    defaults.removeObject(forKey: resumableSessionKey)
+    return resumable
+  }
+
+  static func resumedVideoID(
+    playerState: GCKMediaPlayerState, mediaInformation: GCKMediaInformation?
+  ) -> PutioFileID? {
+    guard [.playing, .paused, .buffering].contains(playerState),
+      let mediaInformation, mediaInformation.metadata?.metadataType == .movie,
+      let tag = mediaInformation.customData as? [String: Any],
+      let rawValue = tag[fileIDKey] as? Int
+    else { return nil }
+    return PutioFileID(rawValue: rawValue)
+  }
+
   private func adoptReceiverMedia(_ mediaStatus: GCKMediaStatus?) {
     guard adoptsReceiverMedia, loadedFileID == nil, let mediaStatus,
-      [.playing, .paused, .buffering].contains(mediaStatus.playerState),
-      let tag = mediaStatus.mediaInformation?.customData as? [String: Any],
-      let rawValue = tag[Self.fileIDKey] as? Int
+      let fileID = Self.resumedVideoID(
+        playerState: mediaStatus.playerState, mediaInformation: mediaStatus.mediaInformation)
     else { return }
     adoptsReceiverMedia = false
-    let fileID = PutioFileID(rawValue: rawValue)
     loadedFileID = fileID
     onMediaResumed?(fileID)
   }
