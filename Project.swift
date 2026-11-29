@@ -457,7 +457,10 @@ let project = Project(
       settings: .settings(
         base: oauthBuildSettings.merging(sentryBuildSettings) { $1 }
           .merging(provisioningProfile("PUTIO_TVOS_PROVISIONING_PROFILE")) { $1 }
-          .merging(["ASSETCATALOG_COMPILER_APPICON_NAME": "App Icon & Top Shelf Image"]) { $1 },
+          .merging([
+            "ASSETCATALOG_COMPILER_APPICON_NAME": "App Icon & Top Shelf Image",
+            "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "",
+          ]) { $1 },
         configurations: sentrySettings(releaseEnvironment: "production"))
     ),
     .target(
