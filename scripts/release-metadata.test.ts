@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { metadataProblems } from "./release-metadata.ts";
+import { iconProblems, metadataProblems } from "./release-metadata.ts";
 
 const expected = { version: "9.9.9", build: "42" };
 const built = {
@@ -31,4 +31,20 @@ test("a missing or non-false encryption key fails", () => {
 
 test("a plist that is not a dictionary fails", () => {
   assert.deepEqual(metadataProblems(null, expected), ["Info.plist is not a dictionary"]);
+});
+
+const withIcon = { ...built, CFBundleIcons: { CFBundlePrimaryIcon: { CFBundleIconName: "AppIcon" } } };
+
+test("a plist that names an icon the compiled catalog holds passes", () => {
+  assert.deepEqual(iconProblems(withIcon, ["AppIcon"]), []);
+});
+
+test("an app with no icon name or no compiled catalog fails", () => {
+  assert.deepEqual(iconProblems(built, undefined), ["CFBundleIconName is missing", "Assets.car is missing"]);
+  assert.deepEqual(iconProblems(built, ["AppIcon"]), ["CFBundleIconName is missing"]);
+  assert.deepEqual(iconProblems(withIcon, undefined), ["Assets.car is missing"]);
+});
+
+test("an icon name the compiled catalog lacks fails", () => {
+  assert.deepEqual(iconProblems(withIcon, ["Other"]), ['Assets.car holds no icon named "AppIcon"']);
 });

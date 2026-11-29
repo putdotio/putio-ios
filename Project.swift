@@ -117,6 +117,9 @@ private let versionBuildSettings: SettingsDictionary = [
   "MARKETING_VERSION": "1.0.0",
   "CURRENT_PROJECT_VERSION": "1",
 ]
+private let appIconBuildSettings: SettingsDictionary = [
+  "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon"
+]
 private let releaseInfoPlist: [String: Plist.Value] = [
   "CFBundleShortVersionString": "$(MARKETING_VERSION)",
   "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
@@ -181,7 +184,12 @@ let project = Project(
         "NSLocationWhenInUseUsageDescription": supportLocationUsage,
       ]),
       resources: .resources(
-        brandFontResourceElements(for: "ios") + [openSourceLicenses, privacyManifest("iOS")]),
+        brandFontResourceElements(for: "ios") + [
+          openSourceLicenses,
+          privacyManifest("iOS"),
+          .glob(pattern: .relativeToManifest("Apps/iOS/Resources/Assets.xcassets")),
+        ]
+      ),
       buildableFolders: ["Apps/iOS/Sources", "Apps/Shared/Sources", "Apps/Shared/Telemetry"],
       scripts: [
         .post(
@@ -226,7 +234,8 @@ let project = Project(
         base: castBuildSettings.merging(oauthBuildSettings) { $1 }
           .merging(appStoreBuildSettings) { $1 }
           .merging(sentryBuildSettings) { $1 }
-          .merging(intercomBuildSettings) { $1 },
+          .merging(intercomBuildSettings) { $1 }
+          .merging(appIconBuildSettings) { $1 },
         configurations: sentrySettings(releaseEnvironment: "production"))
     ),
     // The nightly flavor: same iOS sources, its own bundle ID so it installs
@@ -284,7 +293,7 @@ let project = Project(
           .merging(appStoreBuildSettings) { $1 }
           .merging(sentryBuildSettings) { $1 }
           .merging(intercomBuildSettings) { $1 }
-          .merging(["ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon"]) { $1 },
+          .merging(appIconBuildSettings) { $1 },
         configurations: sentrySettings(releaseEnvironment: "nightly"))
     ),
     .target(
