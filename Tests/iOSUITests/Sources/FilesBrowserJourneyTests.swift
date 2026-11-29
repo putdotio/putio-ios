@@ -1303,7 +1303,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(element(identifier: "trash.item.4301").disappears(within: 2))
     XCTAssertTrue(element(identifier: "trash.item.4306").disappears(within: 2))
     XCTAssertTrue(app.staticTexts["Restore started"].shows(within: 10))
-    XCTAssertTrue(header.label.contains("10.34 GB"), "the size line kept the restored rows")
+    XCTAssertTrue(header.label.contains("10.3 GB"), "the size line kept the restored rows")
 
     selectTrashRows([4302, 4303, 4304])
     app.buttons["selection.action.restore"].tap()
@@ -1314,12 +1314,12 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(element(identifier: "trash.item.4302").exists, "the refused row left")
     XCTAssertFalse(element(identifier: "trash.item.4303").exists, "a restored row stayed")
     XCTAssertFalse(element(identifier: "trash.item.4304").exists, "a restored row stayed")
-    XCTAssertTrue(header.label.contains("10.13 GB"), "the size line kept the restored rows")
+    XCTAssertTrue(header.label.contains("10.1 GB"), "the size line kept the restored rows")
     app.buttons["Try again"].tap()
     XCTAssertTrue(
       element(identifier: "trash.item.4302").disappears(within: 2), "Try again kept the row")
     XCTAssertTrue(app.staticTexts["Restore started"].shows(within: 10))
-    XCTAssertTrue(header.label.contains("1.43 GB"), "the size line kept the retried row")
+    XCTAssertTrue(header.label.contains("1.4 GB"), "the size line kept the retried row")
 
     XCTAssertTrue(trashSettles(), "the retried restore never finished")
     let pressedName = app.staticTexts["backup-2026-09.zip"].firstMatch

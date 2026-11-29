@@ -415,7 +415,7 @@ final class BoardCaptureTests: XCTestCase {
       XCTAssertEqual(app.buttons["downloads.detail.play"].label, "Resume from 18:42")
       assertDetailFacts(
         [
-          "size": "3.24 GB", "audio": "English, Turkish",
+          "size": "3.2 GB", "audio": "English, Turkish",
           "subtitles": "English, English SDH, Turkish",
         ],
         order: ["size", "downloaded", "length", "audio", "subtitles"])
@@ -452,7 +452,7 @@ final class BoardCaptureTests: XCTestCase {
         "Resume and Remove wrapped")
       assertDetailFacts(
         [
-          "size": "3.24 GB", "audio": "English, Turkish",
+          "size": "3.2 GB", "audio": "English, Turkish",
           "subtitles": "English, English SDH, Turkish",
         ],
         order: ["size", "downloaded", "length", "audio", "subtitles"])
@@ -707,7 +707,7 @@ final class BoardCaptureTests: XCTestCase {
       }
       let tops = facts.map(\.frame.minY)
       XCTAssertEqual(tops, tops.sorted(), "the Info rows are out of order")
-      XCTAssertEqual(facts[0].value as? String, "3.24 GB")
+      XCTAssertEqual(facts[0].value as? String, "3.2 GB")
       XCTAssertFalse((facts[1].value as? String ?? "").isEmpty, "Info shows no download date")
       XCTAssertEqual(facts[3].value as? String, "English, Turkish")
       XCTAssertEqual(facts[4].value as? String, "English, English SDH, Turkish")
@@ -907,7 +907,7 @@ final class BoardCaptureTests: XCTestCase {
     let storage = element("downloads.storage-used")
     app.scrollDown(toHit: storage)
     XCTAssertTrue(
-      storage.label.hasPrefix("1.14 GB "), "the missing package still counts: \(storage.label)")
+      storage.label.hasPrefix("1.1 GB "), "the missing package still counts: \(storage.label)")
     let network = element("downloads.item.442")
     app.bringIntoView(network)
     app.buttons["Retry download, \(episode(2))"].tap()
@@ -4677,7 +4677,7 @@ final class BoardCaptureTests: XCTestCase {
     }
     let summary = element("trash.selection.summary")
     XCTAssertTrue(summary.label.contains("7 items"), "the summary miscounts Trash")
-    XCTAssertTrue(summary.label.contains("8.91 GB selected"), "the summary misses the size")
+    XCTAssertTrue(summary.label.contains("8.9 GB selected"), "the summary misses the size")
     try captureBoard("rd-ios-trash-09-selection")
   }
 
@@ -4710,7 +4710,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(element("trash.item.4302").exists, "the refused row left")
     XCTAssertFalse(element("trash.item.4304").exists, "the restored row stayed")
     XCTAssertTrue(
-      element("trash.header").label.contains("10.19 GB"), "the size line kept the restored row")
+      element("trash.header").label.contains("10.2 GB"), "the size line kept the restored row")
     try captureTrashBoard("rd-ios-trash-11-restore-partly-failed")
   }
 
@@ -4955,7 +4955,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertFalse(app.buttons["trash.menu"].exists, "Select mode offers More")
     let summary = element("trash.selection.summary")
     XCTAssertTrue(summary.label.contains("7 items"), "the summary miscounts Trash")
-    XCTAssertTrue(summary.label.contains("8.91 GB selected"), "the summary misses the size")
+    XCTAssertTrue(summary.label.contains("8.9 GB selected"), "the summary misses the size")
     XCTAssertTrue(tabButton("Account").isHittable, "Select mode hid the top tabs")
     if !isPortraitBoard {
       let row = element("account.trash")

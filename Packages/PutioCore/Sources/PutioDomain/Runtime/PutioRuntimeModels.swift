@@ -33,6 +33,11 @@ public struct PutioAccountSnapshot: Equatable, Sendable, Codable {
       return String(localized: "\(used) of \(total)", bundle: .module)
     }
 
+    public func summaryNumerals(locale: Locale = .current) -> [String] {
+      let (used, total) = sizeTexts(locale: locale)
+      return [used, total]
+    }
+
     private func sizeTexts(locale: Locale) -> (used: String, total: String) {
       (
         Self.sizeText(bytes: usedBytes, locale: locale),

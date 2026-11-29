@@ -33,12 +33,17 @@ final class ComponentKitTests: XCTestCase {
   func testSizeTextFormatsWithExplicitLocale() {
     XCTAssertEqual(
       PutioFileRowModel.sizeText(bytes: 4_682_500_000, locale: Locale(identifier: "en_US")),
-      "4.68 GB"
+      "4.7 GB"
     )
     XCTAssertEqual(
       PutioFileRowModel.sizeText(bytes: 1024, locale: Locale(identifier: "en_US")),
       "1 kB"
     )
+    let english = Locale(identifier: "en_US")
+    XCTAssertEqual(PutioFileRowModel.sizeText(bytes: 8_910_000_000, locale: english), "8.9 GB")
+    XCTAssertEqual(PutioFileRowModel.sizeText(bytes: 14_170_000_000, locale: english), "14.2 GB")
+    XCTAssertEqual(PutioFileRowModel.sizeText(bytes: 999_960_000, locale: english), "1 GB")
+    XCTAssertEqual(PutioFileRowModel.sizeText(bytes: 1_140_000_000_000, locale: english), "1.1 TB")
     for locale in ["en_US", "fr_FR"] {
       XCTAssertEqual(
         PutioFileRowModel.sizeText(bytes: 0, locale: Locale(identifier: locale)), "0 B")

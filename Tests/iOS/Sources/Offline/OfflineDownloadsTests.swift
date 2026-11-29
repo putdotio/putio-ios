@@ -3073,7 +3073,7 @@ final class OfflineDownloadsTests: XCTestCase {
     let finished = facts(item(.completed))
     XCTAssertEqual(finished.actions, [.play, .remove])
     XCTAssertEqual(finished.resumeSeconds, 1_122)
-    XCTAssertEqual(finished.size, "3.24 GB")
+    XCTAssertEqual(finished.size, "3.2 GB")
     XCTAssertNotNil(finished.downloaded)
     XCTAssertNil(finished.status)
     XCTAssertEqual(finished.audio, "English, Turkish")
