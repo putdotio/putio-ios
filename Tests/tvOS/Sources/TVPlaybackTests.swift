@@ -60,12 +60,14 @@ final class TVPlaybackTests: XCTestCase {
   func testDefaultSubtitleFollowsEachServerShapeWithoutMovingTheAudio() async throws {
     let (server, base) = try await serveMedia()
     defer { server.stop() }
-    for (manifest, expected, before, after) in [
-      ("multi-subtitles", "en", MACaptionAppearanceDisplayType.automatic, .alwaysOn),
-      ("multi-subtitles-unselected", "off", .alwaysOn, .forcedOnly),
-      ("multi-subtitles-unselected", "off", .automatic, .automatic),
-      ("multi-subtitles-hidden", "unavailable", .alwaysOn, .alwaysOn),
-    ] {
+    let cases: [(String, String, MACaptionAppearanceDisplayType, MACaptionAppearanceDisplayType)] =
+      [
+        ("multi-subtitles", "en", .automatic, .alwaysOn),
+        ("multi-subtitles-unselected", "off", .alwaysOn, .forcedOnly),
+        ("multi-subtitles-unselected", "off", .automatic, .automatic),
+        ("multi-subtitles-hidden", "unavailable", .alwaysOn, .alwaysOn),
+      ]
+    for (manifest, expected, before, after) in cases {
       let item = AVPlayerItem(url: base.appending(path: "multi-audio/\(manifest).m3u8"))
       let player = AVPlayer(playerItem: item)
       await waitUntil("\(manifest) ready") { item.status == .readyToPlay }
