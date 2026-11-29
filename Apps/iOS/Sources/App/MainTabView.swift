@@ -76,6 +76,8 @@ struct MainTabView: View {
     case pin(PutioFileID)
   }
   @State private var selectedTab: SelectedTab = .files
+  @State private var tabCustomization = TabViewCustomization()
+  @State private var offersSidebar = false
   @State private var filesNavigation: PutioFilesNavigationRequest?
   @State private var accountNavigationRevision: UInt64 = 0
   @State private var showsLinkDevice = false
@@ -124,7 +126,7 @@ struct MainTabView: View {
     TabView(selection: tabSelection) {
       Tab(value: SelectedTab.files) {
         filesBrowser
-          .shellTabContent(shellToast, miniPlayer: miniPlayer)
+          .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
       } label: {
         Label {
           Text("Files")
@@ -132,9 +134,11 @@ struct MainTabView: View {
           tabIcon(.folderFill, for: .files)
         }
       }
+      .customizationID("shell.tab.files")
+      .customizationBehavior(.disabled, for: .sidebar, .tabBar)
       Tab(value: SelectedTab.downloads) {
         downloads
-          .shellTabContent(shellToast, miniPlayer: miniPlayer)
+          .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
       } label: {
         Label {
           Text("Downloads")
@@ -142,6 +146,8 @@ struct MainTabView: View {
           tabIcon(.arrowCircleDown, for: .downloads)
         }
       }
+      .customizationID("shell.tab.downloads")
+      .customizationBehavior(.disabled, for: .sidebar, .tabBar)
       // Stays while a write is unsaved, in case its alert could not present.
       .badge(offlineQueue.persistenceFailure == nil ? nil : Text("!"))
       if account.historyEnabled {
@@ -152,7 +158,7 @@ struct MainTabView: View {
             refreshRequests: folderRefreshRequests,
             onFileSelected: { route in selectFile(route) }
           )
-          .shellTabContent(shellToast, miniPlayer: miniPlayer)
+          .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
           .id(historyRevision)
         } label: {
           Label {
@@ -161,6 +167,8 @@ struct MainTabView: View {
             tabIcon(.clockCounterClockwise, for: .history)
           }
         }
+        .customizationID("shell.tab.history")
+        .customizationBehavior(.disabled, for: .sidebar, .tabBar)
       }
       Tab(value: SelectedTab.account) {
         AccountScreen(
@@ -181,7 +189,7 @@ struct MainTabView: View {
             if committed, categories.contains(.files) { offlineQueue.purgeAccountStorage() }
           }
         )
-        .shellTabContent(shellToast, miniPlayer: miniPlayer)
+        .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
         .id(accountNavigationRevision)
       } label: {
         Label {
@@ -190,6 +198,8 @@ struct MainTabView: View {
           tabIcon(.userCircle, for: .account)
         }
       }
+      .customizationID("shell.tab.account")
+      .customizationBehavior(.disabled, for: .sidebar, .tabBar)
       Tab(value: SelectedTab.search, role: .search) {
         FilesSearchView(
           runtime: runtime,
@@ -203,7 +213,7 @@ struct MainTabView: View {
         )
         .putioToast($externalPlayback.toast)
         .environment(\.putioFileShare, fileShare)
-        .shellTabContent(shellToast, miniPlayer: miniPlayer)
+        .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
       } label: {
         Label {
           Text("Search")
@@ -211,7 +221,9 @@ struct MainTabView: View {
           tabIcon(systemName: "magnifyingglass", for: .search)
         }
       }
-      if !pins.sectionItems.isEmpty {
+      .customizationID("shell.tab.search")
+      .customizationBehavior(.disabled, for: .sidebar, .tabBar)
+      if offersSidebar, !pins.sectionItems.isEmpty {
         TabSection {
           ForEach(pins.sectionItems) { pin in
             Tab(value: SelectedTab.pin(pin.id)) {
@@ -224,14 +236,20 @@ struct MainTabView: View {
                   putioIcon: PutioBrowserItemPresentation.rowKind(for: pin.item.kind).icon)
               }
             }
+            .customizationID("shell.pinned.item.\(pin.id.rawValue)")
             .defaultVisibility(.hidden, for: .tabBar)
+            .customizationBehavior(.disabled, for: .sidebar, .tabBar)
             .accessibilityIdentifier("shell.pinned.item.\(pin.id.rawValue)")
           }
         } header: {
           Text("Pinned")
         }
+        .customizationID("shell.pinned")
+        .defaultVisibility(.hidden, for: .tabBar)
+        .customizationBehavior(.disabled, for: .sidebar, .tabBar)
       }
     }
+    .tabViewCustomization($tabCustomization)
     .tint(PutioTheme.Colors.accent)
     .tabViewStyle(.sidebarAdaptable)
     .defaultAdaptableTabBarPlacement(.tabBar)
@@ -1246,12 +1264,25 @@ private final class PutioOfflineQueueHolder {
 
 extension View {
   fileprivate func shellTabContent(
-    _ toast: Binding<PutioToast?>, miniPlayer: PutioAudioMiniPlayerSlot
+    _ toast: Binding<PutioToast?>, miniPlayer: PutioAudioMiniPlayerSlot,
+    offersSidebar: Binding<Bool>
   ) -> some View {
     putioToast(toast)
       .tint(PutioTheme.Colors.textPrimary)
       .modifier(ShellTabBarVisibility())
       .modifier(PutioAudioMiniPlayerInset(slot: miniPlayer))
+      .modifier(ShellSidebarReader(offersSidebar: offersSidebar))
+  }
+}
+
+private struct ShellSidebarReader: ViewModifier {
+  @Binding var offersSidebar: Bool
+  @Environment(\.tabBarPlacement) private var tabBarPlacement
+
+  func body(content: Content) -> some View {
+    content.onChange(of: tabBarPlacement, initial: true) { _, placement in
+      offersSidebar = placement == .topBar || placement == .sidebar
+    }
   }
 }
 
