@@ -83,7 +83,7 @@ private struct PutioVideoUpNextCard: View {
 
   @ViewBuilder private var title: some View {
     if !ownsRow {
-      PutioVideoFileName(name: name)
+      PutioFileName(name)
     } else {
       Text(name)
         .lineLimit(ownsRow ? 2 : 1)

@@ -30,11 +30,9 @@ struct PutioAudioMiniPlayer: View {
               .accessibilityHidden(true)
           }
           VStack(alignment: .leading, spacing: 0) {
-            Text(model.track.title)
+            PutioFileName(model.track.title)
               .putioFont(PutioTheme.Typography.body)
               .foregroundStyle(PutioTheme.Colors.textPrimary)
-              .lineLimit(1)
-              .truncationMode(.middle)
               .accessibilityIdentifier("audio.mini.title")
             if placement != .inline {
               Text(status)
