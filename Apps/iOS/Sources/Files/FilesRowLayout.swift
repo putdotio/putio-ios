@@ -12,11 +12,10 @@ extension View {
 }
 
 private struct PutioFilesRowLabel: ViewModifier {
-  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @PutioScaledMetric(PutioMetricRole(value: 60, relativeTo: .body)) private var minHeight
 
   func body(content: Content) -> some View {
-    content.frame(minHeight: horizontalSizeClass == .regular ? minHeight : nil)
+    content.frame(minHeight: minHeight)
   }
 }
 
@@ -30,6 +29,7 @@ private struct PutioFilesRowPitch: ViewModifier {
         .alignmentGuide(.listRowSeparatorLeading) { -$0.width }
     } else {
       content
+        .listRowInsets(.vertical, PutioTheme.Spacing.space0)
     }
   }
 }

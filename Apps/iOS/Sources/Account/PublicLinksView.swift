@@ -123,6 +123,7 @@ struct PublicLinksView: View {
       .contentShape(Rectangle())
     }
     .menuOrder(.fixed)
+    .putioAccountCardRow()
     .disabled(model.revokingID != nil)
     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
       Button(String(localized: "Revoke")) {

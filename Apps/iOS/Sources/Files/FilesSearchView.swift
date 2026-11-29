@@ -384,12 +384,13 @@ struct FilesSearchView: View {
     let presentation = PutioBrowserItemPresentation(item: item)
     let row = Group {
       if let route = presentation.folderRoute {
-        NavigationLink(value: route) { PutioFileRow(rowModel(item)) }
+        NavigationLink(value: route) { PutioFileRow(rowModel(item)).putioFilesRowLabel() }
       } else if let route = presentation.fileRoute {
         Button {
           onFileSelected(route)
         } label: {
           PutioFileRow(rowModel(item))
+            .putioFilesRowLabel()
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -397,6 +398,7 @@ struct FilesSearchView: View {
     }
     .accessibilityIdentifier("files.search-item.\(item.id.rawValue)")
     .frame(maxWidth: .infinity, alignment: .leading)
+    .listRowInsets(.vertical, PutioTheme.Spacing.space0)
     .listRowBackground(PutioTheme.Colors.background)
     .background {
       if let file = share.presented(for: item.id) {
