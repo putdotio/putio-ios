@@ -391,7 +391,8 @@ struct PutioFolderScreen: View {
           in: contents.folder
         )
         .putioFilesRowPitch()
-        .listRowSeparator(joinedIDs.contains(item.id) ? .hidden : .automatic, edges: .bottom)
+        .listRowSeparator(joinedIDs.bottom.contains(item.id) ? .hidden : .automatic, edges: .bottom)
+        .listRowSeparator(joinedIDs.top.contains(item.id) ? .hidden : .automatic, edges: .top)
         .task(id: prefetchIDs.contains(item.id) ? model.continuationKey : nil) {
           guard prefetchIDs.contains(item.id), model.loadMoreFailure == nil else { return }
           await model.loadMore()
@@ -522,15 +523,19 @@ struct PutioFolderScreen: View {
     .accessibilityIdentifier("files.selection.summary")
   }
 
-  private func separatorlessIDs(_ ids: [PutioFileID], endsList: Bool) -> Set<PutioFileID> {
-    var hidden: Set<PutioFileID> = []
-    if endsList, let last = ids.last { hidden.insert(last) }
-    guard isEditing else { return hidden }
+  private func separatorlessIDs(
+    _ ids: [PutioFileID], endsList: Bool
+  ) -> (bottom: Set<PutioFileID>, top: Set<PutioFileID>) {
+    var bottom: Set<PutioFileID> = []
+    var top: Set<PutioFileID> = []
+    if endsList, let last = ids.last { bottom.insert(last) }
+    guard isEditing else { return (bottom, top) }
     for (id, next) in zip(ids, ids.dropFirst())
     where selection.contains(id) && selection.contains(next) {
-      hidden.insert(id)
+      bottom.insert(id)
+      top.insert(next)
     }
-    return hidden
+    return (bottom, top)
   }
 
   @ViewBuilder

@@ -191,7 +191,7 @@
       listIdealWidth: PutioTheme.Spacing.space7 + PutioTheme.Spacing.space6
         + PutioTheme.Spacing.space5,
       detailMaxWidth: nil,
-      showsDivider: true)
+      showsDivider: false)
 
     public static let readable = PutioListDetailColumns(
       listMinimumWidth: PutioTheme.Spacing.space7 + PutioTheme.Spacing.space6,
