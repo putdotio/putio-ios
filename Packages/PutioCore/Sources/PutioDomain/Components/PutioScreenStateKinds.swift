@@ -5,6 +5,7 @@ public enum PutioKaomoji: String, CaseIterable, Sendable {
   case knockedOut = "(×_×)"
   case uneasy = "(・_・;)"
   case nothingYet = "( ˘▽˘)っ"
+  case wave = "(￣▽￣)ノ"
   case curious = "(・ω・)"
   case emptyFolder = "[ ]"
   case nothingHere = "ᕕ( ᐛ )ᕗ"

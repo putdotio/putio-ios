@@ -127,7 +127,7 @@ struct TVHistoryView: View {
         model.openFailure == nil
       {
         PutioEmptyStateView(
-          kaomoji: .nothingYet,
+          kaomoji: .wave,
           title: String(localized: "No activity yet", bundle: .putioCore),
           message: String(
             localized: "Files you watch, upload or share show up here.", bundle: .putioCore)
