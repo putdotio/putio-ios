@@ -61,11 +61,11 @@ struct TrashErrorView: View {
     ContentUnavailableView {
       VStack(spacing: PutioTheme.Spacing.space3) {
         Text(verbatim: PutioKaomoji.knockedOut.rawValue)
-          .putioFont(Self.kaomojiFont)
+          .putioFont(PutioTheme.Typography.stateKaomoji)
           .foregroundStyle(PutioTheme.Colors.textSecondary)
           .accessibilityHidden(true)
         Text(title)
-          .putioFont(PutioTheme.Typography.heading)
+          .putioFont(PutioTheme.Typography.stateTitle)
           .foregroundStyle(PutioTheme.Colors.textPrimary)
           .multilineTextAlignment(.center)
           .fixedSize(horizontal: false, vertical: true)
@@ -73,7 +73,7 @@ struct TrashErrorView: View {
       }
     } description: {
       Text(message)
-        .putioFont(PutioTheme.Typography.body)
+        .putioFont(PutioTheme.Typography.stateMessage)
         .foregroundStyle(PutioTheme.Colors.textSecondary)
     } actions: {
       Button(action: retry) {
@@ -87,13 +87,6 @@ struct TrashErrorView: View {
       .accessibilityIdentifier(retryIdentifier)
     }
   }
-
-  private static let kaomojiFont = PutioFontRole(
-    fontName: PutioTheme.Typography.mono.fontName,
-    size: PutioTheme.Typography.sizeXl,
-    lineHeight: PutioTheme.Typography.mono.lineHeight,
-    textStyle: .title
-  )
 }
 
 private struct TrashRetryIcon: View {

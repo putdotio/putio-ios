@@ -684,9 +684,13 @@ enum PutioScreenStateLayout {
     static let compactGap = PutioTheme.TV.Spacing.xs + PutioTheme.TV.Spacing.xxs
     static let compactActionGap = PutioTheme.TV.Spacing.small
   #else
-    static let titleFont = PutioTheme.Typography.heading
-    static let messageFont = PutioTheme.Typography.body
-    #if os(iOS) || os(watchOS)
+    #if os(iOS)
+      static let titleFont = PutioTheme.Typography.stateTitle
+      static let messageFont = PutioTheme.Typography.stateMessage
+      static let kaomojiFont = PutioTheme.Typography.stateKaomoji
+    #elseif os(watchOS)
+      static let titleFont = PutioTheme.Typography.heading
+      static let messageFont = PutioTheme.Typography.body
       static let kaomojiFont = PutioFontRole(
         fontName: PutioTheme.Typography.mono.fontName,
         size: PutioTheme.Typography.sizeXl,
@@ -694,6 +698,8 @@ enum PutioScreenStateLayout {
         textStyle: .title
       )
     #else
+      static let titleFont = PutioTheme.Typography.heading
+      static let messageFont = PutioTheme.Typography.body
       static let kaomojiFont = PutioTheme.Typography.heading
     #endif
     static let contentGap = PutioTheme.Spacing.space3

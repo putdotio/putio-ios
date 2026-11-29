@@ -327,7 +327,7 @@ struct FilesSearchView: View {
   }
 
   private static let termFont = Font.custom(
-    PutioTheme.Typography.subheading.fontName, size: PutioTheme.Typography.body.size,
+    PutioTheme.Typography.subheading.fontName, size: PutioTheme.Typography.stateMessage.size,
     relativeTo: .body)
 
   private func refresh() async {

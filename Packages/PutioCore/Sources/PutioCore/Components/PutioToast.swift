@@ -230,7 +230,11 @@ enum PutioToastLayout {
       value: PutioTVTypeScale.label.size, relativeTo: PutioTVTypeScale.label.textStyle)
     static func fillsWidth(_ toast: PutioToast) -> Bool { false }
   #else
-    static let textFont = PutioTheme.Typography.body
+    #if os(iOS)
+      static let textFont = PutioTheme.Typography.stateMessage
+    #else
+      static let textFont = PutioTheme.Typography.body
+    #endif
     static let actionFont = PutioButtonSize.regular.brandLabel
     static let textColor = PutioTheme.Colors.textPrimary
     static let contentGap = PutioTheme.Spacing.space2
