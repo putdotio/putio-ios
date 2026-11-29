@@ -220,6 +220,7 @@ const phone: AppSnapshot = {
   },
   files: [...bundled, "Frameworks/Sentry.framework/Sentry", "Frameworks/Sentry.framework/PrivacyInfo.xcprivacy"],
   linked: ["Sentry.framework/Sentry"],
+  catalogIcons: ["AppIcon"],
   fonts: fontDigests,
   privacy: { ...privacy, "Frameworks/Sentry.framework/PrivacyInfo.xcprivacy": { NSPrivacyTracking: false } },
 };
@@ -232,6 +233,7 @@ const watch: AppSnapshot = {
   },
   files: bundled,
   linked: [],
+  catalogIcons: ["AppIcon"],
   fonts: fontDigests,
   privacy,
 };
@@ -276,7 +278,9 @@ test("an archive that would not ship is refused, one finding per defect", () => 
     ["the default build", withInfo(phone, { CFBundleVersion: "1" }), /CFBundleVersion/],
     ["a missing encryption answer", withInfo(phone, { ITSAppUsesNonExemptEncryption: undefined }), /ITSAppUsesNonExemptEncryption is missing/],
     ["a Simulator build", withInfo(phone, { DTPlatformName: "iphonesimulator" }), /DTPlatformName/],
-    ["no icon keys", withInfo(phone, { CFBundleIcons: undefined }), /names no app icon/],
+    ["no icon keys", withInfo(phone, { CFBundleIcons: undefined }), /CFBundleIconName is missing/],
+    ["no asset catalog", { ...phone, catalogIcons: undefined }, /Assets\.car is missing/],
+    ["an icon the catalog lacks", { ...phone, catalogIcons: ["Other"] }, /Assets\.car holds no icon named "AppIcon"/],
     ["a Debug build", withInfo(phone, { PUTIO_SENTRY_ENVIRONMENT: "development" }), /PUTIO_SENTRY_ENVIRONMENT does not carry its release value/],
     ["the open-source OAuth client", withInfo(phone, { PUTIO_OAUTH_CLIENT_ID: "" }), /PUTIO_OAUTH_CLIENT_ID does not carry/],
     ["another DSN", withInfo(phone, { PUTIO_SENTRY_DSN: "" }), /PUTIO_SENTRY_DSN does not carry/],
@@ -300,7 +304,9 @@ test("an archive that would not ship is refused, one finding per defect", () => 
   }
 
   assert.match(check(watchApp, withInfo(watch, { WKCompanionAppBundleIdentifier: "io.put.dev.ios" }), "ios").join(), /WKCompanionAppBundleIdentifier/);
+  assert.match(check(watchApp, { ...watch, catalogIcons: undefined }, "ios").join(), /Assets\.car is missing/);
   assert.match(check(televisionApp, withInfo(television, { TVTopShelfImage: undefined }), "tvos").join(), /TVTopShelfImage/);
+  assert.match(check(televisionApp, withInfo(television, { CFBundleIcons: undefined }), "tvos").join(), /names no app icon/);
   assert.match(check(televisionApp, withInfo(television, { PUTIO_OAUTH_CLIENT_ID: "3001" }), "tvos").join(), /PUTIO_OAUTH_CLIENT_ID/);
   assert.deepEqual(check(phoneApp, { ...phone, info: [] }, "ios"), ["Info.plist is not a dictionary"]);
 });

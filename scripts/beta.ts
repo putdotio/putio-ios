@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { metadataProblems } from "./release-metadata.ts";
+import { iconProblems, metadataProblems, readCatalogIcons } from "./release-metadata.ts";
 
 export type Platform = "ios" | "tvos";
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -23,7 +23,7 @@ type App = Readonly<{
   profileSetting: string;
   sdk: string;
   fonts: string;
-  topShelf: boolean;
+  icon: "catalog" | "brand-assets";
   plist: (values: ReadonlyMap<string, string>) => Dictionary;
   services: (values: ReadonlyMap<string, string>) => readonly string[];
 }>;
@@ -99,7 +99,7 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
         profileSetting: "PUTIO_IOS_PROVISIONING_PROFILE",
         sdk: "iphoneos",
         fonts: "ios",
-        topShelf: false,
+        icon: "catalog",
         plist: (values) => ({
           ...telemetry(values, "3001"),
           PUTIO_INTERCOM_API_KEY: required(values, "PUTIO_INTERCOM_API_KEY"),
@@ -117,7 +117,7 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
         profileSetting: "PUTIO_WATCH_PROVISIONING_PROFILE",
         sdk: "watchos",
         fonts: "watchos",
-        topShelf: false,
+        icon: "catalog",
         plist: () => ({ WKCompanionAppBundleIdentifier: iosBundleId }),
         services: () => [],
       },
@@ -137,7 +137,7 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
         profileSetting: "PUTIO_TVOS_PROVISIONING_PROFILE",
         sdk: "appletvos",
         fonts: "tvos",
-        topShelf: true,
+        icon: "brand-assets",
         plist: (values) => telemetry(values, "2951"),
         services: () => [],
       },
@@ -308,6 +308,7 @@ export type AppSnapshot = Readonly<{
   info: unknown;
   files: readonly string[];
   linked: readonly string[];
+  catalogIcons?: readonly string[] | undefined;
   fonts: Readonly<Record<string, string | undefined>>;
   privacy: Readonly<Record<string, unknown>>;
   entitlements?: unknown;
@@ -324,10 +325,13 @@ const debugArtifacts: readonly [RegExp, string][] = [
   [/__preview\.dylib$/, "carries a preview dylib"],
 ];
 
-const hasIcon = (info: Dictionary): boolean => {
-  const icons = isDictionary(info.CFBundleIcons) ? info.CFBundleIcons.CFBundlePrimaryIcon : undefined;
-  if (typeof icons === "string") return icons !== "";
-  return isDictionary(icons) && typeof icons.CFBundleIconName === "string" && icons.CFBundleIconName !== "";
+const brandAssetProblems = (info: Dictionary): string[] => {
+  const icon = isDictionary(info.CFBundleIcons) ? info.CFBundleIcons.CFBundlePrimaryIcon : undefined;
+  const topShelf = info.TVTopShelfImage;
+  return [
+    ...(typeof icon === "string" && icon !== "" ? [] : ["CFBundleIcons.CFBundlePrimaryIcon names no app icon"]),
+    ...(isDictionary(topShelf) && Object.keys(topShelf).length > 0 ? [] : ["TVTopShelfImage names no Top Shelf image"]),
+  ];
 };
 
 export const appProblems = (app: App, snapshot: AppSnapshot, expected: Expected, manifest: FontManifest): string[] => {
@@ -344,10 +348,7 @@ export const appProblems = (app: App, snapshot: AppSnapshot, expected: Expected,
     problems.push(`DTPlatformName is ${JSON.stringify(info.DTPlatformName)}; expected ${app.sdk}`);
   }
 
-  if (!hasIcon(info)) problems.push("CFBundleIcons.CFBundlePrimaryIcon names no app icon");
-  if (app.topShelf && !(isDictionary(info.TVTopShelfImage) && Object.keys(info.TVTopShelfImage).length > 0)) {
-    problems.push("TVTopShelfImage names no Top Shelf image");
-  }
+  problems.push(...(app.icon === "catalog" ? iconProblems(info, snapshot.catalogIcons) : brandAssetProblems(info)));
 
   for (const [key, want] of Object.entries(app.plist(expected.values))) {
     if (info[key] !== want) problems.push(`${key} does not carry its release value`);
@@ -431,6 +432,7 @@ const snapshotApp = (path: string, nested: readonly string[], manifest: FontMani
     info,
     files,
     linked: [...new Set(linked)],
+    catalogIcons: readCatalogIcons(path),
     fonts: Object.fromEntries(Object.keys(manifest.files).map((name) => [name, sha256(join(path, name))])),
     privacy: Object.fromEntries(
       files.filter((file) => basename(file) === "PrivacyInfo.xcprivacy").map((file) => [file, readPlist(join(path, file))]),

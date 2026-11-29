@@ -43,7 +43,7 @@ export const iconProblems = (plist: unknown, catalogIcons: readonly string[] | u
 const readInfoPlist = (app: string): unknown =>
   JSON.parse(execFileSync("plutil", ["-convert", "json", "-o", "-", join(app, "Info.plist")], { encoding: "utf8" }));
 
-const readCatalogIcons = (app: string): string[] | undefined => {
+export const readCatalogIcons = (app: string): string[] | undefined => {
   const catalog = join(app, "Assets.car");
   if (!existsSync(catalog)) return undefined;
   const entries: unknown = JSON.parse(execFileSync("assetutil", ["--info", catalog], { encoding: "utf8" }));
