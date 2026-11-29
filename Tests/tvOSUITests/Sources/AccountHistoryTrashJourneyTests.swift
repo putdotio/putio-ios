@@ -216,7 +216,9 @@ final class AccountHistoryTrashJourneyTests: XCTestCase {
       remote.press(.select)
       retries += 1
       _ = waitUntil(timeout: 5) { !(settingsRetry.exists && settingsRetry.isEnabled) }
-      guard waitUntil(timeout: 8, { settingsRetry.exists && settingsRetry.isEnabled }) else { break }
+      guard waitUntil(timeout: 8, { settingsRetry.exists && settingsRetry.isEnabled }) else {
+        break
+      }
     }
     XCTAssertEqual(retries, 2)
     XCTAssertTrue(focus("account.proxy", moving: .down, limit: 16))

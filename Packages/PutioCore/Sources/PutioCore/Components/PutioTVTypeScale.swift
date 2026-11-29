@@ -37,7 +37,7 @@ public enum PutioTVTypeScale {
     fontName: mono, size: 26, lineHeight: 34 / 26, textStyle: .caption)
 
   static let roles = [
-    kaomoji, stateKaomoji, compactKaomoji, title, emptyTitle, panelTitle, columnTitle, rowTitle, action, body,
-    button, label, caption, numeric,
+    kaomoji, stateKaomoji, compactKaomoji, title, emptyTitle, panelTitle, columnTitle, rowTitle,
+    action, body, button, label, caption, numeric,
   ]
 }
