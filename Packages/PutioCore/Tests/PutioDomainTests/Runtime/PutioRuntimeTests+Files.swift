@@ -994,6 +994,7 @@ extension PutioRuntimeTests {
       ("SharedFileCloneTooManyFiles", 400, .tooManyFiles),
       ("SharedFileCloneTooManyChildren", 400, .tooManyFiles),
       ("SOMETHING_ELSE", 400, .rejected),
+      ("SOMETHING_ELSE", 403, .rejected),
     ]
     for (type, statusCode, expected) in cases {
       fixtures.reset()
@@ -1011,6 +1012,24 @@ extension PutioRuntimeTests {
       guard case .signedIn = runtime.session.state else {
         return XCTFail("a refused copy must keep the session")
       }
+    }
+  }
+
+  func testCopySharedFileExpiresTheSessionOnlyWhenPutioRejectsTheToken() async {
+    for (statusCode, type) in [
+      (403, "invalid_token"), (403, "invalid_grant"), (401, "SOMETHING_ELSE"),
+    ] {
+      fixtures.reset()
+      let (runtime, tokenStore) = await makeSignedInRuntime()
+      fixtures.setFixture(
+        #"{"status":"ERROR","error_type":"\#(type)","status_code":\#(statusCode)}"#,
+        statusCode: statusCode, for: "POST /v2/sharing/clone")
+      await assertRuntimeError(.sessionExpired) {
+        _ = try await runtime.copySharedFile(
+          fileID: PutioFileID(rawValue: 91), to: PutioFileID(rawValue: 7))
+      }
+      XCTAssertEqual(runtime.session.state, .signedOut(.sessionExpired), "\(statusCode) \(type)")
+      XCTAssertNil(try? tokenStore.read())
     }
   }
 }

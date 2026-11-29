@@ -929,6 +929,31 @@ final class PutioSessionStoreTests: XCTestCase {
     XCTAssertEqual(sent.first?.tags["keychain_status"], String(interactionNotAllowed))
   }
 
+  func testAnUnlockThatActivatesTheSceneRestoresOnce() async {
+    stubSignedInRoutes()
+    let route = "GET /v2/oauth2/validate"
+    let tokenStore = KeychainFailureTokenStore(token: "stored-token", failingReads: true)
+    let (store, _) = makeStore(tokenStore: tokenStore)
+    await store.restore()
+    tokenStore.allowReads()
+    fixtures.gate(route)
+    let requested = expectRequest(route)
+    requested.assertForOverFulfill = false
+
+    let activation = Task { await store.retryUnreadableRestore() }
+    await fulfillment(of: [requested], timeout: 5)
+    let protectedData = Task { await store.retryUnreadableRestore() }
+    try? await Task.sleep(for: .milliseconds(100))
+    fixtures.release(route)
+    await activation.value
+    await protectedData.value
+
+    guard case .signedIn = store.state else {
+      return XCTFail("the unlock did not restore, got \(store.state)")
+    }
+    XCTAssertEqual(fixtures.requestCount(route: route), 1, "the unlock restored twice")
+  }
+
   func testRestoreFailureBlocksFreshSignInUntilRetrySucceeds() async {
     stubSignedInRoutes()
     let tokenStore = KeychainFailureTokenStore(token: "stored-token", failingReads: true)
@@ -1283,6 +1308,29 @@ final class PutioSessionStoreTests: XCTestCase {
     XCTAssertEqual(
       fixtures.requests.last?.value(forHTTPHeaderField: "Authorization"), "token stored-token")
     XCTAssertEqual(fixtures.requestCount(route: "GET /v2/oauth2/validate"), 1)
+  }
+
+  func testSignOutCountsOnlyATokenRejectionAsRevoked() async throws {
+    let cases: [(String, Bool)] = [
+      (#""error_type":"invalid_grant","#, true), (#""error_type":"invalid_token","#, true),
+      (#""error_type":"FORBIDDEN","#, false), ("", false),
+    ]
+    for (errorType, revoked) in cases {
+      stubSignedInRoutes()
+      let tokenStore = PutioInMemoryTokenStore(token: "stored-token")
+      let intent = PutioInMemorySignOutIntentStore()
+      let (store, _) = makeStore(tokenStore: tokenStore, signOutIntentStore: intent)
+      await store.restore()
+      fixtures.fixtures["POST /v2/oauth/grants/logout"] = (
+        403, #"{"status":"ERROR",\#(errorType)"status_code":403}"#
+      )
+
+      await store.signOut()
+
+      XCTAssertEqual(store.state, .signedOut(.userSignedOut))
+      XCTAssertEqual(intent.isPending, !revoked, errorType)
+      XCTAssertEqual(try tokenStore.read(), revoked ? nil : "stored-token", errorType)
+    }
   }
 
   func testFailedRemovalAndRevocationNeverRestoreTheSessionOnRelaunch() async throws {
