@@ -23,14 +23,14 @@ struct PutioTVApp: App {
         }
       }
       .preferredColorScheme(.dark)
-      .progressViewStyle(TVAccentProgressStyle())
+      .progressViewStyle(TVNeutralProgressStyle())
     }
   }
 }
 
-struct TVAccentProgressStyle: ProgressViewStyle {
+struct TVNeutralProgressStyle: ProgressViewStyle {
   func makeBody(configuration: Configuration) -> some View {
     ProgressView(configuration)
-      .tint(PutioTheme.Colors.accent)
+      .tint(PutioTheme.TV.Colors.textSecondary)
   }
 }
