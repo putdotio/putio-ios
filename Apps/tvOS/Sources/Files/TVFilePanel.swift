@@ -39,17 +39,34 @@ extension TVFilePresentation {
   }
 }
 
+typealias TVVideoDetailsLoad =
+  @MainActor @Sendable (PutioFileID) async throws -> PutioVideoDetails
+
 struct TVFilePanel: View {
   let item: PutioFileItem
   let row: PutioFileRowModel
   let sections: [[PutioFileMenuRow]]
   let trashEnabled: Bool
   let identifier: String
+  var loadDetails: TVVideoDetailsLoad?
   let perform: (PutioFileMenuRow) -> Void
+
+  @Environment(\.locale) private var locale
+  @State private var details: (id: PutioFileID, value: PutioVideoDetails)?
+
+  private var shownDetails: PutioVideoDetails? {
+    details.flatMap { $0.id == item.id ? $0.value : nil }
+  }
 
   var body: some View {
     TVDetailPanel(icon: row.kind.icon, title: item.name, identifier: identifier) {
       HStack(spacing: PutioTheme.TV.Spacing.xs) {
+        if let seconds = shownDetails?.durationSeconds {
+          Text(PutioFileDetailText.clock(seconds: seconds))
+            .putioFont(PutioTVTypeScale.numeric)
+            .accessibilityIdentifier("\(identifier).length")
+          Text(verbatim: "·").accessibilityHidden(true)
+        }
         if let size = row.sizeText {
           Text(size)
             .putioFont(PutioTVTypeScale.numeric)
@@ -58,7 +75,11 @@ struct TVFilePanel: View {
         Text(row.dateText ?? "")
       }
     } facts: {
-      EmptyView()
+      if let subtitles = shownDetails?.subtitles, !subtitles.isEmpty {
+        TVDetailFact(
+          label: String(localized: "Subtitles", bundle: .putioCore),
+          value: subtitles.formatted(.list(type: .and, width: .narrow).locale(locale)))
+      }
     } actions: {
       ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
         if section.contains(.trash) { TVDetailDivider() }
@@ -73,6 +94,12 @@ struct TVFilePanel: View {
           }
         }
       }
+    }
+    .task(id: item.id) {
+      guard item.kind == .video, let loadDetails, shownDetails == nil else { return }
+      let id = item.id
+      guard let loaded = try? await loadDetails(id), !Task.isCancelled else { return }
+      details = (id, loaded)
     }
   }
 }

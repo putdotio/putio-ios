@@ -29,6 +29,7 @@ struct TVSearchView: View {
   private let locale: Locale
   private let searchesOnChange: Bool
   private let moveSource: TVMoveSource?
+  private let loadDetails: TVVideoDetailsLoad?
 
   init(
     runtime: PutioRuntime, account: PutioAccountSnapshot,
@@ -47,7 +48,8 @@ struct TVSearchView: View {
         try await runtime.getFile(fileID: $0)
       },
       externalPlayback: TVExternalPlayback.model(runtime: runtime),
-      moveSource: TVMoveSource(runtime: runtime), account: account,
+      moveSource: TVMoveSource(runtime: runtime),
+      loadDetails: { try await runtime.videoDetails(fileID: $0) }, account: account,
       refreshRequests: refreshRequests, open: open, play: play)
   }
 
@@ -57,7 +59,8 @@ struct TVSearchView: View {
     model: PutioFileSearchModel, actions: PutioFileActions,
     recent: PutioRecentSearchesModel? = nil, pins: PutioPinnedFilesModel? = nil,
     folderNames: PutioFolderNames? = nil, externalPlayback: PutioExternalPlaybackModel? = nil,
-    moveSource: TVMoveSource? = nil, account: PutioAccountSnapshot,
+    moveSource: TVMoveSource? = nil, loadDetails: TVVideoDetailsLoad? = nil,
+    account: PutioAccountSnapshot,
     refreshRequests: PutioFolderRefreshRequests = PutioFolderRefreshRequests(),
     query: String = "", now: Date = .now, locale: Locale = .current,
     searchesOnChange: Bool = true, open: @escaping (PutioFileItem) -> Void,
@@ -70,6 +73,7 @@ struct TVSearchView: View {
     self.locale = locale
     self.searchesOnChange = searchesOnChange
     self.moveSource = moveSource
+    self.loadDetails = loadDetails
     _query = State(initialValue: query)
     _model = State(initialValue: model)
     _itemActions = State(
@@ -350,7 +354,8 @@ struct TVSearchView: View {
       sections: TVFilePresentation.panelRows(
         menu, canStartOver: play != nil, canOpenInVLC: externalPlayback != nil,
         canMove: moveSource != nil, canDelete: itemActions.canDelete),
-      trashEnabled: account.trashEnabled, identifier: "search.panel"
+      trashEnabled: account.trashEnabled, identifier: "search.panel",
+      loadDetails: loadDetails
     ) { perform($0, on: item) }
     .disabled(!itemActions.canStartAction)
   }

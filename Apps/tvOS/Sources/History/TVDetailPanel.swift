@@ -47,14 +47,16 @@ struct TVDetailPanel<Subtitle: View, Facts: View, Actions: View>: View {
             .lineLimit(1)
         }
       }
-      if Facts.self != EmptyView.self {
-        Grid(
-          alignment: .leading, horizontalSpacing: PutioTheme.TV.Spacing.medium,
-          verticalSpacing: PutioTheme.TV.Spacing.xs
-        ) {
-          facts
+      Group(subviews: facts) { subviews in
+        if !subviews.isEmpty {
+          Grid(
+            alignment: .leading, horizontalSpacing: PutioTheme.TV.Spacing.medium,
+            verticalSpacing: PutioTheme.TV.Spacing.xs
+          ) {
+            facts
+          }
+          .putioFont(PutioTVTypeScale.caption)
         }
-        .putioFont(PutioTVTypeScale.caption)
       }
       VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xs) {
         actions

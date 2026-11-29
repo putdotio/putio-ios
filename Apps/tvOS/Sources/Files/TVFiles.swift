@@ -74,6 +74,7 @@ struct TVFolderView: View {
   private let locale: Locale
   private let loadsOnAppear: Bool
   private let moveSource: TVMoveSource?
+  private let loadDetails: TVVideoDetailsLoad?
 
   init(
     route: PutioFolderRoute, runtime: PutioRuntime, account: PutioAccountSnapshot,
@@ -91,6 +92,7 @@ struct TVFolderView: View {
         actions: PutioPinnedFilesActions(runtime: runtime), rootName: TVFolderCopy.yourFiles),
       externalPlayback: TVExternalPlayback.model(runtime: runtime),
       moveSource: TVMoveSource(runtime: runtime),
+      loadDetails: { try await runtime.videoDetails(fileID: $0) },
       account: account, refreshRequests: refreshRequests, open: open, play: play)
   }
 
@@ -99,6 +101,7 @@ struct TVFolderView: View {
   init(
     route: PutioFolderRoute, model: PutioFolderModel, pins: PutioPinnedFilesModel? = nil,
     externalPlayback: PutioExternalPlaybackModel? = nil, moveSource: TVMoveSource? = nil,
+    loadDetails: TVVideoDetailsLoad? = nil,
     account: PutioAccountSnapshot,
     refreshRequests: PutioFolderRefreshRequests = PutioFolderRefreshRequests(),
     now: Date = .now, locale: Locale = .current, loadsOnAppear: Bool = true,
@@ -113,6 +116,7 @@ struct TVFolderView: View {
     self.locale = locale
     self.loadsOnAppear = loadsOnAppear
     self.moveSource = moveSource
+    self.loadDetails = loadDetails
     _model = State(initialValue: model)
     _pins = State(initialValue: pins)
     _externalPlayback = State(initialValue: externalPlayback)
@@ -462,7 +466,8 @@ struct TVFolderView: View {
       sections: TVFilePresentation.panelRows(
         menu, canStartOver: play != nil, canOpenInVLC: externalPlayback != nil,
         canMove: moveSource != nil, canDelete: model.canDelete),
-      trashEnabled: account.trashEnabled, identifier: "files.panel"
+      trashEnabled: account.trashEnabled, identifier: "files.panel",
+      loadDetails: loadDetails
     ) { perform($0, on: item) }
     .disabled(!model.canStartAction)
   }
