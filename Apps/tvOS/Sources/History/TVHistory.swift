@@ -217,6 +217,15 @@ struct TVHistoryView: View {
     }
   }
 
+  private func factSize(
+    presentation: PutioHistoryEventPresentation, event: PutioHistoryEventItem,
+    file: PutioFileItem?
+  ) -> Int64? {
+    guard event.fileID != nil else { return nil }
+    if let size = presentation.sizeBytes, size > 0 { return size }
+    return file.flatMap { $0.sizeBytes > 0 ? $0.sizeBytes : nil }
+  }
+
   private func panel(_ event: PutioHistoryEventItem) -> some View {
     let presentation = PutioHistoryEventPresentation(event)
     let file = panelFile.flatMap { $0.id == event.fileID ? $0 : nil }
@@ -233,7 +242,7 @@ struct TVHistoryView: View {
         secondary: AnyShapeStyle(PutioTheme.TV.Colors.textSecondary),
         destructive: AnyShapeStyle(PutioTheme.Colors.destructiveText))
     } facts: {
-      if let size = presentation.sizeBytes, size > 0, event.fileID != nil {
+      if let size = factSize(presentation: presentation, event: event, file: file) {
         TVDetailFact(
           label: String(localized: "Size", bundle: .putioCore),
           value: PutioFileRowModel.sizeText(bytes: size, locale: locale))
