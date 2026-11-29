@@ -102,7 +102,7 @@ jobs:
             name: iOS
             asc-platform: IOS
             app-record: PUTIO_IOS_APP_STORE_CONNECT_APP_ID
-            dsyms: Putio PutioWatch
+            dsyms: Putio
           - platform: tvos
             name: tvOS
             asc-platform: TV_OS

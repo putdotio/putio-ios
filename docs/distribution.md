@@ -9,8 +9,9 @@ Environment.
 
 ## Beta from next
 
-[Beta](../.github/workflows/beta.yml) archives Putio, with its Watch app, and
-PutioTV from one commit and uploads both to TestFlight. GitHub resolves
+[Beta](../.github/workflows/beta.yml) archives Putio and PutioTV from one
+commit and uploads both to TestFlight. Putio embeds no Watch app, and the lane
+refuses an archive that embeds one. GitHub resolves
 `beta.yml` at the dispatched ref, so `--ref next` runs this lane and
 `--ref main` runs the App Store app's. `dry_run` defaults to `true`: it signs,
 archives, and validates both apps and uploads nothing.
@@ -25,11 +26,10 @@ The lane refuses any ref but the head of protected `next`, and waits for that
 commit's Next CI push run to pass. [The beta tool](../scripts/beta.ts) owns the
 rest: the identities, the release values each app takes, and the archive checks.
 
-| App        | Bundle ID                      | OAuth client | App record variable                   |
-| ---------- | ------------------------------ | ------------ | ------------------------------------- |
-| Putio      | `io.put.putio.ios`             | 3001         | `PUTIO_IOS_APP_STORE_CONNECT_APP_ID`  |
-| PutioWatch | `io.put.putio.ios.watchkitapp` | none         | ships inside Putio                    |
-| PutioTV    | `io.put.putio.tvos`            | 2951         | `PUTIO_TVOS_APP_STORE_CONNECT_APP_ID` |
+| App     | Bundle ID           | OAuth client | App record variable                   |
+| ------- | ------------------- | ------------ | ------------------------------------- |
+| Putio   | `io.put.putio.ios`  | 3001         | `PUTIO_IOS_APP_STORE_CONNECT_APP_ID`  |
+| PutioTV | `io.put.putio.tvos` | 2951         | `PUTIO_TVOS_APP_STORE_CONNECT_APP_ID` |
 
 Each variable holds the Apple ID of that app's App Store Connect record and
 lives on the `release` Environment. A leg stops at its first step while its
@@ -153,7 +153,7 @@ asc certificates list --certificate-type DISTRIBUTION
 asc profiles create --name "put.io iOS App Store" --profile-type IOS_APP_STORE --bundle <bundle-id-resource> --certificate <certificate-id>
 ```
 
-The Watch profile is also `IOS_APP_STORE`; PutioTV's is `TVOS_APP_STORE`.
+Putio's profile is `IOS_APP_STORE`; PutioTV's is `TVOS_APP_STORE`.
 
 ### App Privacy
 

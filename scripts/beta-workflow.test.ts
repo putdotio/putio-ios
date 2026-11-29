@@ -69,7 +69,7 @@ test("both apps archive in the release Environment from the one SHA the ref chec
   assert.deepEqual(
     archive.strategy?.matrix?.include?.map((leg) => [leg.platform, leg["asc-platform"], leg.dsyms, leg["app-record"]]),
     [
-      ["ios", "IOS", "Putio PutioWatch", "PUTIO_IOS_APP_STORE_CONNECT_APP_ID"],
+      ["ios", "IOS", "Putio", "PUTIO_IOS_APP_STORE_CONNECT_APP_ID"],
       ["tvos", "TV_OS", "PutioTV", "PUTIO_TVOS_APP_STORE_CONNECT_APP_ID"],
     ],
   );

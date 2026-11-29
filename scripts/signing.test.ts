@@ -187,11 +187,10 @@ test("install-signing exports a profile per app, keeps its secrets private, and 
   const phone = await install("ios", TEAM, identity.sha256);
   assert.equal(phone.status, 0, phone.stderr);
   assert.match(phone.env, new RegExp(`^PUTIO_IOS_PROVISIONING_PROFILE=${PHONE}$`, "m"));
-  assert.match(phone.env, new RegExp(`^PUTIO_WATCH_PROVISIONING_PROFILE=${WATCH}$`, "m"));
-  assert.doesNotMatch(phone.env, /TVOS/);
+  assert.doesNotMatch(phone.env, /TVOS|WATCH/);
   assert.match(phone.calls, /^signing keychain install .*--add-to-search-list/m, "codesign finds the identity only through the search list");
-  assert.equal(phone.calls.match(/profiles list --profile-type IOS_APP_STORE --profile-state ACTIVE .*--paginate/g)?.length, 1, "one listing serves both iOS profiles");
-  assert.equal(phone.calls.match(/profiles local install --path /g)?.length, 2);
+  assert.equal(phone.calls.match(/profiles list --profile-type IOS_APP_STORE --profile-state ACTIVE .*--paginate/g)?.length, 1, "one listing serves the iOS profile");
+  assert.equal(phone.calls.match(/profiles local install --path /g)?.length, 1, "the Watch profile stays uninstalled");
   assert.doesNotMatch(phone.calls, /--create-missing|--delete-stale-profiles|profiles (create|delete)|certificates/, "never changes App Store Connect");
   assert.doesNotMatch(phone.stdout + phone.stderr + phone.calls + phone.env, /canary-password|com\.legacy\.app/);
   assert.deepEqual(phone.modes.trim().split("\n"), ["-rw-------", "-rw-------", "-rw-------"], "the p12 and both passwords are owner-only");
@@ -218,10 +217,10 @@ test("install-signing exports a profile per app, keeps its secrets private, and 
   assert.doesNotMatch(unmatched.calls, /profiles local install/);
   assert.doesNotMatch(unmatched.env, /PROVISIONING_PROFILE/);
 
-  const noWatch = await install("ios", TEAM, identity.sha256, { profiles: every.slice(0, 1) });
-  assert.equal(noWatch.status, 1, "a missing Watch profile stops the lane");
-  assert.match(noWatch.stderr, /no active App Store profile signs io\.put\.putio\.ios\.watchkitapp/);
-  assert.doesNotMatch(noWatch.env, /PROVISIONING_PROFILE/, "no partial profile set reaches the archive");
+  const noPhone = await install("ios", TEAM, identity.sha256, { profiles: every.slice(1) });
+  assert.equal(noPhone.status, 1, "a missing iOS profile stops the lane");
+  assert.match(noPhone.stderr, /no active App Store profile signs io\.put\.putio\.ios with/);
+  assert.doesNotMatch(noPhone.env, /PROVISIONING_PROFILE/, "no profile reaches the archive");
 
   const unknown = await install("watchos", TEAM, identity.sha256);
   assert.equal(unknown.status, 1, "an unknown platform");

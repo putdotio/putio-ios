@@ -28,7 +28,6 @@ const iosEnv = {
   PUTIO_CHROMECAST_RECEIVER_APP_ID: "0A1B2C3D",
   PUTIO_APP_STORE_CONNECT_APP_ID: "6700000001",
   PUTIO_IOS_PROVISIONING_PROFILE: UUID,
-  PUTIO_WATCH_PROVISIONING_PROFILE: UUID,
 };
 const tvosEnv = {
   PUTIO_DEVELOPMENT_TEAM: "TEAM123456",
@@ -60,10 +59,10 @@ test("each platform builds its production identity with its own OAuth client", (
     "CODE_SIGN_STYLE=Manual",
     "CODE_SIGN_IDENTITY=Apple Distribution",
     `PUTIO_IOS_PROVISIONING_PROFILE=${UUID}`,
-    `PUTIO_WATCH_PROVISIONING_PROFILE=${UUID}`,
   ]) {
     assert.ok(ios.includes(setting), setting);
   }
+  assert.deepEqual(ios.filter((setting) => /WATCH/.test(setting)), [], "the iOS lane signs no Watch app");
 
   const tvos = xcodebuildArguments("tvos", "1.0.0", "261129.905", { ...tvosEnv, PUTIO_INTERCOM_API_KEY: "ios_sdk-canary" });
   assert.deepEqual(tvos.slice(0, 4), ["-scheme", "PutioTV", "-destination", "generic/platform=tvOS"]);
@@ -105,9 +104,9 @@ test("a missing, empty, or malformed release value stops the build without print
 });
 
 test("a signed build needs a profile for every app, and an unsigned one signs nothing", () => {
-  const { PUTIO_WATCH_PROVISIONING_PROFILE: _, ...withoutWatch } = iosEnv;
-  assert.throws(() => xcodebuildArguments("ios", "1.0.0", "1", withoutWatch), /PUTIO_WATCH_PROVISIONING_PROFILE/);
-  const unsigned = xcodebuildArguments("ios", "1.0.0", "1", { ...withoutWatch, PUTIO_BETA_UNSIGNED: "1" });
+  const { PUTIO_IOS_PROVISIONING_PROFILE: _, ...withoutProfile } = iosEnv;
+  assert.throws(() => xcodebuildArguments("ios", "1.0.0", "1", withoutProfile), /PUTIO_IOS_PROVISIONING_PROFILE/);
+  const unsigned = xcodebuildArguments("ios", "1.0.0", "1", { ...withoutProfile, PUTIO_BETA_UNSIGNED: "1" });
   assert.ok(unsigned.includes("CODE_SIGNING_ALLOWED=NO"));
   assert.deepEqual(unsigned.filter((setting) => /CODE_SIGN_STYLE|PROVISIONING_PROFILE/.test(setting)), []);
 });
@@ -123,7 +122,7 @@ test("export options map every signed bundle ID to its profile", () => {
   assert.match(ios, /<key>method<\/key>\s*<string>app-store-connect<\/string>/);
   assert.match(ios, /<key>teamID<\/key>\s*<string>TEAM123456<\/string>/);
   assert.match(ios, new RegExp(`<key>io\\.put\\.putio\\.ios</key>\\s*<string>${UUID}</string>`));
-  assert.match(ios, new RegExp(`<key>io\\.put\\.putio\\.ios\\.watchkitapp</key>\\s*<string>${UUID}</string>`));
+  assert.doesNotMatch(ios, /watchkitapp/);
   const tvos = exportOptions("tvos", tvosEnv);
   assert.match(tvos, new RegExp(`<key>io\\.put\\.putio\\.tvos</key>\\s*<string>${UUID}</string>`));
   assert.doesNotMatch(tvos, /putio\.ios/);
@@ -224,19 +223,6 @@ const phone: AppSnapshot = {
   fonts: fontDigests,
   privacy: { ...privacy, "Frameworks/Sentry.framework/PrivacyInfo.xcprivacy": { NSPrivacyTracking: false } },
 };
-const watch: AppSnapshot = {
-  info: {
-    ...metadata,
-    CFBundleIdentifier: "io.put.putio.ios.watchkitapp",
-    DTPlatformName: "watchos",
-    WKCompanionAppBundleIdentifier: "io.put.putio.ios",
-  },
-  files: bundled,
-  linked: [],
-  catalogIcons: ["AppIcon"],
-  fonts: fontDigests,
-  privacy,
-};
 const television: AppSnapshot = {
   info: {
     ...metadata,
@@ -253,9 +239,9 @@ const television: AppSnapshot = {
   privacy,
 };
 
-const [phoneApp, watchApp] = lanes.ios.apps;
+const [phoneApp] = lanes.ios.apps;
 const [televisionApp] = lanes.tvos.apps;
-assert.ok(phoneApp && watchApp && televisionApp);
+assert.ok(phoneApp && televisionApp);
 
 const check = (app: typeof phoneApp, snapshot: AppSnapshot, platform: "ios" | "tvos", signed = false) =>
   appProblems(app, snapshot, expected(platform === "ios" ? iosEnv : tvosEnv, platform, signed), manifest);
@@ -267,7 +253,6 @@ const withInfo = (snapshot: AppSnapshot, change: Record<string, unknown>): AppSn
 
 test("release archives of each app pass", () => {
   assert.deepEqual(check(phoneApp, phone, "ios"), []);
-  assert.deepEqual(check(watchApp, watch, "ios"), []);
   assert.deepEqual(check(televisionApp, television, "tvos"), []);
 });
 
@@ -296,6 +281,7 @@ test("an archive that would not ship is refused, one finding per defect", () => 
     ["a test bundle", { ...phone, files: [...phone.files, "PlugIns/PutioFeatureTests.xctest/PutioFeatureTests"] }, /bundles a test bundle/],
     ["a test framework", { ...phone, files: [...phone.files, "Frameworks/XCTest.framework/XCTest"] }, /embeds a test framework/],
     ["a debug dylib", { ...phone, files: [...phone.files, "Putio.debug.dylib"] }, /carries a debug dylib/],
+    ["an embedded Watch app", { ...phone, files: [...phone.files, "Watch/PutioWatch.app/Info.plist"] }, /embeds an app this lane does not ship: Watch\/PutioWatch\.app\/Info\.plist/],
   ];
   for (const [label, snapshot, message] of refused) {
     const problems = check(phoneApp, snapshot, "ios");
@@ -303,8 +289,6 @@ test("an archive that would not ship is refused, one finding per defect", () => 
     assert.doesNotMatch(problems.join("\n"), /canary/, `${label} prints no release value`);
   }
 
-  assert.match(check(watchApp, withInfo(watch, { WKCompanionAppBundleIdentifier: "io.put.dev.ios" }), "ios").join(), /WKCompanionAppBundleIdentifier/);
-  assert.match(check(watchApp, { ...watch, catalogIcons: undefined }, "ios").join(), /Assets\.car is missing/);
   assert.match(check(televisionApp, withInfo(television, { TVTopShelfImage: undefined }), "tvos").join(), /TVTopShelfImage/);
   assert.match(check(televisionApp, withInfo(television, { CFBundleIcons: undefined }), "tvos").join(), /names no app icon/);
   assert.match(check(televisionApp, withInfo(television, { PUTIO_OAUTH_CLIENT_ID: "3001" }), "tvos").join(), /PUTIO_OAUTH_CLIENT_ID/);
