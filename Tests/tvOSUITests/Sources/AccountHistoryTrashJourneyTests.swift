@@ -209,16 +209,17 @@ final class AccountHistoryTrashJourneyTests: XCTestCase {
 
     // The first save fails, then the committed save's account reload fails
     // once; each offers a retry until the account confirms the new route.
+    XCTAssertTrue(label(containing: "save this setting").waitForExistence(timeout: 8))
     let settingsRetry = element("account.settings-retry")
     var retries = 0
-    while retries < 3, waitUntil(timeout: 8, { settingsRetry.exists && settingsRetry.isEnabled }) {
-      XCTAssertTrue(focus("account.settings-retry", moving: .up, limit: 16))
+    while retries < 3, focus("account.settings-retry", moving: .up, limit: 16) {
       remote.press(.select)
       retries += 1
       _ = waitUntil(timeout: 5) { !(settingsRetry.exists && settingsRetry.isEnabled) }
+      guard waitUntil(timeout: 8, { settingsRetry.exists && settingsRetry.isEnabled }) else { break }
     }
     XCTAssertEqual(retries, 2)
-    XCTAssertTrue(focus("account.proxy"))
+    XCTAssertTrue(focus("account.proxy", moving: .down, limit: 16))
     let proxy = element("account.proxy")
     XCTAssertTrue(
       waitUntil(timeout: 10) { proxy.exists && (proxy.value as? String) == "edge" },
