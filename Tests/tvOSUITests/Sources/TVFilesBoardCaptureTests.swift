@@ -67,6 +67,7 @@ final class TVFilesBoardCaptureTests: XCTestCase {
     openFiles(["--putio-harness-hold-root-listing"], waitForList: false)
     XCTAssertTrue(waitUntil(timeout: 10) { self.app.activityIndicators.count > 0 })
     pause(1)
+    XCTAssertEqual(app.activityIndicators.firstMatch.frame.midY, 540, accuracy: 24)
     capture("rd-tvos-files-05-loading")
   }
 
