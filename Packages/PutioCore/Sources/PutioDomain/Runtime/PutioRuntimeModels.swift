@@ -233,6 +233,7 @@ public struct PutioFileItem: Identifiable, Hashable, Sendable {
   /// reaches this account through another account's share.
   public let isShared: Bool
   public let isSharedRoot: Bool
+  public let durationSeconds: Int?
 
   public var isWatched: Bool {
     kind == .video && resumePositionSeconds > 0
@@ -248,7 +249,8 @@ public struct PutioFileItem: Identifiable, Hashable, Sendable {
     updatedAt: Date,
     resumePositionSeconds: Int,
     isShared: Bool = false,
-    isSharedRoot: Bool = false
+    isSharedRoot: Bool = false,
+    durationSeconds: Int? = nil
   ) {
     self.id = id
     self.parentID = parentID
@@ -260,6 +262,7 @@ public struct PutioFileItem: Identifiable, Hashable, Sendable {
     self.resumePositionSeconds = resumePositionSeconds
     self.isShared = isShared
     self.isSharedRoot = isSharedRoot
+    self.durationSeconds = durationSeconds
   }
 }
 

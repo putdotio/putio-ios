@@ -2114,6 +2114,9 @@ import Foundation
       }
       if let response = sharedItemsFixture(request, path: url.path) { return response }
       if let response = musicFixture(request, url: url) { return response }
+      if let response = HarnessHistory.fileResponse(method: request.httpMethod ?? "GET", url: url) {
+        return response
+      }
       if let response = nextFileFixture(routeKey) { return response }
       if request.httpMethod == "GET", url.path.hasPrefix("/v2/oauth2/oob/code/") {
         return pollDeviceCode(String(url.path.dropFirst("/v2/oauth2/oob/code/".count)))

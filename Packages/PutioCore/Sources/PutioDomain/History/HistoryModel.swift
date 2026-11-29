@@ -263,6 +263,13 @@ public final class PutioHistoryModel {
     await open(event, folder: false)
   }
 
+  public func file(for event: PutioHistoryEventItem) async -> PutioFileItem? {
+    guard let fileID = event.fileID, fileID.rawValue > 0,
+      let file = try? await actions.file(fileID), file.id == fileID
+    else { return nil }
+    return file
+  }
+
   public func openFolder(event: PutioHistoryEventItem) async {
     await open(event, folder: true)
   }

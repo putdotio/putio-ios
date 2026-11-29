@@ -880,7 +880,8 @@ extension PutioFileItem {
       updatedAt: updatedAt,
       resumePositionSeconds: resumePositionSeconds,
       isShared: isShared,
-      isSharedRoot: isSharedRoot
+      isSharedRoot: isSharedRoot,
+      durationSeconds: durationSeconds
     )
   }
 
@@ -895,7 +896,8 @@ extension PutioFileItem {
       updatedAt: updatedAt,
       resumePositionSeconds: seconds,
       isShared: isShared,
-      isSharedRoot: isSharedRoot
+      isSharedRoot: isSharedRoot,
+      durationSeconds: durationSeconds
     )
   }
 }
