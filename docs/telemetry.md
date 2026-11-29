@@ -44,7 +44,8 @@ session delegate cancels every upload while it is off.
 
 [SentryTelemetry](../Apps/Shared/Telemetry/SentryTelemetry.swift) is the
 only file that imports Sentry; `scripts/test.sh` fails on an import anywhere
-else in the apps. Breadcrumbs and failed-request capture are off. `beforeSend`
+else in the apps. Breadcrumbs and failed-request capture are off, and the
+SDK adds no `sentry-trace` or `baggage` header to app requests. `beforeSend`
 drops everything while diagnostics are off; otherwise it rebuilds each event,
 crashes and hangs included, from the allowlist in `SentryTelemetry.allowlisted`.
 `SentryTelemetryTests` fills every other field with a URL, token, file name,
