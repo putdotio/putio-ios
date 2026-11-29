@@ -22,6 +22,22 @@ final class TVSessionBoardCaptureTests: XCTestCase {
     add(attachment)
   }
 
+  func testWaitingBoard() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["--putio-harness-scenario", "signed-out"]
+    app.launch()
+
+    XCTAssertTrue(app.staticTexts["auth.awaiting-approval"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.descendants(matching: .any)["auth.qr-code"].waitForExistence(timeout: 10))
+    let newCode = app.buttons["auth.new-code"]
+    XCTAssertTrue(waitUntil(timeout: 5) { newCode.hasFocus })
+    let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    attachment.name = "rd-tvos-ses-02-waiting"
+    attachment.lifetime = .keepAlways
+    add(attachment)
+  }
+
   private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
     let deadline = Date().addingTimeInterval(timeout)
     while Date() < deadline {

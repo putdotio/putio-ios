@@ -23,6 +23,8 @@ public enum PutioTVTypeScale {
     fontName: medium, size: 32, lineHeight: 40 / 32, textStyle: .headline)
   public static let rowTitle = PutioFontRole(
     fontName: regular, size: 30, lineHeight: 38 / 30, textStyle: .body)
+  public static let cardTitle = PutioFontRole(
+    fontName: medium, size: 30, lineHeight: 38 / 30, textStyle: .headline)
   public static let action = PutioFontRole(
     fontName: regular, size: 30, lineHeight: 38 / 30, textStyle: .body)
   public static let body = PutioFontRole(
@@ -38,6 +40,6 @@ public enum PutioTVTypeScale {
 
   static let roles = [
     kaomoji, stateKaomoji, compactKaomoji, title, emptyTitle, panelTitle, columnTitle, rowTitle,
-    action, body, button, label, caption, numeric,
+    cardTitle, action, body, button, label, caption, numeric,
   ]
 }

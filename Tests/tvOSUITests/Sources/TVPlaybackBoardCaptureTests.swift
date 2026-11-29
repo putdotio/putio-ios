@@ -1,0 +1,71 @@
+import XCTest
+
+final class TVPlaybackBoardCaptureTests: XCTestCase {
+  private var app: XCUIApplication!
+  private let remote = XCUIRemote.shared
+
+  override func setUp() {
+    continueAfterFailure = false
+    app = XCUIApplication()
+  }
+
+  func testConvertingBoard() {
+    app.launchArguments = [
+      "--putio-harness-scenario", "signed-in", "--putio-harness-tv-browse",
+      "--putio-harness-conversion-cancel",
+    ]
+    app.launch()
+    XCTAssertTrue(TVTabBar(app).open("Files"))
+    remote.press(.down)
+    XCTAssertTrue(element("files.item.410").waitForExistence(timeout: 15))
+    XCTAssertTrue(focus("files.item.410"))
+    remote.press(.select)
+    XCTAssertTrue(element("files.item.411").waitForExistence(timeout: 15))
+    XCTAssertTrue(focus("files.item.411"))
+    remote.press(.select)
+
+    XCTAssertTrue(element("video.retry").waitForExistence(timeout: 30))
+    XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.retry") })
+    remote.press(.select)
+    XCTAssertTrue(element("video.conversion-progress").waitForExistence(timeout: 30))
+    XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.conversion.back") })
+    pause(1)
+    let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    attachment.name = "rd-tvos-pb-11-converting"
+    attachment.lifetime = .keepAlways
+    add(attachment)
+  }
+
+  private func element(_ identifier: String) -> XCUIElement {
+    app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+  }
+
+  private func hasFocus(_ identifier: String) -> Bool {
+    app.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier == %@ AND hasFocus == true", identifier))
+      .firstMatch.exists
+  }
+
+  private func focus(_ identifier: String) -> Bool {
+    for direction in [XCUIRemote.Button.down, .up] {
+      for _ in 0..<10 {
+        if waitUntil(timeout: 0.75, { self.hasFocus(identifier) }) { return true }
+        remote.press(direction)
+      }
+    }
+    return waitUntil(timeout: 1.5) { self.hasFocus(identifier) }
+  }
+
+  private func pause(_ seconds: TimeInterval) {
+    RunLoop.current.run(until: Date().addingTimeInterval(seconds))
+  }
+
+  private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
+    let deadline = Date().addingTimeInterval(timeout)
+    while Date() < deadline {
+      if condition() { return true }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+    }
+    return condition()
+  }
+}

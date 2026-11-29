@@ -89,6 +89,21 @@ final class TVEmptyStateRenderingTests: XCTestCase {
     )
   }
 
+  func testLoadingTrashMatchesBaseline() throws {
+    let model = PutioTrashModel(
+      actions: PutioTrashActions(
+        load: { _ in throw PutioRuntimeError.unknown },
+        restore: { _ in throw PutioRuntimeError.unknown },
+        permanentlyDelete: { _ in throw PutioRuntimeError.unknown },
+        empty: { throw PutioRuntimeError.unknown }))
+
+    _ = try assertRenderingSnapshot(
+      name: "tv-trash-loading",
+      view: TVTrashView(model: model, now: now, locale: locale, loadsOnAppear: false),
+      size: viewport
+    )
+  }
+
   func testEmptyHomeMatchesBaseline() throws {
     _ = try assertRenderingSnapshot(
       name: "tv-home-empty",
@@ -107,7 +122,7 @@ final class TVEmptyStateRenderingTests: XCTestCase {
       .background(PutioTheme.Colors.background.ignoresSafeArea())
   }
 
-  private static let folderKaomojiLine = CGRect(x: 660, y: 330, width: 600, height: 110)
+  private static let folderKaomojiLine = CGRect(x: 660, y: 360, width: 600, height: 110)
 
   private static let account = PutioAccountSnapshot(
     id: 1001, username: "moviebuff", email: "moviebuff@example.com", suggestNextVideo: true,

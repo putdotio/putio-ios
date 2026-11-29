@@ -2,6 +2,8 @@ import PutioCore
 import SwiftUI
 
 struct TVTrashView: View {
+  static let emptyTop: CGFloat = 376
+
   @State private var model: PutioTrashModel
   @State private var now: Date
   @State private var shownItemID: PutioFileID?
@@ -225,7 +227,9 @@ struct TVTrashView: View {
     case .loading:
       titled {
         PutioLoadingStateView(
-          title: String(localized: "Loading trash…", bundle: .putioCore), titleVisibility: .hidden)
+          title: String(localized: "Loading trash…", bundle: .putioCore), titleVisibility: .hidden
+        )
+        .centeredOnScreen()
       }
     case .failed:
       titled {
@@ -256,6 +260,7 @@ struct TVTrashView: View {
             guard model.canMutate else { return }
             Task { await model.refresh() }
           }
+          .anchored(screenTop: Self.emptyTop)
           .accessibilityElement(children: .contain)
           .accessibilityIdentifier("trash.empty-state")
         }

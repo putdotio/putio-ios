@@ -4,6 +4,8 @@ import SwiftUI
 /// Search through the system linear keyboard. An empty query lists recent
 /// searches; results use the Files rows with a panel for the focused row.
 struct TVSearchView: View {
+  static let emptyTop: CGFloat = 516
+
   let account: PutioAccountSnapshot
   let refreshRequests: PutioFolderRefreshRequests
   let open: (PutioFileItem) -> Void
@@ -173,6 +175,7 @@ struct TVSearchView: View {
         PutioEmptyStateView(
           kaomoji: start.kaomoji ?? .curious, title: start.title, message: start.message
         )
+        .anchored(screenTop: Self.emptyTop)
         .accessibilityIdentifier("search.start")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
@@ -180,6 +183,7 @@ struct TVSearchView: View {
       PutioLoadingStateView(
         title: PutioSearchResultPresentation.searching, titleVisibility: .hidden
       )
+      .centeredOnScreen()
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     case .failed(let failure):
       let copy = PutioSearchResultPresentation.failed(failure)
@@ -204,6 +208,7 @@ struct TVSearchView: View {
           message: nothing.copy.message.replacingOccurrences(
             of: PutioSearchResultPresentation.termMark, with: "“\(nothing.term)”")
         )
+        .anchored(screenTop: Self.emptyTop)
         .accessibilityIdentifier("search.empty")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {

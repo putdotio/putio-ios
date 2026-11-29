@@ -3,6 +3,10 @@ import SwiftUI
 public struct PutioLoadingStateView: View {
   private let title: String?
   private let titleVisibility: Visibility
+  #if os(tvOS)
+    private var centersOnScreen = false
+    @Environment(\.putioTVScreenSpaceTop) private var screenSpaceTop
+  #endif
 
   public init(title: String? = nil, titleVisibility: Visibility = .visible) {
     self.title = title
@@ -13,7 +17,33 @@ public struct PutioLoadingStateView: View {
     Self(title: String(localized: "Loading files", bundle: .putioCore), titleVisibility: .hidden)
   }
 
+  #if os(tvOS)
+    public func centeredOnScreen() -> Self {
+      var view = self
+      view.centersOnScreen = true
+      return view
+    }
+  #endif
+
   public var body: some View {
+    #if os(tvOS)
+      if centersOnScreen {
+        GeometryReader { proxy in
+          stack
+            .position(
+              x: proxy.size.width / 2,
+              y: PutioScreenStateLayout.loadingScreenCenter - screenSpaceTop
+                - proxy.frame(in: .putioTVScreen).minY)
+        }
+      } else {
+        stack.frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+    #else
+      stack.frame(maxWidth: .infinity, maxHeight: .infinity)
+    #endif
+  }
+
+  private var stack: some View {
     VStack(spacing: PutioScreenStateLayout.contentGap) {
       PutioScreenStateSpinner(
         accessibilityLabel: titleVisibility == .hidden ? title : nil
@@ -24,7 +54,6 @@ public struct PutioLoadingStateView: View {
           .foregroundStyle(PutioTheme.Colors.textSecondary)
       }
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 }
 
@@ -55,6 +84,9 @@ public struct PutioEmptyStateView: View {
   private let message: AttributedString?
   private let action: PutioScreenStateAction?
   private var isCompact = false
+  #if os(tvOS)
+    private var screenTop: CGFloat?
+  #endif
 
   public init(
     icon: PutioIcon = .folderFill,
@@ -137,6 +169,12 @@ public struct PutioEmptyStateView: View {
       view.isCompact = true
       return view
     }
+
+    public func anchored(screenTop: CGFloat) -> Self {
+      var view = self
+      view.screenTop = screenTop
+      return view
+    }
   #endif
 
   @ViewBuilder
@@ -148,7 +186,8 @@ public struct PutioEmptyStateView: View {
         }
       } else if case .kaomoji(let kaomoji) = glyph {
         PutioTVErrorLayout(
-          kaomoji: kaomoji, title: title, attributedMessage: message, anchor: .container
+          kaomoji: kaomoji, title: title, attributedMessage: message,
+          anchor: screenTop.map { .screenTop($0) } ?? .container
         ) {
           if let action {
             PutioScreenStateButton(action: action, size: PutioScreenStateLayout.actionSize)
@@ -567,6 +606,7 @@ private struct PutioScreenStateContent<Glyph: View>: View {
   public struct PutioTVErrorLayout<Actions: View>: View {
     public enum Anchor: Sendable {
       case screen
+      case screenTop(CGFloat)
       case container
     }
 
@@ -644,6 +684,8 @@ private struct PutioScreenStateContent<Glyph: View>: View {
           0,
           PutioScreenStateLayout.errorScreenTop - screenSpaceTop
             - proxy.frame(in: .putioTVScreen).minY)
+      case .screenTop(let top):
+        max(0, top - screenSpaceTop - proxy.frame(in: .putioTVScreen).minY)
       case .container:
         proxy.size.height * PutioScreenStateLayout.errorTopFraction
       }
@@ -826,6 +868,7 @@ enum PutioScreenStateLayout {
     static let compactGap = PutioTheme.TV.Spacing.xs + PutioTheme.TV.Spacing.xxs
     static let compactActionGap = PutioTheme.TV.Spacing.small
     static let errorTopFraction: CGFloat = 0.155
+    static let loadingScreenCenter: CGFloat = 540
     static let errorScreenTop =
       PutioTheme.TV.Spacing.xxl + PutioTheme.TV.Spacing.medium + PutioTheme.TV.Spacing.xs
     static let errorGap = PutioTheme.TV.Spacing.small

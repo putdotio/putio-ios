@@ -51,6 +51,7 @@ final class TVHistoryBoardCaptureTests: XCTestCase {
   func testHistoryLoadingBoard() {
     openHistory("slow", waitForList: false)
     XCTAssertTrue(waitUntil(timeout: 10) { self.app.activityIndicators.count > 0 })
+    XCTAssertEqual(app.activityIndicators.firstMatch.frame.midY, 540, accuracy: 24)
     capture("rd-tvos-hist-07-loading")
   }
 
