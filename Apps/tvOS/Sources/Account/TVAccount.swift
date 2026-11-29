@@ -530,7 +530,7 @@ struct TVAccountScreen: View {
       } label: {
         Text(row.title)
           .putioFont(PutioTVTypeScale.rowTitle)
-          .foregroundStyle(PutioTheme.Colors.destructive)
+          .foregroundStyle(.putioRowDestructive)
           .tvRowPadding()
       }
       .accessibilityIdentifier(row.identifier)
@@ -688,7 +688,7 @@ struct TVAccountProfile: View {
               .frame(width: TVAccountLayout.rowIconSize, height: TVAccountLayout.rowIconSize)
           }
           .putioFont(PutioTVTypeScale.caption)
-          .foregroundStyle(PutioTheme.Colors.destructive)
+          .foregroundStyle(PutioTheme.Colors.destructiveText)
           .accessibilityIdentifier("account.storage-warning")
         }
       }
@@ -711,7 +711,7 @@ private struct TVStorageBar: View {
       ZStack(alignment: .leading) {
         Capsule().fill(PutioTheme.Colors.surfaceActive)
         Capsule()
-          .fill(isWarning ? PutioTheme.Colors.destructive : PutioTheme.Colors.accent)
+          .fill(isWarning ? PutioTheme.Colors.destructiveText : PutioTheme.Colors.accent)
           .frame(width: max(TVAccountLayout.meterHeight, proxy.size.width * min(1, fraction)))
       }
     }
