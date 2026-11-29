@@ -920,6 +920,7 @@ final class PutioSessionStoreTests: XCTestCase {
     store.reportFailure = { sent.append($0) }
 
     await store.restore()
+    await store.retryUnreadableRestore()
 
     XCTAssertEqual(sent.count, 1)
     XCTAssertEqual(sent.first?.tags["telemetry_event"], "session_failure")

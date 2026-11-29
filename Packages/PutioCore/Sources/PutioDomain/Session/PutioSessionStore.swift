@@ -199,8 +199,7 @@ public final class PutioSessionStore {
       // An unreadable credential is not a missing one: keep it for a retry
       // instead of offering a fresh sign-in over a possibly valid session.
       sdk.clearToken()
-      state = .signedOut(.restoreFailed(.secureStorage, message: message(for: error)))
-      reportFailure(.session(.restore, error))
+      failRestore(.secureStorage, after: error)
       return
     }
     if signOutPending {
@@ -273,8 +272,7 @@ public final class PutioSessionStore {
       return
     }
     sdk.clearToken()
-    state = .signedOut(.restoreFailed(.sessionCheck, message: message(for: error)))
-    reportFailure(.session(.restore, error))
+    failRestore(.sessionCheck, after: error)
   }
 
   /// Removes a saved credential that could not be restored so a fresh sign-in
@@ -291,8 +289,7 @@ public final class PutioSessionStore {
       accountSnapshotStore?.clear()
       state = .signedOut(nil)
     } catch {
-      state = .signedOut(.restoreFailed(.secureStorage, message: message(for: error)))
-      reportFailure(.session(.restore, error))
+      failRestore(.secureStorage, after: error)
     }
   }
 
@@ -763,6 +760,17 @@ public final class PutioSessionStore {
   private func confirm(_ account: PutioAccountSnapshot) {
     state = .signedIn(account)
     accountSnapshotStore?.write(account)
+  }
+
+  private func failRestore(_ cause: PutioRestoreFailureCause, after error: any Error) {
+    let repeated: Bool
+    if case .signedOut(.restoreFailed(cause, _)) = state {
+      repeated = true
+    } else {
+      repeated = false
+    }
+    state = .signedOut(.restoreFailed(cause, message: message(for: error)))
+    if !repeated { reportFailure(.session(.restore, error)) }
   }
 
   // MARK: - Failure classification
