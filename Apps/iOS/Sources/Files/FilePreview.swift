@@ -1271,8 +1271,10 @@ struct PutioPreviewPositionLabel: View {
   var body: some View {
     Text(verbatim: position.text)
       .putioFont(PutioTheme.Typography.numeric)
-      .foregroundStyle(PutioTheme.Colors.textSecondary)
-      .padding(.vertical, PutioTheme.Spacing.space1)
+      .foregroundStyle(PutioTheme.Colors.textPrimary)
+      .padding(.horizontal, PutioTheme.Spacing.space3)
+      .frame(minHeight: PutioTheme.Spacing.space4)
+      .background(PutioTheme.Components.Sheet.border, in: Capsule())
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(accessibilityText)
       .accessibilityIdentifier("preview.position")

@@ -1,4 +1,5 @@
 import PDFKit
+import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 import XCTest
@@ -550,6 +551,16 @@ final class FilePreviewTests: XCTestCase {
     XCTAssertEqual(span.width, 768)
     span.leading = 490
     XCTAssertEqual(span.width, 0)
+  }
+
+  func testThePositionLabelSitsOnAPillOverABrightImage() throws {
+    let label = PutioPreviewPositionLabel(
+      position: PutioPreviewPosition(number: 1, count: 3, hasMore: false)
+    )
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Color.white)
+    _ = try assertRenderingSnapshot(
+      name: "preview-position-pill", view: label, size: CGSize(width: 160, height: 64))
   }
 
   func testThePagePillShowsOnlyForMultiPageDocuments() {
