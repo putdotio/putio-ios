@@ -27,6 +27,8 @@ from a sign-out that did not finish.
 - `privacy-controls` reverts a failed Privacy controls switch with a toast and
   keeps both switches across relaunch.
 - `history` pages, opens items, deletes, and follows the History setting.
+- `history-folder-actions` gives a folder opened from History or Search the
+  row and bulk actions the same folder has in Files.
 - `account-rows` opens and closes every Account row from top to end.
 - `account-settings-loading` and `account-settings-states` show settings
   loading and failed, retry, and revert a failed save with a toast, online and
@@ -111,11 +113,12 @@ Preconditions:
   `runtime-file-preferences`, `runtime-file-preferences-refresh`.
 - **Privacy controls.** Run `--only privacy-controls`. Screenshots:
   `runtime-privacy-save-failed`, `runtime-privacy-controls`.
-- **History.** Run `--only history,history-states`. Screenshots:
-  `runtime-history-loaded`, `runtime-history-error`,
+- **History.** Run `--only history,history-states,history-folder-actions`.
+  Screenshots: `runtime-history-loaded`, `runtime-history-error`,
   `runtime-history-navigation-blocked`, `runtime-history-empty`,
   `runtime-history-loading`, `runtime-history-first-empty`,
-  `runtime-history-first-error`, `runtime-history-offline`.
+  `runtime-history-first-error`, `runtime-history-offline`,
+  `runtime-history-folder-actions`.
   `--putio-harness-history <board|slow|empty|failing|offline>` seeds the first
   History list for the `rd-ios-hist-*` boards.
 - **Rows.** Run `--only account-rows`. Every navigation row opens its screen

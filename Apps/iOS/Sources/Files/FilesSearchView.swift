@@ -13,6 +13,8 @@ struct FilesSearchView: View {
   let onFileSelected: PutioFileSelection
   let onExternalPlayback: PutioFileSelection?
   let onDownload: PutioFileSelection?
+  let onBulkDownload: PutioBulkFileSelection?
+  let offlineFiles: PutioOfflineFolderFiles?
 
   @State private var query = ""
   @State private var filter = PutioFileSearchFilter.all
@@ -37,7 +39,9 @@ struct FilesSearchView: View {
     pins: PutioPinnedFilesModel,
     onFileSelected: @escaping PutioFileSelection,
     onExternalPlayback: PutioFileSelection?,
-    onDownload: PutioFileSelection?
+    onDownload: PutioFileSelection?,
+    onBulkDownload: PutioBulkFileSelection?,
+    offlineFiles: PutioOfflineFolderFiles?
   ) {
     self.runtime = runtime
     self.trashEnabled = trashEnabled
@@ -47,6 +51,8 @@ struct FilesSearchView: View {
     self.onFileSelected = onFileSelected
     self.onExternalPlayback = onExternalPlayback
     self.onDownload = onDownload
+    self.onBulkDownload = onBulkDownload
+    self.offlineFiles = offlineFiles
     _model = State(
       initialValue: PutioFileSearchModel(
         search: { try await runtime.searchFiles(query: $0, filter: $1) },
@@ -102,7 +108,9 @@ struct FilesSearchView: View {
             refreshRequests: refreshRequests,
             onFileSelected: onFileSelected,
             onExternalPlayback: onExternalPlayback,
-            onDownload: onDownload
+            onDownload: onDownload,
+            onBulkDownload: onBulkDownload,
+            offlineFiles: offlineFiles
           )
         }
         .modifier(

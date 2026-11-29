@@ -5,8 +5,13 @@ import SwiftUI
 struct HistoryView: View {
   let runtime: PutioRuntime
   let trashEnabled: Bool
+  let tracksWatched: Bool
   let refreshRequests: PutioFolderRefreshRequests
   let onFileSelected: PutioFileSelection
+  let onExternalPlayback: PutioFileSelection?
+  let onDownload: PutioFileSelection?
+  let onBulkDownload: PutioBulkFileSelection?
+  let offlineFiles: PutioOfflineFolderFiles?
 
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.locale) private var locale
@@ -19,13 +24,23 @@ struct HistoryView: View {
   init(
     runtime: PutioRuntime,
     trashEnabled: Bool,
+    tracksWatched: Bool,
     refreshRequests: PutioFolderRefreshRequests,
-    onFileSelected: @escaping PutioFileSelection
+    onFileSelected: @escaping PutioFileSelection,
+    onExternalPlayback: PutioFileSelection?,
+    onDownload: PutioFileSelection?,
+    onBulkDownload: PutioBulkFileSelection?,
+    offlineFiles: PutioOfflineFolderFiles?
   ) {
     self.runtime = runtime
     self.trashEnabled = trashEnabled
+    self.tracksWatched = tracksWatched
     self.refreshRequests = refreshRequests
     self.onFileSelected = onFileSelected
+    self.onExternalPlayback = onExternalPlayback
+    self.onDownload = onDownload
+    self.onBulkDownload = onBulkDownload
+    self.offlineFiles = offlineFiles
     _model = State(initialValue: PutioHistoryModel(actions: PutioHistoryActions(runtime: runtime)))
   }
 
@@ -60,8 +75,13 @@ struct HistoryView: View {
             continueLoad: { try await runtime.continueFiles(cursor: $0) },
             actions: PutioFileActions(runtime: runtime),
             trashEnabled: trashEnabled,
+            tracksWatched: tracksWatched,
             refreshRequests: refreshRequests,
-            onFileSelected: onFileSelected
+            onFileSelected: onFileSelected,
+            onExternalPlayback: onExternalPlayback,
+            onDownload: onDownload,
+            onBulkDownload: onBulkDownload,
+            offlineFiles: offlineFiles
           )
         }
         .task(id: isLoading) { await model.loadIfNeeded() }
