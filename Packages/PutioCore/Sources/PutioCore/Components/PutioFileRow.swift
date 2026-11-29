@@ -112,9 +112,16 @@ public struct PutioFileRow: View {
         .foregroundStyle(PutioFileRowLayout.primaryStyle)
         .fixedSize(horizontal: false, vertical: true)
       #if os(tvOS)
-        if let detailText = model.detailText {
+        if model.detailText != nil {
           HStack(spacing: PutioTheme.TV.Spacing.xs) {
-            detail(detailText)
+            if let size = model.sizeText {
+              Text(size)
+                .putioFont(PutioFileRowLayout.sizeFont)
+                .foregroundStyle(PutioFileRowLayout.secondaryStyle)
+                .lineLimit(1)
+              if model.dateText != nil { detail("·").accessibilityHidden(true) }
+            }
+            if let date = model.dateText { detail(date) }
             if model.isWatched {
               detail("·").accessibilityHidden(true)
               Image(putioIcon: .eye)
@@ -301,7 +308,8 @@ public struct PutioFileRow: View {
 enum PutioFileRowLayout {
   #if os(tvOS)
     static let nameFont = PutioTVTypeScale.rowTitle
-    static let detailFont = PutioTVTypeScale.numeric
+    static let detailFont = PutioTabularFontRole(base: PutioTVTypeScale.caption)
+    static let sizeFont = PutioTVTypeScale.numeric
     static let iconSize = PutioMetricRole(value: 40, relativeTo: .body)
     static let indicatorSize = PutioMetricRole(
       value: PutioTVTypeScale.caption.size,
