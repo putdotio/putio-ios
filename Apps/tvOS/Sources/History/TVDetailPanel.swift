@@ -57,7 +57,7 @@ struct TVDetailPanel<Subtitle: View, Facts: View, Actions: View>: View {
         .putioFont(PutioTheme.TV.Typography.caption)
       }
       ScrollView {
-        VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xs) {
+        VStack(alignment: .leading, spacing: PutioTheme.TV.Spacing.xxs) {
           actions
         }
       }
@@ -113,7 +113,8 @@ struct TVDetailAction: View {
               ? AnyShapeStyle(PutioTheme.Colors.destructiveText) : AnyShapeStyle(.putioRowPrimary)
           )
       }
-      .padding(PutioTheme.TV.Spacing.small)
+      .padding(.horizontal, PutioTheme.TV.Spacing.small)
+      .padding(.vertical, PutioTheme.TV.Spacing.xs)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
   }
