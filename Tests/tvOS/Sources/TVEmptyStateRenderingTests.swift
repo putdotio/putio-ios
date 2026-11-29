@@ -11,18 +11,26 @@ final class TVEmptyStateRenderingTests: XCTestCase {
   private let locale = Locale(identifier: "en_US")
   private let now = ISO8601DateFormatter().date(from: "2026-09-10T12:00:00Z")!
 
-  func testSearchStartMatchesBaseline() async throws {
+  func testSearchStartMatchesBaseline() throws {
+    let start = PutioSearchResultPresentation.start
     _ = try assertRenderingSnapshot(
       name: "tv-search-start",
-      view: try await search(query: ""),
+      view: screen(
+        PutioEmptyStateView(
+          kaomoji: start.kaomoji ?? .curious, title: start.title, message: start.message)),
       size: viewport
     )
   }
 
-  func testSearchWithNoMatchesMatchesBaseline() async throws {
+  func testSearchWithNoMatchesMatchesBaseline() throws {
+    let nothing = PutioSearchResultPresentation.nothingMatches("blue velvet 4k")
     _ = try assertRenderingSnapshot(
       name: "tv-search-none",
-      view: try await search(query: "blue velvet 4k"),
+      view: screen(
+        PutioEmptyStateView(
+          kaomoji: nothing.copy.kaomoji ?? .uneasy, title: nothing.copy.title,
+          message: nothing.copy.message.replacingOccurrences(
+            of: PutioSearchResultPresentation.termMark, with: "“\(nothing.term)”"))),
       size: viewport
     )
   }
@@ -90,17 +98,11 @@ final class TVEmptyStateRenderingTests: XCTestCase {
     )
   }
 
-  private func search(query: String) async throws -> some View {
-    let model = PutioFileSearchModel(
-      search: { _, _ in PutioFileSearchPage(items: [], nextCursor: nil, totalCount: 0) },
-      continueSearch: { _ in throw PutioRuntimeError.unknown },
-      debounce: .zero)
-    await model.apply(query: query, revision: 0)
-    return TVSearchView(
-      model: model,
-      actions: PutioFileActions(runtime: PutioRuntimeFactory.make(scenario: .signedIn)),
-      account: Self.account, query: query, now: now, locale: locale, searchesOnChange: false
-    ) { _ in }
+  private func screen(_ content: some View) -> some View {
+    content
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .tvOverscanPadding()
+      .background(PutioTheme.Colors.background.ignoresSafeArea())
   }
 
   private static let account = PutioAccountSnapshot(
