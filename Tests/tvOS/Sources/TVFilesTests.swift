@@ -17,7 +17,7 @@ final class TVFilesTests: XCTestCase {
     ).joined()
     XCTAssertEqual(Set(folderRows).subtracting(searchRows), [.rename, .trash])
     XCTAssertEqual(
-      Array(searchRows), [.play, .startOver, .openInVLC, .pin, .markUnwatched, .move])
+      Array(searchRows), [.play, .startOver, .openInVLC, .markUnwatched, .pin, .move])
   }
 
   func testAFolderWithoutItsOwnSortFollowsTheAccountDefault() {

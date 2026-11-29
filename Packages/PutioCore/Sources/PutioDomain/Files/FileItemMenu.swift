@@ -108,7 +108,12 @@ public struct PutioFileMenu: Equatable, Sendable {
     }
     if editable {
       if capabilities.tracksWatched, item.kind == .video {
-        organize.append(item.isWatched ? .markUnwatched : .markWatched)
+        let watched: PutioFileMenuRow = item.isWatched ? .markUnwatched : .markWatched
+        if capabilities.isPanel {
+          organize.insert(watched, at: 0)
+        } else {
+          organize.append(watched)
+        }
       }
       edit = capabilities.canLink ? [.rename, .move, .exclusiveLink] : [.rename, .move]
       destructive = [.trash]
