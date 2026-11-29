@@ -202,7 +202,7 @@ final class AccountBoardCaptureTests: XCTestCase {
     let list = app.scrollViews.containing(
       NSPredicate(format: "identifier BEGINSWITH 'account.'")
     ).firstMatch
-    let top = element("account.panel").frame.minY
+    let top = list.frame.minY
     guard let snapshot = try? list.snapshot() else { return false }
     return !Self.partFrames(in: snapshot).contains { $0.minY < top - 1 && $0.maxY > top + 1 }
   }
