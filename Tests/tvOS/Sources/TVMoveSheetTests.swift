@@ -36,6 +36,18 @@ final class TVMoveSheetTests: XCTestCase {
       name: "tv-files-move-empty", view: sheet(levels), size: viewport)
   }
 
+  func testTheItemsOwnEmptyFolderMatchesBaseline() async throws {
+    let nature = PutioFolderRoute(id: PutioFileID(rawValue: 31), title: "Nature")
+    let levels = [
+      try await level(.root, folders: Self.rootFolders),
+      try await level(Self.documentaries, folders: Self.documentaryFolders),
+      try await level(nature, folders: []),
+    ]
+    let item = Self.file(id: 34, parentID: 31, name: "Big Buck Bunny.mp4", kind: .video)
+    _ = try assertRenderingSnapshot(
+      name: "tv-files-move-here-now-empty", view: sheet(levels, item: item), size: viewport)
+  }
+
   func testAFailedFolderMatchesBaseline() async throws {
     let failed = TVMoveSheet.Level(
       route: Self.documentaries,
