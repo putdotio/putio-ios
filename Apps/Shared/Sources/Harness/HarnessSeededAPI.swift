@@ -2259,7 +2259,7 @@ import Foundation
         "GET /v2/files/443/subtitles", "GET /v2/files/444/subtitles":
         return seasonEpisodeSubtitles(
           id: Int(url.deletingLastPathComponent().lastPathComponent) ?? 0)
-      case "GET /v2/files/412/hls/media.m3u8":
+      case "GET /v2/files/412/hls/media.m3u8", "GET /v2/files/441/hls/media.m3u8":
         return (200, castMasterPlaylist(url: url))
       case "GET /v2/files/412/subtitles":
         return (
