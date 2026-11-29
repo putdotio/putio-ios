@@ -2289,8 +2289,8 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(app.videoClose.exists, "the stall offers no Close")
     XCTAssertFalse(element("video.play-pause").exists, "the stall shows the transport")
     let retry = app.buttons["video.stalled.retry"].frame
-    XCTAssertLessThan(
-      screenLuminance(at: CGPoint(x: retry.midX, y: retry.maxY + 32)), 0.02,
+    XCTAssertEqual(
+      screenLuminance(at: CGPoint(x: retry.midX, y: retry.maxY + 32)), 0x11 / 255, accuracy: 0.01,
       "the last video frame shows behind the stall")
     try captureBoard("rd-ios-pb-27-stalled")
   }
