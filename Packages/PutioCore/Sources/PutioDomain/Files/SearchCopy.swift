@@ -46,7 +46,8 @@ public enum PutioSearchResultPresentation {
         message: failure.message)
     #else
       return PutioSearchStateCopy(
-        title: String(localized: "Couldn’t search", bundle: .module), message: failure.message)
+        title: String(localized: "Couldn’t search", bundle: .module),
+        message: failure.isOffline ? PutioScreenErrorKind.failed.message : failure.message)
     #endif
   }
 
