@@ -55,10 +55,11 @@ public enum PutioSearchResultPresentation {
   /// a screen can style it.
   @MainActor
   public static func nothingMatches(_ query: String) -> (copy: PutioSearchStateCopy, term: String) {
-    let term = PutioFileSearchModel.shownTerm(query)
     #if os(tvOS)
+      let term = PutioFileSearchModel.shownTerm(query)
       let kaomoji = PutioKaomoji.uneasy
     #else
+      let term = PutioFileSearchModel.keyword(query)
       let kaomoji = PutioKaomoji.shrug
     #endif
     return (
