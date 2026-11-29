@@ -7,10 +7,7 @@ import SwiftUI
 /// past it after a downward one.
 struct TVRowList<Content: View>: View {
   @ViewBuilder let content: Content
-  @State private var position = ScrollPosition()
-  @State private var rows: [AnyHashable: CGRect] = [:]
-  @State private var viewport = TVRowViewport()
-  @State private var settledTop: CGFloat?
+  @State private var settler = TVRowSettler()
 
   var body: some View {
     GeometryReader { proxy in
@@ -21,37 +18,48 @@ struct TVRowList<Content: View>: View {
               row
                 .id(row.id)
                 .onGeometryChange(for: CGRect.self) {
-                  $0.frame(in: .named(TVRowViewport.space))
+                  $0.frame(in: .named(TVRowSettler.space))
                 } action: {
-                  rows[row.id] = $0
+                  settler.rows[AnyHashable(row.id)] = $0
                 }
-                .onDisappear { rows[row.id] = nil }
+                .onDisappear { settler.rows[AnyHashable(row.id)] = nil }
             }
           }
         }
         .padding(.vertical, PutioTheme.TV.Spacing.small)
-        .coordinateSpace(.named(TVRowViewport.space))
+        .coordinateSpace(.named(TVRowSettler.space))
       }
       .contentMargins(.bottom, TVRowLayout.settleRoom, for: .scrollContent)
-      .scrollPosition($position)
+      .scrollPosition(Bindable(settler).position)
       .onScrollGeometryChange(for: TVRowViewport.self) {
         TVRowViewport(
           top: $0.visibleRect.minY + $0.contentInsets.top,
           room: $0.contentSize.height + $0.contentInsets.bottom - $0.visibleRect.maxY)
       } action: {
-        viewport = $1
+        settler.viewport = $1
       }
-      .task(id: viewport) {
+      .task(id: settler.viewport) {
         guard (try? await Task.sleep(for: TVRowLayout.settleDelay)) != nil else { return }
-        settle()
+        settler.settle()
       }
       .padding(
         .bottom, max(0, TVRowLayout.bottomClearance - proxy.safeAreaInsets.bottom))
     }
     .buttonStyle(TVRowButtonStyle())
   }
+}
 
-  private func settle() {
+@MainActor
+@Observable
+final class TVRowSettler {
+  static let space = "tv-row-list"
+
+  var position = ScrollPosition()
+  var viewport = TVRowViewport()
+  @ObservationIgnored var rows: [AnyHashable: CGRect] = [:]
+  @ObservationIgnored private var settledTop: CGFloat?
+
+  func settle() {
     let top = viewport.top
     let movedUp = settledTop.map { top < $0 } ?? false
     settledTop = top
@@ -66,7 +74,6 @@ struct TVRowList<Content: View>: View {
 }
 
 struct TVRowViewport: Equatable {
-  static let space = "tv-row-list"
   private static let tolerance: CGFloat = 1
 
   var top: CGFloat = 0
