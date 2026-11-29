@@ -244,6 +244,9 @@ struct MainTabView: View {
       await appConfig.loadIfNeeded()
       askProductAnalyticsIfNeeded()
     }
+    .onChange(of: runtime.session.state.isConfirmed) { _, confirmed in
+      if confirmed { offlineQueue.sessionConfirmed() }
+    }
     .modifier(PutioCastPresentation(model: cast, audio: miniPlayer, onOpen: openCasting))
     .putioVideoResumeAlert(resumePrompter)
     .accessibilityHidden(selectedVideoRoute != nil)

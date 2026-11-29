@@ -35,6 +35,11 @@ public enum PutioSessionState: Equatable, Sendable {
     case .unknown, .signedOut, .authenticating, .signingOut: nil
     }
   }
+
+  /// Whether put.io confirmed the session, so requests are sent.
+  public var isConfirmed: Bool {
+    if case .signedIn = self { true } else { false }
+  }
 }
 
 public enum PutioSessionOperationError: Error, Equatable, Sendable {

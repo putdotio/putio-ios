@@ -59,6 +59,9 @@ recovery applies.
   While put.io stays unreachable the request fails without being sent, as
   offline for folder loads and as transient otherwise: the download token and
   the support identity are empty until put.io confirms the session.
+- Hold background work that would fail that way until
+  `PutioSessionState.isConfirmed`, then start it: the offline queue keeps
+  downloads queued.
 - Sign-out, expiry, discarding the credential, a new sign-in, and a restore
   that finds no saved token remove the snapshot, so it never outlives its
   credential.

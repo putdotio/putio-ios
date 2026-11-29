@@ -168,6 +168,7 @@ final class OfflineDownloadsTests: XCTestCase {
   private var conversionStarts = 0
   private var failuresNotified: [(Int, PutioOfflineFailure)] = []
   private var runtimeCalls: [String] = []
+  private var sessionConfirmed = true
   private var freeBytes: Int64 = 0
   private var serverWatched: [Int: Bool] = [:]
   private var watchedThrottled = false
@@ -305,6 +306,7 @@ final class OfflineDownloadsTests: XCTestCase {
           && PutioOfflineQueue.directorySize(url, fileManager: .default) > 0
       },
       resolve: { fileID, _ in
+        guard self.sessionConfirmed else { throw PutioRuntimeError.transient }
         self.runtimeCalls.append("resolve \(fileID.rawValue)")
         if var queued = self.resolutions[fileID.rawValue], !queued.isEmpty {
           let next = queued.removeFirst()
@@ -329,6 +331,7 @@ final class OfflineDownloadsTests: XCTestCase {
         self.reports.append((fileID.rawValue, seconds))
       },
       isLive: isLive,
+      isSessionConfirmed: { self.sessionConfirmed },
       deletePackages: deletePackages,
       watchedChanges: watchedChanges,
       watchedStatus: watchedStatus,
@@ -1516,6 +1519,36 @@ final class OfflineDownloadsTests: XCTestCase {
     await settle()
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 1))?.stage, .completed)
     XCTAssertNotNil(queue.localSource(for: PutioFileID(rawValue: 1)))
+  }
+
+  func testQueuedDownloadsWaitForAnUnconfirmedSessionAndStartOncePutioConfirmsIt() async throws {
+    let stages: [PutioOfflineItem.Stage] = [.queued, .waitingToConvert, .converting(progress: 0.4)]
+    let ids = stages.indices.map { PutioFileID(rawValue: 20 + $0) }
+    try PutioOfflineStore(directory: directory).save(
+      items: zip(ids, stages).map { id, stage in
+        PutioOfflineItem(
+          id: id, parentID: .root, name: "\(id.rawValue)", kind: .video, createdAt: .now,
+          stage: stage, localPath: nil, storedBytes: 0, storedAudioTracks: [],
+          storedSubtitleTracks: [], resumePositionSeconds: 0, pendingPositionSeconds: nil,
+          estimatedBytes: 0)
+      }, concurrencyLimit: 3)
+    sessionConfirmed = false
+    let queue = makeQueue()
+    XCTAssertTrue(queue.isOnline)
+
+    await queue.restore()
+    await settle()
+    XCTAssertEqual(ids.map { queue.item(for: $0)?.stage }, [.queued, .queued, .queued])
+    XCTAssertTrue(failuresNotified.isEmpty, "an unconfirmed session failed a queued download")
+    XCTAssertEqual(
+      PutioOfflineStore(directory: directory).load().items.map(\.stage),
+      [.queued, .queued, .queued])
+
+    sessionConfirmed = true
+    queue.sessionConfirmed()
+    await settle()
+    XCTAssertEqual(Set(engine.started.map(\.0)), Set(ids))
+    XCTAssertTrue(failuresNotified.isEmpty)
   }
 
   func testRestoreFinishesAPackageThatCompletedWhileTheAppWasGone() async throws {
