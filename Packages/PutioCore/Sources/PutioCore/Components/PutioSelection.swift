@@ -74,9 +74,12 @@ extension View {
   public func putioSelectionSeparators<ID>(
     _ breaks: PutioSelectionSeparatorBreaks<ID>, for id: ID, hidesBottom: Bool = false
   ) -> some View {
-    listRowSeparator(breaks.top.contains(id) ? .hidden : .automatic, edges: .top)
-      .listRowSeparator(
-        hidesBottom || breaks.bottom.contains(id) ? .hidden : .automatic, edges: .bottom)
+    let top = breaks.top.contains(id)
+    let bottom = hidesBottom || breaks.bottom.contains(id)
+    return listRowSeparator(top ? .hidden : .automatic, edges: .top)
+      .listRowSeparator(bottom ? .hidden : .automatic, edges: .bottom)
+      .listRowSeparatorTint(top ? .clear : nil, edges: .top)
+      .listRowSeparatorTint(bottom ? .clear : nil, edges: .bottom)
   }
 }
 

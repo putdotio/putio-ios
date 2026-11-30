@@ -148,35 +148,35 @@ final class FilesBrowserRenderingTests: XCTestCase {
   }
 
   @MainActor
-  func testSelectedRowsDrawNoSeparatorsBetweenThem() throws {
-    var selection = PutioSelection<Int>(isActive: true)
-    selection.toggle(2)
-    selection.toggle(3)
+  func testSelectedRowsDrawNoSeparatorsBetweenThem() async throws {
+    let box = SelectionBox()
     let ids = Array(1...5)
-    let breaks = selection.separatorBreaks(among: ids)
-    let controller = UIHostingController(
-      rootView: List {
-        ForEach(ids, id: \.self) { id in
-          PutioSelectableRow(isSelected: selection.contains(id), toggle: {}) {
-            Text("Row \(id)").frame(maxWidth: .infinity, alignment: .leading)
-          }
-          .putioFilesRowPitch()
-          .putioSelectionSeparators(breaks, for: id, hidesBottom: id == ids.last)
-        }
-      }
-      .listStyle(.plain))
+    let controller = UIHostingController(rootView: SelectableRows(box: box, ids: ids))
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
     window.rootViewController = controller
     window.isHidden = false
     defer { window.isHidden = true }
     controller.view.frame = window.bounds
     window.layoutIfNeeded()
+    XCTAssertEqual(Self.drawnSeparators(in: controller.view).count, 4)
 
-    let separators = Self.descendants(of: controller.view).filter {
-      String(describing: type(of: $0)).localizedCaseInsensitiveContains("separator")
-        && !$0.isHidden && $0.alpha > 0 && $0.bounds.width > 0
+    box.selection.toggle(2)
+    box.selection.toggle(3)
+    try await Task.sleep(for: .milliseconds(300))
+    window.layoutIfNeeded()
+
+    XCTAssertEqual(
+      Self.drawnSeparators(in: controller.view).count, 1,
+      "only the rows after the selection keep a separator")
+  }
+
+  private static func drawnSeparators(in view: UIView) -> [UIView] {
+    descendants(of: view).filter { view in
+      let colors = [view.backgroundColor?.cgColor, view.layer.backgroundColor].compactMap { $0 }
+      return String(describing: type(of: view)).localizedCaseInsensitiveContains("separator")
+        && !view.isHidden && view.alpha > 0 && view.bounds.width > 0
+        && view.bounds.height < 2 && colors.contains { $0.alpha > 0 }
     }
-    XCTAssertEqual(separators.count, 1, "only the rows after the selection keep a separator")
   }
 
   private static func descendants(of view: UIView) -> [UIView] {
@@ -291,5 +291,29 @@ final class FilesBrowserRenderingTests: XCTestCase {
     XCTAssertEqual(defaultImage.size, viewport)
     XCTAssertEqual(accessibilityImage.size, viewport)
     XCTAssertNotNil(SnapshotRenderer.comparison.diffing.diffV2(defaultImage, accessibilityImage))
+  }
+}
+
+@MainActor @Observable
+private final class SelectionBox {
+  var selection = PutioSelection<Int>(isActive: true)
+}
+
+private struct SelectableRows: View {
+  let box: SelectionBox
+  let ids: [Int]
+
+  var body: some View {
+    let breaks = box.selection.separatorBreaks(among: ids)
+    List {
+      ForEach(ids, id: \.self) { id in
+        PutioSelectableRow(isSelected: box.selection.contains(id), toggle: {}) {
+          Text("Row \(id)").frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .putioFilesRowPitch()
+        .putioSelectionSeparators(breaks, for: id, hidesBottom: id == ids.last)
+      }
+    }
+    .listStyle(.plain)
   }
 }
