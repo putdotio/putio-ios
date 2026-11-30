@@ -175,7 +175,9 @@ final class FilesBrowserRenderingTests: XCTestCase {
     }
     XCTAssertGreaterThanOrEqual(frames.count, count, "the rows draw no separators")
     return frames
+  }
 
+  @MainActor
   func testSelectedRowsDrawNoSeparatorsBetweenThem() throws {
     var selection = PutioSelection<Int>(isActive: true)
     selection.toggle(2)

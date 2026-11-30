@@ -115,7 +115,6 @@ struct FilesSearchView: View {
             onBulkDownload: onBulkDownload,
             offlineFiles: offlineFiles
           )
-          .putioStackFilesList()
         }
         .modifier(
           PutioFileItemActionsHost(
