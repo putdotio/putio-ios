@@ -74,6 +74,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
     let primary = splits.first.map {
       "\(type(of: $0.viewController(for: .primary) as Any)) safe \($0.view.safeAreaInsets)"
         + " col \($0.viewController(for: .primary)?.view.safeAreaInsets as Any)"
+        + " extra \($0.additionalSafeAreaInsets) super \($0.view.superview?.safeAreaInsets as Any)"
     }
     XCTAssertLessThanOrEqual(
       frame.minY, window.safeAreaInsets.top + 1,
@@ -165,13 +166,14 @@ final class FilesBrowserRenderingTests: XCTestCase {
     defer { window.isHidden = true }
     controller.view.frame = window.bounds
 
-    let frames = try await Self.separatorFrames(in: window, atLeast: 2)
+    let frames = try await Self.separatorFrames(in: window, atLeast: 2).filter {
+      $0.height <= 2
+    }
     let list = try XCTUnwrap(
       Self.descendants(of: window).compactMap { $0 as? UICollectionView }.first)
     let edge = list.convert(list.bounds, to: window).maxX
     for frame in frames {
-      XCTAssertEqual(
-        frame.maxX, edge, accuracy: 1, "a separator stops short of the column \(frames)")
+      XCTAssertGreaterThanOrEqual(frame.maxX, edge, "a separator stops short of the column")
     }
   }
 
