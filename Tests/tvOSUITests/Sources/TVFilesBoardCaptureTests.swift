@@ -12,6 +12,7 @@ final class TVFilesBoardCaptureTests: XCTestCase {
   func testFilesListPanelSortAndTrashBoards() {
     openFiles()
     XCTAssertTrue(focus("files.item.412"))
+    XCTAssertEqual(element("files.item.412").frame.height, 104, accuracy: 1)
     capture("rd-tvos-files-01-root")
     remote.press(.right)
     XCTAssertTrue(focus("files.panel.markUnwatched", moving: .down, limit: 6))

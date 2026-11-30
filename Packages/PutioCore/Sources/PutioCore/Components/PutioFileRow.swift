@@ -52,6 +52,7 @@ public struct PutioFileRow: View {
   public var body: some View {
     #if os(tvOS)
       content
+        .frame(minHeight: PutioFileRowLayout.contentHeight)
         .padding(.vertical, PutioTheme.TV.Spacing.small)
         .padding(.horizontal, PutioFileRowLayout.horizontalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -317,6 +318,8 @@ enum PutioFileRowLayout {
     )
     static let horizontalPadding: CGFloat = 24
     static let textGap = PutioMetricRole(value: 0, relativeTo: .caption)
+    static let contentHeight =
+      nameFont.size * nameFont.lineHeight + sizeFont.size * sizeFont.lineHeight
     static let primaryStyle = PutioTVRowForeground.putioRowPrimary
     static let secondaryStyle = PutioTVRowForeground.putioRowSecondary
     static let iconStyle = PutioTVRowForeground.putioRowIcon
