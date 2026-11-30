@@ -621,8 +621,10 @@ final class BoardCaptureTests: XCTestCase {
   }
 
   private func selectDownload(_ id: Int, actions: [String]) {
-    let row = app.revealed(
-      "downloads.item.\(id)", swipingIn: app.collectionViews["downloads.screen"])
+    let row = element("downloads.item.\(id)")
+    if !row.appears(within: 5) {
+      _ = app.revealed("downloads.item.\(id)", swipingIn: app.collectionViews["downloads.screen"])
+    }
     app.bringIntoView(row)
     row.tap()
     let detail = element("downloads.detail.\(id)")
