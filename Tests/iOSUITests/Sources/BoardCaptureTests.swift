@@ -621,7 +621,8 @@ final class BoardCaptureTests: XCTestCase {
   }
 
   private func selectDownload(_ id: Int, actions: [String]) {
-    let row = element("downloads.item.\(id)")
+    let row = app.revealed(
+      "downloads.item.\(id)", swipingIn: app.collectionViews["downloads.screen"])
     app.bringIntoView(row)
     row.tap()
     let detail = element("downloads.detail.\(id)")
@@ -5998,7 +5999,7 @@ final class BoardCaptureTests: XCTestCase {
     let window = app.mainWindow.frame
     let screen = Self.screenshot(showing: window.size)
     let capture = Self.oriented(screen, toMatch: window.size)
-    assertSplitDividerTop(board: board, in: capture, window: window)
+    assertSplitDividerTop(board: board, window: window)
     let image = XCTAttachment(image: capture)
     image.name = board
     image.lifetime = .keepAlways
@@ -6050,13 +6051,13 @@ final class BoardCaptureTests: XCTestCase {
     }
   }
 
-  private func assertSplitDividerTop(board: String, in capture: UIImage, window: CGRect) {
+  private func assertSplitDividerTop(board: String, window: CGRect) {
     guard let expected = Self.splitDividerTops[board] else { return }
-    guard let top = Self.splitDividerTop(in: capture, width: window.width) else {
-      return XCTFail("\(board) draws no split divider")
-    }
+    let divider = element("putio.list-detail.divider").firstMatch
+    guard divider.exists else { return XCTFail("\(board) draws no split divider") }
+    let top = divider.frame.minY - window.minY
     XCTAssertEqual(
-      top, expected, accuracy: 1.5,
+      top, expected, accuracy: 1,
       "\(board) split divider starts at \(top) pt, the board starts it at \(expected) pt")
   }
 
@@ -6065,48 +6066,6 @@ final class BoardCaptureTests: XCTestCase {
     "rd-ios-acc-62-duo-open": 14, "rd-ios-dl-26-duo-open": 14, "rd-ios-trash-24-duo-open": 14,
     "rd-ios-12-ipad-split": 96, "rd-ios-24-ipad-selection": 96, "rd-ios-trash-19-ipad": 96,
   ]
-
-  private static func splitDividerTop(in capture: UIImage, width points: CGFloat) -> CGFloat? {
-    guard let image = capture.cgImage else { return nil }
-    let width = image.width
-    let height = image.height
-    let scale = CGFloat(width) / points
-    var pixels = [UInt8](repeating: 0, count: width * height * 4)
-    let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
-      guard
-        let context = CGContext(
-          data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
-          bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-      else { return false }
-      context.translateBy(x: 0, y: CGFloat(height))
-      context.scaleBy(x: 1, y: -1)
-      context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-      return true
-    }
-    guard drawn else { return nil }
-    func luminance(_ x: Int, _ y: Int) -> Int {
-      let offset = (y * width + x) * 4
-      return Int(pixels[offset]) + Int(pixels[offset + 1]) + Int(pixels[offset + 2])
-    }
-    func isLine(_ x: Int, _ y: Int) -> Bool {
-      let left = luminance(x - 3, y)
-      let right = luminance(x + 3, y)
-      let line = luminance(x, y)
-      return abs(left - right) <= 6 && abs(line - left) > 12
-    }
-    let columns = Int(points * 0.2 * scale)..<Int(points * 0.6 * scale)
-    let samples = Array(stride(from: height / 4, to: height * 9 / 10, by: max(1, height / 40)))
-    var best: (x: Int, hits: Int)?
-    for x in columns {
-      let hits = samples.filter { isLine(x, $0) }.count
-      if hits > best?.hits ?? 0 { best = (x, hits) }
-    }
-    guard let best, best.hits * 2 > samples.count else { return nil }
-    let run = Int(scale * 20)
-    let top = (0..<(height - run)).first { y in (y..<(y + run)).allSatisfy { isLine(best.x, $0) } }
-    return top.map { CGFloat($0) / scale }
-  }
 
   private static func isAcceptedXXLargeClip(
     _ issue: XCUIAccessibilityAuditIssue, board: String, app: XCUIApplication
