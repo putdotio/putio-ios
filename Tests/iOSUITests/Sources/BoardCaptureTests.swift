@@ -5111,6 +5111,11 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(app.buttons["trash.menu"].exists, "Trash has no More button")
     XCTAssertTrue(tabButton("Account").isHittable, "Trash hid the top tabs")
     assertInTrashColumn(app.staticTexts["poster.jpg"], "the Trash list")
+    let titleBar = app.navigationBars["Trash"]
+    let title = titleBar.staticTexts["Trash"].firstMatch.frame
+    XCTAssertEqual(
+      title.midX, titleBar.frame.midX, accuracy: 2,
+      "the Trash title \(title) is off the centre of its bar \(titleBar.frame)")
     if ProcessInfo.processInfo.environment["PUTIO_BOARD_DEVICE"] == "duo-open" {
       let bar = tabButton("Account").frame
       XCTAssertEqual(

@@ -52,6 +52,15 @@ struct TrashManagementView: View {
     .navigationBarTitleDisplayMode(.inline)
     .putioContentBackground()
     .toolbar {
+      if !selection.isActive {
+        ToolbarItem(placement: .principal) {
+          Text("Trash")
+            .putioFont(PutioTheme.Typography.subheading)
+            .foregroundStyle(PutioTheme.Colors.textPrimary)
+            .lineLimit(1)
+            .accessibilityAddTraits(.isHeader)
+        }
+      }
       if !selection.isActive && model.hasContents {
         ToolbarItem(placement: .primaryAction) {
           Menu {
