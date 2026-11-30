@@ -100,6 +100,79 @@ final class FilesBrowserRenderingTests: XCTestCase {
     }
   }
 
+  @MainActor
+  func testStackFoldersInsetRowsInRegularWidth() async throws {
+    let contents = BrowserTestFixtures.contents(
+      items: (1...4).map { BrowserTestFixtures.item(id: $0) })
+    let controller = UIHostingController(
+      rootView: NavigationStack {
+        PutioFolderScreen(
+          route: .root, load: { _ in contents }, initialContents: contents,
+          relativeTo: BrowserTestFixtures.referenceDate,
+          locale: Locale(identifier: "en_US"), onFileSelected: { _ in }
+        )
+        .putioStackFilesList()
+      })
+    controller.traitOverrides.horizontalSizeClass = .regular
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 834, height: 1210))
+    window.rootViewController = controller
+    window.isHidden = false
+    defer { window.isHidden = true }
+    controller.view.frame = window.bounds
+
+    let frames = try await Self.separatorFrames(in: window)
+    for frame in frames {
+      XCTAssertGreaterThan(frame.minX, 44, "a separator starts before the row name")
+      XCTAssertLessThanOrEqual(
+        frame.maxX, window.bounds.width - 44, "a separator passes the margin")
+    }
+  }
+
+  @MainActor
+  func testHistorySeparatorsReachTheReadableColumnEdge() async throws {
+    HarnessSeededAPI.delaysResponses = false
+    defer { HarnessSeededAPI.delaysResponses = true }
+    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
+    await runtime.session.restore()
+    let controller = UIHostingController(
+      rootView: HistoryView(
+        runtime: runtime, trashEnabled: true, tracksWatched: true,
+        refreshRequests: PutioFolderRefreshRequests(), onFileSelected: { _ in },
+        onExternalPlayback: nil, onDownload: nil, onBulkDownload: nil, offlineFiles: nil))
+    controller.traitOverrides.horizontalSizeClass = .regular
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1210, height: 834))
+    window.rootViewController = controller
+    window.isHidden = false
+    defer { window.isHidden = true }
+    controller.view.frame = window.bounds
+
+    let frames = try await Self.separatorFrames(in: window, atLeast: 2)
+    let edge = try XCTUnwrap(frames.map(\.maxX).max())
+    XCTAssertGreaterThan(edge, window.bounds.width / 2)
+    for frame in frames {
+      XCTAssertEqual(frame.maxX, edge, accuracy: 1, "a separator stops at its row's text")
+    }
+  }
+
+  @MainActor
+  private static func separatorFrames(in window: UIWindow, atLeast count: Int = 1) async throws
+    -> [CGRect]
+  {
+    let deadline = ContinuousClock.now + .seconds(10)
+    var frames: [CGRect] = []
+    while frames.count < count, ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(20))
+      window.layoutIfNeeded()
+      frames = descendants(of: window).filter {
+        String(describing: type(of: $0)).localizedCaseInsensitiveContains("separator")
+          && !$0.isHidden && $0.alpha > 0 && $0.bounds.width > 0 && $0.window != nil
+      }
+      .map { $0.convert($0.bounds, to: window) }
+    }
+    XCTAssertGreaterThanOrEqual(frames.count, count, "the rows draw no separators")
+    return frames
+  }
+
   private static func descendants(of view: UIView) -> [UIView] {
     view.subviews.flatMap { [$0] + descendants(of: $0) }
   }

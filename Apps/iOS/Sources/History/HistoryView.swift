@@ -84,6 +84,7 @@ struct HistoryView: View {
             onBulkDownload: onBulkDownload,
             offlineFiles: offlineFiles
           )
+          .putioStackFilesList()
         }
         .task(id: isLoading) { await model.loadIfNeeded() }
         .task(id: isOffline) { await retryWhileOffline() }
