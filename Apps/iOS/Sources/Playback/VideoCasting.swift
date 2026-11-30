@@ -32,7 +32,7 @@ struct PutioVideoCastingView: View {
     }
     .padding(PutioTheme.Spacing.space3)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color.black)
+    .background(PutioVideoMetrics.background)
   }
 
   private var toast: Binding<PutioToast?> {
