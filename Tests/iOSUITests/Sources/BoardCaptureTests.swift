@@ -459,6 +459,7 @@ final class BoardCaptureTests: XCTestCase {
         ],
         order: ["size", "downloaded", "length", "audio", "subtitles"])
       XCTAssertTrue(app.staticTexts["On this iPhone"].exists, "the open Duo does not say iPhone")
+      assertDownloadsListAtTop()
       try captureBoard("rd-ios-dl-26-duo-open")
       try exerciseDuoDownloads()
     default:
@@ -618,6 +619,19 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(row.disappears(within: 5), "the removed download stayed")
     XCTAssertTrue(
       element("putio.list-detail.empty").appears(within: 5), "the detail kept the removed download")
+  }
+
+  private func assertDownloadsListAtTop() {
+    let storage = element("downloads.storage-used")
+    let list = app.collectionViews["downloads.screen"]
+    var swipes = 0
+    while !(storage.exists && storage.isHittable), swipes < 4 {
+      list.swipeDown()
+      swipes += 1
+    }
+    XCTAssertTrue(storage.isHittable, "the Downloads list hides its storage line")
+    let top = storage.frame.minY - app.mainWindow.frame.minY
+    XCTAssertLessThan(top, 110, "a large Downloads title pushes the storage line to \(top) pt")
   }
 
   private func selectDownload(_ id: Int, actions: [String]) {
@@ -6129,6 +6143,7 @@ final class BoardCaptureTests: XCTestCase {
     "rd-ios-15-duo-open": 14, "rd-ios-16-duo-nothing": 14, "rd-ios-duo-05-open-files": 14,
     "rd-ios-acc-62-duo-open": 14, "rd-ios-dl-26-duo-open": 14, "rd-ios-trash-24-duo-open": 14,
     "rd-ios-12-ipad-split": 96, "rd-ios-24-ipad-selection": 96, "rd-ios-trash-19-ipad": 96,
+    "rd-ios-ses-24-ipad-sign-out": 96,
   ]
 
   private static func isAcceptedXXLargeClip(
