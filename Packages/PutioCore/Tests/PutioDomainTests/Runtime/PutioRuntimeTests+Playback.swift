@@ -148,6 +148,14 @@ extension PutioRuntimeTests {
       URLComponents(url: source.url, resolvingAgainstBaseURL: false)?
         .queryItems?.first(where: { $0.name == "max_subtitle_count" }),
       "an account that shows subtitles gets every rendition")
+    guard
+      case .ready(let download) = try await runtime.resolveVideoPlaybackSource(
+        fileID: PutioFileID(rawValue: 411), forDownload: true)
+    else { return XCTFail("expected ready download source") }
+    let downloadItems =
+      URLComponents(url: download.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+    XCTAssertEqual(downloadItems.filter { $0.name == "max_subtitle_count" }.map(\.value), ["-1"])
+    XCTAssertEqual(downloadItems.first { $0.name == "subtitle_key" }?.value, "all")
     XCTAssertFalse(String(describing: source).contains("stored-token"))
     XCTAssertFalse(String(reflecting: source).contains("stored-token"))
   }
@@ -629,16 +637,24 @@ extension PutioRuntimeTests {
       case .ready(let download) = try await runtime.resolveVideoPlaybackSource(
         fileID: PutioFileID(rawValue: 411), forDownload: true)
     else { return XCTFail("expected ready media") }
-    XCTAssertNil(
-      URLComponents(url: download.url, resolvingAgainstBaseURL: false)?.queryItems?
-        .first { $0.name == "max_subtitle_count" },
-      "a download keeps every rendition for when subtitles come back on")
+    let downloadItems =
+      URLComponents(url: download.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+    XCTAssertEqual(
+      downloadItems.filter { $0.name == "max_subtitle_count" }.map(\.value),
+      ["-1"],
+      "a download asks explicitly for every rendition for when subtitles come back on")
+    XCTAssertEqual(downloadItems.first { $0.name == "subtitle_key" }?.value, "all")
 
     for url in [media.url, local.url] {
       let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
       XCTAssertEqual(items.filter { $0.name == "max_subtitle_count" }.map(\.value), ["0"])
       XCTAssertEqual(items.first { $0.name == "subtitle_key" }?.value, "all")
     }
+    let replaced = try runtime.hlsURL(local.url, forDownload: true)
+    let replacedItems =
+      URLComponents(url: replaced, resolvingAgainstBaseURL: false)?.queryItems ?? []
+    XCTAssertEqual(replacedItems.filter { $0.name == "max_subtitle_count" }.map(\.value), ["-1"])
+    XCTAssertEqual(replacedItems.first { $0.name == "subtitle_key" }?.value, "all")
     XCTAssertEqual(media.subtitleRenditions, [], "the manifest fixture failed, so no names")
     XCTAssertFalse(
       fixtures.capturedRequests().contains { $0.url?.path == "/v2/files/412/subtitles" },
