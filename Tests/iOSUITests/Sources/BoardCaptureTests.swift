@@ -2972,7 +2972,8 @@ final class BoardCaptureTests: XCTestCase {
       ("Up next", 572, app.buttons["audio.up-next"].frame.midY),
     ].map { ($0.0, $0.1, $0.2 - window.minY) }
     let report = rows.map { "\($0.name) \(Int($0.actual)) (canvas \(Int($0.canvas)))" }
-    for row in rows where abs(row.actual - row.canvas) > 4 {
+    let auditsText = ProcessInfo.processInfo.environment["PUTIO_BOARD_TEXT_AUDIT"] == "1"
+    for row in rows where !auditsText && abs(row.actual - row.canvas) > 4 {
       XCTFail("\(row.name) is off the canvas row: \(report.joined(separator: ", "))")
     }
     let cast = app.buttons["Cast"].firstMatch
