@@ -248,11 +248,11 @@ struct TVHistoryView: View {
       if let size = factSize(presentation: presentation, event: event, file: file) {
         TVDetailFact(
           label: String(localized: "Size", bundle: .putioCore),
-          value: PutioFileRowModel.sizeText(bytes: size, locale: locale))
+          value: PutioFileRowModel.sizeText(bytes: size, locale: locale), isNumeric: true)
         if let seconds = file?.durationSeconds {
           TVDetailFact(
             label: String(localized: "Length", bundle: .putioCore),
-            value: PutioFileDetailText.clock(seconds: seconds))
+            value: PutioFileDetailText.clock(seconds: seconds), isNumeric: true)
         }
       } else {
         TVDetailFact(

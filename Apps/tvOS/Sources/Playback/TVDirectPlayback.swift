@@ -709,7 +709,7 @@ struct TVDirectControls<Menu: View, Chips: View>: View {
           Text(timeline.remainingText)
             .accessibilityIdentifier("video.remaining")
         }
-        .putioFont(PutioTheme.TV.Typography.numeric)
+        .putioFont(PutioTVTypeScale.numeric)
         .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
         .colorMultiply(shade)
         .padding(.top, TVDirectControlsMetrics.progressToTimes)

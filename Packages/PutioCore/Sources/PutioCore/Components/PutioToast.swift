@@ -70,9 +70,15 @@ private struct PutioToastIcon: View {
   var body: some View {
     switch icon {
     case .warning:
-      PutioIconView(.warningCircleFill, size: PutioToastLayout.iconSize)
-        .foregroundStyle(PutioTheme.Colors.destructive)
-        .accessibilityHidden(true)
+      #if os(tvOS)
+        PutioIconView(.warningCircle, size: PutioToastLayout.iconSize)
+          .foregroundStyle(PutioTheme.Colors.accent)
+          .accessibilityHidden(true)
+      #else
+        PutioIconView(.warningCircleFill, size: PutioToastLayout.iconSize)
+          .foregroundStyle(PutioTheme.Colors.destructive)
+          .accessibilityHidden(true)
+      #endif
     case .symbol(let symbol):
       PutioIconView(symbol, size: PutioToastLayout.iconSize)
         .foregroundStyle(PutioTheme.Colors.accent)

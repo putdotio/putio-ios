@@ -133,7 +133,7 @@ struct TVTrashView: View {
       }
       .onChange(of: model.mutationOutcome) { _, outcome in
         guard let outcome else { return }
-        present(outcome.notice)
+        present(outcome.notice, restores: outcome.startsRestore)
         model.clearMutationOutcome()
       }
   }
@@ -149,10 +149,11 @@ struct TVTrashView: View {
     focus = next.map(Focus.item) ?? .restoreAll
   }
 
-  private func present(_ notice: PutioTrashNotice) {
+  private func present(_ notice: PutioTrashNotice, restores: Bool) {
     switch notice {
     case .done(let text):
-      toast = PutioToast(text, width: .fit)
+      toast = PutioToast(
+        text, icon: restores ? .symbol(.arrowCounterClockwise) : nil, width: .fit)
     case .failed(let text):
       toast = PutioToast(text, icon: .warning, width: .fit)
     case .restoreFailed(let text, let items):

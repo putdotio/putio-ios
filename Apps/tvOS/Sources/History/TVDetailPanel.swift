@@ -77,6 +77,7 @@ struct TVDetailFact: View {
   let label: String
   let value: String
   var identifier: String?
+  var isNumeric = false
 
   var body: some View {
     GridRow {
@@ -90,9 +91,15 @@ struct TVDetailFact: View {
     }
   }
 
-  private var valueText: some View {
-    Text(value)
-      .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
+  @ViewBuilder private var valueText: some View {
+    if isNumeric {
+      Text(value)
+        .putioFont(PutioTVTypeScale.numeric)
+        .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
+    } else {
+      Text(value)
+        .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
+    }
   }
 }
 
@@ -116,7 +123,7 @@ struct TVDetailAction: View {
               ? AnyShapeStyle(.putioRowDestructive) : AnyShapeStyle(.putioRowPrimary)
           )
           .accessibilityHidden(true)
-        Text(title)
+        Text(Self.styledTitle(title))
           .putioFont(PutioTVTypeScale.action)
           .foregroundStyle(
             isDestructive
@@ -127,6 +134,17 @@ struct TVDetailAction: View {
       .padding(.vertical, PutioTheme.TV.Spacing.xs)
       .frame(maxWidth: .infinity, minHeight: TVDetailPanelLayout.actionHeight, alignment: .leading)
     }
+  }
+
+  static func styledTitle(_ title: String) -> AttributedString {
+    var text = AttributedString(title)
+    for match in title.matches(of: /\d+(?::\d{2})+/) {
+      guard let range = Range(match.range, in: text) else { continue }
+      text[range].font = Font.custom(
+        PutioTVTypeScale.numeric.fontName, size: PutioTVTypeScale.action.size,
+        relativeTo: PutioTVTypeScale.action.textStyle)
+    }
+    return text
   }
 }
 
