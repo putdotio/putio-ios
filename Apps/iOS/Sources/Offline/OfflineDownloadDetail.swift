@@ -302,21 +302,7 @@ struct PutioOfflineDownloadDetailView: View {
       .aspectRatio(PutioOfflineDetailLayout.previewAspectRatio, contentMode: .fit)
       .overlay {
         if facts.actions.contains(.play) {
-          Button {
-            onOpen(item)
-          } label: {
-            PutioIconView(.playFill, size: PutioOfflineDetailLayout.playGlyph)
-              .foregroundStyle(PutioTheme.Colors.textPrimary)
-              .frame(
-                width: PutioOfflineDetailLayout.playControl,
-                height: PutioOfflineDetailLayout.playControl
-              )
-              .background(PutioTheme.Colors.surfaceActive, in: Circle())
-              .contentShape(Circle())
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel(Text("Play"))
-          .accessibilityIdentifier("downloads.detail.preview-play")
+          PutioPreviewPlayButton(identifier: "downloads.detail.preview-play") { onOpen(item) }
         } else {
           PutioIconView(
             item.kind == .video ? .fileVideoFill : .fileAudioFill,
@@ -508,9 +494,6 @@ private enum PutioOfflineDetailLayout {
   static let sectionGap = PutioTheme.Spacing.space3
   static let previewAspectRatio: CGFloat = 16 / 9
   static let previewRadius = PutioTheme.Radius.large
-  static let playControl = PutioTheme.Spacing.space5
-  static let playGlyph = PutioMetricRole(
-    value: PutioTheme.Spacing.space3 + PutioTheme.Spacing.space2, relativeTo: .title)
   static let kindGlyph = PutioMetricRole(value: PutioTheme.Spacing.space5, relativeTo: .largeTitle)
   static let factLabelWidth =
     PutioTheme.Spacing.space6 - PutioTheme.Spacing.space3 + PutioTheme.Spacing.space1

@@ -28,6 +28,31 @@ final class PlaybackAccessibilityTests: XCTestCase {
     }
   }
 
+  func testCastingFillsThePlayerGrey() async throws {
+    let (model, _) = try await makeCast()
+    defer { model.disconnect() }
+    let window = host(
+      PutioVideoCastingView(model: model, title: "Movie.mkv", onClose: {}),
+      size: CGSize(width: 874, height: 402))
+    defer { window.isHidden = true }
+    try await settle(window)
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image {
+      window.layer.render(in: $0.cgContext)
+    }
+    let corner = try XCTUnwrap(
+      image.cgImage?.cropping(to: CGRect(x: 2, y: window.bounds.height - 3, width: 1, height: 1)))
+    var pixel = [UInt8](repeating: 0, count: 4)
+    let context = try XCTUnwrap(
+      CGContext(
+        data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.draw(corner, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    XCTAssertEqual(Int(pixel[0]), 0x11, accuracy: 2, "the casting screen is not the player grey")
+  }
+
   func testConversionStatusScrollsOnlyWhenItOverflows() async throws {
     let status = PutioConversionStatusView {
       PutioLoadingStateView(title: "Waiting to convert")

@@ -179,6 +179,41 @@ final class FilesBrowserRenderingTests: XCTestCase {
     }
   }
 
+  @MainActor
+  func testPreviewPlayCircleLetsThePreviewShowThrough() throws {
+    let side: CGFloat = 200
+    let renderer = ImageRenderer(
+      content: ZStack {
+        Color.black
+        PutioPreviewPlayButton(identifier: "play") {}
+      }
+      .frame(width: side, height: side)
+      .environment(\.colorScheme, .dark))
+    renderer.scale = 1
+    let image = try XCTUnwrap(renderer.uiImage)
+    let backdrop = try XCTUnwrap(Self.red(of: image, at: CGPoint(x: 4, y: 4)))
+    let circle = try XCTUnwrap(
+      Self.red(
+        of: image,
+        at: CGPoint(x: side / 2, y: side / 2 - PutioPreviewPlayLayout.control / 2 + 4)))
+    XCTAssertEqual(circle, backdrop * 0.88 + 0.12, accuracy: 0.02, "the play circle is opaque")
+  }
+
+  private static func red(of image: UIImage, at point: CGPoint) -> CGFloat? {
+    guard let cgImage = image.cgImage,
+      let cropped = cgImage.cropping(to: CGRect(origin: point, size: CGSize(width: 1, height: 1)))
+    else { return nil }
+    var pixel = [UInt8](repeating: 0, count: 4)
+    guard
+      let context = CGContext(
+        data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { return nil }
+    context.draw(cropped, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    return CGFloat(pixel[0]) / 255
+  }
+
   private static func descendants(of view: UIView) -> [UIView] {
     view.subviews.flatMap { [$0] + descendants(of: $0) }
   }

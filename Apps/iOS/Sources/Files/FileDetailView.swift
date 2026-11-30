@@ -121,20 +121,7 @@ struct PutioFileDetailView: View {
       }
       .clipShape(RoundedRectangle(cornerRadius: PutioFileDetailLayout.previewRadius))
       .overlay {
-        Button {
-          onOpen(route)
-        } label: {
-          PutioIconView(.playFill, size: PutioFileDetailLayout.playGlyph)
-            .foregroundStyle(PutioTheme.Colors.textPrimary)
-            .frame(
-              width: PutioFileDetailLayout.playControl, height: PutioFileDetailLayout.playControl
-            )
-            .background(PutioTheme.Colors.surfaceActive, in: Circle())
-            .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("Play"))
-        .accessibilityIdentifier("files.detail.preview-play")
+        PutioPreviewPlayButton(identifier: "files.detail.preview-play") { onOpen(route) }
       }
   }
 
@@ -371,14 +358,36 @@ struct PutioFileDetailView: View {
   }
 }
 
+struct PutioPreviewPlayButton: View {
+  let identifier: String
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      PutioIconView(.playFill, size: PutioPreviewPlayLayout.glyph)
+        .foregroundStyle(PutioTheme.Colors.textPrimary)
+        .frame(width: PutioPreviewPlayLayout.control, height: PutioPreviewPlayLayout.control)
+        .background(PutioPreviewPlayLayout.fill, in: Circle())
+        .contentShape(Circle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(Text("Play"))
+    .accessibilityIdentifier(identifier)
+  }
+}
+
+enum PutioPreviewPlayLayout {
+  static let control = PutioTheme.Spacing.space5
+  static let glyph = PutioMetricRole(
+    value: PutioTheme.Spacing.space3 + PutioTheme.Spacing.space2, relativeTo: .title)
+  static let fill = Color.white.opacity(0.12)
+}
+
 private enum PutioFileDetailLayout {
   static let readableWidth = PutioTheme.Spacing.space8 + PutioTheme.Spacing.space6
   static let sectionGap = PutioTheme.Spacing.space3
   static let previewAspectRatio: CGFloat = 16 / 9
   static let previewRadius = PutioTheme.Radius.large
-  static let playControl = PutioTheme.Spacing.space5
-  static let playGlyph = PutioMetricRole(
-    value: PutioTheme.Spacing.space3 + PutioTheme.Spacing.space2, relativeTo: .title)
   static let actionGlyph = PutioMetricRole(
     value: PutioTheme.Spacing.space3 + PutioTheme.Spacing.space1, relativeTo: .body)
   static let factLabelWidth =
