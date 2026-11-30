@@ -38,7 +38,7 @@ public struct PutioFileRow: View {
     self.onDownloadAction = onDownloadAction
     _iconSize = PutioScaledMetric(PutioFileRowLayout.iconSize)
     _contentGap = PutioScaledMetric(PutioTheme.ScaledMetrics.contentGap)
-    _textGap = PutioScaledMetric(PutioTheme.ScaledMetrics.compactContentGap)
+    _textGap = PutioScaledMetric(PutioFileRowLayout.textGap)
     #if os(tvOS)
       _indicatorSize = PutioScaledMetric(PutioFileRowLayout.indicatorSize)
     #else
@@ -316,6 +316,7 @@ enum PutioFileRowLayout {
       relativeTo: .body
     )
     static let horizontalPadding: CGFloat = 24
+    static let textGap = PutioMetricRole(value: 0, relativeTo: .caption)
     static let primaryStyle = PutioTVRowForeground.putioRowPrimary
     static let secondaryStyle = PutioTVRowForeground.putioRowSecondary
     static let iconStyle = PutioTVRowForeground.putioRowIcon
@@ -324,6 +325,7 @@ enum PutioFileRowLayout {
     static let secondaryStyle = PutioTheme.Colors.textSecondary
     static let iconStyle = PutioTheme.Components.FileRow.icon
     static let nameFont = PutioTheme.Typography.body
+    static let textGap = PutioTheme.ScaledMetrics.compactContentGap
     static let captionFont = PutioTheme.Typography.caption
     #if os(iOS) || os(watchOS)
       static let detailFont = PutioTheme.Typography.numeric

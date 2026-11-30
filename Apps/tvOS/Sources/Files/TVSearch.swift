@@ -241,7 +241,7 @@ struct TVSearchView: View {
         .accessibilityIdentifier("search.recent-clear")
       }
       .focusSection()
-      TVRowList {
+      TVRowList(spacing: TVRowLayout.compactRowGap) {
         ForEach(recent.terms, id: \.self) { term in
           Button {
             query = term
