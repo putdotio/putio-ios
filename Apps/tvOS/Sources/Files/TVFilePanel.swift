@@ -48,6 +48,7 @@ struct TVFilePanel: View {
   let sections: [[PutioFileMenuRow]]
   let trashEnabled: Bool
   let identifier: String
+  var showsSubtitles = true
   var loadDetails: TVVideoDetailsLoad?
   let perform: (PutioFileMenuRow) -> Void
 
@@ -75,7 +76,7 @@ struct TVFilePanel: View {
         Text(row.dateText ?? "")
       }
     } facts: {
-      if let subtitles = shownDetails?.subtitles, !subtitles.isEmpty {
+      if showsSubtitles, let subtitles = shownDetails?.subtitles, !subtitles.isEmpty {
         TVDetailFact(
           label: String(localized: "Subtitles", bundle: .putioCore),
           value: PutioFileDetailText.subtitles(
