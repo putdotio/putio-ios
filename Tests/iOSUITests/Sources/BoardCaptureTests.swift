@@ -634,8 +634,13 @@ final class BoardCaptureTests: XCTestCase {
   }
 
   private func assertStorageLineUnderInlineTitle() {
-    let top = element("downloads.storage-used").frame.minY - app.mainWindow.frame.minY
-    XCTAssertLessThan(top, 110, "a large Downloads title pushes the storage line to \(top) pt")
+    let bar = app.navigationBars["Downloads"].firstMatch
+    XCTAssertTrue(bar.exists, "the Downloads list has no navigation bar")
+    XCTAssertLessThan(
+      bar.frame.height, 80, "the Downloads title is large: its bar is \(bar.frame.height) pt tall")
+    XCTAssertGreaterThanOrEqual(
+      element("downloads.storage-used").frame.minY, bar.frame.maxY - 1,
+      "the storage line hides under the Downloads bar")
   }
 
   private func selectDownload(_ id: Int, actions: [String]) {
