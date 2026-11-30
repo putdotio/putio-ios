@@ -15,8 +15,8 @@ extension PutioRuntime {
     )
   }
 
-  /// A download keeps every subtitle rendition; playback applies the
-  /// account's subtitle settings, so only streams ask for a manifest without them.
+  /// A download explicitly requests every subtitle rendition; playback applies
+  /// the account's subtitle settings.
   public func resolveVideoPlaybackSource(fileID: PutioFileID, forDownload: Bool = false)
     async throws -> PutioPlaybackResolution
   {
@@ -31,20 +31,28 @@ extension PutioRuntime {
     case .ready(let source):
       return .ready(
         PutioPlaybackSource(
-          url: forDownload ? source.url : try hlsURL(source.url),
+          url: try hlsURL(source.url, forDownload: forDownload),
           startFromSeconds: source.startFrom, facts: .standard))
     case .conversionRequired:
       return .conversionRequired
     }
   }
 
-  func hlsURL(_ url: URL) throws -> URL {
-    guard try signedInAccount().hideSubtitles,
+  func hlsURL(_ url: URL, forDownload: Bool = false) throws -> URL {
+    let maxSubtitleCount: String?
+    if forDownload {
+      maxSubtitleCount = "-1"
+    } else if try signedInAccount().hideSubtitles {
+      maxSubtitleCount = "0"
+    } else {
+      maxSubtitleCount = nil
+    }
+    guard let maxSubtitleCount,
       var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
     else { return url }
     components.queryItems =
       (components.queryItems ?? []).filter { $0.name != "max_subtitle_count" }
-      + [URLQueryItem(name: "max_subtitle_count", value: "0")]
+      + [URLQueryItem(name: "max_subtitle_count", value: maxSubtitleCount)]
     return components.url ?? url
   }
 
