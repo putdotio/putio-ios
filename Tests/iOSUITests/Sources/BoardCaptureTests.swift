@@ -2727,7 +2727,24 @@ final class BoardCaptureTests: XCTestCase {
     orientForBoardDevice()
     app.launch()
     searchBlue()
+    assertWideSearchRowMargins()
     try captureBoard("rd-ios-07-search")
+  }
+
+  private func assertWideSearchRowMargins() {
+    let sideTabBar: CGFloat
+    switch ProcessInfo.processInfo.environment["PUTIO_BOARD_DEVICE"] {
+    case "duo-open": sideTabBar = 84
+    case "ipad": sideTabBar = 0
+    default: return
+    }
+    let row = element("files.search-item.441")
+    XCTAssertTrue(row.appears(within: 10), "the search lost the episode")
+    let window = app.windows.firstMatch.frame
+    XCTAssertEqual(row.frame.minX - window.minX, 44, accuracy: 1, "a result row misses the margin")
+    XCTAssertEqual(
+      window.maxX - row.frame.maxX, 44 + sideTabBar, accuracy: 1,
+      "a result row misses the trailing margin")
   }
 
   func testSearchLoading() throws {

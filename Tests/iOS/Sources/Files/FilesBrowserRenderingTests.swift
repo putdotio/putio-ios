@@ -131,37 +131,6 @@ final class FilesBrowserRenderingTests: XCTestCase {
   }
 
   @MainActor
-  func testWideSearchRowsKeepTheMarginBesideASideTabBar() async throws {
-    let sideBar: CGFloat = 84
-    let controller = UIHostingController(
-      rootView: List {
-        ForEach(1...4, id: \.self) { row in
-          Text(verbatim: "Row \(row)")
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .putioCompactFilesRowPitch()
-        }
-      }
-      .listStyle(.plain)
-      .putioFilesListMargins()
-      .putioStackFilesList())
-    controller.traitOverrides.horizontalSizeClass = .regular
-    controller.additionalSafeAreaInsets.right = sideBar
-    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 951, height: 669))
-    window.rootViewController = controller
-    window.isHidden = false
-    defer { window.isHidden = true }
-    controller.view.frame = window.bounds
-
-    let frames = try await Self.separatorFrames(in: window, atLeast: 3)
-    for frame in frames {
-      XCTAssertEqual(frame.minX, 44, accuracy: 1, "a separator misses the leading margin")
-      XCTAssertEqual(
-        frame.maxX, window.bounds.width - sideBar - 44, accuracy: 1,
-        "a separator misses the trailing margin")
-    }
-  }
-
-  @MainActor
   private static func separatorFrames(in window: UIWindow, atLeast count: Int = 1) async throws
     -> [CGRect]
   {
