@@ -304,6 +304,8 @@ private struct TVSignInGreeting: View {
     Text(verbatim: TVSignInLayout.greetingKaomoji)
       .putioFont(PutioTVTypeScale.stateKaomoji)
       .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
+      .frame(
+        height: PutioTVTypeScale.stateKaomoji.size * PutioTVTypeScale.stateKaomoji.lineHeight)
       .accessibilityHidden(true)
   }
 }
