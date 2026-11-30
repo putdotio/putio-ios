@@ -438,6 +438,19 @@ public struct PutioPickerRow<Option: Hashable>: View {
           valueLabel
             .fixedSize()
         }
+        HStack(spacing: PutioTheme.Spacing.space2) {
+          ZStack(alignment: .leading) {
+            PutioSettingsLabel(title: titleWords, subtitle: nil, icon: icon)
+              .fixedSize()
+              .frame(height: 0)
+              .hidden()
+              .accessibilityHidden(true)
+            PutioSettingsLabel(title: title, subtitle: nil, icon: icon)
+              .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+          }
+          valueLabel
+            .fixedSize()
+        }
         VStack(alignment: .leading, spacing: PutioTheme.Spacing.space1) {
           PutioSettingsLabel(title: title, subtitle: nil, icon: icon)
           valueLabel
@@ -447,6 +460,10 @@ public struct PutioPickerRow<Option: Hashable>: View {
       .opacity(isEnabled ? 1 : PutioDisabledRole.opacity)
       .contentShape(Rectangle())
       .accessibilityElement(children: .combine)
+    }
+
+    private var titleWords: String {
+      title.split(whereSeparator: \.isWhitespace).joined(separator: "\n")
     }
 
     private var valueLabel: some View {
