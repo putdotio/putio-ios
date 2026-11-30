@@ -9,6 +9,8 @@
     "phasedRelease": true
   },
   "ageRating": {
+    "datingAndRelationships": false,
+    "sharedLocation": false,
     "socialMedia": false,
     "socialMediaAgeRestricted": false
   },

@@ -30,7 +30,7 @@ export type AppStoreConfig = Readonly<{
   screenshots: Readonly<{ dir: string; sets: readonly ScreenshotSet[] }>;
 }>;
 
-// asc 5.15.0 accepts both Apple vocabularies for frequency answers.
+// asc 7.9.0 accepts both Apple vocabularies for frequency answers.
 const LEVELS = ["NONE", "INFREQUENT_OR_MILD", "FREQUENT_OR_INTENSE", "INFREQUENT", "FREQUENT"] as const;
 
 // API attribute -> asc age-rating edit flag. asc names several flags
@@ -38,11 +38,13 @@ const LEVELS = ["NONE", "INFREQUENT_OR_MILD", "FREQUENT_OR_INTENSE", "INFREQUENT
 const AGE_RATING_FIELDS: Readonly<Record<string, Readonly<{ flag: string; values: "boolean" | readonly string[] }>>> = {
   advertising: { flag: "advertising", values: "boolean" },
   ageAssurance: { flag: "age-assurance", values: "boolean" },
+  datingAndRelationships: { flag: "dating-and-relationships", values: "boolean" },
   gambling: { flag: "gambling", values: "boolean" },
   healthOrWellnessTopics: { flag: "health-or-wellness-topics", values: "boolean" },
   lootBox: { flag: "loot-box", values: "boolean" },
   messagingAndChat: { flag: "messaging-and-chat", values: "boolean" },
   parentalControls: { flag: "parental-controls", values: "boolean" },
+  sharedLocation: { flag: "shared-location", values: "boolean" },
   socialMedia: { flag: "social-media", values: "boolean" },
   socialMediaAgeRestricted: { flag: "social-media-age-restricted", values: "boolean" },
   unrestrictedWebAccess: { flag: "unrestricted-web-access", values: "boolean" },
@@ -62,7 +64,7 @@ const AGE_RATING_FIELDS: Readonly<Record<string, Readonly<{ flag: string; values
   violenceRealisticProlongedGraphicOrSadistic: { flag: "violence-realistic-graphic", values: LEVELS },
 };
 
-// asc 5.15.0's App Store localization catalog
+// asc 7.9.0's App Store localization catalog
 // (internal/cli/shared/app_store_localizations.go). Bump with the pin.
 const APP_STORE_LOCALES = [
   "ar-SA", "bn-BD", "ca", "cs", "da", "de-DE", "el", "en-AU", "en-CA", "en-GB", "en-US", "es-ES", "es-MX",
@@ -210,7 +212,7 @@ export const versionActions = (desired: AppStoreConfig["version"], remote: Remot
   return actions;
 };
 
-// asc 5.15.0's editable version states
+// asc 7.9.0's editable version states
 // (internal/cli/shared/app_store_version_diagnostics.go). Apple rejects
 // metadata, screenshot, and age-rating edits on a version in any other state.
 const EDITABLE_STATES = ["PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"];
