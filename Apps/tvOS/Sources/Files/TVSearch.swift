@@ -251,7 +251,7 @@ struct TVSearchView: View {
               Image(putioIcon: .clockCounterClockwise)
                 .resizable()
                 .scaledToFit()
-                .frame(width: TVRowLayout.disclosureSize, height: TVRowLayout.disclosureSize)
+                .frame(width: TVRowLayout.iconSize, height: TVRowLayout.iconSize)
                 .foregroundStyle(.putioRowIcon)
                 .accessibilityHidden(true)
               Text(term)
@@ -259,6 +259,7 @@ struct TVSearchView: View {
                 .foregroundStyle(.putioRowPrimary)
                 .lineLimit(1)
             }
+            .frame(minHeight: TVRowLayout.minimumContentHeight)
             .tvRowPadding()
           }
           .contextMenu {

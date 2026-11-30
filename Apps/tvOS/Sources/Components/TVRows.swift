@@ -200,6 +200,7 @@ enum TVRowLayout {
   static let iconSize: CGFloat = 40
   static let rowGap = PutioTheme.TV.Spacing.xxs
   static let compactRowGap: CGFloat = 2
+  static let minimumContentHeight: CGFloat = 64
   static let leadingOutset = PutioTheme.TV.Spacing.medium - PutioTheme.TV.Spacing.xs
   static let contentInset = PutioTheme.TV.Spacing.medium - leadingOutset
   static let disclosureSize = PutioTheme.TV.Typography.caption.size
