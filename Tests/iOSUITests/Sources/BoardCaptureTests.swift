@@ -2965,6 +2965,16 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertEqual(more.frame.midX, collapse.frame.midX, accuracy: 2, "More is off the bar")
     XCTAssertLessThan(collapse.frame.midY, airPlay.frame.midY, "Back is not above AirPlay")
     XCTAssertLessThan(airPlay.frame.midY, more.frame.midY, "AirPlay is not above More")
+    let rows: [(name: String, canvas: CGFloat, actual: CGFloat)] = [
+      ("Title", 341, element("audio.title").frame.midY),
+      ("Scrubber", 400, element("audio.scrubber").frame.midY),
+      ("Play", 490, app.buttons["audio.play-pause"].frame.midY),
+      ("Up next", 572, app.buttons["audio.up-next"].frame.midY),
+    ].map { ($0.0, $0.1, $0.2 - window.minY) }
+    let report = rows.map { "\($0.name) \(Int($0.actual)) (canvas \(Int($0.canvas)))" }
+    for row in rows where abs(row.actual - row.canvas) > 4 {
+      XCTFail("\(row.name) is off the canvas row: \(report.joined(separator: ", "))")
+    }
     let cast = app.buttons["Cast"].firstMatch
     XCTAssertFalse(cast.exists, "Cast sits in the bar, not in More")
     more.tap()
@@ -2976,16 +2986,6 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(pickerTitle.disappears(within: 5), "the Cast picker never closed")
     let title = element("audio.title")
     XCTAssertLessThan(title.frame.maxX, collapse.frame.minX, "the title runs under the bar")
-    let rows: [(name: String, canvas: CGFloat, actual: CGFloat)] = [
-      ("Title", 341, title.frame.midY),
-      ("Scrubber", 400, element("audio.scrubber").frame.midY),
-      ("Play", 490, app.buttons["audio.play-pause"].frame.midY),
-      ("Up next", 572, app.buttons["audio.up-next"].frame.midY),
-    ].map { ($0.0, $0.1, $0.2 - window.minY) }
-    let report = rows.map { "\($0.name) \(Int($0.actual)) (canvas \(Int($0.canvas)))" }
-    for row in rows where abs(row.actual - row.canvas) > 4 {
-      XCTFail("\(row.name) is off the canvas row: \(report.joined(separator: ", "))")
-    }
   }
 
   func testSingleAudio() throws {
