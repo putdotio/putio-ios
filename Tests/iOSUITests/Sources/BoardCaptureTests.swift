@@ -2740,7 +2740,7 @@ final class BoardCaptureTests: XCTestCase {
     }
     let row = element("files.search-item.441")
     XCTAssertTrue(row.appears(within: 10), "the search lost the episode")
-    let window = app.windows.firstMatch.frame
+    let window = app.mainWindow.frame
     guard let end = separatorEnd(below: row.frame, in: window) else {
       return XCTFail("the first result draws no separator")
     }
@@ -2750,7 +2750,8 @@ final class BoardCaptureTests: XCTestCase {
   }
 
   private func separatorEnd(below row: CGRect, in window: CGRect) -> CGFloat? {
-    guard let image = app.windows.firstMatch.screenshot().image.cgImage else { return nil }
+    let screen = Self.oriented(Self.screenshot(showing: window.size), toMatch: window.size)
+    guard let image = screen.cgImage else { return nil }
     let scale = CGFloat(image.width) / window.width
     let centre = Int(((row.maxY - window.minY) * scale).rounded())
     let band = (centre - 3)...(centre + 3)
