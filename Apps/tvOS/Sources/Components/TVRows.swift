@@ -6,13 +6,14 @@ import SwiftUI
 /// settles the list reveals a cut top row after an upward move and skips
 /// past it after a downward one.
 struct TVRowList<Content: View>: View {
+  var spacing = TVRowLayout.rowGap
   @ViewBuilder let content: Content
   @State private var settler = TVRowSettler()
 
   var body: some View {
     GeometryReader { proxy in
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: TVRowLayout.rowGap) {
+        LazyVStack(alignment: .leading, spacing: spacing) {
           Group(subviews: content) { subviews in
             ForEach(subviews) { row in
               row
@@ -198,6 +199,8 @@ struct TVScreenHeader<Actions: View>: View {
 enum TVRowLayout {
   static let iconSize: CGFloat = 40
   static let rowGap = PutioTheme.TV.Spacing.xxs
+  static let compactRowGap: CGFloat = 2
+  static let minimumContentHeight: CGFloat = 64
   static let leadingOutset = PutioTheme.TV.Spacing.medium - PutioTheme.TV.Spacing.xs
   static let contentInset = PutioTheme.TV.Spacing.medium - leadingOutset
   static let disclosureSize = PutioTheme.TV.Typography.caption.size

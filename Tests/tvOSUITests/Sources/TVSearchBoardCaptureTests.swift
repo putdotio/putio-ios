@@ -29,6 +29,9 @@ final class TVSearchBoardCaptureTests: XCTestCase {
   func testSearchRecentAndResultBoards() {
     let field = openSearch(["--putio-harness-search-history", "seeded"])
     XCTAssertTrue(element("search.recent.tree rings").waitForExistence(timeout: 10))
+    XCTAssertEqual(
+      element("search.recent.sintel").frame.minY - element("search.recent.blue lights").frame.minY,
+      98, accuracy: 1)
     pause(1)
     capture("rd-tvos-srch-02-recent")
     XCTAssertTrue(focus("search.recent.sintel", moving: .down, limit: 8))
