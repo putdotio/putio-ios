@@ -55,8 +55,7 @@ struct TrashManagementView: View {
       if !selection.isActive {
         ToolbarItem(placement: .principal) {
           Text("Trash")
-            .putioFont(PutioTheme.Typography.subheading)
-            .foregroundStyle(PutioTheme.Colors.textPrimary)
+            .font(.system(size: 17, weight: .semibold))
             .lineLimit(1)
             .accessibilityAddTraits(.isHeader)
         }
