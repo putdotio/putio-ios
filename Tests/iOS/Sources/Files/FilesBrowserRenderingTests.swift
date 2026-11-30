@@ -67,8 +67,18 @@ final class FilesBrowserRenderingTests: XCTestCase {
     let frame = line.convert(line.bounds, to: window)
     XCTAssertFalse(line.isHidden)
     XCTAssertGreaterThan(frame.height, window.bounds.height / 2)
+    let bars = Self.descendants(of: window).compactMap { $0 as? UINavigationBar }.map {
+      "\($0.convert($0.bounds, to: window)) hidden \($0.isHidden) alpha \($0.alpha)"
+    }
+    let splits = Self.descendants(of: window).compactMap { $0.next as? UISplitViewController }
+    let primary = splits.first.map {
+      "\(type(of: $0.viewController(for: .primary) as Any)) safe \($0.view.safeAreaInsets)"
+        + " col \($0.viewController(for: .primary)?.view.safeAreaInsets as Any)"
+    }
     XCTAssertLessThanOrEqual(
-      frame.minY, window.safeAreaInsets.top + 1, "the divider starts under the list's top bar")
+      frame.minY, window.safeAreaInsets.top + 1,
+      "the divider starts under the list's top bar \(window.safeAreaInsets) \(bars) \(primary as Any)"
+    )
     XCTAssertGreaterThan(frame.minX, 0)
     XCTAssertLessThan(frame.maxX, window.bounds.width / 2)
   }
@@ -138,24 +148,30 @@ final class FilesBrowserRenderingTests: XCTestCase {
       rootView: List {
         ForEach(["A", "A longer event", "An even longer history event"], id: \.self) { title in
           Text(title)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.trailing, PutioTheme.Spacing.space1)
+            .listRowInsets(.vertical, PutioTheme.Spacing.space2)
             .listRowInsets(.trailing, 0)
             .putioHistorySeparatorTrailing()
         }
       }
-      .listStyle(.plain))
+      .listStyle(.plain)
+      .frame(maxWidth: 640)
+      .frame(maxWidth: .infinity))
     controller.traitOverrides.horizontalSizeClass = .regular
-    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 834, height: 600))
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1210, height: 600))
     window.rootViewController = controller
     window.isHidden = false
     defer { window.isHidden = true }
     controller.view.frame = window.bounds
 
     let frames = try await Self.separatorFrames(in: window, atLeast: 2)
-    let edge = try XCTUnwrap(frames.map(\.maxX).max())
-    XCTAssertGreaterThan(edge, window.bounds.width / 2, "separators stop at the row text")
+    let list = try XCTUnwrap(
+      Self.descendants(of: window).compactMap { $0 as? UICollectionView }.first)
+    let edge = list.convert(list.bounds, to: window).maxX
     for frame in frames {
-      XCTAssertEqual(frame.maxX, edge, accuracy: 1, "a separator stops at its row's text")
+      XCTAssertEqual(
+        frame.maxX, edge, accuracy: 1, "a separator stops short of the column \(frames)")
     }
   }
 
