@@ -102,14 +102,19 @@ struct PutioOfflineDownloadsView: View {
 
   private var storageLine: some View {
     let stored = Text(byteText(queue.storedBytes)).font(PutioTheme.Typography.mono.font)
-    return HStack(alignment: .firstTextBaseline, spacing: PutioTheme.Spacing.space3) {
-      if isPad {
-        Text("\(stored) on this iPad")
-      } else {
-        Text("\(stored) on this iPhone")
+    let used = isPad ? Text("\(stored) on this iPad") : Text("\(stored) on this iPhone")
+    let free = Text("\(byteText(queue.availableBytes)) free")
+    return ViewThatFits(in: .horizontal) {
+      HStack(alignment: .firstTextBaseline, spacing: PutioTheme.Spacing.space3) {
+        used.fixedSize()
+        Spacer(minLength: 0)
+        free.fixedSize()
       }
-      Spacer(minLength: 0)
-      Text("\(byteText(queue.availableBytes)) free")
+      VStack(alignment: .leading, spacing: 0) {
+        used
+        free
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
     .putioFont(PutioTheme.Typography.caption)
     .foregroundStyle(PutioTheme.Colors.textSecondary)
