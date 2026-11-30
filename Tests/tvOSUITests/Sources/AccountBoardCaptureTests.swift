@@ -126,6 +126,20 @@ final class AccountBoardCaptureTests: XCTestCase {
     attach("rd-tvos-acc-12-save-failed")
   }
 
+  func testLoadFailureBoard() {
+    app.launchArguments = [
+      "--putio-harness-scenario", "signed-in", "--putio-harness-account-settings", "fail-loads",
+    ]
+    app.launch()
+    XCTAssertTrue(TVTabBar(app).open("Account"))
+    XCTAssertTrue(element("account.settings-failed").waitForExistence(timeout: 15))
+    remote.press(.down)
+    XCTAssertTrue(
+      waitUntil(timeout: 5) { self.app.buttons["Try again"].hasFocus }, "Try again took no focus")
+    pause(1)
+    attach("rd-tvos-acc-15-error")
+  }
+
   private func openAccount(arguments: [String] = []) {
     app.launchArguments = ["--putio-harness-scenario", "signed-in"] + arguments
     app.launch()
