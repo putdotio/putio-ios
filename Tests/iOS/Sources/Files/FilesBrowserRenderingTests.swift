@@ -154,7 +154,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
 
     let frames = try await Self.separatorFrames(in: window, atLeast: 3)
     for frame in frames {
-      XCTAssertGreaterThan(frame.minX, 44, "a separator starts before the row name")
+      XCTAssertEqual(frame.minX, 44, accuracy: 1, "a separator misses the leading margin")
       XCTAssertEqual(
         frame.maxX, window.bounds.width - sideBar - 44, accuracy: 1,
         "a separator misses the trailing margin")
