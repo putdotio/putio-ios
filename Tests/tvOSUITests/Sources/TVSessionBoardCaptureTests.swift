@@ -32,6 +32,8 @@ final class TVSessionBoardCaptureTests: XCTestCase {
     XCTAssertTrue(app.descendants(matching: .any)["auth.qr-code"].waitForExistence(timeout: 10))
     let newCode = app.buttons["auth.new-code"]
     XCTAssertTrue(waitUntil(timeout: 5) { newCode.hasFocus })
+    XCTAssertEqual(app.staticTexts["auth.title"].frame.minY, 230, accuracy: 8)
+    XCTAssertEqual(app.staticTexts["With your phone"].frame.minY, 450, accuracy: 8)
     let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     attachment.name = "rd-tvos-ses-02-waiting"
     attachment.lifetime = .keepAlways

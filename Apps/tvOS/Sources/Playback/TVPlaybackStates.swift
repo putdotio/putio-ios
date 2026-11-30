@@ -7,6 +7,7 @@ struct TVPlaybackFailureScreen: View {
   let fileID: PutioFileID
   let fileName: String
   var reference: String?
+  var backdrop: TVBackdropLoad?
   let retry: () -> Void
   let back: () -> Void
 
@@ -14,7 +15,7 @@ struct TVPlaybackFailureScreen: View {
     let copy = TVPlaybackFailureCopy(failure)
     TVPlaybackStateScreen(
       fileName: fileName, kaomoji: copy.kaomoji, title: copy.title,
-      message: copy.message(reference: reference)
+      message: copy.message(reference: reference), backdrop: backdrop
     ) {
       if copy.showsWebCode {
         PutioQRCodeView(PutioWebLinks.file(fileID).absoluteString, size: TVPlaybackStateLayout.qr)
@@ -107,6 +108,7 @@ struct TVPlaybackConvertingScreen: View {
   let state: PutioVideoPlaybackState
   let fileName: String
   var cancelling = false
+  var backdrop: TVBackdropLoad?
   let back: () -> Void
   let cancel: () -> Void
 
@@ -118,7 +120,7 @@ struct TVPlaybackConvertingScreen: View {
       fileName: fileName, kaomoji: nil, title: phase.title,
       message: Text(
         "Playback starts when it’s done. It keeps going if you leave.", bundle: .putioCore),
-      messageIdentifier: "conversion.explanation"
+      messageIdentifier: "conversion.explanation", backdrop: backdrop
     ) {
       progress(phase)
     } actions: {
@@ -247,6 +249,7 @@ private struct TVPlaybackStateScreen<Extra: View, Actions: View>: View {
   let title: String
   let message: Text
   var messageIdentifier = "video.failure.message"
+  var backdrop: TVBackdropLoad?
   @ViewBuilder let extra: Extra
   @ViewBuilder let actions: Actions
 
@@ -289,7 +292,13 @@ private struct TVPlaybackStateScreen<Extra: View, Actions: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .tvOverscanPadding()
     }
-    .background(TVResumePromptLayout.backdrop.ignoresSafeArea())
+    .background {
+      if let backdrop {
+        TVPlaybackBackdrop(load: backdrop)
+      } else {
+        TVResumePromptLayout.backdrop.ignoresSafeArea()
+      }
+    }
   }
 }
 

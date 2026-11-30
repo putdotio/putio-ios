@@ -29,9 +29,36 @@ final class TVPlaybackBoardCaptureTests: XCTestCase {
     remote.press(.select)
     XCTAssertTrue(element("video.conversion-progress").waitForExistence(timeout: 30))
     XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.conversion.back") })
+    XCTAssertTrue(showsScreenshotBackdrop())
     pause(1)
+    capture("rd-tvos-pb-11-converting")
+  }
+
+  func testPlaybackErrorBoard() {
+    app.launchArguments = ["--putio-harness-scenario", "signed-in", "--putio-harness-tv-browse"]
+    app.launch()
+    XCTAssertTrue(TVTabBar(app).open("Files"))
+    remote.press(.down)
+    XCTAssertTrue(element("files.item.412").waitForExistence(timeout: 15))
+    XCTAssertTrue(focus("files.item.412"))
+    remote.press(.right)
+    XCTAssertTrue(focus("files.panel.startOver"))
+    remote.press(.select)
+
+    XCTAssertTrue(element("video.failure.error").waitForExistence(timeout: 30))
+    XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.retry") })
+    XCTAssertTrue(showsScreenshotBackdrop())
+    pause(1)
+    capture("rd-tvos-pb-17-error")
+  }
+
+  private func showsScreenshotBackdrop() -> Bool {
+    waitUntil(timeout: 10) { self.element("video.backdrop").value as? String == "screenshot" }
+  }
+
+  private func capture(_ name: String) {
     let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-    attachment.name = "rd-tvos-pb-11-converting"
+    attachment.name = name
     attachment.lifetime = .keepAlways
     add(attachment)
   }

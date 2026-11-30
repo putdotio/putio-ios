@@ -822,6 +822,13 @@ import Foundation
         false
       #endif
     }
+    private static var servesPlaybackScreenshots: Bool {
+      #if os(tvOS)
+        true
+      #else
+        false
+      #endif
+    }
     private static var usesFolderStates: Bool {
       ProcessInfo.processInfo.arguments.contains("--putio-harness-folder-states")
     }
@@ -4232,6 +4239,7 @@ import Foundation
             "need_convert": \(needsConversion),
             "is_mp4_available": false,
             "start_from": \(startFrom),
+            "screenshot": "\(servesPlaybackScreenshots ? "https://put.io/harness/screenshots/\(id).jpg" : "")",
             "video_metadata": {"duration": 590, "codec": "h264", "width": 1920, "height": 1080},
             "media_info": \(directPlayMediaInfo)
           }

@@ -269,6 +269,32 @@ extension PutioRuntime {
     URL(string: raw).flatMap { $0.scheme == "https" ? $0 : nil }
   }
 
+  public func videoScreenshotURL(fileID: PutioFileID) async throws -> URL? {
+    guard fileID.rawValue > 0 else { throw PutioRuntimeError.invalidResponse }
+    let (file, downloadToken) = try await performAuthenticatedOperation {
+      (
+        try await sdk.getFile(fileID: fileID.rawValue, query: Self.fileMetadataQuery),
+        session.downloadToken
+      )
+    }
+    guard file.id == fileID.rawValue else { throw PutioRuntimeError.invalidResponse }
+    guard let screenshot = Self.screenshotURL(file.screenshot),
+      let token = try? requireDownloadToken(downloadToken)
+    else { return nil }
+    return Self.authorizedMediaURL(screenshot, downloadToken: token)
+  }
+
+  static func authorizedMediaURL(_ url: URL, downloadToken: String) -> URL? {
+    guard url.scheme == "https", let host = url.host()?.lowercased(),
+      host == "put.io" || host.hasSuffix(".put.io"),
+      var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+    else { return nil }
+    components.queryItems =
+      (components.queryItems ?? []).filter { $0.name != "oauth_token" }
+      + [URLQueryItem(name: "oauth_token", value: downloadToken)]
+    return components.url
+  }
+
   public func videoStartPoint(fileID: PutioFileID) async throws -> PutioVideoStartPoint {
     guard fileID.rawValue > 0 else { throw PutioRuntimeError.invalidResponse }
     let file = try await performAuthenticatedOperation {

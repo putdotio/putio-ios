@@ -1204,6 +1204,7 @@ enum TVBoardCaptureContract {
     test("TVSessionBoardCaptureTests/testWaitingBoard", ["rd-tvos-ses-02-waiting"]),
     test("TVSessionBoardCaptureTests/testCodeExpiredBoard", ["rd-tvos-ses-04-code-expired"]),
     test("TVPlaybackBoardCaptureTests/testConvertingBoard", ["rd-tvos-pb-11-converting"]),
+    test("TVPlaybackBoardCaptureTests/testPlaybackErrorBoard", ["rd-tvos-pb-17-error"]),
     test(
       "TVHistoryBoardCaptureTests/testHistoryListPanelAndFileGoneBoards",
       [
