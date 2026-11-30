@@ -171,6 +171,36 @@ final class FilesBrowserRenderingTests: XCTestCase {
     }
     XCTAssertGreaterThanOrEqual(frames.count, count, "the rows draw no separators")
     return frames
+
+  func testSelectedRowsDrawNoSeparatorsBetweenThem() throws {
+    var selection = PutioSelection<Int>(isActive: true)
+    selection.toggle(2)
+    selection.toggle(3)
+    let ids = Array(1...5)
+    let breaks = selection.separatorBreaks(among: ids)
+    let controller = UIHostingController(
+      rootView: List {
+        ForEach(ids, id: \.self) { id in
+          PutioSelectableRow(isSelected: selection.contains(id)) {
+            Text("Row \(id)").frame(maxWidth: .infinity, alignment: .leading)
+          }
+          .putioFilesRowPitch()
+          .putioSelectionSeparators(breaks, for: id, hidesBottom: id == ids.last)
+        }
+      }
+      .listStyle(.plain))
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+    window.rootViewController = controller
+    window.isHidden = false
+    defer { window.isHidden = true }
+    controller.view.frame = window.bounds
+    window.layoutIfNeeded()
+
+    let separators = Self.descendants(of: controller.view).filter {
+      String(describing: type(of: $0)).localizedCaseInsensitiveContains("separator")
+        && !$0.isHidden && $0.alpha > 0 && $0.bounds.width > 0
+    }
+    XCTAssertEqual(separators.count, 1, "only the rows after the selection keep a separator")
   }
 
   private static func descendants(of view: UIView) -> [UIView] {
