@@ -27,6 +27,6 @@ public struct PutioFileNameParts: Equatable, Sendable {
     let tails = (1..<max(tail.count, 1)).reversed().map {
       lead + ellipsis + tail.suffix($0)
     }
-    return [name] + middles + tails
+    return [name] + middles + tails + (tail.isEmpty ? [] : [lead + ellipsis])
   }
 }

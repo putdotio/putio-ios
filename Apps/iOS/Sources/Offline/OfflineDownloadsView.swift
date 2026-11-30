@@ -28,7 +28,7 @@ struct PutioOfflineDownloadsView: View {
     .accessibilityIdentifier("downloads.screen")
     .putioContentBackground()
     .navigationTitle("Downloads")
-    .navigationBarTitleDisplayMode(isEditing ? .inline : .large)
+    .navigationBarTitleDisplayMode(isEditing || onSelect != nil ? .inline : .large)
     .toolbar { toolbar }
     .putioSelectionMode($selection, among: selectableIDs, actions: selectionActions)
     .onChange(of: queue.items.isEmpty) { _, empty in

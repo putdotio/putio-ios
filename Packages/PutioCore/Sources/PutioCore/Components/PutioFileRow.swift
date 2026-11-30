@@ -200,36 +200,58 @@ public struct PutioFileRow: View {
       } else if model.locationText != nil || model.sizeText != nil || model.dateText != nil
         || model.isOnDevice || model.isWatched
       {
-        HStack(alignment: .firstTextBaseline, spacing: separatorGap) {
-          if let locationText = model.locationText {
-            segmentText(locationText, isNumeric: false, color: PutioTheme.Colors.textSecondary)
-              .layoutPriority(-1)
-          }
-          if model.locationText != nil, model.sizeText != nil || model.dateText != nil {
-            separator(PutioTheme.Colors.textSecondary)
-          }
-          if let sizeText = model.sizeText {
-            segmentText(sizeText, isNumeric: true, color: PutioTheme.Colors.textSecondary)
-          }
-          if model.sizeText != nil, model.dateText != nil {
-            separator(PutioTheme.Colors.textSecondary)
-          }
-          if let dateText = model.dateText {
-            if model.dateNumerals.isEmpty {
-              segmentText(dateText, isNumeric: false, color: PutioTheme.Colors.textSecondary)
-            } else {
-              mixedText(dateText, numerals: model.dateNumerals)
+        if wrapsDetails, model.locationText == nil {
+          ViewThatFits(in: .horizontal) {
+            detailLine.fixedSize()
+            VStack(alignment: .leading, spacing: 0) {
+              if let sizeText = model.sizeText {
+                segmentText(sizeText, isNumeric: true, color: PutioTheme.Colors.textSecondary)
+              }
+              HStack(alignment: .firstTextBaseline, spacing: separatorGap) {
+                dateAndMarkers
+              }
             }
           }
-          if model.isOnDevice {
-            marker(.arrowCircleDownFill)
-              .accessibilityLabel(onDeviceLabel)
-          }
-          if model.isWatched {
-            marker(.eye)
-              .accessibilityLabel(Text("Played", bundle: .putioCore))
-          }
+        } else {
+          detailLine
         }
+      }
+    }
+
+    private var detailLine: some View {
+      HStack(alignment: .firstTextBaseline, spacing: separatorGap) {
+        if let locationText = model.locationText {
+          segmentText(locationText, isNumeric: false, color: PutioTheme.Colors.textSecondary)
+            .layoutPriority(-1)
+        }
+        if model.locationText != nil, model.sizeText != nil || model.dateText != nil {
+          separator(PutioTheme.Colors.textSecondary)
+        }
+        if let sizeText = model.sizeText {
+          segmentText(sizeText, isNumeric: true, color: PutioTheme.Colors.textSecondary)
+        }
+        if model.sizeText != nil, model.dateText != nil {
+          separator(PutioTheme.Colors.textSecondary)
+        }
+        dateAndMarkers
+      }
+    }
+
+    @ViewBuilder private var dateAndMarkers: some View {
+      if let dateText = model.dateText {
+        if model.dateNumerals.isEmpty {
+          segmentText(dateText, isNumeric: false, color: PutioTheme.Colors.textSecondary)
+        } else {
+          mixedText(dateText, numerals: model.dateNumerals)
+        }
+      }
+      if model.isOnDevice {
+        marker(.arrowCircleDownFill)
+          .accessibilityLabel(onDeviceLabel)
+      }
+      if model.isWatched {
+        marker(.eye)
+          .accessibilityLabel(Text("Played", bundle: .putioCore))
       }
     }
 

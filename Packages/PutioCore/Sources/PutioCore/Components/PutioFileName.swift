@@ -16,7 +16,7 @@ public struct PutioFileName: View {
             .fixedSize()
         }
         Text(verbatim: parts.lead)
-          .truncationMode(.head)
+          .truncationMode(.middle)
           .accessibilityLabel(Text(verbatim: name))
       }
       .lineLimit(1)
