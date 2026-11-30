@@ -290,8 +290,13 @@
         let divider =
           column.subviews.first { $0 is PutioColumnDivider } ?? PutioColumnDivider(in: column)
         let width = PutioListDetailLayout.dividerWidth
+        let windowTop = column.window.map {
+          column.convert(CGPoint(x: 0, y: $0.safeAreaInsets.top), from: $0).y
+        }
+        let top = max(0, windowTop ?? 0)
         let frame = CGRect(
-          x: column.bounds.width - width, y: 0, width: width, height: column.bounds.height)
+          x: column.bounds.width - width, y: top, width: width,
+          height: max(0, column.bounds.height - top))
         if divider.frame != frame { divider.frame = frame }
       }
     }
