@@ -55,19 +55,22 @@ final class TVPlaybackTests: XCTestCase {
   /// put.io shapes the subtitle renditions from the account: the first one
   /// `DEFAULT` with auto-selection on, none `DEFAULT` with it off, and none
   /// at all while subtitles are hidden. Applying that default changes only
-  /// the subtitle group, whichever audio track is playing, and sets the
-  /// caption display the system menu's On and Off rows read.
+  /// the subtitle group, whichever audio track is playing, and leaves the
+  /// viewer's system-wide caption display type alone.
   func testDefaultSubtitleFollowsEachServerShapeWithoutMovingTheAudio() async throws {
     let (server, base) = try await serveMedia()
     defer { server.stop() }
-    let cases: [(String, String, MACaptionAppearanceDisplayType, MACaptionAppearanceDisplayType)] =
-      [
-        ("multi-subtitles", "en", .automatic, .alwaysOn),
-        ("multi-subtitles-unselected", "off", .alwaysOn, .forcedOnly),
-        ("multi-subtitles-unselected", "off", .automatic, .automatic),
-        ("multi-subtitles-hidden", "unavailable", .alwaysOn, .alwaysOn),
-      ]
-    for (manifest, expected, before, after) in cases {
+    let saved = MACaptionAppearanceGetDisplayType(.user)
+    defer { MACaptionAppearanceSetDisplayType(.user, saved) }
+    let cases: [(String, String, MACaptionAppearanceDisplayType)] = [
+      ("multi-subtitles", "en", .automatic),
+      ("multi-subtitles", "en", .forcedOnly),
+      ("multi-subtitles-unselected", "off", .alwaysOn),
+      ("multi-subtitles-unselected", "off", .automatic),
+      ("multi-subtitles-hidden", "unavailable", .alwaysOn),
+    ]
+    for (manifest, expected, display) in cases {
+      MACaptionAppearanceSetDisplayType(.user, display)
       let item = AVPlayerItem(url: base.appending(path: "multi-audio/\(manifest).m3u8"))
       let player = AVPlayer(playerItem: item)
       await waitUntil("\(manifest) ready") { item.status == .readyToPlay }
@@ -76,11 +79,8 @@ final class TVPlaybackTests: XCTestCase {
       let turkish = try XCTUnwrap(
         audible.options.first { PutioMediaSelection.languageCode(of: $0) == "tr" })
       item.select(turkish, in: audible)
-      var display = before
-      let captions = TVCaptionDisplay(read: { display }, write: { display = $0 })
 
-      await TVVideoPlayerCoordinator.selectDefaultSubtitle(
-        in: item, for: player, captions: captions)
+      await TVVideoPlayerCoordinator.selectDefaultSubtitle(in: item, for: player)
 
       await waitUntil("\(manifest) subtitle") {
         await PutioMediaSelection.selectedSubtitle(in: item) == expected
@@ -89,7 +89,9 @@ final class TVPlaybackTests: XCTestCase {
       let audio = await PutioMediaSelection.selectedAudioLanguage(in: item)
       XCTAssertEqual(subtitle, expected, manifest)
       XCTAssertEqual(audio, "tr", "\(manifest): the subtitle default moved the audio")
-      XCTAssertEqual(display, after, "\(manifest): the subtitles menu disagrees with the pick")
+      XCTAssertEqual(
+        MACaptionAppearanceGetDisplayType(.user), display,
+        "\(manifest): playback changed the system caption setting")
       player.replaceCurrentItem(with: nil)
     }
   }
@@ -232,12 +234,13 @@ final class TVPlaybackTests: XCTestCase {
     let controller = AVPlayerViewController()
     let probes = TVPlaybackProbes()
     // Automatic selection only picks renditions marked AUTOSELECT.
+    coordinator.probes = probes
     coordinator.start(
       item: AVPlayerItem(
         url: base.appending(path: "multi-audio/multi-subtitles-autoselect-audio.m3u8")),
       fileID: Self.fileID, startSeconds: 0, remembersPosition: false,
       pipeline: PutioPlaybackPositionPipeline(), reportPosition: { _, _ in }, in: controller,
-      probes: probes, onFailure: { _ in XCTFail("playback failed") })
+      onFailure: { _ in XCTFail("playback failed") })
     await waitUntil("subtitle default") { probes.subtitle == "en" }
     await waitUntil("preferred audio") { probes.audioLanguage == "tr" }
     XCTAssertEqual(probes.audioLanguage, "tr", "audio no longer follows the preferred language")
@@ -303,6 +306,7 @@ final class TVPlaybackTests: XCTestCase {
     let coordinator = TVVideoPlayerCoordinator(speedStore: speedStore())
     let controller = AVPlayerViewController()
     let probes = TVPlaybackProbes()
+    coordinator.probes = probes
     coordinator.start(
       item: AVPlayerItem(url: base.appending(path: "runtime-proof.m3u8")),
       fileID: Self.fileID, startSeconds: 30, remembersPosition: true, pipeline: pipeline,
@@ -310,7 +314,7 @@ final class TVPlaybackTests: XCTestCase {
         await gate.wait()
         reportLanded = true
       },
-      in: controller, probes: probes,
+      in: controller,
       onReportsSettled: { requests.request(folderID: route.parentID) },
       onFailure: { _ in XCTFail("playback failed") })
     await waitUntil("player ready") { probes.isReady }
@@ -559,6 +563,16 @@ final class TVPlaybackTests: XCTestCase {
       size: viewport)
   }
 
+  func testCompletedConversionOffersOnlyBackMatchesBaseline() throws {
+    _ = try assertRenderingSnapshot(
+      name: "tv-playback-conversion-completed",
+      view: TVPlaybackConvertingScreen(
+        state: .conversionCompleted, fileName: "Big Buck Bunny.mp4", back: {}, cancel: {}
+      )
+      .environment(\.locale, Locale(identifier: "en_US")),
+      size: viewport)
+  }
+
   func testUpNextMatchesBaseline() throws {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-up-next",
@@ -613,11 +627,12 @@ final class TVPlaybackTests: XCTestCase {
       speedStore: speeds ?? speedStore(), backgroundNotification: Self.background)
     let controller = AVPlayerViewController()
     let probes = TVPlaybackProbes()
+    coordinator.probes = probes
     coordinator.start(
       item: AVPlayerItem(url: base.appending(path: "runtime-proof.m3u8")),
       fileID: Self.fileID, startSeconds: startSeconds, remembersPosition: remembersPosition,
       pipeline: pipeline, reportPosition: { reported.record($0, $1) }, in: controller,
-      probes: probes, onEnded: onEnded, onFailure: { _ in XCTFail("playback failed") })
+      onEnded: onEnded, onFailure: { _ in XCTFail("playback failed") })
     await waitUntil("player ready") { probes.isReady }
     return (coordinator, controller, probes)
   }

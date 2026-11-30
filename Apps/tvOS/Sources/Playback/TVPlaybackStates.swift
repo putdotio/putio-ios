@@ -127,11 +127,13 @@ struct TVPlaybackConvertingScreen: View {
       TVPlaybackStateButton(
         title: String(localized: "Back", bundle: .putioCore), icon: .arrowLeft,
         identifier: "video.conversion.back", action: back)
-      TVPlaybackStateButton(
-        title: String(localized: "Cancel conversion", bundle: .putioCore), icon: .x,
-        identifier: "video.conversion.cancel", action: cancel
-      )
-      .disabled(cancelling)
+      if state.canCancelConversion {
+        TVPlaybackStateButton(
+          title: String(localized: "Cancel conversion", bundle: .putioCore), icon: .x,
+          identifier: "video.conversion.cancel", action: cancel
+        )
+        .disabled(cancelling)
+      }
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier(identifier)

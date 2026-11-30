@@ -212,6 +212,7 @@ public final class PutioVideoPlaybackModel {
   public private(set) var playerAttempt: UInt64 = 0
   public private(set) var playsConvertedFallback = false
   public private(set) var cancelsConversion = false
+  @ObservationIgnored private var hasLeft = false
 
   @ObservationIgnored private let fileID: PutioFileID
   @ObservationIgnored private let resolve: PutioPlaybackResolve
@@ -291,7 +292,7 @@ public final class PutioVideoPlaybackModel {
   /// Stops watching the conversion and asks put.io to drop it. `false`
   /// leaves the conversion running; `retry()` resumes watching it.
   public func cancelConversion() async -> Bool {
-    guard state.conversionPhase != nil, !cancelsConversion else { return false }
+    guard state.canCancelConversion, !cancelsConversion else { return false }
     cancelsConversion = true
     _ = nextGeneration()
     _ = try? await pendingStart?.value
@@ -302,6 +303,12 @@ public final class PutioVideoPlaybackModel {
       cancelsConversion = false
       return false
     }
+  }
+
+  public func leave() -> Bool {
+    guard !hasLeft else { return false }
+    hasLeft = true
+    return true
   }
 
   /// Loads the source again from `seconds`, such as where a stalled stream

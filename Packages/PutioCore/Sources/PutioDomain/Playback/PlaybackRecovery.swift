@@ -47,6 +47,13 @@ extension PutioVideoPlaybackState {
     case .loading, .ready, .failed: nil
     }
   }
+
+  public var canCancelConversion: Bool {
+    switch self {
+    case .conversionRequired, .conversionQueued, .converting: true
+    case .conversionCompleted, .loading, .ready, .failed: false
+    }
+  }
 }
 
 extension PutioVideoWait {
