@@ -5,12 +5,12 @@
 # asc_<version>_checksums.txt.
 set -euo pipefail
 
-version="5.15.0"
+version="7.9.0"
 case "$(uname -s)-$(uname -m)" in
-  Darwin-arm64) asset="asc_${version}_macOS_arm64" sha256="29b3f747acd94d1dc49884f4c0a7404181ec058c635d0ce20fc4202c930edf22" ;;
-  Darwin-x86_64) asset="asc_${version}_macOS_amd64" sha256="4945df669cd2b59aeef64f1867c02b11e7f06558c251afbba96227d5b447fd8f" ;;
-  Linux-aarch64 | Linux-arm64) asset="asc_${version}_linux_arm64" sha256="07203e9e961f44e376b5117852d8a11a043c8cfee9628e8471379e9c21b1a2c5" ;;
-  Linux-x86_64) asset="asc_${version}_linux_amd64" sha256="614ae3190938f4826c8cfbbb836a1926f765963614c17fdeb86750883f71aa70" ;;
+  Darwin-arm64) asset="asc_${version}_macOS_arm64" sha256="d7bd97ba03667244e13f282a54a8330884032d58e450b5b3d93f400bd373e74c" ;;
+  Darwin-x86_64) asset="asc_${version}_macOS_amd64" sha256="bb3a6079b3b4e7986c0560d0971e1d56059874f98fd604dbcaaf2fba55bb562b" ;;
+  Linux-aarch64 | Linux-arm64) asset="asc_${version}_linux_arm64" sha256="13df814602fd45c71d17bd68bbf806ca108739c7a875a4b56997b6f53a3cb935" ;;
+  Linux-x86_64) asset="asc_${version}_linux_amd64" sha256="a4a9d9951650785d134def05589fefd0d7313736ab655c9e1ead7574134c7d07" ;;
   *)
     echo "no pinned asc build for $(uname -s)-$(uname -m)" >&2
     exit 1

@@ -24,7 +24,7 @@ const validConfig = {
   primaryLocale: "en-US",
   metadataDir: "metadata",
   version: { releaseType: "MANUAL", phasedRelease: true },
-  ageRating: { socialMedia: false, socialMediaAgeRestricted: false },
+  ageRating: { datingAndRelationships: false, sharedLocation: false, socialMedia: false, socialMediaAgeRestricted: false },
   screenshots: {
     dir: "screenshots",
     sets: [
@@ -52,10 +52,10 @@ test("config rejects what App Store Connect would not accept", () => {
 });
 
 test("only drifted age-rating answers become asc flags, under asc's flag names", () => {
-  const desired = { socialMedia: false, socialMediaAgeRestricted: false, horrorOrFearThemes: "NONE" };
+  const desired = { datingAndRelationships: false, sharedLocation: false, socialMedia: false, socialMediaAgeRestricted: false, horrorOrFearThemes: "NONE" };
   const changes = ageRatingChanges(desired, { socialMedia: null, socialMediaAgeRestricted: false, horrorOrFearThemes: "INFREQUENT_OR_MILD" });
-  assert.deepEqual(ageRatingFlags(changes), ["--social-media", "false", "--horror-fear", "NONE"]);
-  assert.deepEqual(ageRatingChanges(desired, { socialMedia: false, socialMediaAgeRestricted: false, horrorOrFearThemes: "NONE" }), []);
+  assert.deepEqual(ageRatingFlags(changes), ["--dating-and-relationships", "false", "--shared-location", "false", "--social-media", "false", "--horror-fear", "NONE"]);
+  assert.deepEqual(ageRatingChanges(desired, { datingAndRelationships: false, sharedLocation: false, socialMedia: false, socialMediaAgeRestricted: false, horrorOrFearThemes: "NONE" }), []);
 });
 
 const remote = (overrides: Partial<RemoteVersion> = {}): RemoteVersion => ({
@@ -270,6 +270,8 @@ test("apply confirms the metadata push and only changes what drifted", async (t)
   ]);
   assert.match(made[2] ?? "", /--confirm/);
   assert.doesNotMatch(made[2] ?? "", /--dry-run/);
+  assert.match(made[4] ?? "", /--dating-and-relationships false/);
+  assert.match(made[4] ?? "", /--shared-location false/);
   assert.match(made[4] ?? "", /--social-media false/);
   assert.doesNotMatch(made[4] ?? "", /social-media-age-restricted/);
 });

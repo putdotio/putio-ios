@@ -146,8 +146,8 @@ Xcode Organizer.
 ## CI and delivery
 
 The [workflows](.github/workflows) own CI, TestFlight, and App Store delivery.
-Maintainers keep secret rotation and App Privacy answers outside this
-repository.
+Maintainers keep secret rotation, App Privacy, and China mainland App
+Compliance answers outside this repository.
 
 - The App Store listing is code: `metadata/`, `screenshots/`, and
   [`Config/AppStore.json`](Config/AppStore.json). Never edit those fields in
