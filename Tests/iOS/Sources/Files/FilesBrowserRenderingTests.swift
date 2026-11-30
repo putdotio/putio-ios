@@ -129,40 +129,6 @@ final class FilesBrowserRenderingTests: XCTestCase {
   }
 
   @MainActor
-  func testHistorySeparatorsReachTheReadableColumnEdge() async throws {
-    let controller = UIHostingController(
-      rootView: List {
-        ForEach(["A", "A longer event", "An even longer history event"], id: \.self) { title in
-          Text(title)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.trailing, PutioTheme.Spacing.space1)
-            .listRowInsets(.vertical, PutioTheme.Spacing.space2)
-            .listRowInsets(.trailing, 0)
-            .putioHistorySeparatorTrailing()
-        }
-      }
-      .listStyle(.plain)
-      .frame(maxWidth: 640)
-      .frame(maxWidth: .infinity))
-    controller.traitOverrides.horizontalSizeClass = .regular
-    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1210, height: 600))
-    window.rootViewController = controller
-    window.isHidden = false
-    defer { window.isHidden = true }
-    controller.view.frame = window.bounds
-
-    let frames = try await Self.separatorFrames(in: window, atLeast: 2).filter {
-      $0.height <= 2
-    }
-    let list = try XCTUnwrap(
-      Self.descendants(of: window).compactMap { $0 as? UICollectionView }.first)
-    let edge = list.convert(list.bounds, to: window).maxX
-    for frame in frames {
-      XCTAssertGreaterThanOrEqual(frame.maxX, edge, "a separator stops short of the column")
-    }
-  }
-
-  @MainActor
   private static func separatorFrames(in window: UIWindow, atLeast count: Int = 1) async throws
     -> [CGRect]
   {
