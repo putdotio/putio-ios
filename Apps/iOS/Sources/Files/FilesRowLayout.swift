@@ -45,10 +45,13 @@ private struct PutioStackFilesList: ViewModifier {
 
 private struct PutioCompactFilesRowPitch: ViewModifier {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+  @Environment(\.putioFilesWideList) private var wideList
   @PutioScaledMetric(PutioFilesRowLayout.minHeight) private var minHeight
 
   func body(content: Content) -> some View {
-    if horizontalSizeClass == .regular {
+    if wideList {
+      content.listRowInsets(.horizontal, PutioFilesRowLayout.wideRowInset)
+    } else if horizontalSizeClass == .regular {
       content
     } else {
       content
@@ -61,6 +64,7 @@ private struct PutioCompactFilesRowPitch: ViewModifier {
 private enum PutioFilesRowLayout {
   static let minHeight = PutioMetricRole(value: 60, relativeTo: .body)
   static let wideListMargin: CGFloat = 24
+  static let wideRowInset = PutioTheme.Spacing.space3 + PutioTheme.Spacing.space1
 }
 
 private struct PutioFilesRowLabel: ViewModifier {
@@ -79,6 +83,7 @@ private struct PutioFilesRowPitch: ViewModifier {
     if wideList {
       content
         .listRowInsets(.vertical, PutioTheme.Spacing.space0)
+        .listRowInsets(.horizontal, PutioFilesRowLayout.wideRowInset)
         .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
     } else if horizontalSizeClass == .regular {
       content

@@ -46,6 +46,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
         Text("Detail")
       })
     controller.traitOverrides.horizontalSizeClass = .regular
+    controller.additionalSafeAreaInsets.top = 54
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1210, height: 834))
     window.rootViewController = controller
     window.isHidden = false
@@ -65,6 +66,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
     let frame = line.convert(line.bounds, to: window)
     XCTAssertFalse(line.isHidden)
     XCTAssertGreaterThan(frame.height, window.bounds.height / 2)
+    XCTAssertEqual(frame.minY, 0, accuracy: 0.5, "the divider starts below the column top")
     XCTAssertGreaterThan(frame.minX, 0)
     XCTAssertLessThan(frame.maxX, window.bounds.width / 2)
   }
@@ -125,6 +127,37 @@ final class FilesBrowserRenderingTests: XCTestCase {
       XCTAssertGreaterThan(frame.minX, 44, "a separator starts before the row name")
       XCTAssertLessThanOrEqual(
         frame.maxX, window.bounds.width - 44, "a separator passes the margin")
+    }
+  }
+
+  @MainActor
+  func testWideSearchRowsKeepTheMarginBesideASideTabBar() async throws {
+    let sideBar: CGFloat = 84
+    let controller = UIHostingController(
+      rootView: List {
+        ForEach(1...4, id: \.self) { row in
+          Text(verbatim: "Row \(row)")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .putioCompactFilesRowPitch()
+        }
+      }
+      .listStyle(.plain)
+      .putioFilesListMargins()
+      .putioStackFilesList())
+    controller.traitOverrides.horizontalSizeClass = .regular
+    controller.additionalSafeAreaInsets.right = sideBar
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 951, height: 669))
+    window.rootViewController = controller
+    window.isHidden = false
+    defer { window.isHidden = true }
+    controller.view.frame = window.bounds
+
+    let frames = try await Self.separatorFrames(in: window, atLeast: 3)
+    for frame in frames {
+      XCTAssertGreaterThan(frame.minX, 44, "a separator starts before the row name")
+      XCTAssertEqual(
+        frame.maxX, window.bounds.width - sideBar - 44, accuracy: 1,
+        "a separator misses the trailing margin")
     }
   }
 
