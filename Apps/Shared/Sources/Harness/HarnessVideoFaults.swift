@@ -7,6 +7,7 @@
       case none
       case forbidden
       case refused
+      case undecodable
     }
 
     static let argument = "--putio-harness-video-faults"
@@ -34,6 +35,7 @@
       case .none: mediaBaseURL.appending(path: "runtime-proof.m3u8")
       case .forbidden: mediaBaseURL.appending(path: "forbidden/runtime-proof.m3u8")
       case .refused: URL(string: "http://127.0.0.1:1/runtime-proof.m3u8")!
+      case .undecodable: mediaBaseURL.appending(path: "runtime-proof-undecodable.mkv")
       }
     }
   }

@@ -7,6 +7,9 @@ final class TVPlaybackBoardCaptureTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
     app = XCUIApplication()
+    if let mediaBaseURL = ProcessInfo.processInfo.environment["PUTIO_HARNESS_MEDIA_BASE_URL"] {
+      app.launchEnvironment["PUTIO_HARNESS_MEDIA_BASE_URL"] = mediaBaseURL
+    }
   }
 
   func testConvertingBoard() {
@@ -35,7 +38,10 @@ final class TVPlaybackBoardCaptureTests: XCTestCase {
   }
 
   func testPlaybackErrorBoard() {
-    app.launchArguments = ["--putio-harness-scenario", "signed-in", "--putio-harness-tv-browse"]
+    app.launchArguments = [
+      "--putio-harness-scenario", "signed-in", "--putio-harness-tv-browse",
+      "--putio-harness-video-faults", "undecodable",
+    ]
     app.launch()
     XCTAssertTrue(TVTabBar(app).open("Files"))
     remote.press(.down)
