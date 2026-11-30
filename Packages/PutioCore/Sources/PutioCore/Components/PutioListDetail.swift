@@ -290,9 +290,20 @@
         let divider =
           column.subviews.first { $0 is PutioColumnDivider } ?? PutioColumnDivider(in: column)
         let width = PutioListDetailLayout.dividerWidth
+        let top = dividerTop(in: column)
         let frame = CGRect(
-          x: column.bounds.width - width, y: 0, width: width, height: column.bounds.height)
+          x: column.bounds.width - width, y: top, width: width,
+          height: max(0, column.bounds.height - top))
         if divider.frame != frame { divider.frame = frame }
+      }
+
+      private func dividerTop(in column: UIView) -> CGFloat {
+        guard let window = column.window else { return 0 }
+        let safeTop = window.safeAreaInsets.top
+        let windowTop =
+          column.traitCollection.verticalSizeClass == .regular
+          ? max(safeTop, PutioListDetailLayout.dividerTopInset) : safeTop
+        return max(0, column.convert(CGPoint(x: 0, y: windowTop), from: window).y)
       }
     }
   }
@@ -316,6 +327,7 @@
     static let narrowSplitWidth = PutioTheme.Spacing.space8 * 2
     static let narrowListFraction: CGFloat = 0.35
     static let dividerWidth: CGFloat = 0.5
+    static let dividerTopInset: CGFloat = 14
     static let selectedRowTint = PutioTheme.Colors.accent.opacity(0.14)
     static let selectedRowRadius = PutioTheme.Radius.large
     static let selectedRowInset = PutioTheme.Spacing.space2

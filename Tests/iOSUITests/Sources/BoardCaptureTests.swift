@@ -622,6 +622,9 @@ final class BoardCaptureTests: XCTestCase {
 
   private func selectDownload(_ id: Int, actions: [String]) {
     let row = element("downloads.item.\(id)")
+    if !row.appears(within: 5) {
+      _ = app.revealed("downloads.item.\(id)", swipingIn: app.collectionViews["downloads.screen"])
+    }
     app.bringIntoView(row)
     row.tap()
     let detail = element("downloads.detail.\(id)")
@@ -6009,6 +6012,7 @@ final class BoardCaptureTests: XCTestCase {
     let window = app.mainWindow.frame
     let screen = Self.screenshot(showing: window.size)
     let capture = Self.oriented(screen, toMatch: window.size)
+    assertSplitDividerTop(board: board, window: window)
     let image = XCTAttachment(image: capture)
     image.name = board
     image.lifetime = .keepAlways
@@ -6059,6 +6063,22 @@ final class BoardCaptureTests: XCTestCase {
       }
     }
   }
+
+  private func assertSplitDividerTop(board: String, window: CGRect) {
+    guard let expected = Self.splitDividerTops[board] else { return }
+    let divider = element("putio.list-detail.divider").firstMatch
+    guard divider.exists else { return XCTFail("\(board) draws no split divider") }
+    let top = divider.frame.minY - window.minY
+    XCTAssertEqual(
+      top, expected, accuracy: 1,
+      "\(board) split divider starts at \(top) pt, the board starts it at \(expected) pt")
+  }
+
+  private static let splitDividerTops: [String: CGFloat] = [
+    "rd-ios-15-duo-open": 14, "rd-ios-16-duo-nothing": 14, "rd-ios-duo-05-open-files": 14,
+    "rd-ios-acc-62-duo-open": 14, "rd-ios-dl-26-duo-open": 14, "rd-ios-trash-24-duo-open": 14,
+    "rd-ios-12-ipad-split": 96, "rd-ios-24-ipad-selection": 96, "rd-ios-trash-19-ipad": 96,
+  ]
 
   private static func isAcceptedXXLargeClip(
     _ issue: XCUIAccessibilityAuditIssue, board: String, app: XCUIApplication
