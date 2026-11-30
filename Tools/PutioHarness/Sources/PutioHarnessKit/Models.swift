@@ -1237,6 +1237,7 @@ enum TVBoardCaptureContract {
         "rd-tvos-acc-10-manage", "rd-tvos-acc-11-sign-out", "rd-tvos-acc-14-show-home-off",
       ]),
     test("AccountBoardCaptureTests/testSaveFailure", ["rd-tvos-acc-12-save-failed"]),
+    test("AccountBoardCaptureTests/testLoadFailureBoard", ["rd-tvos-acc-15-error"]),
     test("AccountBoardCaptureTests/testAlmostFullStorage", ["rd-tvos-acc-13-storage-full"]),
     test(
       "AccountBoardCaptureTests/testLicenseTextBoard",

@@ -359,6 +359,7 @@ import Foundation
     private enum AccountSettingsMode: String {
       case slowLoad = "slow-load"
       case failLoad = "fail-load"
+      case failLoads = "fail-loads"
     }
 
     private enum AccountSettingsFault {
@@ -2155,7 +2156,9 @@ import Foundation
       case "GET /v2/account/info":
         return fileActionsLock.withLock {
           accountInfoRequests += 1
-          if accountSettingsMode == .failLoad, accountInfoRequests == 2 {
+          if accountSettingsMode == .failLoad && accountInfoRequests == 2
+            || accountSettingsMode == .failLoads && accountInfoRequests >= 2
+          {
             return (
               503,
               fixtureError(
