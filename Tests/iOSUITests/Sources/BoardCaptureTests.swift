@@ -459,8 +459,9 @@ final class BoardCaptureTests: XCTestCase {
         ],
         order: ["size", "downloaded", "length", "audio", "subtitles"])
       XCTAssertTrue(app.staticTexts["On this iPhone"].exists, "the open Duo does not say iPhone")
-      assertDownloadsListAtTop()
+      showDownloadsListTop()
       try captureBoard("rd-ios-dl-26-duo-open")
+      assertStorageLineUnderInlineTitle()
       try exerciseDuoDownloads()
     default:
       exerciseDownloadsDetail(empty: empty)
@@ -621,7 +622,7 @@ final class BoardCaptureTests: XCTestCase {
       element("putio.list-detail.empty").appears(within: 5), "the detail kept the removed download")
   }
 
-  private func assertDownloadsListAtTop() {
+  private func showDownloadsListTop() {
     let storage = element("downloads.storage-used")
     let list = app.collectionViews["downloads.screen"]
     var swipes = 0
@@ -630,7 +631,10 @@ final class BoardCaptureTests: XCTestCase {
       swipes += 1
     }
     XCTAssertTrue(storage.isHittable, "the Downloads list hides its storage line")
-    let top = storage.frame.minY - app.mainWindow.frame.minY
+  }
+
+  private func assertStorageLineUnderInlineTitle() {
+    let top = element("downloads.storage-used").frame.minY - app.mainWindow.frame.minY
     XCTAssertLessThan(top, 110, "a large Downloads title pushes the storage line to \(top) pt")
   }
 
