@@ -51,7 +51,9 @@ final class TVPlaybackBoardCaptureTests: XCTestCase {
     XCTAssertTrue(focus("files.panel.startOver"))
     remote.press(.select)
 
-    XCTAssertTrue(element("video.failure.error").waitForExistence(timeout: 30))
+    let title = element("video.failure.title")
+    XCTAssertTrue(title.waitForExistence(timeout: 30))
+    XCTAssertEqual(title.label, "Playback error")
     XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.retry") })
     XCTAssertTrue(showsScreenshotBackdrop())
     pause(1)
