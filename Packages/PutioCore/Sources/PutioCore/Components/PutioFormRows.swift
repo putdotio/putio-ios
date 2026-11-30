@@ -440,7 +440,7 @@ public struct PutioPickerRow<Option: Hashable>: View {
         }
         HStack(spacing: PutioTheme.Spacing.space2) {
           ZStack(alignment: .leading) {
-            PutioSettingsLabel(title: titleWords, subtitle: nil, icon: icon)
+            PutioSettingsLabel(title: twoLineTitle, subtitle: nil, icon: icon)
               .fixedSize()
               .frame(height: 0)
               .hidden()
@@ -462,8 +462,16 @@ public struct PutioPickerRow<Option: Hashable>: View {
       .accessibilityElement(children: .combine)
     }
 
-    private var titleWords: String {
-      title.split(whereSeparator: \.isWhitespace).joined(separator: "\n")
+    private var twoLineTitle: String {
+      let words = title.split(whereSeparator: \.isWhitespace).map(String.init)
+      guard words.count > 1 else { return title }
+      let lines = (1..<words.count).map { split in
+        [words[..<split], words[split...]].map { $0.joined(separator: " ") }
+      }
+      let balanced = lines.min { lhs, rhs in
+        lhs.map(\.count).max() ?? 0 < rhs.map(\.count).max() ?? 0
+      }
+      return balanced?.joined(separator: "\n") ?? title
     }
 
     private var valueLabel: some View {
