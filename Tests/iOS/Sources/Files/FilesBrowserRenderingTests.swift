@@ -187,7 +187,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
     let controller = UIHostingController(
       rootView: List {
         ForEach(ids, id: \.self) { id in
-          PutioSelectableRow(isSelected: selection.contains(id)) {
+          PutioSelectableRow(isSelected: selection.contains(id), toggle: {}) {
             Text("Row \(id)").frame(maxWidth: .infinity, alignment: .leading)
           }
           .putioFilesRowPitch()
