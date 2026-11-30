@@ -221,7 +221,7 @@ private struct TVNowPlayingScrubber: View {
             .accessibilityIdentifier("audio.remaining")
         }
       }
-      .putioFont(PutioTheme.TV.Typography.numeric)
+      .putioFont(PutioTVTypeScale.numeric)
       .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
     }
     .accessibilityElement(children: .ignore)

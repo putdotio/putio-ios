@@ -46,6 +46,13 @@ extension PutioTrashMutationOutcome {
     }
   }
 
+  public var startsRestore: Bool {
+    switch self {
+    case .restored, .restoredItems, .restoredAll: true
+    default: false
+    }
+  }
+
   private static var restoreRejected: String {
     String(localized: "Restore could not start", bundle: .module)
   }

@@ -151,6 +151,7 @@ struct TVSignedInShell: View {
               Text(tab.title)
             } icon: {
               tab.icon
+                .symbolVariant(navigation.selection == tab ? .fill : .none)
             }
             .accessibilityIdentifier(tab.identifier)
           }

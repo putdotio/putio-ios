@@ -1202,6 +1202,7 @@ enum TVBoardCaptureContract {
     test("TVSearchBoardCaptureTests/testOfflineBoard", ["rd-tvos-srch-08-offline"]),
     test("TVSessionBoardCaptureTests/testOfflineBoard", ["rd-tvos-ses-06-offline"]),
     test("TVSessionBoardCaptureTests/testWaitingBoard", ["rd-tvos-ses-02-waiting"]),
+    test("TVSessionBoardCaptureTests/testCodeExpiredBoard", ["rd-tvos-ses-04-code-expired"]),
     test("TVPlaybackBoardCaptureTests/testConvertingBoard", ["rd-tvos-pb-11-converting"]),
     test(
       "TVHistoryBoardCaptureTests/testHistoryListPanelAndFileGoneBoards",
