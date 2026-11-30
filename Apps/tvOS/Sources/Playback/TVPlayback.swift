@@ -857,6 +857,12 @@ private struct TVSystemVideoPlayer: UIViewControllerRepresentable {
   let onFailure: @MainActor (PutioVideoPlayerFailure) -> Void
   #if DEBUG
     var probes: TVPlaybackProbes?
+
+    func probing(_ probes: TVPlaybackProbes) -> TVSystemVideoPlayer {
+      var player = self
+      player.probes = probes
+      return player
+    }
   #endif
 
   func makeCoordinator() -> TVVideoPlayerCoordinator {

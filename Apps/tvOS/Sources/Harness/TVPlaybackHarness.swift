@@ -164,12 +164,4 @@ import SwiftUI
       .allowsHitTesting(false)
     }
   }
-
-  extension TVSystemVideoPlayer {
-    func probing(_ probes: TVPlaybackProbes) -> TVSystemVideoPlayer {
-      var player = self
-      player.probes = probes
-      return player
-    }
-  }
 #endif
