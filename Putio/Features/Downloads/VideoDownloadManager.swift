@@ -88,7 +88,7 @@ class VideoDownloadManager: NSObject, DownloadQueueManaging {
             guard case .ready(let source) = try await api.resolveVideoPlaybackSource(fileID: id, downloadToken: api.resolveMediaToken()) else {
                 return nil
             }
-            return source.url
+            return source.url.requestingEverySubtitle()
         } catch {
             log.verbose(["VDM: remoteStreamURL, resolve failed", error])
             return nil
