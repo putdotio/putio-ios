@@ -41,7 +41,9 @@ final class FilesBrowserRenderingTests: XCTestCase {
   func testSplitColumnsDrawADividerBesideTheList() async throws {
     let controller = UIHostingController(
       rootView: PutioListDetail(selection: .constant(Int?.none)) { _ in
-        List { Text("Row") }
+        NavigationStack {
+          List { Text("Row") }.navigationTitle("List")
+        }
       } detail: { _ in
         Text("Detail")
       })
@@ -65,6 +67,8 @@ final class FilesBrowserRenderingTests: XCTestCase {
     let frame = line.convert(line.bounds, to: window)
     XCTAssertFalse(line.isHidden)
     XCTAssertGreaterThan(frame.height, window.bounds.height / 2)
+    XCTAssertLessThanOrEqual(
+      frame.minY, window.safeAreaInsets.top + 1, "the divider starts under the list's top bar")
     XCTAssertGreaterThan(frame.minX, 0)
     XCTAssertLessThan(frame.maxX, window.bounds.width / 2)
   }

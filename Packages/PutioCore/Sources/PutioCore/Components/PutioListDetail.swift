@@ -284,13 +284,14 @@
 
       override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        guard columns.showsDivider,
-          let column = splitViewController?.viewController(for: .primary)?.view
+        guard columns.showsDivider, let split = splitViewController,
+          let column = split.viewController(for: .primary)?.view
         else { return }
         let divider =
           column.subviews.first { $0 is PutioColumnDivider } ?? PutioColumnDivider(in: column)
         let width = PutioListDetailLayout.dividerWidth
-        let top = column.safeAreaInsets.top
+        let top = max(
+          0, split.view.convert(CGPoint(x: 0, y: split.view.safeAreaInsets.top), to: column).y)
         let frame = CGRect(
           x: column.bounds.width - width, y: top, width: width,
           height: max(0, column.bounds.height - top))

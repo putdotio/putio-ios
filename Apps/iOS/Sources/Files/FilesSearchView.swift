@@ -32,6 +32,7 @@ struct FilesSearchView: View {
   @Environment(\.putioPlayWithOtherMethod) private var playWithOtherMethod
   @Environment(\.putioDownloadWithOtherMethod) private var downloadWithOtherMethod
   @Environment(\.locale) private var locale
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   init(
     runtime: PutioRuntime,
@@ -141,6 +142,7 @@ struct FilesSearchView: View {
         .putioExclusiveLinkSheet($linkItem)
         .putioToast($toast)
     }
+    .putioStackFilesList()
   }
 
   private var filterBar: some View {
@@ -150,13 +152,24 @@ struct FilesSearchView: View {
           filterChip(option)
         }
       }
-      .padding(.horizontal, PutioTheme.Spacing.space3)
+      .padding(.horizontal, filterMargin)
       .padding(.vertical, PutioTheme.Spacing.space2)
     }
     .scrollIndicators(.hidden)
     .clipped()
     .background(PutioTheme.Colors.background)
     .accessibilityIdentifier("files.search-filters")
+  }
+
+  private var filterMargin: CGFloat {
+    horizontalSizeClass == .regular
+      ? PutioTheme.Spacing.space4 + PutioTheme.Spacing.space2 + PutioTheme.Spacing.space1
+      : PutioTheme.Spacing.space3
+  }
+
+  private var headerInset: CGFloat {
+    horizontalSizeClass == .regular
+      ? PutioTheme.Spacing.space3 + PutioTheme.Spacing.space1 : PutioTheme.Spacing.space3
   }
 
   private func filterChip(_ option: PutioFileSearchFilter) -> some View {
@@ -271,8 +284,8 @@ struct FilesSearchView: View {
               .accessibilityIdentifier("files.search-total")
               .listRowInsets(
                 EdgeInsets(
-                  top: PutioTheme.Spacing.space2, leading: PutioTheme.Spacing.space3,
-                  bottom: 0, trailing: PutioTheme.Spacing.space3)
+                  top: PutioTheme.Spacing.space2, leading: headerInset,
+                  bottom: 0, trailing: headerInset)
               )
               .listRowSeparator(.hidden)
               .listRowBackground(PutioTheme.Colors.background)
@@ -316,6 +329,7 @@ struct FilesSearchView: View {
           }
         }
         .listStyle(.plain)
+        .putioFilesListMargins()
         .environment(\.defaultMinListRowHeight, PutioTheme.Spacing.space0)
         .refreshable { await refresh() }
       }
@@ -354,8 +368,8 @@ struct FilesSearchView: View {
         .accessibilityIdentifier("files.search-group.\(id)")
         .listRowInsets(
           EdgeInsets(
-            top: PutioTheme.Spacing.space3, leading: PutioTheme.Spacing.space3,
-            bottom: 0, trailing: PutioTheme.Spacing.space3)
+            top: PutioTheme.Spacing.space3, leading: headerInset,
+            bottom: 0, trailing: headerInset)
         )
         .listRowSeparator(.hidden)
         .listRowBackground(PutioTheme.Colors.background)
