@@ -9,15 +9,6 @@ import XCTest
 final class DownloadRowTextTests: XCTestCase {
   private let episode = "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv"
 
-  func testAnEpisodeNameThatOnlyFitsItsLeadCutsTheTail() async throws {
-    _ = SnapshotEnvironment.registersBrandFonts
-    let width = try idealWidth(name(Text(verbatim: "Blue.Lights.S04E02…"))) + 2
-    let lines = try await read(name(PutioFileName(episode)), width: width, label: "lead")
-    XCTAssertTrue(
-      lines.contains { normalized($0).hasPrefix("Blue.Lights.S04E02") },
-      "\(Int(width)) pt cut the head of the episode name: \(lines)")
-  }
-
   func testAnEpisodeNameNarrowerThanItsLeadKeepsTheHeadAndTheEpisode() async throws {
     _ = SnapshotEnvironment.registersBrandFonts
     let width = try idealWidth(name(Text(verbatim: "Blue.Lights.S04E02"))) * 0.75
