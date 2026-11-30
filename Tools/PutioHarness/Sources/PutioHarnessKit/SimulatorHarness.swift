@@ -1862,9 +1862,15 @@ public struct SimulatorHarness {
     try withSession(platform: platform, runID: runID) { session in
       runtimeName = session.runtime.name
       try buildJourneyTests(platform: platform, session: session)
+      let mediaServer = try HarnessMediaServer(
+        mediaDirectory: appURL(for: platform).appending(path: "HarnessMedia"))
+      defer { mediaServer.stop() }
+      try lifecycle.register { mediaServer.stop() }
+      let mediaBaseURL = try mediaServer.start()
       for test in tests {
         do {
-          captured += try captureTVBoards(in: test, session: session, directory: platformDirectory)
+          captured += try captureTVBoards(
+            in: test, session: session, mediaBaseURL: mediaBaseURL, directory: platformDirectory)
         } catch {
           failures.append(BoardCaptureFailure(boards: test.boards, error: error))
         }
@@ -1878,13 +1884,14 @@ public struct SimulatorHarness {
   }
 
   private func captureTVBoards(
-    in test: TVBoardCaptureTest, session: SimulatorSession, directory: URL
+    in test: TVBoardCaptureTest, session: SimulatorSession, mediaBaseURL: URL, directory: URL
   ) throws -> [BoardArtifact] {
     let resultBundle = directory.appending(path: ".\(test.name).xcresult")
     let screenshots = try runJourneyPreflightTest(
       identifier: test.testIdentifier,
       platform: .tvos,
       session: session,
+      mediaBaseURL: mediaBaseURL,
       resultBundle: resultBundle,
       attachmentNames: test.boards,
       artifactDirectory: directory,

@@ -479,6 +479,32 @@ extension PutioRuntimeTests {
     }
   }
 
+  func testVideoScreenshotCarriesTheDownloadTokenForPutioHostsOnly() async throws {
+    let (runtime, _) = await makeSignedInRuntime()
+    let fileRoute = "GET /v2/files/441"
+    for (screenshot, expected) in [
+      (
+        "https://put.io/screenshots/441.jpg",
+        "https://put.io/screenshots/441.jpg?oauth_token=account-download-secret"
+      ),
+      (
+        "https://cdn.put.io/s/441.jpg?w=1280&oauth_token=stale",
+        "https://cdn.put.io/s/441.jpg?w=1280&oauth_token=account-download-secret"
+      ),
+      ("https://example.com/put.io/441.jpg", nil),
+      ("https://evilput.io/441.jpg", nil),
+      ("http://put.io/screenshots/441.jpg", nil),
+      ("", nil),
+    ] {
+      fixtures.setFixture(
+        #"{"file":{"id":441,"name":"Episode.mkv","file_type":"VIDEO","parent_id":440,"size":3,"created_at":"2026-10-13T10:00:00Z","updated_at":"2026-10-13T10:00:00Z","screenshot":"\#(screenshot)"}}"#,
+        for: fileRoute)
+      let url = try await runtime.videoScreenshotURL(fileID: PutioFileID(rawValue: 441))
+      XCTAssertEqual(url?.absoluteString, expected, screenshot)
+      XCTAssertFalse(url?.absoluteString.contains("stored-token") ?? false)
+    }
+  }
+
   func testSetFolderSortPostsTheServerKey() async throws {
     let (runtime, _) = await makeSignedInRuntime()
     fixtures.setFixture(#"{"status":"OK"}"#, for: Self.setSortRoute)

@@ -89,6 +89,7 @@ struct TVVideoPlaybackView: View {
   private let pipeline: PutioPlaybackPositionPipeline
   private let continueWatching: PutioContinueWatchingModel
   private let runtime: PutioRuntime
+  private let backdrop: TVBackdropLoad
   private let convertedFallbacks: PutioConvertedFallbacks
   private let showsProbes: Bool
   private let onPlayNext: @MainActor (PutioPlayableNextVideo) -> Void
@@ -115,6 +116,7 @@ struct TVVideoPlaybackView: View {
     self.pipeline = pipeline
     self.continueWatching = continueWatching
     self.runtime = runtime
+    self.backdrop = { [id = route.id] in await media.backdrop(id) }
     self.showsProbes = media.isHarness
     self.onPlayNext = onPlayNext
     self.onPlayerReportsSettled = onPlayerReportsSettled
@@ -235,7 +237,7 @@ struct TVVideoPlaybackView: View {
     case .conversionRequired, .conversionQueued, .converting, .conversionCompleted:
       TVPlaybackConvertingScreen(
         state: model.state, fileName: route.title, cancelling: model.cancelsConversion,
-        back: onFinish, cancel: cancelConversion
+        backdrop: backdrop, back: onFinish, cancel: cancelConversion
       )
       .putioToast($toast)
     case .failed(let failure):
@@ -244,7 +246,8 @@ struct TVVideoPlaybackView: View {
       } else {
         TVPlaybackFailureScreen(
           failure: failure, fileID: route.id, fileName: route.title,
-          reference: failureReference, retry: { retrySequence &+= 1 }, back: onFinish)
+          reference: failureReference, backdrop: backdrop, retry: { retrySequence &+= 1 },
+          back: onFinish)
       }
 
     case .ready(let source):
@@ -523,6 +526,16 @@ struct TVPlaybackMedia {
       }
     #endif
     return resolution
+  }
+
+  func backdrop(_ fileID: PutioFileID) async -> UIImage? {
+    guard let url = try? await runtime.videoScreenshotURL(fileID: fileID) else { return nil }
+    #if DEBUG
+      if let harness = TVHarnessMedia.current {
+        return await TVImageLoader.image(harness.baseURL.appending(path: "runtime-proof-image.png"))
+      }
+    #endif
+    return await TVImageLoader.image(url)
   }
 }
 

@@ -13,6 +13,7 @@ import SwiftUI
 
     /// Seeded positions exceed the 20-second subtitled fixture, so it starts
     /// at the beginning; the plain fixture keeps the seeded position.
+    @MainActor
     func substituting(
       _ resolution: PutioPlaybackResolution, account: PutioAccountSnapshot
     ) -> PutioPlaybackResolution {
@@ -22,6 +23,12 @@ import SwiftUI
         return .ready(
           PutioPlaybackSource(
             url: HarnessVideoFaults.url(for: .forbidden, mediaBaseURL: baseURL),
+            startFromSeconds: source.startFromSeconds))
+      }
+      if let fault = HarnessVideoFaults.next() {
+        return .ready(
+          PutioPlaybackSource(
+            url: HarnessVideoFaults.url(for: fault, mediaBaseURL: baseURL),
             startFromSeconds: source.startFromSeconds))
       }
       let subtitled = HarnessSubtitledStream.path(for: account)

@@ -138,20 +138,25 @@ struct TVSignInScreen: View {
   }
 
   private var linkScreen: some View {
-    VStack(spacing: PutioTheme.TV.Spacing.large) {
-      VStack(spacing: PutioTheme.TV.Spacing.small) {
+    VStack(spacing: 0) {
+      VStack(spacing: 0) {
         TVSignInGreeting()
         Text(sessionExpired?.title ?? String(localized: "Sign in to put.io", bundle: .putioCore))
-          .putioFont(PutioTheme.TV.Typography.heading)
+          .putioFont(PutioTVTypeScale.title)
           .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
+          .padding(.top, TVSignInLayout.titleGap)
+          .accessibilityIdentifier("auth.title")
         if let sessionExpired {
           Text(sessionExpired.message)
             .putioFont(PutioTheme.TV.Typography.caption)
             .foregroundStyle(PutioTheme.TV.Colors.textSecondary)
+            .padding(.top, TVSignInLayout.messageGap)
             .accessibilityIdentifier("auth.session-expired")
         }
       }
-      HStack(alignment: .center, spacing: 0) {
+      .padding(.top, TVSignInLayout.greetingTop)
+      .frame(height: TVSignInLayout.columnsTop, alignment: .top)
+      HStack(alignment: .top, spacing: 0) {
         phoneColumn
           .frame(maxWidth: .infinity)
         TVSignInDivider()
@@ -163,7 +168,7 @@ struct TVSignInScreen: View {
   }
 
   private var phoneColumn: some View {
-    VStack(spacing: PutioTheme.TV.Spacing.medium) {
+    VStack(spacing: TVSignInLayout.columnGap) {
       TVSignInColumnTitle(String(localized: "With your phone", bundle: .putioCore))
       Group {
         if let deviceCode = phase.deviceCode {
@@ -182,7 +187,7 @@ struct TVSignInScreen: View {
   }
 
   private var browserColumn: some View {
-    VStack(spacing: PutioTheme.TV.Spacing.medium) {
+    VStack(spacing: TVSignInLayout.columnGap) {
       TVSignInColumnTitle(String(localized: "In a browser", bundle: .putioCore))
       Text(Self.linkInstruction)
         .putioFont(PutioTheme.TV.Typography.caption)
@@ -297,8 +302,11 @@ private struct TVSignInFailure<Actions: View>: View {
 private struct TVSignInGreeting: View {
   var body: some View {
     Text(verbatim: TVSignInLayout.greetingKaomoji)
-      .putioFont(PutioTVTypeScale.kaomoji)
+      .putioFont(PutioTVTypeScale.stateKaomoji)
       .foregroundStyle(PutioTheme.TV.Colors.textPrimary)
+      .frame(
+        height: PutioTVTypeScale.stateKaomoji.size * PutioTVTypeScale.stateKaomoji.lineHeight
+      )
       .accessibilityHidden(true)
   }
 }
@@ -403,6 +411,11 @@ enum TVSignInLayout {
   static let statusIconSize: CGFloat = 32
   static let wordmarkHeight: CGFloat = 48
   static let greetingKaomoji = "┌( ಠ‿ಠ)┘"
+  static let greetingTop: CGFloat = 50
+  static let titleGap: CGFloat = 36
+  static let messageGap: CGFloat = 14
+  static let columnsTop: CGFloat = 390
+  static let columnGap: CGFloat = 26
 }
 
 private struct TVSignInStatus: View {
