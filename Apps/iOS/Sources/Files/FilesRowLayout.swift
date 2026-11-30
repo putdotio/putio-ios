@@ -50,7 +50,9 @@ private struct PutioCompactFilesRowPitch: ViewModifier {
 
   func body(content: Content) -> some View {
     if wideList {
-      content.listRowInsets(.horizontal, PutioFilesRowLayout.wideRowInset)
+      content
+        .listRowInsets(.horizontal, PutioFilesRowLayout.wideRowInset)
+        .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
     } else if horizontalSizeClass == .regular {
       content
     } else {
