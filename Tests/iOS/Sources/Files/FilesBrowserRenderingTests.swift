@@ -183,7 +183,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
     window.layoutIfNeeded()
 
     let offset =
-      descendants(of: controller.view).compactMap { $0 as? UIScrollView }
+      Self.descendants(of: controller.view).compactMap { $0 as? UIScrollView }
       .map(\.contentOffset.y).max() ?? 0
     XCTAssertGreaterThan(offset, 1000, "scrollTo finds the row by its own id")
   }
