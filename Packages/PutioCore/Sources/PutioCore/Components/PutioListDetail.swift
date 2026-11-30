@@ -284,18 +284,35 @@
 
       override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        guard columns.showsDivider, let split = splitViewController,
-          let column = split.viewController(for: .primary)?.view
+        guard columns.showsDivider,
+          let column = splitViewController?.viewController(for: .primary)?.view
         else { return }
         let divider =
           column.subviews.first { $0 is PutioColumnDivider } ?? PutioColumnDivider(in: column)
         let width = PutioListDetailLayout.dividerWidth
-        let top = max(
-          0, split.view.convert(CGPoint(x: 0, y: split.view.safeAreaInsets.top), to: column).y)
+        let top = columnTop(in: column)
         let frame = CGRect(
           x: column.bounds.width - width, y: top, width: width,
           height: max(0, column.bounds.height - top))
         if divider.frame != frame { divider.frame = frame }
+      }
+
+      private weak var navigationBar: UINavigationBar?
+
+      private func columnTop(in column: UIView) -> CGFloat {
+        if navigationBar?.isDescendant(of: column) != true {
+          navigationBar = Self.navigationBar(in: column)
+        }
+        guard let navigationBar, !navigationBar.isHidden else { return column.safeAreaInsets.top }
+        return max(0, navigationBar.convert(navigationBar.bounds, to: column).minY)
+      }
+
+      private static func navigationBar(in view: UIView) -> UINavigationBar? {
+        for subview in view.subviews {
+          if let bar = subview as? UINavigationBar, !bar.isHidden { return bar }
+          if let bar = navigationBar(in: subview) { return bar }
+        }
+        return nil
       }
     }
   }

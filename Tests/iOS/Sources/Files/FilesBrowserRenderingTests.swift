@@ -134,17 +134,18 @@ final class FilesBrowserRenderingTests: XCTestCase {
 
   @MainActor
   func testHistorySeparatorsReachTheReadableColumnEdge() async throws {
-    HarnessSeededAPI.delaysResponses = false
-    defer { HarnessSeededAPI.delaysResponses = true }
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
     let controller = UIHostingController(
-      rootView: HistoryView(
-        runtime: runtime, trashEnabled: true, tracksWatched: true,
-        refreshRequests: PutioFolderRefreshRequests(), onFileSelected: { _ in },
-        onExternalPlayback: nil, onDownload: nil, onBulkDownload: nil, offlineFiles: nil))
+      rootView: List {
+        ForEach(["A", "A longer event", "An even longer history event"], id: \.self) { title in
+          Text(title)
+            .padding(.trailing, PutioTheme.Spacing.space1)
+            .listRowInsets(.trailing, 0)
+            .putioHistorySeparatorTrailing()
+        }
+      }
+      .listStyle(.plain))
     controller.traitOverrides.horizontalSizeClass = .regular
-    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1210, height: 834))
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 834, height: 600))
     window.rootViewController = controller
     window.isHidden = false
     defer { window.isHidden = true }
@@ -152,7 +153,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
 
     let frames = try await Self.separatorFrames(in: window, atLeast: 2)
     let edge = try XCTUnwrap(frames.map(\.maxX).max())
-    XCTAssertGreaterThan(edge, window.bounds.width / 2)
+    XCTAssertGreaterThan(edge, window.bounds.width / 2, "separators stop at the row text")
     for frame in frames {
       XCTAssertEqual(frame.maxX, edge, accuracy: 1, "a separator stops at its row's text")
     }
