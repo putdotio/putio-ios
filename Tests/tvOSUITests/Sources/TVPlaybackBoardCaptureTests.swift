@@ -4,12 +4,12 @@ final class TVPlaybackBoardCaptureTests: XCTestCase {
   private var app: XCUIApplication!
   private let remote = XCUIRemote.shared
 
-  override func setUp() {
+  override func setUpWithError() throws {
     continueAfterFailure = false
     app = XCUIApplication()
-    if let mediaBaseURL = ProcessInfo.processInfo.environment["PUTIO_HARNESS_MEDIA_BASE_URL"] {
-      app.launchEnvironment["PUTIO_HARNESS_MEDIA_BASE_URL"] = mediaBaseURL
-    }
+    app.launchEnvironment["PUTIO_HARNESS_MEDIA_BASE_URL"] = try XCTUnwrap(
+      ProcessInfo.processInfo.environment["PUTIO_HARNESS_MEDIA_BASE_URL"],
+      "the harness serves the playback media")
   }
 
   func testConvertingBoard() {
