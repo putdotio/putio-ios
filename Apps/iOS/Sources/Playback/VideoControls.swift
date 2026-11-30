@@ -47,7 +47,7 @@ final class PutioVideoSurfaceView: UIView {
 
   override init(frame: CGRect) {
     super.init(frame: frame)
-    backgroundColor = .black
+    backgroundColor = UIColor(PutioVideoMetrics.background)
     playerLayer?.videoGravity = .resizeAspect
     readyForDisplayObservation = playerLayer?.observe(\.isReadyForDisplay, options: [.new]) {
       [weak self] layer, _ in
@@ -1226,7 +1226,9 @@ struct PutioVideoTopBar<Trailing: View>: View {
   private var buttons: some View {
     HStack(spacing: PutioTheme.Spacing.space3) {
       Button(action: onClose) {
-        PutioVideoCircleLabel(diameter: PutioVideoMetrics.close) {
+        PutioVideoCircleLabel(
+          diameter: PutioVideoMetrics.close, fill: PutioVideoMetrics.chromeFill
+        ) {
           Image(putioIcon: .x)
             .resizable()
             .scaledToFit()
@@ -1240,7 +1242,7 @@ struct PutioVideoTopBar<Trailing: View>: View {
       if showsTrailing {
         HStack(spacing: 0) { trailing }
           .padding(.horizontal, PutioTheme.Spacing.space1)
-          .background(Color.black.opacity(0.75), in: Capsule())
+          .background(PutioVideoMetrics.chromeFill, in: Capsule())
           .overlay {
             Capsule().strokeBorder(Color.white.opacity(0.07), lineWidth: PutioTheme.Border.width)
           }
@@ -1587,7 +1589,7 @@ struct PutioVideoChipLabel: View {
     .foregroundStyle(.white)
     .padding(.horizontal, iconOnly ? 0 : PutioVideoMetrics.chipPadding)
     .frame(minWidth: PutioVideoMetrics.chipHeight, minHeight: PutioVideoMetrics.chipHeight)
-    .background(Color.black.opacity(0.75), in: Capsule())
+    .background(PutioVideoMetrics.chromeFill, in: Capsule())
     .overlay {
       Capsule().strokeBorder(Color.white.opacity(0.07), lineWidth: PutioTheme.Border.width)
     }
@@ -1766,6 +1768,12 @@ struct PutioVideoSkipButton: View {
 }
 
 enum PutioVideoMetrics {
+  static let background = Color(white: 0x11 / 255)
+  static let chromeFill = Color(red: 0x2C / 255, green: 0x2C / 255, blue: 0x2E / 255)
+    .opacity(0.82)
+  static let transportFill = Color.black.opacity(0.3)
+  static let landscapeCaptionInset =
+    PutioTheme.Spacing.space5 + PutioTheme.Spacing.space4 + PutioTheme.Spacing.space1
   static let close: CGFloat = 44
   static let airPlayIcon: CGFloat = 32
   static let chipHeight: CGFloat = 34
@@ -1786,13 +1794,14 @@ enum PutioVideoMetrics {
 struct PutioVideoCircleLabel<Glyph: View>: View {
   let diameter: CGFloat
   var circled = true
+  var fill = PutioVideoMetrics.transportFill
   @ViewBuilder let glyph: Glyph
 
   var body: some View {
     glyph
       .foregroundStyle(.white)
       .frame(width: diameter, height: diameter)
-      .background(Color.black.opacity(circled ? 0.75 : 0), in: Circle())
+      .background(circled ? fill : .clear, in: Circle())
       .overlay {
         Circle().strokeBorder(
           Color.white.opacity(circled ? 0.07 : 0), lineWidth: PutioTheme.Border.width)

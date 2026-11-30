@@ -5,6 +5,7 @@ import SwiftUI
 
 @MainActor
 struct PutioVideoPlaybackView: View {
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
   @State private var model: PutioVideoPlaybackModel
   @State private var nextVideoModel: PutioVideoUpNextModel
   @State private var resumePrompter: PutioVideoResumePrompter
@@ -147,8 +148,14 @@ struct PutioVideoPlaybackView: View {
     ZStack {
       content
       if transport.airPlay == nil {
-        PutioVideoSubtitleOverlay(
-          cues: transport.subtitleCues, size: transport.subtitleSize, picture: transport.picture)
+        if verticalSizeClass == .compact {
+          PutioVideoSubtitleOverlay(
+            cues: transport.subtitleCues, size: transport.subtitleSize, picture: transport.picture,
+            bottomInset: PutioVideoMetrics.landscapeCaptionInset)
+        } else {
+          PutioVideoSubtitleOverlay(
+            cues: transport.subtitleCues, size: transport.subtitleSize, picture: transport.picture)
+        }
       }
       if isReady, nextVideoFailed {
         nextVideoFailure
@@ -170,7 +177,7 @@ struct PutioVideoPlaybackView: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color.black)
+    .background(PutioVideoMetrics.background)
     .putioVideoResumeAlert(resumePrompter)
     .task {
       await model.loadIfNeeded()
@@ -259,7 +266,7 @@ struct PutioVideoPlaybackView: View {
         .accessibilityIdentifier("video.preparing")
     case .stalled:
       ZStack {
-        Color.black.ignoresSafeArea()
+        PutioVideoMetrics.background.ignoresSafeArea()
         PutioErrorStateView(
           icon: .warningCircle, title: PutioVideoWait.stalledTitle, message: nil,
           retryIdentifier: "video.stalled.retry"

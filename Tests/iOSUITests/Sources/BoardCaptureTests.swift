@@ -1761,6 +1761,14 @@ final class BoardCaptureTests: XCTestCase {
       speed.frame.maxY, element("video.scrubber").frame.minY, "the chips overlap the scrubber")
     XCTAssertGreaterThanOrEqual(
       speed.frame.minY, playPause.frame.maxY, "the chips overlap the transport buttons")
+    if orientation != .portrait, UIDevice.current.userInterfaceIdiom == .phone {
+      let cue = element("video.subtitle-cue")
+      XCTAssertTrue(cue.waitForExistence(timeout: 10), "the player draws no subtitle cue")
+      XCTAssertGreaterThanOrEqual(
+        cue.frame.minY, playPause.frame.maxY, "the subtitle cue touches the transport buttons")
+      XCTAssertLessThanOrEqual(
+        cue.frame.maxY, speed.frame.minY, "the subtitle cue covers the chips")
+    }
     if orientation == .portrait, UIDevice.current.userInterfaceIdiom == .phone {
       app.revealVideoControls(showing: app.videoClose)
       XCTAssertGreaterThanOrEqual(
@@ -2281,8 +2289,8 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(app.videoClose.exists, "the stall offers no Close")
     XCTAssertFalse(element("video.play-pause").exists, "the stall shows the transport")
     let retry = app.buttons["video.stalled.retry"].frame
-    XCTAssertLessThan(
-      screenLuminance(at: CGPoint(x: retry.midX, y: retry.maxY + 32)), 0.02,
+    XCTAssertEqual(
+      screenLuminance(at: CGPoint(x: retry.midX, y: retry.maxY + 32)), 0x11 / 255, accuracy: 0.01,
       "the last video frame shows behind the stall")
     try captureBoard("rd-ios-pb-27-stalled")
   }

@@ -70,7 +70,7 @@ private struct PutioVideoUpNextCard: View {
     .padding(.leading, PutioTheme.Spacing.space3)
     .padding([.trailing, .vertical], PutioUpNextMetrics.inset)
     .background(
-      Color.black.opacity(0.75),
+      PutioVideoMetrics.chromeFill,
       in: RoundedRectangle(cornerRadius: PutioUpNextMetrics.radius, style: .continuous)
     )
     .overlay {
