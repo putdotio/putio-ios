@@ -46,6 +46,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
         Text("Detail")
       })
     controller.traitOverrides.horizontalSizeClass = .regular
+    controller.additionalSafeAreaInsets.top = 54
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1210, height: 834))
     window.rootViewController = controller
     window.isHidden = false
@@ -65,6 +66,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
     let frame = line.convert(line.bounds, to: window)
     XCTAssertFalse(line.isHidden)
     XCTAssertGreaterThan(frame.height, window.bounds.height / 2)
+    XCTAssertEqual(frame.minY, 0, accuracy: 0.5, "the divider starts below the column top")
     XCTAssertGreaterThan(frame.minX, 0)
     XCTAssertLessThan(frame.maxX, window.bounds.width / 2)
   }

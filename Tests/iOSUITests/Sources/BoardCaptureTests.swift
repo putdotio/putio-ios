@@ -2727,7 +2727,59 @@ final class BoardCaptureTests: XCTestCase {
     orientForBoardDevice()
     app.launch()
     searchBlue()
+    assertWideSearchRowMargins()
     try captureBoard("rd-ios-07-search")
+  }
+
+  private func assertWideSearchRowMargins() {
+    let sideTabBar: CGFloat
+    switch ProcessInfo.processInfo.environment["PUTIO_BOARD_DEVICE"] {
+    case "duo-open": sideTabBar = 84
+    case "ipad": sideTabBar = 0
+    default: return
+    }
+    let row = element("files.search-item.441")
+    XCTAssertTrue(row.appears(within: 10), "the search lost the episode")
+    let window = app.mainWindow.frame
+    guard let end = separatorEnd(below: row.frame, in: window) else {
+      return XCTFail("the first result draws no separator")
+    }
+    XCTAssertEqual(
+      window.maxX - end, 44 + sideTabBar, accuracy: 1,
+      "a result separator misses the trailing margin")
+  }
+
+  private func separatorEnd(below row: CGRect, in window: CGRect) -> CGFloat? {
+    let screen = Self.oriented(Self.screenshot(showing: window.size), toMatch: window.size)
+    guard let image = screen.cgImage else { return nil }
+    let scale = CGFloat(image.width) / window.width
+    let centre = Int(((row.maxY - window.minY) * scale).rounded())
+    let band = (centre - 3)...(centre + 3)
+    let width = image.width
+    var pixels = [UInt8](repeating: 0, count: width * band.count * 4)
+    let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+      guard
+        let context = CGContext(
+          data: buffer.baseAddress, width: width, height: band.count, bitsPerComponent: 8,
+          bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+      else { return false }
+      context.translateBy(x: 0, y: CGFloat(band.count - image.height + band.lowerBound))
+      context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: image.height))
+      return true
+    }
+    guard drawn else { return nil }
+    func luminance(_ x: Int, _ line: Int) -> Int {
+      let offset = (line * width + x) * 4
+      return Int(pixels[offset]) + Int(pixels[offset + 1]) + Int(pixels[offset + 2])
+    }
+    var last: Int?
+    for x in 2..<(width - 2) {
+      for line in 0..<band.count where abs(luminance(x, line) - luminance(1, line)) > 15 {
+        last = x
+      }
+    }
+    return last.map { CGFloat($0 + 1) / scale + window.minX }
   }
 
   func testSearchLoading() throws {
