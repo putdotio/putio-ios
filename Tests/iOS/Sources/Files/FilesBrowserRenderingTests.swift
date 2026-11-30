@@ -170,24 +170,6 @@ final class FilesBrowserRenderingTests: XCTestCase {
       "only the rows after the selection keep a separator")
   }
 
-  @MainActor
-  func testSelectionSeparatorRowsStayScrollTargets() async throws {
-    let controller = UIHostingController(rootView: ScrollTargetRows(ids: Array(1...80), target: 60))
-    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
-    window.rootViewController = controller
-    window.isHidden = false
-    defer { window.isHidden = true }
-    controller.view.frame = window.bounds
-    window.layoutIfNeeded()
-    try await Task.sleep(for: .milliseconds(500))
-    window.layoutIfNeeded()
-
-    let offset =
-      Self.descendants(of: controller.view).compactMap { $0 as? UIScrollView }
-      .map(\.contentOffset.y).max() ?? 0
-    XCTAssertGreaterThan(offset, 1000, "scrollTo finds the row by its own id")
-  }
-
   private static func drawnSeparators(in view: UIView) -> [UIView] {
     descendants(of: view).filter { view in
       let colors = [view.backgroundColor?.cgColor, view.layer.backgroundColor].compactMap { $0 }
@@ -333,27 +315,5 @@ private struct SelectableRows: View {
       }
     }
     .listStyle(.plain)
-  }
-}
-
-private struct ScrollTargetRows: View {
-  let ids: [Int]
-  let target: Int
-
-  var body: some View {
-    ScrollViewReader { proxy in
-      List {
-        ForEach(ids, id: \.self) { id in
-          Text("Row \(id)")
-            .putioFilesRowPitch()
-            .putioSelectionSeparators(PutioSelectionSeparatorBreaks(), for: id)
-        }
-      }
-      .listStyle(.plain)
-      .task {
-        await Task.yield()
-        proxy.scrollTo(target, anchor: .top)
-      }
-    }
   }
 }

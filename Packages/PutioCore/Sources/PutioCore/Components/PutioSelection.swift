@@ -79,7 +79,6 @@ extension View {
     return listRowSeparator(top ? .hidden : .automatic, edges: .top)
       .listRowSeparator(bottom ? .hidden : .automatic, edges: .bottom)
       .id(PutioSelectionSeparatorRow(id: id, top: top, bottom: bottom))
-      .id(id)
   }
 }
 
