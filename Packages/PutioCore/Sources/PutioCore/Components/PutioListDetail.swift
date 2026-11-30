@@ -284,25 +284,17 @@
 
       override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        guard columns.showsDivider, let split = splitViewController,
-          let column = split.viewController(for: .primary)?.view
+        guard columns.showsDivider,
+          let column = splitViewController?.viewController(for: .primary)?.view
         else { return }
         let divider =
           column.subviews.first { $0 is PutioColumnDivider } ?? PutioColumnDivider(in: column)
         let width = PutioListDetailLayout.dividerWidth
-        let top = columnTop(in: column, split: split)
+        let top = column.safeAreaInsets.top
         let frame = CGRect(
           x: column.bounds.width - width, y: top, width: width,
           height: max(0, column.bounds.height - top))
         if divider.frame != frame { divider.frame = frame }
-      }
-
-      private func columnTop(in column: UIView, split: UISplitViewController) -> CGFloat {
-        guard let container = split.view.superview ?? split.view else {
-          return column.safeAreaInsets.top
-        }
-        let top = container.convert(CGPoint(x: 0, y: container.safeAreaInsets.top), to: column).y
-        return min(max(0, top), column.safeAreaInsets.top)
       }
     }
   }

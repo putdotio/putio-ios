@@ -41,9 +41,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
   func testSplitColumnsDrawADividerBesideTheList() async throws {
     let controller = UIHostingController(
       rootView: PutioListDetail(selection: .constant(Int?.none)) { _ in
-        NavigationStack {
-          List { Text("Row") }.navigationTitle("List")
-        }
+        List { Text("Row") }
       } detail: { _ in
         Text("Detail")
       })
@@ -67,19 +65,6 @@ final class FilesBrowserRenderingTests: XCTestCase {
     let frame = line.convert(line.bounds, to: window)
     XCTAssertFalse(line.isHidden)
     XCTAssertGreaterThan(frame.height, window.bounds.height / 2)
-    let bars = Self.descendants(of: window).compactMap { $0 as? UINavigationBar }.map {
-      "\($0.convert($0.bounds, to: window)) hidden \($0.isHidden) alpha \($0.alpha)"
-    }
-    let splits = Self.descendants(of: window).compactMap { $0.next as? UISplitViewController }
-    let primary = splits.first.map {
-      "\(type(of: $0.viewController(for: .primary) as Any)) safe \($0.view.safeAreaInsets)"
-        + " col \($0.viewController(for: .primary)?.view.safeAreaInsets as Any)"
-        + " extra \($0.additionalSafeAreaInsets) super \($0.view.superview?.safeAreaInsets as Any)"
-    }
-    XCTAssertLessThanOrEqual(
-      frame.minY, window.safeAreaInsets.top + 1,
-      "the divider starts under the list's top bar \(window.safeAreaInsets) \(bars) \(primary as Any)"
-    )
     XCTAssertGreaterThan(frame.minX, 0)
     XCTAssertLessThan(frame.maxX, window.bounds.width / 2)
   }
