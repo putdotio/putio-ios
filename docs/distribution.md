@@ -155,12 +155,14 @@ asc profiles create --name "put.io iOS App Store" --profile-type IOS_APP_STORE -
 
 Putio's profile is `IOS_APP_STORE`; PutioTV's is `TVOS_APP_STORE`.
 
-### App Privacy
+### App Privacy and App Compliance
 
-App Privacy is the one manual step: the App Store Connect API can't write it.
-Update it in App Store Connect when the privacy manifest changes. To check for
-drift locally, `asc web privacy plan` compares a declaration file with the live
-answers through an Apple ID web session.
+App Privacy and China mainland App Compliance (Security Assessment and AIGC
+services declarations) are manual steps: the App Store Connect API can't write
+them. Update App Privacy in App Store Connect when the privacy manifest changes,
+and answer App Compliance declarations per record. Locally,
+`asc web privacy plan` and `asc web apps compliance` inspect or update them
+through an Apple ID web session.
 
 ## Changing branch ownership
 
