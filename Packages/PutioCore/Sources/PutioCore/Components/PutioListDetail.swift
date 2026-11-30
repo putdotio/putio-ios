@@ -298,7 +298,9 @@
       }
 
       private func columnTop(in column: UIView, split: UISplitViewController) -> CGFloat {
-        let container = split.view.superview ?? split.view
+        guard let container = split.view.superview ?? split.view else {
+          return column.safeAreaInsets.top
+        }
         let top = container.convert(CGPoint(x: 0, y: container.safeAreaInsets.top), to: column).y
         return min(max(0, top), column.safeAreaInsets.top)
       }
