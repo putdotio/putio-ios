@@ -159,6 +159,7 @@ struct TrashManagementView: View {
         }
         let prefetchIDs =
           page.nextCursor == nil ? [] : Set(page.items.suffix(Self.prefetchDistance).map(\.id))
+        let separatorBreaks = selection.separatorBreaks(among: page.items.map(\.id))
         ForEach(page.items) { item in
           row(item)
             .listRowInsets(.vertical, PutioTheme.Spacing.space0)
@@ -166,9 +167,9 @@ struct TrashManagementView: View {
             .alignmentGuide(.listRowSeparatorTrailing) {
               $0[.trailing] + PutioTheme.Spacing.space1
             }
-            .listRowSeparator(
-              item.id == page.items.last?.id && page.nextCursor == nil ? .hidden : .automatic,
-              edges: .bottom
+            .putioSelectionSeparators(
+              separatorBreaks, for: item.id,
+              hidesBottom: item.id == page.items.last?.id && page.nextCursor == nil
             )
             .listRowBackground(PutioTheme.Colors.background)
             .task(id: prefetchRequest(item.id, in: prefetchIDs)) {

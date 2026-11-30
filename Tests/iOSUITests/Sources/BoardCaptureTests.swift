@@ -268,7 +268,9 @@ final class BoardCaptureTests: XCTestCase {
     let header = element("downloads.selection.summary")
     for _ in 0..<4 where !header.exists { app.swipeDown() }
     let summary = header.label
-    let size = bytes.formatted(ByteCountFormatStyle(style: .file))
+    let gigabytes = (Double(bytes) / 1_000_000_000).formatted(
+      .number.precision(.fractionLength(0...1)))
+    let size = "\(gigabytes) GB"
     XCTAssertTrue(summary.contains("6 items"), "the summary miscounts the rows: \(summary)")
     XCTAssertTrue(
       summary.contains("\(size) selected"), "the summary miscounts the size: \(summary)")

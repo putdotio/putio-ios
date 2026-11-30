@@ -17,6 +17,10 @@ extension View {
   func putioFilesListMargins() -> some View {
     modifier(PutioFilesListMargins())
   }
+
+  func putioStackFilesList() -> some View {
+    modifier(PutioStackFilesList())
+  }
 }
 
 extension EnvironmentValues {
@@ -28,6 +32,14 @@ private struct PutioFilesListMargins: ViewModifier {
 
   func body(content: Content) -> some View {
     content.safeAreaPadding(.horizontal, wideList ? PutioFilesRowLayout.wideListMargin : 0)
+  }
+}
+
+private struct PutioStackFilesList: ViewModifier {
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+  func body(content: Content) -> some View {
+    content.environment(\.putioFilesWideList, horizontalSizeClass == .regular)
   }
 }
 

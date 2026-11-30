@@ -151,8 +151,10 @@ struct PutioOfflineDownloadsView: View {
       }
       ForEach(sections.sections) { section in
         Section {
+          let separatorBreaks = selection.separatorBreaks(among: section.items.map(\.id))
           ForEach(section.items) { item in
             row(item, queuePosition: sections.queuePositions[item.id])
+              .putioSelectionSeparators(separatorBreaks, for: item.id)
           }
         } header: {
           Text(title(section.kind))

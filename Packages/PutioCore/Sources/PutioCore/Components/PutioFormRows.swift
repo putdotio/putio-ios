@@ -1,7 +1,5 @@
 import SwiftUI
 
-// Form primitives are native Form/List rows: the system owns the row chrome,
-// insets, and Dynamic Type behavior; the kit adds brand type and token tints.
 public struct PutioFormField: View {
   private let label: String
   private let placeholder: String

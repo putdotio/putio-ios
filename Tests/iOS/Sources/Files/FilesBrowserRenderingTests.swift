@@ -100,6 +100,85 @@ final class FilesBrowserRenderingTests: XCTestCase {
     }
   }
 
+  @MainActor
+  func testStackFoldersInsetRowsInRegularWidth() async throws {
+    let contents = BrowserTestFixtures.contents(
+      items: (1...4).map { BrowserTestFixtures.item(id: $0) })
+    let controller = UIHostingController(
+      rootView: NavigationStack {
+        PutioFolderScreen(
+          route: .root, load: { _ in contents }, initialContents: contents,
+          relativeTo: BrowserTestFixtures.referenceDate,
+          locale: Locale(identifier: "en_US"), onFileSelected: { _ in }
+        )
+        .putioStackFilesList()
+      })
+    controller.traitOverrides.horizontalSizeClass = .regular
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 834, height: 1210))
+    window.rootViewController = controller
+    window.isHidden = false
+    defer { window.isHidden = true }
+    controller.view.frame = window.bounds
+
+    let frames = try await Self.separatorFrames(in: window)
+    for frame in frames {
+      XCTAssertGreaterThan(frame.minX, 44, "a separator starts before the row name")
+      XCTAssertLessThanOrEqual(
+        frame.maxX, window.bounds.width - 44, "a separator passes the margin")
+    }
+  }
+
+  @MainActor
+  private static func separatorFrames(in window: UIWindow, atLeast count: Int = 1) async throws
+    -> [CGRect]
+  {
+    let deadline = ContinuousClock.now + .seconds(10)
+    var frames: [CGRect] = []
+    while frames.count < count, ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(20))
+      window.layoutIfNeeded()
+      frames = descendants(of: window).filter {
+        String(describing: type(of: $0)).localizedCaseInsensitiveContains("separator")
+          && !$0.isHidden && $0.alpha > 0 && $0.bounds.width > 0 && $0.window != nil
+      }
+      .map { $0.convert($0.bounds, to: window) }
+    }
+    XCTAssertGreaterThanOrEqual(frames.count, count, "the rows draw no separators")
+    return frames
+  }
+
+  @MainActor
+  func testSelectedRowsDrawNoSeparatorsBetweenThem() async throws {
+    let box = SelectionBox()
+    let ids = Array(1...5)
+    let controller = UIHostingController(rootView: SelectableRows(box: box, ids: ids))
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+    window.rootViewController = controller
+    window.isHidden = false
+    defer { window.isHidden = true }
+    controller.view.frame = window.bounds
+    window.layoutIfNeeded()
+    XCTAssertEqual(Self.drawnSeparators(in: controller.view).count, 4)
+
+    box.selection.toggle(2)
+    box.selection.toggle(3)
+    try await Task.sleep(for: .milliseconds(300))
+    window.layoutIfNeeded()
+
+    XCTAssertEqual(
+      Self.drawnSeparators(in: controller.view).count, 1,
+      "only the rows after the selection keep a separator")
+  }
+
+  private static func drawnSeparators(in view: UIView) -> [UIView] {
+    descendants(of: view).filter { view in
+      let colors = [view.backgroundColor?.cgColor, view.layer.backgroundColor].compactMap { $0 }
+      return String(describing: type(of: view)).localizedCaseInsensitiveContains("separator")
+        && !view.isHidden && view.alpha > 0 && view.bounds.width > 0
+        && view.bounds.height < 2 && colors.contains { $0.alpha > 0 }
+    }
+  }
+
   private static func descendants(of view: UIView) -> [UIView] {
     view.subviews.flatMap { [$0] + descendants(of: $0) }
   }
@@ -212,5 +291,29 @@ final class FilesBrowserRenderingTests: XCTestCase {
     XCTAssertEqual(defaultImage.size, viewport)
     XCTAssertEqual(accessibilityImage.size, viewport)
     XCTAssertNotNil(SnapshotRenderer.comparison.diffing.diffV2(defaultImage, accessibilityImage))
+  }
+}
+
+@MainActor @Observable
+private final class SelectionBox {
+  var selection = PutioSelection<Int>(isActive: true)
+}
+
+private struct SelectableRows: View {
+  let box: SelectionBox
+  let ids: [Int]
+
+  var body: some View {
+    let breaks = box.selection.separatorBreaks(among: ids)
+    List {
+      ForEach(ids, id: \.self) { id in
+        PutioSelectableRow(isSelected: box.selection.contains(id), toggle: {}) {
+          Text("Row \(id)").frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .putioFilesRowPitch()
+        .putioSelectionSeparators(breaks, for: id, hidesBottom: id == ids.last)
+      }
+    }
+    .listStyle(.plain)
   }
 }

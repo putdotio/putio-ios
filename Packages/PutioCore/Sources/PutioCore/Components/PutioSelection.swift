@@ -49,6 +49,43 @@ public struct PutioSelection<ID: Hashable & Sendable>: Equatable, Sendable {
   public mutating func retain(_ ids: some Collection<ID>) {
     selectedIDs.formIntersection(ids)
   }
+
+  public func separatorBreaks(among ids: [ID]) -> PutioSelectionSeparatorBreaks<ID> {
+    var breaks = PutioSelectionSeparatorBreaks<ID>()
+    guard !selectedIDs.isEmpty else { return breaks }
+    for (index, id) in ids.enumerated() where selectedIDs.contains(id) {
+      breaks.top.insert(id)
+      breaks.bottom.insert(id)
+      if index > ids.startIndex { breaks.bottom.insert(ids[index - 1]) }
+      if index + 1 < ids.endIndex { breaks.top.insert(ids[index + 1]) }
+    }
+    return breaks
+  }
+}
+
+public struct PutioSelectionSeparatorBreaks<ID: Hashable & Sendable>: Equatable, Sendable {
+  public internal(set) var top: Set<ID> = []
+  public internal(set) var bottom: Set<ID> = []
+
+  public init() {}
+}
+
+extension View {
+  public func putioSelectionSeparators<ID>(
+    _ breaks: PutioSelectionSeparatorBreaks<ID>, for id: ID, hidesBottom: Bool = false
+  ) -> some View {
+    let top = breaks.top.contains(id)
+    let bottom = hidesBottom || breaks.bottom.contains(id)
+    return listRowSeparator(top ? .hidden : .automatic, edges: .top)
+      .listRowSeparator(bottom ? .hidden : .automatic, edges: .bottom)
+      .id(PutioSelectionSeparatorRow(id: id, top: top, bottom: bottom))
+  }
+}
+
+private struct PutioSelectionSeparatorRow<ID: Hashable>: Hashable {
+  let id: ID
+  let top: Bool
+  let bottom: Bool
 }
 
 public struct PutioSelectionAction: Identifiable {

@@ -24,6 +24,16 @@ final class PutioSelectionTests: XCTestCase {
     XCTAssertTrue(selection.isActive)
   }
 
+  func testSeparatorsBreakAroundSelectedRows() {
+    var selection = PutioSelection<Int>(isActive: true)
+    XCTAssertEqual(selection.separatorBreaks(among: [1, 2, 3, 4, 5]), .init())
+    selection.toggle(2)
+    selection.toggle(3)
+    let breaks = selection.separatorBreaks(among: [1, 2, 3, 4, 5])
+    XCTAssertEqual(breaks.top, [2, 3, 4])
+    XCTAssertEqual(breaks.bottom, [1, 2, 3])
+  }
+
   func testTogglingTwiceDeselectsTheRow() {
     var selection = PutioSelection<Int>(isActive: true)
     selection.toggle(2)
