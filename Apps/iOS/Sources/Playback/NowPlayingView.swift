@@ -23,7 +23,7 @@ struct PutioAudioPlayerView: View {
 
   private func player(railed: Bool) -> some View {
     NavigationStack {
-      content
+      content(railed: railed)
         .putioContentBackground()
         .toolbar { toolbar(railed: railed) }
     }
@@ -40,7 +40,7 @@ struct PutioAudioPlayerView: View {
   }
 
   @ViewBuilder
-  private var content: some View {
+  private func content(railed: Bool) -> some View {
     switch model.state {
     case .loading:
       PutioLoadingStateView(title: String(localized: "Preparing audio"))
@@ -68,7 +68,8 @@ struct PutioAudioPlayerView: View {
     case .playing, .paused, .interrupted, .ended:
       PutioNowPlayingDetails(
         model: model, sleepTimer: sleepTimer,
-        receiverName: model.isOnReceiver ? receiverLabel : nil
+        receiverName: model.isOnReceiver ? receiverLabel : nil,
+        layout: railed ? .railed : .standard
       ) { showsUpNext = true }
     }
   }
@@ -165,6 +166,7 @@ private struct PutioNowPlayingDetails: View {
   let model: PutioAudioPlayerModel
   let sleepTimer: PutioAudioSleepTimer
   let receiverName: String?
+  let layout: PutioNowPlayingLayout
   let showUpNext: () -> Void
   @ScaledMetric(relativeTo: .body) private var estimatedDetailsHeight: CGFloat = 330
   @State private var measuredDetailsHeight: CGFloat?
@@ -182,15 +184,15 @@ private struct PutioNowPlayingDetails: View {
           geometry.size.height
             - (measuredDetailsHeight.map { $0 + PutioNowPlayingMetrics.sectionGap + top + bottom }
               ?? estimatedDetailsHeight),
-          PutioNowPlayingMetrics.maxArtwork))
+          layout.maxArtwork))
       ScrollView {
         VStack(spacing: PutioNowPlayingMetrics.sectionGap) {
           artworkTile(side: artwork)
-          VStack(spacing: PutioNowPlayingMetrics.sectionGap) {
+          VStack(spacing: 0) {
             heading
-            scrubber
-            transport
-            chips
+            scrubber.padding(.top, layout.scrubberGap)
+            transport.padding(.top, layout.transportGap)
+            chips.padding(.top, layout.chipsGap)
           }
           .onGeometryChange(for: CGFloat.self) {
             $0.size.height
@@ -508,12 +510,26 @@ extension View {
   }
 }
 
+private struct PutioNowPlayingLayout {
+  let maxArtwork: CGFloat
+  let scrubberGap: CGFloat
+  let transportGap: CGFloat
+  let chipsGap: CGFloat
+
+  static let standard = Self(
+    maxArtwork: 346,
+    scrubberGap: PutioNowPlayingMetrics.sectionGap,
+    transportGap: PutioNowPlayingMetrics.sectionGap,
+    chipsGap: PutioNowPlayingMetrics.sectionGap
+  )
+  static let railed = Self(maxArtwork: 266, scrubberGap: 5, transportGap: 14, chipsGap: 29)
+}
+
 private enum PutioNowPlayingMetrics {
   static let inset: CGFloat = 28
   static let sectionGap: CGFloat = 24
   static let maxWidth: CGFloat = 540
   static let minArtwork: CGFloat = 120
-  static let maxArtwork: CGFloat = 346
   static let artworkRadius: CGFloat = 28
   static let playPause: CGFloat = 60
   static let chipIcon = PutioMetricRole(value: PutioTheme.Typography.sizeBase, relativeTo: .body)
