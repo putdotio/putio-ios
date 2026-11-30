@@ -78,9 +78,14 @@ extension View {
     let bottom = hidesBottom || breaks.bottom.contains(id)
     return listRowSeparator(top ? .hidden : .automatic, edges: .top)
       .listRowSeparator(bottom ? .hidden : .automatic, edges: .bottom)
-      .listRowSeparatorTint(top ? .clear : nil, edges: .top)
-      .listRowSeparatorTint(bottom ? .clear : nil, edges: .bottom)
+      .id(PutioSelectionSeparatorRow(id: id, top: top, bottom: bottom))
   }
+}
+
+private struct PutioSelectionSeparatorRow<ID: Hashable>: Hashable {
+  let id: ID
+  let top: Bool
+  let bottom: Bool
 }
 
 public struct PutioSelectionAction: Identifiable {
