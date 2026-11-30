@@ -156,7 +156,7 @@ struct TVSignInScreen: View {
       }
       .padding(.top, TVSignInLayout.greetingTop)
       .frame(height: TVSignInLayout.columnsTop, alignment: .top)
-      HStack(alignment: .center, spacing: 0) {
+      HStack(alignment: .top, spacing: 0) {
         phoneColumn
           .frame(maxWidth: .infinity)
         TVSignInDivider()
