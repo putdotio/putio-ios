@@ -70,23 +70,25 @@ public struct PutioSelectionSeparatorBreaks<ID: Hashable & Sendable>: Equatable,
   public init() {}
 }
 
-extension View {
-  public func putioSelectionSeparators<ID>(
-    _ breaks: PutioSelectionSeparatorBreaks<ID>, for id: ID, hidesBottom: Bool = false
-  ) -> some View {
-    let top = breaks.top.contains(id)
-    let bottom = hidesBottom || breaks.bottom.contains(id)
-    return listRowSeparator(top ? .hidden : .automatic, edges: .top)
-      .listRowSeparator(bottom ? .hidden : .automatic, edges: .bottom)
-      .id(PutioSelectionSeparatorRow(id: id, top: top, bottom: bottom))
+#if os(iOS)
+  extension View {
+    public func putioSelectionSeparators<ID>(
+      _ breaks: PutioSelectionSeparatorBreaks<ID>, for id: ID, hidesBottom: Bool = false
+    ) -> some View {
+      let top = breaks.top.contains(id)
+      let bottom = hidesBottom || breaks.bottom.contains(id)
+      return listRowSeparator(top ? .hidden : .automatic, edges: .top)
+        .listRowSeparator(bottom ? .hidden : .automatic, edges: .bottom)
+        .id(PutioSelectionSeparatorRow(id: id, top: top, bottom: bottom))
+    }
   }
-}
 
-private struct PutioSelectionSeparatorRow<ID: Hashable>: Hashable {
-  let id: ID
-  let top: Bool
-  let bottom: Bool
-}
+  private struct PutioSelectionSeparatorRow<ID: Hashable>: Hashable {
+    let id: ID
+    let top: Bool
+    let bottom: Bool
+  }
+#endif
 
 public struct PutioSelectionAction: Identifiable {
   public let id: String

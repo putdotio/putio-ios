@@ -24,7 +24,7 @@ struct TVPlaybackBackdrop: View {
       .ignoresSafeArea()
       .accessibilityElement()
       .accessibilityIdentifier("video.backdrop")
-      .accessibilityValue(image == nil ? "plain" : "screenshot")
+      .accessibilityValue(Text(verbatim: image == nil ? "plain" : "screenshot"))
       .task {
         guard image == nil, let load else { return }
         image = await load()
