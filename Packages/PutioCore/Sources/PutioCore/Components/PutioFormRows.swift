@@ -446,6 +446,7 @@ public struct PutioPickerRow<Option: Hashable>: View {
               .hidden()
               .accessibilityHidden(true)
             PutioSettingsLabel(title: title, subtitle: nil, icon: icon)
+              .multilineTextAlignment(.leading)
               .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
           }
           valueLabel
