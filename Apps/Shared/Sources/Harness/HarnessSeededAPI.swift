@@ -2260,6 +2260,16 @@ import Foundation
           ]}
           """
         )
+      case "GET /v2/files/412/subtitles" where servesNestedMovieSubtitle:
+        return (
+          200,
+          """
+          {"default":"en","subtitles":[
+            {"key":"en","language":"English","language_code":"eng","name":"Big Buck Bunny.en.srt","source":"folder","format":"srt","url":"https://api.put.io/v2/files/412/subtitles/en"},
+            {"key":"en-mkv","language":"English","language_code":"eng","name":"English","source":"mkv","format":"srt","url":"https://api.put.io/v2/files/412/subtitles/en-mkv"}
+          ]}
+          """
+        )
       case "GET /v2/files/412/subtitles":
         return (
           200,

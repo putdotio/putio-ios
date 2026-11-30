@@ -434,7 +434,8 @@ extension PutioRuntimeTests {
       {"default":"en","subtitles":[
         {"key":"en","language":"English","language_code":"eng","name":"English.srt","source":"folder","url":"https://api.put.io/v2/files/441/subtitles/en"},
         {"key":"en2","language":"English","language_code":"eng","name":"English SDH.srt","source":"opensubtitles","url":"https://api.put.io/v2/files/441/subtitles/en2"},
-        {"key":"tr","language":"","language_code":"","name":"Episode.tr.srt","source":"folder","url":"https://api.put.io/v2/files/441/subtitles/tr"}
+        {"key":"tr","language":"","language_code":"","name":"Episode.tr.srt","source":"folder","url":"https://api.put.io/v2/files/441/subtitles/tr"},
+        {"key":"en-mkv","language":"English","language_code":"eng","name":"English","source":"mkv","url":"https://api.put.io/v2/files/441/subtitles/en-mkv"}
       ]}
       """,
       for: subtitlesRoute)
@@ -444,7 +445,7 @@ extension PutioRuntimeTests {
       details,
       PutioVideoDetails(
         resumePositionSeconds: 1122, durationSeconds: 2989,
-        subtitles: ["English", "Episode.tr.srt"], subtitleFileCount: 3))
+        subtitles: ["English", "Episode.tr.srt"], subtitleFileCount: 2))
     let locale = Locale(identifier: "en_US")
     XCTAssertEqual(
       PutioFileDetailText.subtitles(["English"], fileCount: 1, locale: locale), "English · 1 file")

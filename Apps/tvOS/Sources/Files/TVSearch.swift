@@ -366,7 +366,7 @@ struct TVSearchView: View {
       sections: TVFilePresentation.panelRows(
         menu, canStartOver: play != nil, canOpenInVLC: externalPlayback != nil,
         canMove: moveSource != nil, canDelete: itemActions.canDelete),
-      trashEnabled: account.trashEnabled, identifier: "search.panel",
+      trashEnabled: account.trashEnabled, identifier: "search.panel", showsSubtitles: false,
       loadDetails: loadDetails
     ) { perform($0, on: item) }
     .disabled(!itemActions.canStartAction)

@@ -294,7 +294,7 @@ extension PutioRuntime {
     return (
       PutioFileDetailText.subtitleLanguages(
         response.subtitles.map { (language: $0.language, name: $0.name) }),
-      response.subtitles.count
+      response.subtitles.filter { PutioSubtitleSource(apiSource: $0.source) == .folder }.count
     )
   }
 
