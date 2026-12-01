@@ -330,7 +330,7 @@ final class AccountHistoryTrashJourneyTests: XCTestCase {
   /// Moves focus onto the element with the remote: down first, then up,
   /// bounded so a screen that never offers it still fails.
   private func focus(_ identifier: String) -> Bool {
-    focus(identifier, moving: .down, limit: 8) || focus(identifier, moving: .up, limit: 16)
+    focus(identifier, moving: .down, limit: 10) || focus(identifier, moving: .up, limit: 18)
   }
 
   private func focus(
