@@ -200,7 +200,7 @@ public final class PutioContinueWatchingModel {
   /// A file marked played or unplayed leaves at once.
   public func follow(_ changes: AsyncStream<PutioWatchedChange>) async {
     for await change in changes where change.isMark {
-      remove(change.fileID)
+      update(entries.filter { $0.fileID != change.fileID })
     }
   }
 

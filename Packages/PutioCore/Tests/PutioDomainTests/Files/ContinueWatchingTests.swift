@@ -230,6 +230,9 @@ final class ContinueWatchingTests: XCTestCase {
     await model.follow(changes)
 
     XCTAssertEqual(model.entries.map(\.fileID.rawValue), [1])
+    model.positionSaved(fileID: PutioFileID(rawValue: 2), seconds: 320)
+    XCTAssertEqual(
+      model.entries.map(\.fileID.rawValue), [2, 1], "playing on after the mark lists it again")
   }
 
   func testAudioIsListedAndResumesAsAudio() async {
