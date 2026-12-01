@@ -335,7 +335,8 @@ final class TVPlaybackTests: XCTestCase {
 
   func testResumePromptMatchesBaseline() throws {
     let prompt = try XCTUnwrap(
-      PutioVideoResumePrompt(startFromSeconds: 1931, durationSeconds: 3330, remembersPosition: true)
+      PutioVideoResumePrompt(
+        startFromSeconds: 1931, durationSeconds: 3330, remembersPosition: true, rule: .default)
     )
     _ = try assertRenderingSnapshot(
       name: "tv-playback-resume",
@@ -349,7 +350,8 @@ final class TVPlaybackTests: XCTestCase {
   /// The preview follows the focused choice: none watched from the start.
   func testResumePromptStartOverPreviewMatchesBaseline() throws {
     let prompt = try XCTUnwrap(
-      PutioVideoResumePrompt(startFromSeconds: 1931, durationSeconds: 3330, remembersPosition: true)
+      PutioVideoResumePrompt(
+        startFromSeconds: 1931, durationSeconds: 3330, remembersPosition: true, rule: .default)
     )
     _ = try assertRenderingSnapshot(
       name: "tv-playback-resume-start-over",

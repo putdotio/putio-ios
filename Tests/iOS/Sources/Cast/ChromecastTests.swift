@@ -793,14 +793,12 @@ final class ChromecastTests: XCTestCase {
     try await expect({ box.reports.map(\.1) == [599, 604, 640] }, "seek saves at once")
   }
 
-  func testPlayingToTheEndSavesTheEndForTheWatchedMark() async throws {
+  func testPlayingToTheEndSavesThePlayedMark() async throws {
     let controller = CastControllerStub()
     let (model, box) = makeModel(controller: controller, resolutions: [.success(.ready(media()))])
     try await castPlaying(model, controller, box, position: 5_399.5)
     controller.report(status(.idle, position: 0))
-    try await expect({ box.reports.map(\.1) == [5_399] })
-    XCTAssertTrue(
-      PutioPlaybackProgress.isWatched(positionSeconds: 5_399, durationSeconds: 5_400))
+    try await expect({ box.reports.map(\.1) == [1] })
     XCTAssertFalse(model.hasSession)
     XCTAssertNil(model.handback, "an ended video is not handed back")
   }
