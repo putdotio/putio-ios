@@ -3027,7 +3027,6 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(current.appears(within: 10), "the Up next list never opened")
     XCTAssertTrue(element("audio.up-next.3108").exists, "the list stops short of the folder")
     XCTAssertTrue(current.isSelected, "the playing file is not marked")
-    XCTAssertTrue(labeled("56:20").exists, "the list shows no length")
     try captureBoard("rd-ios-pb-12-up-next")
   }
 

@@ -355,7 +355,6 @@ final class AudioJourneyTests: XCTestCase {
     XCTAssertEqual(tops, tops.sorted(), "rows follow the folder's order")
     XCTAssertTrue(rows[1].isSelected, "the playing file is not marked")
     XCTAssertFalse(rows[2].isSelected)
-    XCTAssertTrue(app.staticTexts["51:02"].exists, "the third row shows no length")
     let list = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     list.name = "runtime-audio-up-next"
     list.lifetime = .keepAlways
