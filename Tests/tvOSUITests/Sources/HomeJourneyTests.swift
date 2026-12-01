@@ -1,6 +1,6 @@
 import XCTest
 
-/// Home's Continue watching and Pinned rows with the Siri Remote: playback
+/// Home's Continue playing and Pinned rows with the Siri Remote: playback
 /// feeds the cards, a card resumes its video, long-press menus remove and
 /// unpin, and sign-out clears what the account watched.
 final class HomeJourneyTests: XCTestCase {
@@ -32,7 +32,7 @@ final class HomeJourneyTests: XCTestCase {
     openFile("files.item.412")
     XCTAssertTrue(element("video.resume.continue").waitForExistence(timeout: 30))
     remote.press(.select)
-    XCTAssertTrue(element("video.ended").waitForExistence(timeout: 60))
+    XCTAssertTrue(element("video.ended").waitForExistence(timeout: 100))
     XCTAssertTrue(element("video.play-next").waitForExistence(timeout: 30))
     XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.play-next") })
     remote.press(.select)
@@ -45,7 +45,7 @@ final class HomeJourneyTests: XCTestCase {
     leavePlayer()
 
     XCTAssertTrue(TVTabBar(app).open("Home"))
-    XCTAssertTrue(card(414).waitForExistence(timeout: 15), "playback feeds Continue watching")
+    XCTAssertTrue(card(414).waitForExistence(timeout: 15), "playback feeds Continue playing")
     XCTAssertTrue(card(414).label.hasPrefix("Resume Root Movie 2.mkv, "), card(414).label)
     XCTAssertTrue(card(414).label.hasSuffix(" left"))
     XCTAssertFalse(card(412).exists, "a finished video gets no card")
@@ -80,7 +80,11 @@ final class HomeJourneyTests: XCTestCase {
     remote.press(.down)
     openFile("files.item.412")
     let resume = element("video.resume.continue")
-    if resume.waitForExistence(timeout: 5) { remote.press(.select) }
+    if resume.waitForExistence(timeout: 5) {
+      remote.press(.down)
+      XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.resume.start-over") })
+      remote.press(.select)
+    }
     XCTAssertTrue(element("video.ready").waitForExistence(timeout: 30))
     XCTAssertEqual(element("video.source").value as? String, "original-engine")
     XCTAssertTrue(
@@ -89,7 +93,7 @@ final class HomeJourneyTests: XCTestCase {
       }, "Direct play advances")
     leaveDirectPlayer()
     XCTAssertTrue(TVTabBar(app).open("Home"))
-    XCTAssertTrue(card(412).waitForExistence(timeout: 15), "Direct play feeds Continue watching")
+    XCTAssertTrue(card(412).waitForExistence(timeout: 15), "Direct play feeds Continue playing")
     XCTAssertTrue(card(412).label.hasPrefix("Resume Root Movie.mkv, "), card(412).label)
     attach("runtime-tv-home-direct-fed")
   }
@@ -105,7 +109,7 @@ final class HomeJourneyTests: XCTestCase {
     XCTFail("Menu never left Direct play")
   }
 
-  /// Cards keep their order, the Continue watching menu only removes, the
+  /// Cards keep their order, the Continue playing menu only removes, the
   /// pinned menu opens or unpins, Home reloads pins when it comes back, and
   /// both rows empty into the add-files state.
   func testCardsMenusPinsAndEmptyStates() {
@@ -113,7 +117,7 @@ final class HomeJourneyTests: XCTestCase {
     for id in [411, 412, 414] {
       XCTAssertTrue(card(id).waitForExistence(timeout: 15), "card \(id)")
     }
-    XCTAssertTrue(app.staticTexts["Continue watching"].exists)
+    XCTAssertTrue(app.staticTexts["Continue playing"].exists)
     XCTAssertTrue(app.staticTexts["Pinned"].exists)
     XCTAssertLessThan(card(411).frame.minX, card(412).frame.minX)
     XCTAssertLessThan(card(412).frame.minX, card(414).frame.minX)
@@ -127,7 +131,7 @@ final class HomeJourneyTests: XCTestCase {
 
     XCTAssertTrue(steer(to: "home.continue-watching.item.411"))
     remote.press(.select, forDuration: 1.2)
-    let remove = menuItem("Remove from Continue watching")
+    let remove = menuItem("Remove from Continue playing")
     XCTAssertTrue(remove.waitForExistence(timeout: 5))
     XCTAssertFalse(menuItem("Open").exists, "the card menu only removes")
     attach("runtime-tv-home-card-menu")
@@ -175,7 +179,7 @@ final class HomeJourneyTests: XCTestCase {
     for id in [412, 414] {
       XCTAssertTrue(steer(to: "home.continue-watching.item.\(id)"))
       remote.press(.select, forDuration: 1.2)
-      XCTAssertTrue(menuItem("Remove from Continue watching").waitForExistence(timeout: 5))
+      XCTAssertTrue(menuItem("Remove from Continue playing").waitForExistence(timeout: 5))
       remote.press(.select)
       XCTAssertTrue(waitUntil(timeout: 10) { !self.card(id).exists })
       pause(1)

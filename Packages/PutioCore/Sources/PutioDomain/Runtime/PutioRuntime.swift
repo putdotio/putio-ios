@@ -52,8 +52,8 @@ public final class PutioRuntime {
     return stream
   }
 
-  func publishWatched(fileID: PutioFileID, isWatched: Bool) {
-    let change = PutioWatchedChange(fileID: fileID, isWatched: isWatched)
+  func publishWatched(fileID: PutioFileID, isWatched: Bool, isMark: Bool = false) {
+    let change = PutioWatchedChange(fileID: fileID, isWatched: isWatched, isMark: isMark)
     for continuation in watchedObservers.values { continuation.yield(change) }
   }
 
@@ -180,8 +180,15 @@ public final class PutioRuntime {
       isSharedRoot: file.isSharedRoot,
       durationSeconds: file.metaData.map { Int($0.duration.rounded()) }.flatMap {
         $0 > 0 ? $0 : nil
-      }
+      },
+      playedRule: playedRule
     )
+  }
+
+  /// The signed-in account's played rule.
+  public var playedRule: PutioPlayedRule {
+    guard case .signedIn(let account) = session.state else { return .default }
+    return PutioPlayedRule(thresholdPercent: account.playedThresholdPercent)
   }
 
   func kind(for type: PutioFileType) -> PutioFileKind {

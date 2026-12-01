@@ -294,10 +294,11 @@ final class AudioJourneyTests: XCTestCase {
     let saved = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "value != %@", before), object: saves)
     XCTAssertEqual(
-      XCTWaiter.wait(for: [saved], timeout: 10), .completed, "Stop playback saved nothing")
+      XCTWaiter.wait(for: [saved], timeout: 5), .timedOut,
+      "Stop during a rewatch under a minute replaced the played mark")
     let afterStop = saves.value as? String ?? ""
-    let last = try XCTUnwrap(afterStop.split(separator: ",").last)
-    XCTAssertTrue(last.hasPrefix("408@"), "Stop playback saved \(last)")
+    let last = try XCTUnwrap(afterStop.split(separator: ",").last { $0.hasPrefix("408@") })
+    XCTAssertEqual(last, "408@1", "the track that played to its end is not played")
     let later = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "value != %@", afterStop), object: saves)
     XCTAssertEqual(

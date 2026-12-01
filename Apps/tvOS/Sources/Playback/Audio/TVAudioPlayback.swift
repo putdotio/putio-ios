@@ -4,9 +4,10 @@ import SwiftUI
 @MainActor
 enum TVAudioPlayback {
   static func makeModel(
-    route: PutioAudioRoute, runtime: PutioRuntime, pipeline: PutioPlaybackPositionPipeline
+    route: PutioAudioRoute, runtime: PutioRuntime, pipeline: PutioPlaybackPositionPipeline,
+    continueWatching: PutioContinueWatchingModel
   ) -> PutioAudioPlayerModel {
-    PutioAudioPlayerModel(
+    let model = PutioAudioPlayerModel(
       track: PutioAudioTrack(id: route.id, parentID: route.parentID, title: route.title),
       engine: PutioSystemAudioEngine(),
       nowPlaying: PutioSystemNowPlayingSurface(),
@@ -20,6 +21,7 @@ enum TVAudioPlayback {
       },
       reportPosition: { fileID, seconds in
         try await runtime.reportPlaybackPosition(fileID: fileID, seconds: seconds)
+        continueWatching.positionSaved(fileID: fileID, seconds: seconds)
       },
       resolve: { fileID in try await resolve(fileID, runtime: runtime) },
       loadNeighbours: { track in
@@ -27,6 +29,8 @@ enum TVAudioPlayback {
       },
       reportFailure: { SentryTelemetry.report($0) }
     )
+    model.onTrackDuration = { continueWatching.audioOpened($0, durationSeconds: $1) }
+    return model
   }
 
   private static func resolve(_ fileID: PutioFileID, runtime: PutioRuntime) async throws

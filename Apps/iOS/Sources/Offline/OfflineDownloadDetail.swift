@@ -166,7 +166,8 @@ struct PutioOfflineDetailFacts: Equatable {
   ) {
     let state = item.downloadState(queuePosition: queuePosition)
     let total = PutioFileRowModel.sizeText(bytes: item.estimatedBytes, locale: locale)
-    let position = item.pendingPositionSeconds ?? item.resumePositionSeconds
+    let position = PutioPlayedRule.resumeSeconds(
+      startFrom: item.pendingPositionSeconds ?? item.resumePositionSeconds)
     resumeSeconds = item.stage == .completed && position > 0 ? position : nil
     switch item.stage {
     case .completed:

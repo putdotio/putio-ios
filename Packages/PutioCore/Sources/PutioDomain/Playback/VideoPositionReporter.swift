@@ -4,6 +4,11 @@
 /// holds is not sent again; a failed save is sent again on the next tick.
 /// Nothing is saved while the account does not remember positions. Saves go
 /// through the shared pipeline, which keeps them bounded and ordered per file.
+///
+/// The played rule comes from the pipeline when playback starts. Positions
+/// under 5 seconds are not saved. A session that ends past the threshold, and
+/// every ended event, writes 1. A file opened played saves nothing until
+/// playback passes one minute; a file opened past the threshold writes 1.
 @MainActor
 public final class PutioVideoPositionReporter {
   public typealias Scheduler =
@@ -11,11 +16,6 @@ public final class PutioVideoPositionReporter {
       Duration,
       @escaping @MainActor @Sendable () -> Void
     ) -> any PutioPositionReportSchedule
-
-  public enum EndOfPlayback: Sendable {
-    case resetsPosition
-    case keepsPosition
-  }
 
   public static let interval = Duration.seconds(10)
 
@@ -30,7 +30,11 @@ public final class PutioVideoPositionReporter {
   private let pipeline: PutioPlaybackPositionPipeline
   private let report: PutioPlaybackPositionReport
   private let currentPosition: @MainActor () -> Int?
-  private let endOfPlayback: EndOfPlayback
+  private let durationSeconds: @MainActor () -> Double?
+  private let rule: PutioPlayedRule
+  private let savedPosition: Int?
+  private var isRewatching: Bool
+  private var checksSavedPosition = false
   private let schedule: Scheduler
   private var activeSchedule: (any PutioPositionReportSchedule)?
   private var isStopped = false
@@ -44,7 +48,7 @@ public final class PutioVideoPositionReporter {
     report: @escaping PutioPlaybackPositionReport,
     currentPosition: @escaping @MainActor () -> Int?,
     savedPosition: Int? = nil,
-    endOfPlayback: EndOfPlayback = .resetsPosition,
+    durationSeconds: @escaping @MainActor () -> Double? = { nil },
     schedule: @escaping Scheduler = { interval, callback in
       PutioMonotonicPositionReportSchedule(interval: interval, callback: callback)
     }
@@ -55,14 +59,40 @@ public final class PutioVideoPositionReporter {
     self.report = report
     self.currentPosition = currentPosition
     self.requestedPosition = savedPosition
-    self.endOfPlayback = endOfPlayback
+    self.savedPosition = savedPosition
+    self.durationSeconds = durationSeconds
+    self.rule = pipeline.playedRule
+    self.isRewatching = savedPosition == PutioPlayedRule.playedMarker
     self.schedule = schedule
   }
 
   /// The player is at the position it started from: after the resume seek
   /// finished, or at once when there is nothing to seek to.
   public func positionEstablished() {
+    guard !isPositionEstablished else { return }
     isPositionEstablished = true
+    checksSavedPosition = true
+    healSavedPosition()
+  }
+
+  /// A saved position past the threshold writes 1 once the length is known.
+  private func healSavedPosition() {
+    guard checksSavedPosition, let savedPosition, !isRewatching else {
+      checksSavedPosition = false
+      return
+    }
+    let duration = durationSeconds()
+    guard
+      rule.isPastThreshold(
+        positionSeconds: PutioPlayedRule.resumeSeconds(startFrom: savedPosition),
+        durationSeconds: duration)
+    else {
+      if duration != nil { checksSavedPosition = false }
+      return
+    }
+    checksSavedPosition = false
+    isRewatching = true
+    enqueue(PutioPlayedRule.playedMarker, preservesOrdering: true)
   }
 
   public func ready() {
@@ -84,8 +114,19 @@ public final class PutioVideoPositionReporter {
   public func savePosition() {
     guard !isStopped, isReady, isPositionEstablished else { return }
     guard !hasReportedFinalPosition else { return resendUnsavedFinalPosition() }
-    guard let position = currentPosition() else { return }
-    enqueue(position)
+    guard let position = currentPosition(), let saved = sessionPosition(position, ends: false)
+    else { return }
+    enqueue(saved)
+  }
+
+  /// A save as the session pauses for good, such as the app going to the
+  /// background: past the threshold it writes 1.
+  public func saveEndingSession() {
+    guard !isStopped, isReady, isPositionEstablished else { return }
+    guard !hasReportedFinalPosition else { return resendUnsavedFinalPosition() }
+    guard let position = currentPosition(), let saved = sessionPosition(position, ends: true)
+    else { return }
+    enqueue(saved)
   }
 
   public func playbackFailed() {
@@ -101,15 +142,8 @@ public final class PutioVideoPositionReporter {
     }
     hasReportedFinalPosition = true
     guard remembersPosition else { return true }
-    switch endOfPlayback {
-    case .resetsPosition:
-      finalPosition = 0
-    case .keepsPosition:
-      finalPosition = currentPosition()
-    }
-    if let finalPosition {
-      enqueue(finalPosition, preservesOrdering: true)
-    }
+    finalPosition = PutioPlayedRule.playedMarker
+    enqueue(PutioPlayedRule.playedMarker, preservesOrdering: true)
     return true
   }
 
@@ -130,7 +164,7 @@ public final class PutioVideoPositionReporter {
       resendUnsavedFinalPosition()
     } else if isReady, isPositionEstablished, let position = currentPosition() {
       hasReportedFinalPosition = true
-      enqueue(position)
+      if let saved = sessionPosition(position, ends: true) { enqueue(saved) }
     }
     cancel()
   }
@@ -140,6 +174,18 @@ public final class PutioVideoPositionReporter {
     isStopped = true
     activeSchedule?.invalidate()
     activeSchedule = nil
+  }
+
+  private func sessionPosition(_ position: Int, ends: Bool) -> Int? {
+    healSavedPosition()
+    if ends, rule.isPastThreshold(positionSeconds: position, durationSeconds: durationSeconds()) {
+      return PutioPlayedRule.playedMarker
+    }
+    if isRewatching {
+      guard position > PutioPlayedRule.rewatchSeconds else { return nil }
+      isRewatching = false
+    }
+    return position >= PutioPlayedRule.minimumPositionSeconds ? position : nil
   }
 
   private func resendUnsavedFinalPosition() {
@@ -186,20 +232,5 @@ public final class PutioVideoPositionReporter {
       return false
     }
     return positionSeconds >= durationSeconds - 1
-  }
-}
-
-public enum PutioPlaybackProgress {
-  public static let watchedFraction = 0.95
-
-  public static func isWatched(positionSeconds: Int, durationSeconds: Double?) -> Bool {
-    guard let durationSeconds, durationSeconds.isFinite, durationSeconds > 0 else { return false }
-    return Double(positionSeconds) >= durationSeconds * watchedFraction
-  }
-
-  public static func startSeconds(savedSeconds: Int, durationSeconds: Double?) -> Int {
-    guard savedSeconds > 0 else { return 0 }
-    return isWatched(positionSeconds: savedSeconds, durationSeconds: durationSeconds)
-      ? 0 : savedSeconds
   }
 }

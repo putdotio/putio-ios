@@ -30,7 +30,7 @@ struct FilesBrowserView: View {
   private let onExternalPlayback: PutioFileSelection?
   private let onDownload: PutioFileSelection?
   private let onBulkDownload: PutioBulkFileSelection?
-  private let tracksWatched: Bool
+  private let playedActions: PutioPlayedActions
   private let onRootLoaded: PutioRootLoaded
   private let onReturnToRoot: @MainActor @Sendable () -> Void
   private let refreshRequests: PutioFolderRefreshRequests
@@ -59,7 +59,7 @@ struct FilesBrowserView: View {
     trashEnabled: Bool,
     accountID: Int,
     pins: PutioPinnedFilesModel,
-    tracksWatched: Bool = false,
+    playedActions: PutioPlayedActions = .hidden,
     onFileSelected: @escaping PutioFileSelection,
     onExternalPlayback: PutioFileSelection? = nil,
     onDownload: PutioFileSelection? = nil,
@@ -71,7 +71,7 @@ struct FilesBrowserView: View {
     accountNotice: PutioInactiveAccountNotice? = nil,
     offlineFiles: PutioOfflineFolderFiles? = nil
   ) {
-    self.tracksWatched = tracksWatched
+    self.playedActions = playedActions
     self.offlineFiles = offlineFiles
     self.accountNotice = accountNotice
     load = { folderID in
@@ -301,7 +301,7 @@ struct FilesBrowserView: View {
         continueLoad: continueLoad,
         actions: actions,
         trashEnabled: trashEnabled,
-        tracksWatched: tracksWatched,
+        playedActions: playedActions,
         onLoaded: onRootLoaded,
         refreshRequests: refreshRequests,
         onFileSelected: onFileSelected,
@@ -360,7 +360,7 @@ struct FilesBrowserView: View {
       continueLoad: continueLoad,
       actions: actions,
       trashEnabled: trashEnabled,
-      tracksWatched: tracksWatched,
+      playedActions: playedActions,
       refreshRequests: refreshRequests,
       onFileSelected: onFileSelected,
       onExternalPlayback: onExternalPlayback,

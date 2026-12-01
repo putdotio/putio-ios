@@ -17,6 +17,7 @@ final class DownloadsJourneyTests: XCTestCase {
   }
 
   func testMultiAudioDownloadOfflinePlaybackAndPositionSync() throws {
+    app.launchArguments.removeAll { $0 == "--putio-harness-offline-positions-fail" }
     app.launch()
     signIn()
 
@@ -31,7 +32,7 @@ final class DownloadsJourneyTests: XCTestCase {
 
     // Queue: progress through completion.
     XCTAssertTrue(
-      waitForValue(item, "completed;watched", timeout: 90),
+      waitForValue(item, "completed", timeout: 90),
       "download did not complete: \(item.value ?? "")")
     XCTAssertTrue(element("downloads.storage-used").exists)
     screenshot("runtime-downloads-queue")
@@ -39,14 +40,26 @@ final class DownloadsJourneyTests: XCTestCase {
     app.buttons["Files"].tap()
     XCTAssertTrue(row.appears(within: 10))
     row.press(forDuration: 1)
-    let markUnwatched = app.buttons["Mark as unwatched"]
-    XCTAssertTrue(markUnwatched.appears(within: 5))
-    markUnwatched.tap()
-    XCTAssertTrue(app.staticTexts["Marked as unwatched"].appears(within: 5))
+    let markPlayed = app.buttons["Mark as played"]
+    XCTAssertTrue(markPlayed.appears(within: 5))
+    markPlayed.tap()
+    XCTAssertTrue(app.staticTexts["Marked as played"].appears(within: 5))
+    app.buttons["Downloads"].tap()
+    XCTAssertTrue(
+      waitForValue(item, "completed;watched", timeout: 10),
+      "the eye did not follow Mark as played: \(item.value ?? "")")
+
+    app.buttons["Files"].tap()
+    XCTAssertTrue(row.appears(within: 10))
+    row.press(forDuration: 1)
+    let markUnplayed = app.buttons["Mark as unplayed"]
+    XCTAssertTrue(markUnplayed.appears(within: 5))
+    markUnplayed.tap()
+    XCTAssertTrue(app.staticTexts["Marked as unplayed"].appears(within: 5))
     app.buttons["Downloads"].tap()
     XCTAssertTrue(
       waitForValue(item, "completed", timeout: 10),
-      "the eye stayed after Mark as unwatched: \(item.value ?? "")")
+      "the eye stayed after Mark as unplayed: \(item.value ?? "")")
 
     // Info lists the fixture's stored audio and subtitle tracks and closes by swipe.
     item.press(forDuration: 1)
@@ -61,8 +74,7 @@ final class DownloadsJourneyTests: XCTestCase {
     info.swipeDown(velocity: .fast)
     XCTAssertTrue(info.disappears(within: 5), "swiping down left Info open")
 
-    // Offline playback; the seeded position endpoint fails, so the
-    // position stays pending locally.
+    // A few seconds of offline playback save no position.
     item.tap()
     let startOver = app.buttons["video.resume.start-over"].firstMatch
     let ready = element("video.ready")
@@ -81,13 +93,12 @@ final class DownloadsJourneyTests: XCTestCase {
     app.closeVideo()
 
     app.terminate()
-    app.launchArguments.removeAll { $0 == "--putio-harness-offline-positions-fail" }
     app.launch()
     XCTAssertTrue(element("files.screen.0").appears(within: 10))
     app.buttons["Downloads"].tap()
     XCTAssertTrue(item.appears(within: 10))
     XCTAssertEqual(
-      item.value as? String, "completed;watched", "offline playback did not bring the eye back")
+      item.value as? String, "completed", "a short offline replay marked the download played")
 
     app.terminate()
     let preference = try XCTUnwrap(
@@ -216,7 +227,7 @@ final class DownloadsJourneyTests: XCTestCase {
     let item = element("downloads.item.412")
     XCTAssertTrue(item.appears(within: 10))
     XCTAssertTrue(
-      waitForValue(item, "failed;resolution;watched", timeout: 20),
+      waitForValue(item, "failed;resolution", timeout: 20),
       "the refused download was not reported: \(item.value ?? "")")
     screenshot("runtime-downloads-start-failed")
 
@@ -253,7 +264,7 @@ final class DownloadsJourneyTests: XCTestCase {
       "denied notifications showed no row")
     XCTAssertTrue(app.buttons["downloads.notifications-turn-on"].exists)
     XCTAssertTrue(
-      waitForValue(item, "completed;watched", timeout: 60),
+      waitForValue(item, "completed", timeout: 60),
       "the download did not finish without notifications: \(item.value ?? "")")
     screenshot("runtime-downloads-notifications-off")
 
@@ -282,7 +293,7 @@ final class DownloadsJourneyTests: XCTestCase {
     let original = element("downloads.item.412")
     XCTAssertTrue(original.appears(within: 10))
     XCTAssertTrue(
-      waitForValue(original, "completed;watched", timeout: 90),
+      waitForValue(original, "completed", timeout: 90),
       "the Direct play download did not complete: \(original.value ?? "")")
 
     app.buttons["Files"].tap()
@@ -301,7 +312,7 @@ final class DownloadsJourneyTests: XCTestCase {
     let package = element("downloads.item.442")
     XCTAssertTrue(package.appears(within: 10))
     XCTAssertTrue(
-      waitForValue(package, "completed;watched", timeout: 90),
+      waitForValue(package, "completed", timeout: 90),
       "the Standard download did not complete: \(package.value ?? "")")
 
     let mediaBaseURL = try XCTUnwrap(
@@ -443,7 +454,7 @@ final class DownloadsJourneyTests: XCTestCase {
     let item = element("downloads.item.412")
     XCTAssertTrue(item.appears(within: 10))
     XCTAssertTrue(
-      waitForValue(item, "completed;watched", timeout: 90),
+      waitForValue(item, "completed", timeout: 90),
       "the Direct play download did not complete: \(item.value ?? "")")
 
     app.terminate()
@@ -545,7 +556,7 @@ final class DownloadsJourneyTests: XCTestCase {
     let item = element("downloads.item.412")
     XCTAssertTrue(item.appears(within: 10))
     XCTAssertTrue(
-      waitForValue(item, "completed;watched", timeout: 90),
+      waitForValue(item, "completed", timeout: 90),
       "the download did not complete: \(item.value ?? "")")
 
     app.terminate()
@@ -648,7 +659,7 @@ final class DownloadsJourneyTests: XCTestCase {
     since count: Int, file: StaticString = #filePath, line: UInt = #line
   ) {
     let shellRequests: Set<String> = [
-      "GET /v2/files/412/next-file", "POST /v2/files/412/start-from/set",
+      "GET /v2/files/412", "GET /v2/files/412/next-file", "POST /v2/files/412/start-from/set",
     ]
     let paths = (element("downloads.cut-paths").value as? String ?? "")
       .split(separator: ",").map(String.init)
@@ -662,7 +673,7 @@ final class DownloadsJourneyTests: XCTestCase {
     XCTAssertTrue(downloads.appears(within: 15), "the signed-in shell did not open offline")
     downloads.tap()
     XCTAssertTrue(item.appears(within: 10))
-    XCTAssertEqual(item.value as? String, "completed;watched")
+    XCTAssertEqual(item.value as? String, "completed")
     RunLoop.current.run(until: .now.addingTimeInterval(2))
     return Int(element("downloads.cut-requests").value as? String ?? "") ?? 0
   }

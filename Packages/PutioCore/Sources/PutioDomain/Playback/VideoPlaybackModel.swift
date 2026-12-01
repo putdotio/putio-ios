@@ -697,6 +697,8 @@ public final class PutioPlaybackPositionPipeline {
 
   private var pendingReports: [PutioFileID: PendingReport] = [:]
   private var nextSequence: UInt64 = 0
+  /// The account's played rule; each playback reads it when it starts.
+  public var playedRule = PutioPlayedRule.default
 
   public init() {}
 

@@ -288,8 +288,8 @@ final class HistoryJourneyTests: XCTestCase {
   }
 
   private static let rowActionLabels: Set<String> = [
-    "Play", "Download", "Open in VLC", "Share", "Select", "Pin", "Unpin", "Mark as watched",
-    "Mark as unwatched", "Rename", "Move", "Exclusive link", "Make a copy", "Move to trash",
+    "Play", "Download", "Open in VLC", "Share", "Select", "Pin", "Unpin", "Mark as played",
+    "Mark as unplayed", "Rename", "Move", "Exclusive link", "Make a copy", "Move to trash",
     "Delete",
   ]
 

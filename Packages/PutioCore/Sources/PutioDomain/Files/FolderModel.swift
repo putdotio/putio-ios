@@ -333,7 +333,7 @@ public final class PutioFolderModel {
   public func setWatched(_ item: PutioFileItem, _ watched: Bool) async -> Bool {
     guard let actions, canStartAction, case .loaded(let contents) = state else { return false }
     guard let currentItem = contents.items.first(where: { $0.id == item.id }),
-      currentItem.kind == .video, currentItem.isWatched != watched
+      currentItem.tracksPlayed, currentItem.isWatched != watched
     else { return false }
     let action = PutioFileAction.setWatched(
       fileID: currentItem.id, parentID: currentItem.parentID, name: currentItem.name,
@@ -418,7 +418,7 @@ public final class PutioFolderModel {
       canStartAction,
       case .loaded(let contents) = state,
       let latest = latestItems(for: selectedItems, in: contents),
-      latest.allSatisfy({ $0.kind == .video })
+      latest.allSatisfy(\.tracksPlayed)
     else { return }
     let action = PutioBulkFileAction.setWatched(watched)
     let items = latest.filter { $0.isWatched != watched }
@@ -881,7 +881,8 @@ extension PutioFileItem {
       resumePositionSeconds: resumePositionSeconds,
       isShared: isShared,
       isSharedRoot: isSharedRoot,
-      durationSeconds: durationSeconds
+      durationSeconds: durationSeconds,
+      playedRule: playedRule
     )
   }
 
@@ -897,7 +898,8 @@ extension PutioFileItem {
       resumePositionSeconds: seconds,
       isShared: isShared,
       isSharedRoot: isSharedRoot,
-      durationSeconds: durationSeconds
+      durationSeconds: durationSeconds,
+      playedRule: playedRule
     )
   }
 }

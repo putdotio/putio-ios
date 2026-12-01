@@ -140,6 +140,25 @@ final class AccountBoardCaptureTests: XCTestCase {
     attach("rd-tvos-acc-15-error")
   }
 
+  func testPlayedThresholdBoards() {
+    openAccount()
+    XCTAssertTrue(focus("account.played-threshold"))
+    XCTAssertEqual(element("account.played-threshold").value as? String, "90%")
+    XCTAssertTrue(
+      app.staticTexts["Videos and audio count as played once you pass this point."]
+        .waitForExistence(timeout: 5), "the panel does not explain Mark as played after")
+    XCTAssertTrue(waitUntil(timeout: 2, listTopIsWhole), "the scrolled list cuts its top row")
+    attach("rd-tvos-acc-18-played-after")
+    remote.press(.select)
+    let standard = menuItem("90% (default)")
+    XCTAssertTrue(standard.waitForExistence(timeout: 5), "the menu has no default 90%")
+    XCTAssertTrue(focusMenuItem(standard), "the menu did not open on 90%")
+    pause(1)
+    attach("rd-tvos-acc-19-played-after-menu")
+    remote.press(.menu)
+    XCTAssertTrue(waitUntil(timeout: 5) { !standard.exists }, "Back left the menu open")
+  }
+
   private func openAccount(arguments: [String] = []) {
     app.launchArguments = ["--putio-harness-scenario", "signed-in"] + arguments
     app.launch()
@@ -196,7 +215,9 @@ final class AccountBoardCaptureTests: XCTestCase {
       .firstMatch.exists
   }
 
-  private static let menuRows: Set<String> = ["account.default-sort", "account.proxy"]
+  private static let menuRows: Set<String> = [
+    "account.default-sort", "account.proxy", "account.played-threshold",
+  ]
 
   private func focus(_ identifier: String) -> Bool {
     focus(identifier, moving: .down, limit: 12) || focus(identifier, moving: .up, limit: 24)

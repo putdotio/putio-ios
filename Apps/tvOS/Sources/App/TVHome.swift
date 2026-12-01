@@ -1,7 +1,7 @@
 import PutioCore
 import SwiftUI
 
-/// Home: Continue watching and Pinned as focusable cards, each with a long
+/// Home: Continue playing and Pinned as focusable cards, each with a long
 /// press menu, or the add-files empty state when both are empty.
 struct TVHomeScreen: View {
   let runtime: PutioRuntime
@@ -9,6 +9,7 @@ struct TVHomeScreen: View {
   let continueWatching: PutioContinueWatchingModel
   let open: (PutioFileItem) -> Void
   let play: (PutioContinueWatchingEntry) -> Void
+  let reconcile: @MainActor () async -> Void
 
   @State private var pins: PutioPinnedFilesModel
   @State private var toast: PutioToast?
@@ -19,13 +20,15 @@ struct TVHomeScreen: View {
     runtime: PutioRuntime, account: PutioAccountSnapshot,
     continueWatching: PutioContinueWatchingModel,
     open: @escaping (PutioFileItem) -> Void,
-    play: @escaping (PutioContinueWatchingEntry) -> Void
+    play: @escaping (PutioContinueWatchingEntry) -> Void,
+    reconcile: @escaping @MainActor () async -> Void
   ) {
     self.runtime = runtime
     self.account = account
     self.continueWatching = continueWatching
     self.open = open
     self.play = play
+    self.reconcile = reconcile
     _pins = State(
       initialValue: PutioPinnedFilesModel(
         actions: PutioPinnedFilesActions(runtime: runtime), rootName: TVFolderCopy.yourFiles))
@@ -54,7 +57,7 @@ struct TVHomeScreen: View {
     .putioToast($toast)
     .task {
       await pins.load()
-      await continueWatching.reconcile(loadFile: { try await runtime.getFile(fileID: $0) })
+      await reconcile()
     }
     .task(id: focusTarget) {
       guard let target = focusTarget else { return }
@@ -211,7 +214,8 @@ struct TVContinueWatchingCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      TVHomeCardTitle(icon: .fileVideoFill, name: entry.name)
+      TVHomeCardTitle(
+        icon: entry.kind == .audio ? .fileAudioFill : .fileVideoFill, name: entry.name)
       Spacer(minLength: 0)
       TVHomeProgressLine(fraction: entry.fraction)
       Spacer(minLength: 0)

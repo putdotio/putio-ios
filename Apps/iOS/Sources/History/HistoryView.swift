@@ -5,7 +5,7 @@ import SwiftUI
 struct HistoryView: View {
   let runtime: PutioRuntime
   let trashEnabled: Bool
-  let tracksWatched: Bool
+  let playedActions: PutioPlayedActions
   let refreshRequests: PutioFolderRefreshRequests
   let onFileSelected: PutioFileSelection
   let onExternalPlayback: PutioFileSelection?
@@ -25,7 +25,7 @@ struct HistoryView: View {
   init(
     runtime: PutioRuntime,
     trashEnabled: Bool,
-    tracksWatched: Bool,
+    playedActions: PutioPlayedActions,
     refreshRequests: PutioFolderRefreshRequests,
     onFileSelected: @escaping PutioFileSelection,
     onExternalPlayback: PutioFileSelection?,
@@ -35,7 +35,7 @@ struct HistoryView: View {
   ) {
     self.runtime = runtime
     self.trashEnabled = trashEnabled
-    self.tracksWatched = tracksWatched
+    self.playedActions = playedActions
     self.refreshRequests = refreshRequests
     self.onFileSelected = onFileSelected
     self.onExternalPlayback = onExternalPlayback
@@ -76,7 +76,7 @@ struct HistoryView: View {
             continueLoad: { try await runtime.continueFiles(cursor: $0) },
             actions: PutioFileActions(runtime: runtime),
             trashEnabled: trashEnabled,
-            tracksWatched: tracksWatched,
+            playedActions: playedActions,
             refreshRequests: refreshRequests,
             onFileSelected: onFileSelected,
             onExternalPlayback: onExternalPlayback,

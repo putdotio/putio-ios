@@ -919,6 +919,12 @@ enum BoardCaptureContract {
       BoardCapture("rd-ios-acc-24-trash-off", .iphone, "testAccountTrashOff"),
       BoardCapture("rd-ios-acc-59-trash-off-account", .iphone, "testAccountWithTrashOff"),
       BoardCapture("rd-ios-acc-60-resume-off-confirm", .iphone, "testAccountResumeOff"),
+      BoardCapture("rd-ios-acc-65-played-after", .iphone, "testAccountPlayedAfter"),
+      BoardCapture(
+        "rd-ios-acc-66-played-after-picker", .iphone, "testAccountPlayedAfterPicker"),
+      BoardCapture(
+        "rd-ios-acc-67-played-after-resume-off", .iphone, "testAccountPlayedAfterResumeOff",
+        screenBase: false),
       BoardCapture("rd-ios-acc-08-privacy", .iphone, "testAccountPrivacy"),
       BoardCapture("rd-ios-acc-25-history-off", .iphone, "testAccountHistoryOff"),
       BoardCapture("rd-ios-acc-09-app-info", .iphone, "testAccountAppInfo"),
@@ -1240,6 +1246,9 @@ enum TVBoardCaptureContract {
       ]),
     test("AccountBoardCaptureTests/testSaveFailure", ["rd-tvos-acc-12-save-failed"]),
     test("AccountBoardCaptureTests/testLoadFailureBoard", ["rd-tvos-acc-15-error"]),
+    test(
+      "AccountBoardCaptureTests/testPlayedThresholdBoards",
+      ["rd-tvos-acc-18-played-after", "rd-tvos-acc-19-played-after-menu"]),
     test("AccountBoardCaptureTests/testAlmostFullStorage", ["rd-tvos-acc-13-storage-full"]),
     test(
       "AccountBoardCaptureTests/testLicenseTextBoard",
@@ -1398,7 +1407,7 @@ enum TVPlaybackJourneyContract {
   ]
 }
 
-/// TV Home: playback feeds Continue watching, cards resume and leave through
+/// TV Home: playback feeds Continue playing, cards resume and leave through
 /// their menus, pins open and unpin, and sign-out clears the cards.
 enum TVHomeJourneyContract {
   static let feedTestIdentifier =

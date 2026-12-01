@@ -41,7 +41,7 @@ import PutioCore
           name: "Nested Movie.mkv", positionSeconds: 90, durationSeconds: 5_000, watchedAt: now),
         PutioContinueWatchingEntry(
           fileID: PutioFileID(rawValue: 412), parentID: .root, name: "Root Movie.mkv",
-          positionSeconds: 560, durationSeconds: 903, watchedAt: now.addingTimeInterval(-60)),
+          positionSeconds: 520, durationSeconds: 903, watchedAt: now.addingTimeInterval(-60)),
         PutioContinueWatchingEntry(
           fileID: PutioFileID(rawValue: 414), parentID: .root, name: "Root Movie 2.mkv",
           positionSeconds: 37, durationSeconds: 205, watchedAt: now.addingTimeInterval(-120)),

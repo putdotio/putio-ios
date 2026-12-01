@@ -49,7 +49,8 @@ public enum PutioAccountConfirmations {
     PutioConfirmation(
       title: String(localized: "Turn off resume?", bundle: .module),
       message: String(
-        localized: "This erases every saved playback position on your account, on all devices.",
+        localized:
+          "This erases every saved playback position and played mark on your account, on all devices.",
         bundle: .module),
       confirmTitle: String(localized: "Turn off", bundle: .module))
   }

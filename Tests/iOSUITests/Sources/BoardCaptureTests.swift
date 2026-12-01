@@ -1142,7 +1142,7 @@ final class BoardCaptureTests: XCTestCase {
     app.launch()
     openSeasonFolder()
     let row = element("files.item.442")
-    XCTAssertTrue(row.appears(within: 5), "the watched episode never appeared")
+    XCTAssertTrue(row.appears(within: 5), "the partly played episode never appeared")
     row.swipeLeft()
     XCTAssertTrue(app.buttons["Move to trash"].appears(within: 5), "the swipe showed no Trash")
     try captureBoard("rd-ios-11-swipe")
@@ -2429,7 +2429,7 @@ final class BoardCaptureTests: XCTestCase {
       }
       _ = signIn.appears(within: 15)
     }
-    selectVideo(element("files.item.412"), id: 412, primary: "Resume from 9:20")
+    selectVideo(element("files.item.412"), id: 412, primary: "Resume from 8:40")
     assertFact("folder", "Folder, Files")
     XCTAssertFalse(
       element("files.detail.preview-poster").appears(within: 5),
@@ -2501,7 +2501,7 @@ final class BoardCaptureTests: XCTestCase {
     app.launch()
     reachFilesRoot()
     let card = element("files.continue-watching.item.442")
-    XCTAssertTrue(card.appears(within: 10), "Continue watching never loaded")
+    XCTAssertTrue(card.appears(within: 10), "Continue playing never loaded")
     try captureBoard("rd-ios-duo-02-closed-files")
     let list = element("files.screen.0")
     for _ in 0..<2 where card.exists && card.isHittable { list.swipeUp() }
@@ -2586,8 +2586,8 @@ final class BoardCaptureTests: XCTestCase {
       element("files.detail.preview-poster").appears(within: 15), "the poster frame never showed")
     openDetailMore(lacking: ["Play", "Download", "Share", "Select"])
     XCTAssertTrue(
-      app.buttons["Mark as watched"].exists || app.buttons["Mark as unwatched"].exists,
-      "More has no Mark as watched or unwatched")
+      app.buttons["Mark as played"].exists || app.buttons["Mark as unplayed"].exists,
+      "More has no Mark as played or unplayed")
     try captureBoard("rd-ios-29-ipad-detail-more")
   }
 
@@ -2608,7 +2608,7 @@ final class BoardCaptureTests: XCTestCase {
     try captureBoard("rd-ios-30-ipad-detail-image")
 
     openDetailMore(
-      lacking: ["Play", "Download", "Share", "Select", "Mark as watched", "Mark as unwatched"])
+      lacking: ["Play", "Download", "Share", "Select", "Mark as played", "Mark as unplayed"])
     element("files.detail.fact.folder").tap()
     XCTAssertTrue(app.buttons["Rename"].disappears(within: 5), "the detail More stayed open")
     let row = element("files.item.406")
@@ -2906,7 +2906,7 @@ final class BoardCaptureTests: XCTestCase {
     try reachContinueWatching()
     element("files.continue-watching.item.442").press(forDuration: 1)
     XCTAssertTrue(
-      app.buttons["Remove from Continue watching"].appears(within: 5),
+      app.buttons["Remove from Continue playing"].appears(within: 5),
       "the card menu has no Remove")
     try captureBoard("rd-ios-25-continue-watching-menu")
   }
@@ -4104,7 +4104,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(notice.appears(within: 10), "the \(account) notice never showed")
     XCTAssertLessThanOrEqual(
       notice.frame.maxY, element("files.continue-watching.item.442").frame.minY,
-      "the \(account) notice is not above Continue watching")
+      "the \(account) notice is not above Continue playing")
   }
 
   private func openLongPreview() {
@@ -4252,7 +4252,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(element("analytics-prompt").disappears(within: 10), "the prompt stayed open")
     XCTAssertTrue(
       element("files.continue-watching.item.442").appears(within: 10),
-      "Continue watching was not behind the prompt")
+      "Continue playing was not behind the prompt")
     assertEmptyFileDetail()
   }
 
@@ -4345,6 +4345,58 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(
       app.putioAlert("Turn off resume?").appears(within: 5), "the resume alert never showed")
     try captureBoard("rd-ios-acc-60-resume-off-confirm")
+  }
+
+  func testAccountPlayedAfter() throws {
+    openAccountSettings()
+    scrollAccount(untilNearTop: "playback-settings.resume")
+    XCTAssertEqual(app.switches["playback-settings.resume"].value as? String, "1")
+    let playedAfter = element("playback-settings.played-threshold")
+    XCTAssertTrue(playedAfter.appears(within: 5), "Resume on hides Mark as played after")
+    XCTAssertTrue(playedAfter.label.hasPrefix("Mark as played after"), playedAfter.label)
+    XCTAssertTrue(playedAfter.label.hasSuffix("90%"), playedAfter.label)
+    try captureBoard("rd-ios-acc-65-played-after")
+  }
+
+  func testAccountPlayedAfterPicker() throws {
+    openAccountSettings()
+    let playedAfter = app.revealed("playback-settings.played-threshold")
+    XCTAssertTrue(playedAfter.appears(within: 5), "Resume on hides Mark as played after")
+    playedAfter.tap()
+    let standard = proxyChoice("90%")
+    XCTAssertTrue(standard.appears(within: 5), "the played picker never opened")
+    XCTAssertTrue(standard.label.contains("Default"), standard.label)
+    XCTAssertTrue(standard.isSelected, "90% is not checked")
+    for title in ["Any progress", "80%", "95%"] {
+      XCTAssertTrue(proxyChoice(title).exists, "the picker has no \(title)")
+      XCTAssertFalse(proxyChoice(title).isSelected, "\(title) is checked")
+    }
+    try captureBoard("rd-ios-acc-66-played-after-picker")
+  }
+
+  func testAccountPlayedAfterResumeOff() throws {
+    app.launchArguments += [
+      "--putio-harness-playback-preferences", "--putio-harness-reset-file-preferences",
+    ]
+    openAccountSettings()
+    scrollAccount(untilNearTop: "playback-settings.resume")
+    let resume = app.switches["playback-settings.resume"]
+    let playedAfter = element("playback-settings.played-threshold")
+    XCTAssertTrue(playedAfter.appears(within: 5), "Resume on hides Mark as played after")
+    let alert = app.putioAlert("Turn off resume?")
+    resume.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+    XCTAssertTrue(alert.appears(within: 5), "the resume alert never showed")
+    alert.buttons["confirm-alert.confirm"].firstMatch.tap()
+    let failure = app.staticTexts["Couldn’t save this setting"]
+    if failure.appears(within: 5) {
+      XCTAssertTrue(failure.disappears(within: 10), "the failed save toast stayed")
+      resume.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+      XCTAssertTrue(alert.appears(within: 5), "the resume alert never showed again")
+      alert.buttons["confirm-alert.confirm"].firstMatch.tap()
+    }
+    XCTAssertTrue(resume.hasValue("0", within: 10), "Resume never turned off")
+    XCTAssertTrue(playedAfter.disappears(within: 5), "Resume off kept Mark as played after")
+    try captureBoard("rd-ios-acc-67-played-after-resume-off")
   }
 
   func testAccountPrivacy() throws {

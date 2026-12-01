@@ -364,6 +364,8 @@ public struct PutioCastMedia: Equatable, Sendable, CustomStringConvertible,
   public let artworkURL: URL?
   public let durationSeconds: Double
   public let startFromSeconds: Int
+  /// The server's `start_from`, which the sender's position saves start from.
+  public let savedSeconds: Int
   public let kind: Kind
   public let subtitleRenditions: [PutioSubtitleRendition]
   /// The download token the put.io receiver builds a video's stream with.
@@ -371,8 +373,9 @@ public struct PutioCastMedia: Equatable, Sendable, CustomStringConvertible,
 
   public init(
     id: PutioFileID, parentID: PutioFileID, title: String, url: URL, artworkURL: URL?,
-    durationSeconds: Double, startFromSeconds: Int, kind: Kind = .video,
-    subtitleRenditions: [PutioSubtitleRendition] = [], downloadToken: String? = nil
+    durationSeconds: Double, startFromSeconds: Int, savedSeconds: Int? = nil,
+    kind: Kind = .video, subtitleRenditions: [PutioSubtitleRendition] = [],
+    downloadToken: String? = nil
   ) {
     self.id = id
     self.parentID = parentID
@@ -381,6 +384,7 @@ public struct PutioCastMedia: Equatable, Sendable, CustomStringConvertible,
     self.artworkURL = artworkURL
     self.durationSeconds = durationSeconds
     self.startFromSeconds = startFromSeconds
+    self.savedSeconds = savedSeconds ?? startFromSeconds
     self.kind = kind
     self.subtitleRenditions = subtitleRenditions
     self.downloadToken = downloadToken

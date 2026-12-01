@@ -884,52 +884,6 @@
         }
       }
     },
-    "Couldn’t mark %lld items as unwatched." : {
-      "comment" : "android: mobile_files_mark_unwatched_failed_many | differs: the iOS toast names no reason",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Couldn’t mark %lld item as unwatched."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Couldn’t mark %lld items as unwatched."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Couldn’t mark %lld items as watched." : {
-      "comment" : "android: mobile_files_mark_watched_failed_many | differs: the iOS toast names no reason",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Couldn’t mark %lld item as watched."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Couldn’t mark %lld items as watched."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "Couldn’t rename." : {
       "comment" : "android: mobile_files_rename_error | differs: the toast carries Try again as its action",
       "localizations" : {
@@ -2300,17 +2254,6 @@
         }
       }
     },
-    "Not watched" : {
-      "comment" : "android: mobile_files_unwatched | differs: iOS accessibility value wording",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not watched"
-          }
-        }
-      }
-    },
     "Nothing here identifies you or your files. Paste it into a support ticket." : {
       "comment" : "android: mobile_settings_about_privacy_note",
       "localizations" : {
@@ -3191,17 +3134,6 @@
         }
       }
     },
-    "Unwatched" : {
-      "comment" : "android: mobile_files_unwatched",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unwatched"
-          }
-        }
-      }
-    },
     "Updating file order" : {
       "comment" : "android: mobile_files_sorting",
       "localizations" : {
@@ -3873,28 +3805,6 @@
         }
       }
     },
-    "Watched" : {
-      "comment" : "android: mobile_files_watched",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Watched"
-          }
-        }
-      }
-    },
-    "Watched, resume at %@" : {
-      "comment" : "ios-only: no Android string for the iOS file browser",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Watched, resume at %@"
-          }
-        }
-      }
-    },
     "Welcome back!" : {
       "comment" : "android: mobile_welcome_back_title",
       "localizations" : {
@@ -4101,6 +4011,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Up next in %@"
+          }
+        }
+      }
+    },
+    "Played" : {
+      "comment" : "android: mobile_files_watched | differs: played-state wording, Android renames it in its played-state change",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Played"
+          }
+        }
+      }
+    },
+    "Unplayed" : {
+      "comment" : "android: mobile_files_unwatched | differs: played-state wording, Android renames it in its played-state change",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unplayed"
+          }
+        }
+      }
+    },
+    "Not played" : {
+      "comment" : "android: mobile_files_unwatched | differs: played-state wording, Android renames it in its played-state change",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not played"
+          }
+        }
+      }
+    },
+    "Couldn’t mark %lld items as played." : {
+      "comment" : "android: mobile_files_mark_watched_failed_many | differs: played-state wording, Android renames it in its played-state change",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Couldn’t mark %lld item as played."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Couldn’t mark %lld items as played."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Couldn’t mark %lld items as unplayed." : {
+      "comment" : "android: mobile_files_mark_unwatched_failed_many | differs: played-state wording, Android renames it in its played-state change",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Couldn’t mark %lld item as unplayed."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Couldn’t mark %lld items as unplayed."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Played, resume at %@" : {
+      "comment" : "ios-only: no Android string for the iOS file browser",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Played, resume at %@"
           }
         }
       }

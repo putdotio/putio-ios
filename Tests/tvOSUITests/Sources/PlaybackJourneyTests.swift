@@ -20,9 +20,9 @@ final class PlaybackJourneyTests: XCTestCase {
 
   /// The saved position asks first; Continue has the first focus and the
   /// progress preview follows the focused choice. The resumed video ends
-  /// and keeps its end position, its successor comes up next, and the
+  /// and writes the played mark, its successor comes up next, and the
   /// successor starts over on request and reports its position on the
-  /// 10-second cadence. The watched video then plays from the start without
+  /// 10-second cadence. The played video then plays from the start without
   /// asking.
   func testResumeChoicesAndEpisodicContinuation() {
     launch()
@@ -31,11 +31,11 @@ final class PlaybackJourneyTests: XCTestCase {
     let resume = element("video.resume.continue")
     XCTAssertTrue(resume.waitForExistence(timeout: 30))
     XCTAssertEqual(element("video.resume.file-name").label, "Root Movie.mkv")
-    XCTAssertEqual(resume.label, "Resume from 9 minutes, 20 seconds")
+    XCTAssertEqual(resume.label, "Resume from 8 minutes, 40 seconds")
     XCTAssertTrue(
       waitUntil(timeout: 5) { self.hasFocus("video.resume.continue") },
       "Continue takes the first focus")
-    XCTAssertEqual(percent("video.resume.progress"), 95)
+    XCTAssertEqual(percent("video.resume.progress"), 88)
     attach("runtime-tv-playback-resume")
 
     remote.press(.down)
@@ -48,19 +48,16 @@ final class PlaybackJourneyTests: XCTestCase {
     XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.resume.continue") })
     remote.press(.select)
 
-    // Thirty seconds are left from the saved position.
+    // Seventy seconds are left from the saved position.
     XCTAssertTrue(probe("video.ready").waitForExistence(timeout: 30))
-    XCTAssertTrue(probe("video.ended").waitForExistence(timeout: 60))
+    XCTAssertTrue(probe("video.ended").waitForExistence(timeout: 100))
     let nextTitle = element("video.next-title")
     XCTAssertTrue(nextTitle.waitForExistence(timeout: 30))
     XCTAssertEqual(nextTitle.label, "Up next, Root Movie 2.mkv")
     XCTAssertTrue(element("video.cancel-next").exists)
     XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.play-next") })
     let endReport = probeValue("video.position-reported") ?? ""
-    XCTAssertTrue(
-      endReport.hasPrefix("id=412;seconds=")
-        && (Int(endReport.dropFirst("id=412;seconds=".count)) ?? 0) >= 589,
-      "the end keeps its position, not \(endReport)")
+    XCTAssertEqual(endReport, "id=412;seconds=1", "the end writes the played mark")
     attach("runtime-tv-playback-up-next")
     remote.press(.select)
 
@@ -92,14 +89,14 @@ final class PlaybackJourneyTests: XCTestCase {
     leavePlayer()
     let finished = element("files.item.412")
     XCTAssertTrue(finished.waitForExistence(timeout: 15))
-    XCTAssertTrue(waitUntil(timeout: 15) { finished.label.contains("Watched") })
+    XCTAssertTrue(waitUntil(timeout: 15) { finished.label.contains("Played") })
 
     openFile("files.item.412")
     XCTAssertTrue(probe("video.ready").waitForExistence(timeout: 30))
-    XCTAssertFalse(element("video.resume.continue").exists, "a watched video asks nothing")
+    XCTAssertFalse(element("video.resume.continue").exists, "a played video asks nothing")
     XCTAssertTrue(
       waitUntil(timeout: 10) { (Int(self.probeValue("video.current-position") ?? "") ?? 99) < 10 },
-      "a watched video plays from the start")
+      "a played video plays from the start")
     attach("runtime-tv-playback-watched-start")
     leavePlayer()
   }
@@ -175,7 +172,7 @@ final class PlaybackJourneyTests: XCTestCase {
     XCTAssertTrue(
       waitUntil(timeout: 10) { self.probeValue("video.controls") == "hidden" },
       "controls a pause showed hide once playback resumes")
-    XCTAssertTrue(probe("video.ended").waitForExistence(timeout: 40))
+    XCTAssertTrue(probe("video.ended").waitForExistence(timeout: 80))
     let nextTitle = element("video.next-title")
     XCTAssertTrue(nextTitle.waitForExistence(timeout: 30))
     XCTAssertEqual(nextTitle.label, "Up next, Root Movie 2.mkv")

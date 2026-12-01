@@ -134,24 +134,26 @@ final class TVPlaybackTests: XCTestCase {
 
   /// The latest start the resume prompt offers sits just short of the
   /// watched mark, 95% of the 590-second fixture.
-  func testPlayingToTheEndKeepsTheEndPosition() async throws {
+  func testPlayingToTheEndMarksTheFilePlayed() async throws {
     let (server, base) = try await serveMedia()
     defer { server.stop() }
     let reported = ReportedPositions()
     let pipeline = PutioPlaybackPositionPipeline()
     var ended = false
     let (coordinator, controller, _) = try await startPlayer(
-      base: base, startSeconds: 560, remembersPosition: true, pipeline: pipeline,
+      base: base, startSeconds: 520, remembersPosition: true, pipeline: pipeline,
       reported: reported, onEnded: { ended = true })
-    await waitUntil("ended", timeout: .seconds(60)) { ended }
+    await waitUntil("ended", timeout: .seconds(100)) { ended }
     coordinator.stop(controller: controller)
     await pipeline.waitForPendingReports(fileID: Self.fileID)
-    XCTAssertGreaterThanOrEqual(reported.reports.last?.1 ?? 0, 589, "the end reset the position")
+    XCTAssertEqual(
+      reported.reports.last?.1, PutioPlayedRule.playedMarker, "the end did not mark the file played"
+    )
   }
 
   /// Start over plays from zero and reports the position it
   /// reached; an account that does not remember positions reports nothing.
-  func testStartOverPlaysFromZeroAndRememberOffReportsNothing() async throws {
+  func testStartOverPlaysFromZeroAndAShortSessionReportsNothing() async throws {
     let (server, base) = try await serveMedia()
     defer { server.stop() }
     for remembers in [true, false] {
@@ -165,12 +167,7 @@ final class TVPlaybackTests: XCTestCase {
       await waitUntil("playing") { CMTimeGetSeconds(player.currentTime()) >= 1 }
       coordinator.stop(controller: controller)
       await pipeline.waitForPendingReports(fileID: Self.fileID)
-      if remembers {
-        XCTAssertEqual(reported.reports.count, 1)
-        XCTAssertLessThan(reported.reports.first?.1 ?? 99, 5)
-      } else {
-        XCTAssertTrue(reported.reports.isEmpty, "remember-position off must not report")
-      }
+      XCTAssertTrue(reported.reports.isEmpty, "a session under five seconds must not report")
     }
   }
 
@@ -264,13 +261,13 @@ final class TVPlaybackTests: XCTestCase {
       let item = AVPlayerItem(url: base.appending(path: "runtime-proof.m3u8"))
       var ended = false
       coordinator.start(
-        item: item, fileID: Self.fileID, startSeconds: 0, remembersPosition: true,
+        item: item, fileID: Self.fileID, startSeconds: 30, remembersPosition: true,
         pipeline: pipeline, reportPosition: { reported.record($0, $1) }, in: controller,
         onEnded: { ended = true }, onFailure: { _ in XCTFail("playback failed") })
       await waitUntil("subtitle load started") { gate.entered }
       XCTAssertFalse(controller.showsPlaybackControls, "controls before the subtitle default")
       // A position the server already holds is not sent again.
-      await waitUntil("playing") { CMTimeGetSeconds(item.currentTime()) >= 1 }
+      await waitUntil("playing") { CMTimeGetSeconds(item.currentTime()) >= 31 }
 
       if leaves {
         coordinator.stop(controller: controller)
@@ -308,7 +305,7 @@ final class TVPlaybackTests: XCTestCase {
     let probes = TVPlaybackProbes()
     coordinator.start(
       item: AVPlayerItem(url: base.appending(path: "runtime-proof.m3u8")),
-      fileID: Self.fileID, startSeconds: 0, remembersPosition: true, pipeline: pipeline,
+      fileID: Self.fileID, startSeconds: 30, remembersPosition: true, pipeline: pipeline,
       reportPosition: { _, _ in
         await gate.wait()
         reportLanded = true
@@ -318,7 +315,7 @@ final class TVPlaybackTests: XCTestCase {
       onFailure: { _ in XCTFail("playback failed") })
     await waitUntil("player ready") { probes.isReady }
     let player = try XCTUnwrap(coordinator.player)
-    await waitUntil("playing") { CMTimeGetSeconds(player.currentTime()) >= 1 }
+    await waitUntil("playing") { CMTimeGetSeconds(player.currentTime()) >= 31 }
 
     coordinator.stop(controller: controller)
     await waitUntil("final report sent") { gate.entered }
@@ -335,7 +332,8 @@ final class TVPlaybackTests: XCTestCase {
 
   func testResumePromptMatchesBaseline() throws {
     let prompt = try XCTUnwrap(
-      PutioVideoResumePrompt(startFromSeconds: 1931, durationSeconds: 3330, remembersPosition: true)
+      PutioVideoResumePrompt(
+        startFromSeconds: 1931, durationSeconds: 3330, remembersPosition: true, rule: .default)
     )
     _ = try assertRenderingSnapshot(
       name: "tv-playback-resume",
@@ -349,7 +347,8 @@ final class TVPlaybackTests: XCTestCase {
   /// The preview follows the focused choice: none watched from the start.
   func testResumePromptStartOverPreviewMatchesBaseline() throws {
     let prompt = try XCTUnwrap(
-      PutioVideoResumePrompt(startFromSeconds: 1931, durationSeconds: 3330, remembersPosition: true)
+      PutioVideoResumePrompt(
+        startFromSeconds: 1931, durationSeconds: 3330, remembersPosition: true, rule: .default)
     )
     _ = try assertRenderingSnapshot(
       name: "tv-playback-resume-start-over",

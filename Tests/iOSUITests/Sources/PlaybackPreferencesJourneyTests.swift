@@ -131,7 +131,7 @@ final class PlaybackPreferencesJourneyTests: XCTestCase {
     XCTAssertTrue(alert.appears(within: 5))
     XCTAssertTrue(
       alert.staticTexts[
-        "This erases every saved playback position on your account, on all devices."
+        "This erases every saved playback position and played mark on your account, on all devices."
       ].exists)
     let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     attachment.name = "runtime-resume-off-confirm"
@@ -352,13 +352,11 @@ final class PlaybackPreferencesJourneyTests: XCTestCase {
     XCTAssertTrue(chip.appears(within: 10), "Next episode never showed while playing")
     XCTAssertEqual(chip.label, "Next episode")
     XCTAssertTrue(
-      app.descendants(matching: .any)["video.ended"].appears(within: 45),
+      app.descendants(matching: .any)["video.ended"].appears(within: 90),
       "the root video never reached its end")
     let reported =
       app.descendants(matching: .any)["video.position-reported"].value as? String ?? ""
-    XCTAssertTrue(
-      reported.hasPrefix("id=412;seconds=") && (Int(reported.dropFirst(15)) ?? 0) >= 589,
-      "the watched end position did not drain: \(reported)")
+    XCTAssertEqual(reported, "id=412;seconds=1", "the ended event did not write the played mark")
     let presentedRoute = app.descendants(matching: .any)["video.presented-route"]
     XCTAssertTrue(presentedRoute.appears(within: 5))
     XCTAssertFalse(

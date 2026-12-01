@@ -63,7 +63,8 @@ struct MainTabView: View {
     #endif
     _continueWatching = State(
       initialValue: PutioContinueWatchingModel(
-        store: PutioContinueWatchingStore(accountID: account.id)))
+        store: PutioContinueWatchingStore(accountID: account.id),
+        rule: PutioPlayedRule(thresholdPercent: account.playedThresholdPercent)))
     #if DEBUG
       HarnessDirectPlay.forgetFallbacks(scenario: scenario, accountID: account.id)
     #endif
@@ -156,7 +157,7 @@ struct MainTabView: View {
             HistoryView(
               runtime: runtime,
               trashEnabled: account.trashEnabled,
-              tracksWatched: account.rememberVideoTime,
+              playedActions: PutioPlayedActions(account: account),
               refreshRequests: folderRefreshRequests,
               onFileSelected: { route in selectFile(route) },
               onExternalPlayback: vlcAction,
@@ -212,7 +213,7 @@ struct MainTabView: View {
           FilesSearchView(
             runtime: runtime,
             trashEnabled: account.trashEnabled,
-            tracksWatched: account.rememberVideoTime,
+            playedActions: PutioPlayedActions(account: account),
             refreshRequests: folderRefreshRequests,
             pins: pins,
             onFileSelected: { route in selectFile(route) },
@@ -381,9 +382,11 @@ struct MainTabView: View {
       while !Task.isCancelled { try? await Task.sleep(for: .seconds(86_400)) }
       cast.stopsResumingSessions()
     }
-    .onChange(of: account.rememberVideoTime) {
+    .onChange(of: account.rememberVideoTime) { _, remembers in
       cast.resumesSessions(saving: castSaves)
+      if !remembers { continueWatching.removeAll() }
     }
+    .onChange(of: account.playedThresholdPercent, initial: true) { applyPlayedRule() }
     .onChange(of: cast.isConnected) { _, connected in
       guard let model = audioPlayback.model else { return }
       if connected {
@@ -395,6 +398,7 @@ struct MainTabView: View {
     .modifier(PutioOfflinePersistenceFailureAlert(queue: offlineQueue))
     .onChange(of: scenePhase) { _, phase in
       guard phase == .active else { return }
+      Task { await reconcileContinueWatching() }
       externalPlayback.refreshInstallation()
       offlineQueue.refreshStorage()
       Task { await offlineQueue.syncPendingPositions() }
@@ -544,10 +548,36 @@ struct MainTabView: View {
     }
   }
 
-  private func reconcileContinueWatching() async {
-    await continueWatching.reconcile(
-      loadFile: { try await runtime.getFile(fileID: $0) },
-      keepsLocalPosition: { offlineQueue.item(for: $0)?.isPlayable == true })
+  private func reconcileContinueWatching(now: Bool = false) async {
+    let loadFile: @MainActor (PutioFileID) async throws -> PutioFileItem = {
+      try await runtime.getFile(fileID: $0)
+    }
+    let markPlayed: @MainActor (PutioFileID) async throws -> Void = {
+      try await runtime.setFileWatched(fileID: $0, watched: true)
+    }
+    let keepsLocalPosition: @MainActor (PutioFileID) -> Bool = {
+      offlineQueue.item(for: $0)?.isPlayable == true
+    }
+    if now {
+      await continueWatching.reconcile(
+        loadFile: loadFile, markPlayed: markPlayed, keepsLocalPosition: keepsLocalPosition)
+    } else {
+      await continueWatching.reconcileIfDue(
+        loadFile: loadFile, markPlayed: markPlayed, keepsLocalPosition: keepsLocalPosition)
+    }
+  }
+
+  private func resume(_ entry: PutioContinueWatchingEntry) {
+    switch entry.kind {
+    case .video: resumeVideo(entry.videoRoute)
+    case .audio: presentAudio(entry.audioRoute)
+    }
+  }
+
+  private func applyPlayedRule() {
+    let rule = PutioPlayedRule(thresholdPercent: account.playedThresholdPercent)
+    playbackPositionPipeline.playedRule = rule
+    continueWatching.setRule(rule)
   }
 
   private func resumeVideo(_ route: PutioVideoRoute) {
@@ -722,6 +752,7 @@ struct MainTabView: View {
         } else {
           try await runtime.reportPlaybackPosition(fileID: fileID, seconds: seconds)
         }
+        continueWatching.positionSaved(fileID: fileID, seconds: seconds)
         #if DEBUG
           if scenario == .filesBrowser {
             harnessAudioSaves.append((fileID, seconds))
@@ -746,6 +777,7 @@ struct MainTabView: View {
       },
       reportFailure: { SentryTelemetry.report($0) }
     )
+    model.onTrackDuration = { continueWatching.audioOpened($0, durationSeconds: $1) }
     castAudio(model)
     audioPlayback.present(model)
   }
@@ -798,7 +830,8 @@ struct MainTabView: View {
     }
     guard !Task.isCancelled else { return }
     switch PutioVideoStart.opening(
-      route, from: start, method: method, remembersPosition: account.rememberVideoTime)
+      route, from: start, method: method, remembersPosition: account.rememberVideoTime,
+      rule: playbackPositionPipeline.playedRule)
     {
     case .show(let route):
       showVideo(route)
@@ -812,7 +845,9 @@ struct MainTabView: View {
 
   private func videoStartPoint(for route: PutioVideoRoute) async -> PutioVideoStartPoint? {
     if case .ready(let source) = route.initialResolution {
-      guard source.startFromSeconds > 0 else { return nil }
+      guard PutioPlayedRule.resumeSeconds(startFrom: source.startFromSeconds) > 0 else {
+        return nil
+      }
       let localLength = await PutioVideoLength.seconds(of: source.url)
       return PutioVideoStartPoint(
         savedSeconds: source.startFromSeconds,
@@ -840,7 +875,7 @@ struct MainTabView: View {
         trashEnabled: account.trashEnabled,
         accountID: account.id,
         pins: pins,
-        tracksWatched: account.rememberVideoTime,
+        playedActions: PutioPlayedActions(account: account),
         onFileSelected: { route in selectFile(route) },
         onExternalPlayback: vlcAction,
         onDownload: { route in requestDownload(route) },
@@ -854,12 +889,15 @@ struct MainTabView: View {
     .environment(
       \.putioContinueWatching,
       PutioContinueWatchingContext(
-        model: continueWatching, play: { resumeVideo($0) },
-        reconcile: { await reconcileContinueWatching() })
+        model: continueWatching, play: { resume($0) },
+        reconcile: { await reconcileContinueWatching(now: true) })
     )
     .environment(\.putioAccountStorage, account.storage)
-    .task(id: folderRefreshRequests.revision) {
-      await reconcileContinueWatching()
+    .task { await continueWatching.follow(runtime.watchedChanges()) }
+    .task(id: folderRefreshRequests.revision) { await reconcileContinueWatching() }
+    .task(id: folderRefreshRequests.allFoldersSequence) {
+      guard folderRefreshRequests.allFoldersSequence > 0 else { return }
+      await reconcileContinueWatching(now: true)
     }
   }
 

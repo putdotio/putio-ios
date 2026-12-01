@@ -220,7 +220,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
     XCTAssertEqual(sources[411]?.url.path, "/v2/files/411/hls/media.m3u8")
     XCTAssertEqual(sources[411]?.startFromSeconds, 90)
     XCTAssertEqual(sources[412]?.url.path, "/v2/files/412/hls/media.m3u8")
-    XCTAssertEqual(sources[412]?.startFromSeconds, 560)
+    XCTAssertEqual(sources[412]?.startFromSeconds, 520)
   }
 
   func testSeededPlaybackPositionRoundTripsThroughPlaybackAndFolderFixtures() async throws {
@@ -243,7 +243,13 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
       let refreshed = try await runtime.listFiles(parentID: parentID)
       let refreshedFile = try XCTUnwrap(refreshed.items.first { $0.id == fileID })
       XCTAssertEqual(refreshedFile.resumePositionSeconds, 137)
-      XCTAssertTrue(refreshedFile.isWatched)
+      XCTAssertFalse(refreshedFile.isWatched)
+
+      try await runtime.reportPlaybackPosition(fileID: fileID, seconds: 1)
+      let played = try await runtime.listFiles(parentID: parentID)
+      let playedFile = try XCTUnwrap(played.items.first { $0.id == fileID })
+      XCTAssertEqual(playedFile.resumePositionSeconds, 1)
+      XCTAssertTrue(playedFile.isWatched)
 
       try await runtime.reportPlaybackPosition(fileID: fileID, seconds: 0)
       let reset = try await runtime.listFiles(parentID: parentID)

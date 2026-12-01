@@ -1069,7 +1069,7 @@ struct PutioPreviewView: View {
     let rows = PutioFileMenu(
       item: item,
       capabilities: .init(
-        canEdit: true, canDownload: false, vlcInstalled: false, tracksWatched: false,
+        canEdit: true, canDownload: false, vlcInstalled: false, playedActions: .hidden,
         canLink: true)
     )
     var actions: [PutioItemAction] = []

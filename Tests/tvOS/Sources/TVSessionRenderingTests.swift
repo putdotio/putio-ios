@@ -267,11 +267,12 @@ final class TVSessionRenderingTests: XCTestCase {
   }
 
   /// The seeded root with both pages loaded: a folder with its chevron, the
-  /// watched video's eye, and each type icon under the persisted sort header.
+  /// played video's eye, and each type icon under the persisted sort header.
   @MainActor
   func testFilesMatchesBaseline() async throws {
     HarnessSeededAPI.resetPlaybackPositions()
     let runtime = try await Self.seededRuntime()
+    try await runtime.setFileWatched(fileID: PutioFileID(rawValue: 412), watched: true)
     let model = PutioFolderModel(
       folderID: .root,
       load: { try await runtime.listFiles(parentID: $0) },

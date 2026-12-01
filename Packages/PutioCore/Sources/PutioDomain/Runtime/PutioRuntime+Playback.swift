@@ -154,7 +154,8 @@ extension PutioRuntime {
   /// Saves the resume position for any media file; put.io keeps one
   /// `start_from` per file regardless of type. An account that turned
   /// positions off rejects every save as `FEATURE_DISABLED`; that position
-  /// has nowhere to go, so it counts as settled rather than as a failure.
+  /// has nowhere to go, so it counts as settled rather than as a failure, and
+  /// the account reloads so the app sees the setting.
   public func reportPlaybackPosition(fileID: PutioFileID, seconds: Int) async throws {
     let stored = try await performAuthenticatedOperation {
       do {
@@ -166,7 +167,24 @@ extension PutioRuntime {
         return false
       }
     }
-    if stored { publishWatched(fileID: fileID, isWatched: seconds > 0) }
+    if !stored { _ = await refreshAccount() }
+    if stored {
+      publishWatched(fileID: fileID, isWatched: playedRule.isPlayed(startFrom: seconds))
+    }
+  }
+
+  /// A position saved while offline. It never replaces a played mark the
+  /// server holds; 1 itself always goes through.
+  public func reportQueuedPlaybackPosition(fileID: PutioFileID, seconds: Int) async throws {
+    if seconds != PutioPlayedRule.playedMarker {
+      let file = try await performAuthenticatedOperation {
+        try await sdk.getFile(fileID: fileID.rawValue, query: PutioFileDetailsQuery())
+      }
+      guard file.startFrom != PutioPlayedRule.playedMarker else {
+        return publishWatched(fileID: fileID, isWatched: true, isMark: true)
+      }
+    }
+    try await reportPlaybackPosition(fileID: fileID, seconds: seconds)
   }
 
   /// The app's config document; unknown or missing values are its defaults.
@@ -232,8 +250,9 @@ extension PutioRuntime {
         url: stream,
         artworkURL: Self.screenshotURL(file.screenshot),
         durationSeconds: duration,
-        startFromSeconds: PutioPlaybackProgress.startSeconds(
+        startFromSeconds: playedRule.startSeconds(
           savedSeconds: file.startFrom, durationSeconds: duration),
+        savedSeconds: file.startFrom,
         subtitleRenditions: renditions, downloadToken: token))
   }
 
@@ -266,8 +285,9 @@ extension PutioRuntime {
       id: fileID, parentID: PutioFileID(rawValue: file.parentID), title: file.name,
       url: file.getAudioStreamURL(downloadToken: token), artworkURL: nil,
       durationSeconds: duration,
-      startFromSeconds: PutioPlaybackProgress.startSeconds(
+      startFromSeconds: playedRule.startSeconds(
         savedSeconds: file.startFrom, durationSeconds: duration),
+      savedSeconds: file.startFrom,
       kind: .audio(contentType: contentType(file.name)))
   }
 

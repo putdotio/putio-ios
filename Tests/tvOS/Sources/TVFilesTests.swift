@@ -6,7 +6,7 @@ import XCTest
 final class TVFilesTests: XCTestCase {
   func testSearchResultPanelsLeaveOutRenameAndTrash() {
     let video = Self.video(resumePositionSeconds: 90)
-    let capabilities = PutioFileMenu.Capabilities.tv(tracksWatched: true, pinned: false)
+    let capabilities = PutioFileMenu.Capabilities.tv(playedActions: .all, pinned: false)
     let folderRows = TVFilePresentation.panelRows(
       PutioFileMenu(item: video, capabilities: capabilities), canStartOver: true,
       canOpenInVLC: true, canMove: true, canDelete: true
@@ -17,7 +17,7 @@ final class TVFilesTests: XCTestCase {
     ).joined()
     XCTAssertEqual(Set(folderRows).subtracting(searchRows), [.rename, .trash])
     XCTAssertEqual(
-      Array(searchRows), [.play, .startOver, .openInVLC, .markUnwatched, .pin, .move])
+      Array(searchRows), [.play, .startOver, .openInVLC, .markWatched, .pin, .move])
   }
 
   func testSizesUnderAKilobyteAndOfflineSearchUseTheBoardCopy() throws {

@@ -92,7 +92,8 @@ public struct PutioFileDetailModel: Equatable, Sendable {
   }
 
   public var resumePositionSeconds: Int {
-    details?.resumePositionSeconds ?? item.resumePositionSeconds
+    PutioPlayedRule.resumeSeconds(
+      startFrom: details?.resumePositionSeconds ?? item.resumePositionSeconds)
   }
 
   public var primaryTitle: String {

@@ -11,7 +11,7 @@ public final class PutioFolderRefreshRequests {
   }
 
   private var sequences: [PutioFileID: UInt64] = [:]
-  private var allFoldersSequence: UInt64 = 0
+  public private(set) var allFoldersSequence: UInt64 = 0
   private struct Registration {
     var broadcastSequence: UInt64 = 0
     var folderSequence: UInt64 = 0

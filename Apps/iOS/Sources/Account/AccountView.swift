@@ -258,6 +258,15 @@ struct AccountView: View {
       .disabled(settingsLocked)
       .id(AccountSettingRow.resume)
       .accessibilityIdentifier("playback-settings.resume")
+      if (preferences.account ?? account).rememberVideoTime {
+        row(
+          PutioPlayedThresholdChoices.title, icon: .eye,
+          value: PutioPlayedThresholdChoices.title(
+            for: (preferences.account ?? account).playedThresholdPercent),
+          opens: .playedThreshold
+        )
+        .accessibilityIdentifier("playback-settings.played-threshold")
+      }
       PutioPlaybackConfigRows(
         suggestsNextVideo: account.suggestNextVideo,
         showsRotation: UIDevice.current.userInterfaceIdiom == .phone,

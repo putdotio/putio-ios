@@ -152,7 +152,7 @@ private final class FixedAudioEngine: PutioAudioEngine {
     self.duration = duration
   }
 
-  func load(url: URL, startFromSeconds: Int) { durationSeconds = duration }
+  func load(url: URL, startFromSeconds: Int, rule: PutioPlayedRule) { durationSeconds = duration }
   func play(rate: Float) {
     Task { @MainActor in
       onReady?(elapsed)

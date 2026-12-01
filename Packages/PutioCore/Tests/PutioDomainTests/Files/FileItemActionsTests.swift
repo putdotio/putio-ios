@@ -137,7 +137,7 @@ final class FileItemActionsTests: XCTestCase {
 
   func testSearchResultWatchStatusRefreshesItsFolderAndSkipsNoOps() async {
     let item = BrowserTestFixtures.item(id: 7, parentID: 42, name: "Episode.mkv")
-    let audio = BrowserTestFixtures.item(id: 8, parentID: 42, kind: .audio)
+    let audio = BrowserTestFixtures.item(id: 8, parentID: 42, kind: .other("pdf"))
     let requests = PutioFolderRefreshRequests()
     let folder = PutioFolderRefreshRegistration(
       folderID: PutioFileID(rawValue: 42), requests: requests)

@@ -678,7 +678,8 @@ public final class PutioSessionStore {
     defaultSort: PutioFolderSort? = nil, trashEnabled: Bool? = nil, historyEnabled: Bool? = nil,
     routeName: String? = nil, rememberVideoTime: Bool? = nil, hideSubtitles: Bool? = nil,
     dontAutoSelectSubtitles: Bool? = nil,
-    diagnosticsEnabled: Bool? = nil, productAnalyticsEnabled: Bool? = nil
+    diagnosticsEnabled: Bool? = nil, productAnalyticsEnabled: Bool? = nil,
+    playedThresholdPercent: Int? = nil
   ) {
     guard case .signedIn(let account) = state else { return }
     confirm(
@@ -697,7 +698,8 @@ public final class PutioSessionStore {
         productAnalyticsEnabled: productAnalyticsEnabled ?? account.productAnalyticsEnabled,
         avatarURL: account.avatarURL, trashSizeBytes: account.trashSizeBytes,
         status: account.status, isSubAccount: account.isSubAccount,
-        filesDeletionDate: account.filesDeletionDate))
+        filesDeletionDate: account.filesDeletionDate,
+        playedThresholdPercent: playedThresholdPercent ?? account.playedThresholdPercent))
   }
 
   func applyTrashSize(_ bytes: Int64) {
@@ -717,7 +719,8 @@ public final class PutioSessionStore {
         productAnalyticsEnabled: account.productAnalyticsEnabled,
         avatarURL: account.avatarURL, trashSizeBytes: bytes,
         status: account.status, isSubAccount: account.isSubAccount,
-        filesDeletionDate: account.filesDeletionDate))
+        filesDeletionDate: account.filesDeletionDate,
+        playedThresholdPercent: account.playedThresholdPercent))
   }
 
   @discardableResult
@@ -855,7 +858,8 @@ public final class PutioSessionStore {
       status: PutioAccountSnapshot.Status(
         accountStatus: account.accountStatus, accountActive: account.accountActive),
       isSubAccount: account.isSubAccount,
-      filesDeletionDate: PutioAccountSnapshot.timestamp(account.filesWillBeDeletedAt)
+      filesDeletionDate: PutioAccountSnapshot.timestamp(account.filesWillBeDeletedAt),
+      playedThresholdPercent: account.settings.playedThresholdPercent
     )
   }
 

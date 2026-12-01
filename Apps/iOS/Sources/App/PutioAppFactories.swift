@@ -75,6 +75,10 @@ enum PutioOfflineQueueFactory {
       reportPosition: { fileID, seconds in
         try await runtime.reportPlaybackPosition(fileID: fileID, seconds: seconds)
       },
+      reportQueuedPosition: { fileID, seconds in
+        try await runtime.reportQueuedPlaybackPosition(fileID: fileID, seconds: seconds)
+      },
+      playedRule: { runtime.playedRule },
       isLive: { runtime.session.authenticationGeneration == sessionGeneration },
       isSessionConfirmed: { runtime.session.state.isConfirmed },
       playbackURL: seeded?.playbackURL ?? PutioOfflineQueue.localURL(for:),

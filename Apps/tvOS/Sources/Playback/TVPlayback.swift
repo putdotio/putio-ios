@@ -135,6 +135,7 @@ struct TVVideoPlaybackView: View {
         cancelConversion: { try await runtime.cancelVideoConversion(fileID: $0) },
         chooseStart: PutioVideoStart.choice(
           for: start, remembersPosition: account.rememberVideoTime,
+          rule: pipeline.playedRule,
           durationSeconds: { await PutioVideoLength.seconds(of: $0) },
           metadataDurationSeconds: { [id = route.id] in
             try? await runtime.videoStartPoint(fileID: id).durationSeconds
@@ -627,7 +628,7 @@ private struct TVResumeProgress: View {
     .frame(width: TVResumePromptLayout.progressWidth, height: TVResumePromptLayout.progressHeight)
     .animation(.easeOut(duration: 0.1), value: fraction)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text("Watched", bundle: .putioCore))
+    .accessibilityLabel(Text("Played", bundle: .putioCore))
     .accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(0))))
     .accessibilityIdentifier("video.resume.progress")
   }

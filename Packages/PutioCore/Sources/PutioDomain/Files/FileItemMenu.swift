@@ -26,7 +26,7 @@ public struct PutioFileMenu: Equatable, Sendable {
     public var canEdit: Bool
     public var canDownload: Bool
     public var vlcInstalled: Bool
-    public var tracksWatched: Bool
+    public var playedActions: PutioPlayedActions
     public var canShare: Bool
     public var canLink: Bool
     public var canCopy: Bool
@@ -41,9 +41,9 @@ public struct PutioFileMenu: Equatable, Sendable {
 
     /// Apple TV's panel: no selection, downloads, sharing, links or copies;
     /// Open in VLC is always offered.
-    public static func tv(tracksWatched: Bool, pinned: Bool?) -> Capabilities {
+    public static func tv(playedActions: PutioPlayedActions, pinned: Bool?) -> Capabilities {
       var capabilities = Capabilities(
-        canEdit: true, canDownload: false, vlcInstalled: true, tracksWatched: tracksWatched,
+        canEdit: true, canDownload: false, vlcInstalled: true, playedActions: playedActions,
         pinned: pinned)
       capabilities.canSelect = false
       capabilities.isPanel = true
@@ -51,14 +51,14 @@ public struct PutioFileMenu: Equatable, Sendable {
     }
 
     public init(
-      canEdit: Bool, canDownload: Bool, vlcInstalled: Bool, tracksWatched: Bool,
+      canEdit: Bool, canDownload: Bool, vlcInstalled: Bool, playedActions: PutioPlayedActions,
       canShare: Bool = false, canLink: Bool = false, canCopy: Bool = false, pinned: Bool? = nil,
       otherPlaybackMethod: PutioPlaybackMethod? = nil
     ) {
       self.canEdit = canEdit
       self.canDownload = canDownload
       self.vlcInstalled = vlcInstalled
-      self.tracksWatched = tracksWatched
+      self.playedActions = playedActions
       self.canShare = canShare
       self.canLink = canLink
       self.pinned = pinned
@@ -79,7 +79,7 @@ public struct PutioFileMenu: Equatable, Sendable {
     if capabilities.isPanel, item.kind == .folder { playback.append(.open) }
     if let route, route.isPlayable {
       playback.append(.play)
-      if capabilities.isPanel, item.kind == .video, item.resumePositionSeconds > 0 {
+      if capabilities.isPanel, item.kind == .video, item.resumeSeconds > 0 {
         playback.append(.startOver)
       }
       if capabilities.otherPlaybackMethod != nil, item.kind == .video {
@@ -107,8 +107,7 @@ public struct PutioFileMenu: Equatable, Sendable {
       organize.append(pinned ? .unpin : .pin)
     }
     if editable {
-      if capabilities.tracksWatched, item.kind == .video {
-        let watched: PutioFileMenuRow = item.isWatched ? .markUnwatched : .markWatched
+      if let watched = capabilities.playedActions.row(for: item) {
         if capabilities.isPanel {
           organize.insert(watched, at: 0)
         } else {
@@ -190,7 +189,8 @@ public enum PutioFileSelectionAction: String, Equatable, Sendable {
 public struct PutioFileSelectionMenu: Equatable, Sendable {
   public let actions: [PutioFileSelectionAction]
 
-  public init(selected items: [PutioFileItem], canDownload: Bool, tracksWatched: Bool) {
+  public init(selected items: [PutioFileItem], canDownload: Bool, playedActions: PutioPlayedActions)
+  {
     let routes = items.map { $0.kind == .folder ? nil : PutioFileRoute(item: $0) }
     let onlyPlayable = !routes.isEmpty && routes.allSatisfy { $0?.isPlayable == true }
     var actions: [PutioFileSelectionAction] = [.move]
@@ -198,11 +198,37 @@ public struct PutioFileSelectionMenu: Equatable, Sendable {
       if canDownload, routes.allSatisfy({ $0?.supportsOfflineDownload == true }) {
         actions.append(.download)
       }
-      if tracksWatched, items.allSatisfy({ $0.kind == .video }) {
-        actions.append(items.allSatisfy(\.isWatched) ? .markUnwatched : .markWatched)
+      if items.allSatisfy(\.tracksPlayed) {
+        if items.allSatisfy(\.isWatched) {
+          if playedActions != .hidden { actions.append(.markUnwatched) }
+        } else if playedActions == .all {
+          actions.append(.markWatched)
+        }
       }
     }
     actions.append(.trash)
     self.actions = actions
+  }
+}
+
+/// Which played actions an account gets: none while it does not remember
+/// positions, only Mark as unplayed while it is unpaid.
+public enum PutioPlayedActions: Equatable, Sendable {
+  case hidden
+  case unplayedOnly
+  case all
+
+  public init(account: PutioAccountSnapshot) {
+    if !account.rememberVideoTime {
+      self = .hidden
+    } else {
+      self = account.status == .active ? .all : .unplayedOnly
+    }
+  }
+
+  func row(for item: PutioFileItem) -> PutioFileMenuRow? {
+    guard self != .hidden, item.tracksPlayed else { return nil }
+    if item.isWatched { return .markUnwatched }
+    return self == .all ? .markWatched : nil
   }
 }

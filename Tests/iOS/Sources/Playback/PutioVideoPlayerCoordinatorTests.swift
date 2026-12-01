@@ -992,7 +992,7 @@ final class PutioVideoPlayerCoordinatorTests: XCTestCase {
     XCTAssertEqual(capture.positionReportSchedule?.invalidationCount, 1)
   }
 
-  func testAWatchedVideoPlaysFromTheStartWithoutSeeking() async throws {
+  func testAVideoSavedPastTheThresholdPlaysFromTheStartAndKeepsItsMark() async throws {
     let statusObservation = PlayerItemStatusObservationSpy()
     let (coordinator, capture) = makeCoordinator(
       audioSession: PlaybackAudioSessionSpy(),
@@ -1022,7 +1022,7 @@ final class PutioVideoPlayerCoordinatorTests: XCTestCase {
     await coordinator.waitForPendingPositionReports()
 
     XCTAssertNil(driver.seekTime)
-    XCTAssertEqual(reports.completed.map(\.1), [10])
+    XCTAssertEqual(reports.completed.map(\.1), [1])
   }
 
   func testAPartlyWatchedVideoResumesAtItsSavedPosition() async throws {
@@ -1030,11 +1030,11 @@ final class PutioVideoPlayerCoordinatorTests: XCTestCase {
       audioSession: PlaybackAudioSessionSpy(), loadDuration: { _ in 590 })
     let surface = PutioVideoSurfaceView()
 
-    coordinator.start(source: source(startFromSeconds: 560), in: surface) { _ in }
+    coordinator.start(source: source(startFromSeconds: 500), in: surface) { _ in }
     let driver = try XCTUnwrap(capture.driver)
     await waitUntil { driver.events == ["seek"] }
 
-    XCTAssertEqual(CMTimeGetSeconds(try XCTUnwrap(driver.seekTime)), 560)
+    XCTAssertEqual(CMTimeGetSeconds(try XCTUnwrap(driver.seekTime)), 500)
     coordinator.stop(surface: surface)
   }
 
@@ -1184,7 +1184,7 @@ final class PutioVideoPlayerCoordinatorTests: XCTestCase {
     XCTAssertEqual(driver.events.last, "stop")
   }
 
-  func testPlaybackCompletionSavesTheEndPositionOnceAsTheWatchedMark() async throws {
+  func testPlaybackCompletionSavesThePlayedMarkOnce() async throws {
     let notificationCenter = NotificationCenter()
     let statusObservation = PlayerItemStatusObservationSpy()
     let (coordinator, capture) = makeCoordinator(
@@ -1213,7 +1213,7 @@ final class PutioVideoPlayerCoordinatorTests: XCTestCase {
     coordinator.stop(surface: surface)
     await coordinator.waitForPendingPositionReports()
 
-    XCTAssertEqual(reports.completed.map(\.1), [120])
+    XCTAssertEqual(reports.completed.map(\.1), [1])
   }
 
   func testReplayAfterCompletionReportsTheNewExitPosition() async throws {
@@ -1259,10 +1259,10 @@ final class PutioVideoPlayerCoordinatorTests: XCTestCase {
     await coordinator.waitForPendingPositionReports()
 
     XCTAssertEqual(restartCount, 1)
-    XCTAssertEqual(reports.completed.map(\.1), [15, 120, 8])
+    XCTAssertEqual(reports.completed.map(\.1), [15, 1, 8])
   }
 
-  func testTimeJumpToTheItemEndAfterEOFKeepsTheWatchedMark() async throws {
+  func testTimeJumpToTheItemEndAfterEOFKeepsThePlayedMark() async throws {
     let notificationCenter = NotificationCenter()
     let statusObservation = PlayerItemStatusObservationSpy()
     let (coordinator, capture) = makeCoordinator(
@@ -1297,7 +1297,7 @@ final class PutioVideoPlayerCoordinatorTests: XCTestCase {
     await coordinator.waitForPendingPositionReports()
 
     XCTAssertEqual(restartCount, 0)
-    XCTAssertEqual(reports.completed.map(\.1), [119])
+    XCTAssertEqual(reports.completed.map(\.1), [1])
   }
 
   func testReplayWaitsForTransientEOFSaveRetryBeforeReportingTheNewPosition() async throws {
@@ -1336,8 +1336,8 @@ final class PutioVideoPlayerCoordinatorTests: XCTestCase {
     reports.releaseFirstReport()
     await coordinator.waitForPendingPositionReports()
 
-    XCTAssertEqual(reports.started.map(\.1), [120, 120, 8])
-    XCTAssertEqual(reports.completed.map(\.1), [120, 8])
+    XCTAssertEqual(reports.started.map(\.1), [1, 1, 8])
+    XCTAssertEqual(reports.completed.map(\.1), [1, 8])
   }
 
   func testReportsRemainOrderedAndFailureDoesNotBecomePlaybackFailure() async throws {

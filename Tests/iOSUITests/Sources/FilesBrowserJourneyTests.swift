@@ -31,7 +31,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
 
     let rootVideo = element(identifier: "files.item.412")
     let done = element(identifier: "video.close")
-    XCTAssertEqual(rootVideo.value as? String, "Watched, resume at \(resumeText(seconds: 560))")
+    XCTAssertEqual(rootVideo.value as? String, "Not played")
     XCTAssertTrue(rootVideo.isHittable, "root video row is not tappable")
     let presentedRoute = element(identifier: "video.presented-route")
     rootVideo.tap()
@@ -63,7 +63,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       element(identifier: "video.next-lookup").hasValue("id=414", within: 10),
       "the root video did not look up its successor")
     let nextTitle = element(identifier: "video.next-title")
-    XCTAssertTrue(nextTitle.appears(within: 45), "next-video suggestion never appeared")
+    XCTAssertTrue(nextTitle.appears(within: 90), "next-video suggestion never appeared")
     XCTAssertFalse(
       rootVideo.isHittable,
       "root browser remained interactive while the next-video player was presented"
@@ -88,10 +88,9 @@ final class FilesBrowserJourneyTests: XCTestCase {
       "root video never reached EOF"
     )
     let reportedPosition = element(identifier: "video.position-reported")
-    let endSeconds = reportedSeconds(of: 412, from: reportedPosition.value as? String)
-    XCTAssertGreaterThanOrEqual(
-      endSeconds ?? -1, 589,
-      "next-video suggestion appeared before the watched end position drained"
+    XCTAssertEqual(
+      reportedSeconds(of: 412, from: reportedPosition.value as? String), 1,
+      "next-video suggestion appeared before the ended event wrote the played mark"
     )
     let successorRoute = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "value == %@", "id=414"),
@@ -119,15 +118,14 @@ final class FilesBrowserJourneyTests: XCTestCase {
     app.closeVideo()
 
     XCTAssertTrue(root.appears(within: 5), "successor video did not return to root")
-    let watchedRow = XCTNSPredicateExpectation(
-      predicate: NSPredicate(
-        format: "value == %@", "Watched, resume at \(resumeText(seconds: endSeconds ?? -1))"),
+    let playedRow = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", "Played"),
       object: rootVideo
     )
     XCTAssertEqual(
-      XCTWaiter.wait(for: [watchedRow], timeout: 5),
+      XCTWaiter.wait(for: [playedRow], timeout: 5),
       .completed,
-      "root row did not show the watched mark after EOF"
+      "root row did not show the played mark after EOF"
     )
 
     let account = app.buttons["Account"]
@@ -168,9 +166,9 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let seasonHeader = element(identifier: "files.header.440")
     XCTAssertTrue(seasonHeader.appears(within: 10), "the nested folder has no header")
     XCTAssertEqual(seasonHeader.label, "6 items, 13.1 GB")
-    XCTAssertTrue(
-      (element(identifier: "files.item.442").value as? String)?.hasPrefix("Watched") == true,
-      "the watched episode is not reported as watched")
+    XCTAssertEqual(
+      element(identifier: "files.item.442").value as? String, "Not played",
+      "a partly played episode is reported as played")
     addScreenshot(named: "runtime-folder-header")
 
     app.navigationBars.buttons["BackButton"].tap()
@@ -194,40 +192,47 @@ final class FilesBrowserJourneyTests: XCTestCase {
     app.launch()
     openSeasonFolder()
 
-    let unwatched = element(identifier: "files.item.443")
+    let unplayed = element(identifier: "files.item.443")
     XCTAssertEqual(
-      itemMenu(for: unwatched),
+      itemMenu(for: unplayed),
       [
         "Play", "Download",
-        "Select", "Mark as watched", "Rename", "Move",
+        "Select", "Mark as played", "Rename", "Move",
         "Exclusive link",
         "Move to trash",
       ])
-    app.buttons["Mark as watched"].tap()
-    XCTAssertTrue(app.staticTexts["Marked as watched"].appears(within: 5), "no watched toast")
+    app.buttons["Mark as played"].tap()
+    XCTAssertTrue(app.staticTexts["Marked as played"].appears(within: 5), "no played toast")
     XCTAssertTrue(
-      waitForValuePrefix(unwatched, "Watched"), "the eye did not follow Mark as watched")
+      waitForValuePrefix(unplayed, "Played"), "the eye did not follow Mark as played")
 
-    let watched = element(identifier: "files.item.442")
+    let partlyPlayed = element(identifier: "files.item.442")
     XCTAssertEqual(
-      itemMenu(for: watched),
+      itemMenu(for: partlyPlayed).filter { $0.hasPrefix("Mark") }, ["Mark as played"])
+    app.buttons["Mark as played"].tap()
+    XCTAssertTrue(app.staticTexts["Marked as played"].appears(within: 5))
+    XCTAssertTrue(
+      waitForValuePrefix(partlyPlayed, "Played"), "the eye did not follow Mark as played")
+    XCTAssertEqual(
+      itemMenu(for: partlyPlayed),
       [
         "Play", "Download",
-        "Select", "Mark as unwatched", "Rename",
+        "Select", "Mark as unplayed", "Rename",
         "Move", "Exclusive link",
         "Move to trash",
       ])
-    app.buttons["Mark as unwatched"].tap()
+    app.buttons["Mark as unplayed"].tap()
     XCTAssertTrue(
       app.staticTexts["Could not update watch status"].appears(within: 5),
       "the seeded watch-status failure was not reported")
     XCTAssertTrue(
-      waitForValuePrefix(watched, "Watched"), "the eye did not roll back after the failure")
+      waitForValuePrefix(partlyPlayed, "Played"), "the eye did not roll back after the failure")
     XCTAssertEqual(
-      itemMenu(for: watched).filter { $0.hasPrefix("Mark") }, ["Mark as unwatched"])
-    app.buttons["Mark as unwatched"].tap()
-    XCTAssertTrue(app.staticTexts["Marked as unwatched"].appears(within: 5))
-    XCTAssertTrue(waitForValuePrefix(watched, "Not watched"), "the eye stayed after unwatched")
+      itemMenu(for: partlyPlayed).filter { $0.hasPrefix("Mark") }, ["Mark as unplayed"])
+    app.buttons["Mark as unplayed"].tap()
+    XCTAssertTrue(app.staticTexts["Marked as unplayed"].appears(within: 5))
+    XCTAssertTrue(
+      waitForValuePrefix(partlyPlayed, "Not played"), "the eye stayed after Mark as unplayed")
 
     let subtitle = element(identifier: "files.item.445")
     XCTAssertEqual(
@@ -247,7 +252,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       menuLabels(),
       [
         "Play", "Download",
-        "Select", "Mark as watched", "Rename", "Move",
+        "Select", "Mark as played", "Rename", "Move",
         "Exclusive link",
         "Move to trash",
       ])
@@ -282,7 +287,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       itemMenu(for: element(identifier: "files.item.444")),
       [
         "Play", "Download",
-        "Open in VLC", "Select", "Mark as watched",
+        "Open in VLC", "Select", "Mark as played",
         "Rename", "Move",
         "Exclusive link",
         "Move to trash",
@@ -319,8 +324,8 @@ final class FilesBrowserJourneyTests: XCTestCase {
 
   private static let itemMenuLabels = [
     "Play", "Play with Direct play", "Download", "Download with Direct play",
-    "Open in VLC", "Cast", "Select", "Mark as watched",
-    "Mark as unwatched",
+    "Open in VLC", "Cast", "Select", "Mark as played",
+    "Mark as unplayed",
     "Rename", "Move", "Exclusive link", "Move to trash",
   ]
 
@@ -586,9 +591,10 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertFalse(app.buttons["selection.action.move"].isEnabled, "nothing selected can move")
     XCTAssertFalse(app.buttons["selection.action.trash"].isEnabled, "nothing selected can trash")
     toggle("files.item.412")
-    XCTAssertEqual(selectionBar(), ["move", "download", "unwatched", "trash"])
+    XCTAssertEqual(selectionBar(), ["move", "download", "watched", "trash"])
     toggle("files.item.408")
-    XCTAssertEqual(selectionBar(), ["move", "download", "trash"], "audio offered Watched")
+    XCTAssertEqual(
+      selectionBar(), ["move", "download", "watched", "trash"], "audio dropped Played")
     toggle("files.item.410")
     XCTAssertEqual(selectionBar(), ["move", "trash"], "a folder kept the playable actions")
     XCTAssertTrue(app.staticTexts["3 selected"].exists)
@@ -660,9 +666,9 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["3 selected"].exists, "Cancel ended the selection")
 
     app.buttons["selection.action.watched"].tap()
-    let failure = app.staticTexts["Couldn’t mark 1 item as watched."]
+    let failure = app.staticTexts["Couldn’t mark 1 item as played."]
     XCTAssertTrue(failure.appears(within: 10), "the refused video was not reported")
-    XCTAssertTrue(app.buttons["Try again"].exists, "the watched failure offers no Try again")
+    XCTAssertTrue(app.buttons["Try again"].exists, "the played failure offers no Try again")
     XCTAssertTrue(waitForValuePrefix(element(identifier: "files.item.443"), "Not selected"))
     XCTAssertEqual(
       element(identifier: "files.item.441").value as? String, "Selected",
@@ -670,10 +676,10 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["1 selected"].exists)
     endSelection()
     XCTAssertTrue(
-      waitForValuePrefix(element(identifier: "files.item.443"), "Watched"),
-      "the accepted video did not turn watched")
+      waitForValuePrefix(element(identifier: "files.item.443"), "Played"),
+      "the accepted video did not turn played")
     XCTAssertTrue(
-      waitForValuePrefix(element(identifier: "files.item.441"), "Not watched"),
+      waitForValuePrefix(element(identifier: "files.item.441"), "Not played"),
       "the refused video did not roll back")
   }
 
@@ -704,11 +710,11 @@ final class FilesBrowserJourneyTests: XCTestCase {
     for id in episodes { toggle(id) }
     app.buttons["selection.action.watched"].tap()
     XCTAssertTrue(
-      app.staticTexts["Marked as watched"].appears(within: 10), "bulk Watched has no toast")
+      app.staticTexts["Marked as played"].appears(within: 10), "bulk Played has no toast")
     XCTAssertTrue(
-      app.selectionActions.disappears(within: 5), "bulk Watched kept selection")
+      app.selectionActions.disappears(within: 5), "bulk Played kept selection")
     for id in episodes {
-      XCTAssertTrue(waitForValuePrefix(element(identifier: id), "Watched"), "\(id) is not watched")
+      XCTAssertTrue(waitForValuePrefix(element(identifier: id), "Played"), "\(id) is not played")
     }
   }
 
@@ -2350,11 +2356,8 @@ final class FilesBrowserJourneyTests: XCTestCase {
       resumedAt,
       "Close did not save the scrubbed position"
     )
-    let refreshedRowValue = persistedSeconds.map {
-      "Watched, resume at \(resumeText(seconds: $0))"
-    }
     let rowRefresh = XCTNSPredicateExpectation(
-      predicate: NSPredicate(format: "value == %@", refreshedRowValue ?? ""),
+      predicate: NSPredicate(format: "value == %@", "Not played"),
       object: nestedFile
     )
     XCTAssertEqual(
@@ -2390,7 +2393,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       element(identifier: "files.screen.0").appears(within: 5),
       "root browser did not return"
     )
-    assertPlayingToTheEndMarksWatchedAndReopensFromTheStart()
+    assertPlayingToTheEndMarksPlayedAndReopensFromTheStart()
 
     app.buttons["Account"].tap()
     let signOut = app.revealed("auth.sign-out")
@@ -2400,23 +2403,23 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(signIn.appears(within: 10), "sign-out did not return to sign-in")
   }
 
-  private func assertPlayingToTheEndMarksWatchedAndReopensFromTheStart() {
+  private func assertPlayingToTheEndMarksPlayedAndReopensFromTheStart() {
     let rootVideo = element(identifier: "files.item.412")
     let ready = element(identifier: "video.ready")
     XCTAssertTrue(rootVideo.appears(within: 5), "root video row never appeared")
-    XCTAssertEqual(rootVideo.value as? String, "Watched, resume at \(resumeText(seconds: 560))")
+    XCTAssertEqual(rootVideo.value as? String, "Not played")
     rootVideo.tap()
     XCTAssertTrue(
-      app.putioAlert("Resume from 9:20?").appears(within: 10), "the root video did not ask")
+      app.putioAlert("Resume from 8:40?").appears(within: 10), "the root video did not ask")
     app.answerResumePrompt()
     let error = element(identifier: "video.error")
     if !ready.appears(before: [error], within: 10), error.exists {
       app.buttons["Try again"].tap()
     }
     XCTAssertTrue(ready.appears(within: 10), "root video never became ready")
-    XCTAssertEqual(element(identifier: "video.resume-position").value as? String, "560")
+    XCTAssertEqual(element(identifier: "video.resume-position").value as? String, "520")
     let cancelNext = element(identifier: "video.cancel-next")
-    XCTAssertTrue(cancelNext.appears(within: 45), "root video never played to its end")
+    XCTAssertTrue(cancelNext.appears(within: 90), "root video never played to its end")
     cancelNext.tap()
     XCTAssertTrue(
       element(identifier: "video.up-next").disappears(within: 5), "Cancel kept the Up next card")
@@ -2427,25 +2430,24 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertFalse(
       presented.hasValue("id=414", within: 12), "Cancel still played the next video")
     XCTAssertEqual(presented.value as? String, "id=412")
-    let endSeconds = reportedSeconds(
-      of: 412, from: element(identifier: "video.position-reported").value as? String)
-    XCTAssertGreaterThanOrEqual(endSeconds ?? -1, 567, "the save did not reach 96% of 590 s")
+    XCTAssertEqual(
+      reportedSeconds(
+        of: 412, from: element(identifier: "video.position-reported").value as? String), 1,
+      "the ended event did not write the played mark")
     app.closeVideo()
 
-    let watchedRow = XCTNSPredicateExpectation(
-      predicate: NSPredicate(
-        format: "value == %@", "Watched, resume at \(resumeText(seconds: endSeconds ?? -1))"),
-      object: rootVideo
-    )
+    let playedRow = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", "Played"), object: rootVideo)
     XCTAssertEqual(
-      XCTWaiter.wait(for: [watchedRow], timeout: 5), .completed,
-      "the folder did not show the watched mark after playing to the end")
+      XCTWaiter.wait(for: [playedRow], timeout: 5), .completed,
+      "the folder did not show the played mark after playing to the end")
 
     rootVideo.tap()
-    XCTAssertTrue(ready.appears(within: 10), "the watched video never became ready")
-    XCTAssertFalse(app.resumePrompt.exists, "a watched video asked where to start")
+    XCTAssertTrue(ready.appears(within: 10), "the played video never became ready")
+    XCTAssertFalse(app.resumePrompt.exists, "a played video asked where to start")
     XCTAssertEqual(
-      element(identifier: "video.resume-position").value as? String, endSeconds.map(String.init))
+      element(identifier: "video.resume-position").value as? String, "1",
+      "the player did not get the played mark")
     let currentPosition = element(identifier: "video.current-position")
     let fromTheStart = XCTNSPredicateExpectation(
       predicate: NSPredicate { object, _ in
@@ -2457,10 +2459,10 @@ final class FilesBrowserJourneyTests: XCTestCase {
     )
     XCTAssertEqual(
       XCTWaiter.wait(for: [fromTheStart], timeout: 10), .completed,
-      "the watched video did not open from the start: \(currentPosition.value ?? "none")")
-    XCTAssertFalse(element(identifier: "video.ended").exists, "the watched video opened at its end")
+      "the played video did not open from the start: \(currentPosition.value ?? "none")")
+    XCTAssertFalse(element(identifier: "video.ended").exists, "the played video opened at its end")
     app.closeVideo()
-    XCTAssertTrue(rootVideo.appears(within: 5), "the watched video did not return to the root")
+    XCTAssertTrue(rootVideo.appears(within: 5), "the played video did not return to the root")
   }
 
   func testFileActionsCreateRenameRollbackRetryAndTrash() {
@@ -3059,12 +3061,6 @@ final class FilesBrowserJourneyTests: XCTestCase {
     func twoDigits(_ value: Int) -> String { (value < 10 ? "0" : "") + "\(value)" }
     guard seconds >= 3_600 else { return "\(seconds / 60):\(twoDigits(seconds % 60))" }
     return "\(seconds / 3_600):\(twoDigits(seconds % 3_600 / 60)):\(twoDigits(seconds % 60))"
-  }
-
-  /// Mirrors the app's spoken resume position, such as "9 minutes, 49 seconds".
-  private func resumeText(seconds: Int) -> String {
-    Duration.seconds(seconds).formatted(
-      .units(allowed: [.hours, .minutes, .seconds], width: .wide))
   }
 
   private func openContextMenu(

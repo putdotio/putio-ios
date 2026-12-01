@@ -264,7 +264,7 @@ final class AccountConfirmationTests: XCTestCase {
     XCTAssertEqual(PutioAccountConfirmations.resumeOff.title, "Turn off resume?")
     XCTAssertEqual(
       PutioAccountConfirmations.resumeOff.message,
-      "This erases every saved playback position on your account, on all devices.")
+      "This erases every saved playback position and played mark on your account, on all devices.")
     XCTAssertEqual(PutioAccountConfirmations.trashOff.confirmTitle, "Turn off")
     XCTAssertEqual(PutioAccountConfirmations.historyOff.title, "Turn off history?")
   }

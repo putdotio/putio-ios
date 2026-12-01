@@ -126,7 +126,7 @@ extension PutioRuntimeTests {
     XCTAssertEqual(video.name, "Episode 1.mkv")
     XCTAssertEqual(video.sizeBytes, 1_024)
     XCTAssertEqual(video.resumePositionSeconds, 42)
-    XCTAssertTrue(video.isWatched)
+    XCTAssertFalse(video.isWatched, "a resume position is not played")
     XCTAssertFalse(video.isShared)
     XCTAssertEqual(
       video.createdAt,
@@ -197,7 +197,7 @@ extension PutioRuntimeTests {
 
     try await runtime.setFileWatched(fileID: file, watched: true)
     try await runtime.setFileWatched(fileID: file, watched: false)
-    try await runtime.reportPlaybackPosition(fileID: file, seconds: 91)
+    try await runtime.reportPlaybackPosition(fileID: file, seconds: 1)
     fixtures.setFixture(
       #"{"status":"ERROR","error_type":"FEATURE_DISABLED","status_code":400}"#,
       statusCode: 400, for: setRoute)
@@ -217,8 +217,8 @@ extension PutioRuntimeTests {
     XCTAssertEqual(
       received,
       [
-        PutioWatchedChange(fileID: file, isWatched: true),
-        PutioWatchedChange(fileID: file, isWatched: false),
+        PutioWatchedChange(fileID: file, isWatched: true, isMark: true),
+        PutioWatchedChange(fileID: file, isWatched: false, isMark: true),
         PutioWatchedChange(fileID: file, isWatched: true),
         PutioWatchedChange(fileID: file, isWatched: false),
       ])
@@ -420,6 +420,28 @@ extension PutioRuntimeTests {
       for: route)
     let unmeasured = try await runtime.getFile(fileID: PutioFileID(rawValue: 441))
     XCTAssertNil(unmeasured.durationSeconds)
+  }
+
+  func testAQueuedPositionYieldsToAServerPlayedMarkAndAnnouncesIt() async throws {
+    let (runtime, _) = await makeSignedInRuntime()
+    fixtures.setFixture(
+      #"{"file":{"id":441,"name":"Episode.mkv","file_type":"VIDEO","parent_id":440,"size":3,"created_at":"2026-10-13T10:00:00Z","updated_at":"2026-10-13T10:00:00Z","start_from":1}}"#,
+      for: "GET /v2/files/441")
+    let changes = runtime.watchedChanges()
+
+    try await runtime.reportQueuedPlaybackPosition(fileID: PutioFileID(rawValue: 441), seconds: 300)
+    runtime.publishWatched(fileID: PutioFileID(rawValue: 0), isWatched: false)
+
+    var received: [PutioWatchedChange] = []
+    for await change in changes {
+      if change.fileID.rawValue == 0 { break }
+      received.append(change)
+    }
+    XCTAssertEqual(
+      received,
+      [PutioWatchedChange(fileID: PutioFileID(rawValue: 441), isWatched: true, isMark: true)])
+    XCTAssertFalse(
+      fixtures.capturedRequests().contains { $0.url?.path.hasSuffix("start-from/set") == true })
   }
 
   func testVideoDetailsListLengthAndEachSubtitleLanguageOnce() async throws {

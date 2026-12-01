@@ -4440,17 +4440,6 @@
         }
       }
     },
-    "This erases every saved playback position on your account, on all devices." : {
-      "comment" : "android: mobile_settings_resume_confirm_message",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This erases every saved playback position on your account, on all devices."
-          }
-        }
-      }
-    },
     "This file type can’t be shared." : {
       "comment" : "android: mobile_public_links_refused_file_type",
       "localizations" : {
@@ -4914,17 +4903,6 @@
         }
       }
     },
-    "Watched" : {
-      "comment" : "android: mobile_files_watched",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Watched"
-          }
-        }
-      }
-    },
     "Watched first" : {
       "comment" : "android: mobile_files_sort_watch_descending",
       "localizations" : {
@@ -5312,28 +5290,6 @@
         }
       }
     },
-    "Marked as watched" : {
-      "comment" : "ios-only: no Android string for the iOS file browser",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marked as watched"
-          }
-        }
-      }
-    },
-    "Marked as unwatched" : {
-      "comment" : "ios-only: no Android string for the iOS file browser",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marked as unwatched"
-          }
-        }
-      }
-    },
     "Move to trash" : {
       "comment" : "android: mobile_files_trash",
       "localizations" : {
@@ -5587,28 +5543,6 @@
         }
       }
     },
-    "Mark as watched" : {
-      "comment" : "android: mobile_files_mark_watched",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mark as watched"
-          }
-        }
-      }
-    },
-    "Mark as unwatched" : {
-      "comment" : "android: mobile_files_mark_unwatched",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mark as unwatched"
-          }
-        }
-      }
-    },
     "Rename" : {
       "comment" : "android: mobile_files_rename",
       "localizations" : {
@@ -5796,24 +5730,24 @@
         }
       }
     },
-    "Continue watching" : {
-      "comment" : "android: mobile_files_continue_watching",
+    "Continue playing" : {
+      "comment" : "android: mobile_files_continue_watching | differs: the row covers audio too",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continue watching"
+            "value" : "Continue playing"
           }
         }
       }
     },
-    "Remove from Continue watching" : {
-      "comment" : "android: mobile_files_continue_watching_remove",
+    "Remove from Continue playing" : {
+      "comment" : "android: mobile_files_continue_watching_remove | differs: the row covers audio too",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove from Continue watching"
+            "value" : "Remove from Continue playing"
           }
         }
       }
@@ -5903,6 +5837,127 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "in %@"
+          }
+        }
+      }
+    },
+    "Mark as played" : {
+      "comment" : "android: mobile_files_mark_watched | differs: played-state wording, Android renames it in its played-state change",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as played"
+          }
+        }
+      }
+    },
+    "Mark as unplayed" : {
+      "comment" : "android: mobile_files_mark_unwatched | differs: played-state wording, Android renames it in its played-state change",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as unplayed"
+          }
+        }
+      }
+    },
+    "Marked as played" : {
+      "comment" : "ios-only: no Android string for the iOS file browser",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marked as played"
+          }
+        }
+      }
+    },
+    "Marked as unplayed" : {
+      "comment" : "ios-only: no Android string for the iOS file browser",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marked as unplayed"
+          }
+        }
+      }
+    },
+    "Played" : {
+      "comment" : "android: mobile_files_watched | differs: played-state wording, Android renames it in its played-state change",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Played"
+          }
+        }
+      }
+    },
+    "Mark as played after" : {
+      "comment" : "ios-only: Played state setting (rd-ios-acc-65, rd-tvos-acc-18); Android adds its string in its played-state change",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as played after"
+          }
+        }
+      }
+    },
+    "Videos and audio count as played once you pass this point." : {
+      "comment" : "ios-only: Played state setting (rd-ios-acc-65, rd-tvos-acc-18); Android adds its string in its played-state change",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos and audio count as played once you pass this point."
+          }
+        }
+      }
+    },
+    "Any progress" : {
+      "comment" : "ios-only: Played state setting (rd-ios-acc-65, rd-tvos-acc-18); Android adds its string in its played-state change",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any progress"
+          }
+        }
+      }
+    },
+    "This erases every saved playback position and played mark on your account, on all devices." : {
+      "comment" : "android: mobile_settings_resume_confirm_message | differs: the played-state spec names played marks too",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This erases every saved playback position and played mark on your account, on all devices."
+          }
+        }
+      }
+    },
+    "Default" : {
+      "comment" : "ios-only: Played state setting (rd-ios-acc-65, rd-tvos-acc-18); Android adds its string in its played-state change",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default"
+          }
+        }
+      }
+    },
+    "%@ (default)" : {
+      "comment" : "ios-only: tvOS Mark as played after menu default choice (rd-tvos-acc-19)",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (default)"
           }
         }
       }

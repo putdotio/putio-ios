@@ -4,7 +4,7 @@ import Observation
 /// The pre-play decision between the saved position and the start, shown
 /// before the system player opens. It exists only while the account
 /// remembers positions and the video has a duration and a saved position
-/// short of the watched mark, the same trigger as every TV tier.
+/// short of the played threshold, the same trigger as every TV tier.
 public struct PutioVideoResumePrompt: Equatable, Sendable {
   public enum Choice: Equatable, Sendable {
     case resume
@@ -14,14 +14,22 @@ public struct PutioVideoResumePrompt: Equatable, Sendable {
   public let positionSeconds: Int
   public let durationSeconds: Double
 
-  public init?(startFromSeconds: Int, durationSeconds: Double?, remembersPosition: Bool) {
+  public init?(
+    startFromSeconds: Int, durationSeconds: Double?, remembersPosition: Bool,
+    rule: PutioPlayedRule
+  ) {
     guard
       PutioVideoStart.asksWhereToStart(
         savedSeconds: startFromSeconds, durationSeconds: durationSeconds,
-        remembersPosition: remembersPosition),
-      let durationSeconds, durationSeconds.isFinite, durationSeconds > 0
+        remembersPosition: remembersPosition, rule: rule)
     else { return nil }
-    self.positionSeconds = startFromSeconds
+    self.init(positionSeconds: startFromSeconds, durationSeconds: durationSeconds)
+  }
+
+  init?(positionSeconds: Int, durationSeconds: Double?) {
+    guard positionSeconds > 0, let durationSeconds, durationSeconds.isFinite, durationSeconds > 0
+    else { return nil }
+    self.positionSeconds = positionSeconds
     self.durationSeconds = durationSeconds
   }
 
@@ -107,7 +115,7 @@ public enum PutioVideoOpening: Equatable, Sendable {
 public enum PutioVideoStart {
   public static func opening(
     _ route: PutioVideoRoute, from start: PutioVideoStartPoint?, method: PutioPlaybackMethod,
-    remembersPosition: Bool
+    remembersPosition: Bool, rule: PutioPlayedRule
   ) -> PutioVideoOpening {
     guard remembersPosition, let start else { return .show(route) }
     if start.needsConversion, method != .directPlay {
@@ -116,13 +124,13 @@ public enum PutioVideoStart {
     guard
       asksWhereToStart(
         savedSeconds: start.savedSeconds, durationSeconds: start.durationSeconds,
-        remembersPosition: true)
+        remembersPosition: true, rule: rule)
     else { return .show(route) }
     return .ask(positionSeconds: start.savedSeconds)
   }
 
   public static func choice(
-    for routeStart: PutioVideoRouteStart, remembersPosition: Bool,
+    for routeStart: PutioVideoRouteStart, remembersPosition: Bool, rule: PutioPlayedRule,
     durationSeconds: @escaping @MainActor @Sendable (URL) async -> Double?,
     metadataDurationSeconds: @escaping @MainActor @Sendable () async -> Double? = { nil },
     ask:
@@ -140,14 +148,16 @@ public enum PutioVideoStart {
       case .asksAfterConversion, .asksInPlayer:
         break
       }
-      guard remembersPosition, source.startFromSeconds > 0 else { return source }
+      guard remembersPosition,
+        PutioPlayedRule.resumeSeconds(startFrom: source.startFromSeconds) > 0
+      else { return source }
       var duration = await durationSeconds(source.url).flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
       if duration == nil { duration = await metadataDurationSeconds() }
       guard !Task.isCancelled else { return source }
       guard
         asksWhereToStart(
           savedSeconds: source.startFromSeconds, durationSeconds: duration,
-          remembersPosition: true)
+          remembersPosition: true, rule: rule)
       else { return source }
       let choice = await ask(source.startFromSeconds, duration)
       return Self.source(source, startingWith: choice ?? .resume)
@@ -155,11 +165,10 @@ public enum PutioVideoStart {
   }
 
   public static func asksWhereToStart(
-    savedSeconds: Int, durationSeconds: Double?, remembersPosition: Bool
+    savedSeconds: Int, durationSeconds: Double?, remembersPosition: Bool, rule: PutioPlayedRule
   ) -> Bool {
-    guard remembersPosition, savedSeconds > 0 else { return false }
-    return !PutioPlaybackProgress.isWatched(
-      positionSeconds: savedSeconds, durationSeconds: durationSeconds)
+    guard remembersPosition else { return false }
+    return rule.startSeconds(savedSeconds: savedSeconds, durationSeconds: durationSeconds) > 0
   }
 
   public static func source(
@@ -189,7 +198,7 @@ public final class PutioVideoResumePrompter {
     positionSeconds: Int, durationSeconds: Double? = nil
   ) async -> PutioVideoResumePrompt.Choice? {
     let prompt = PutioVideoResumePrompt(
-      startFromSeconds: positionSeconds, durationSeconds: durationSeconds, remembersPosition: true)
+      positionSeconds: positionSeconds, durationSeconds: durationSeconds)
     answer(nil)
     asked &+= 1
     let id = asked

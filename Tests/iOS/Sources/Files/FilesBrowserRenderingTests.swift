@@ -292,7 +292,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
           name: "Nested Movie.mkv",
           kind: .video,
           sizeBytes: 4_682_500_000,
-          resumePositionSeconds: 120
+          resumePositionSeconds: 1
         ),
       ],
       hasMore: true

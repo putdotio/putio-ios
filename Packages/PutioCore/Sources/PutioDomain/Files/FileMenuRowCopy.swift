@@ -16,10 +16,10 @@ extension PutioFileMenuRow {
     switch self {
     case .open: String(localized: "Open", bundle: .module)
     case .play:
-      if style == .panel, item.resumePositionSeconds > 0 {
+      if style == .panel, item.resumeSeconds > 0 {
         String(
           localized:
-            "Resume from \(PutioFileDetailText.clock(seconds: item.resumePositionSeconds))",
+            "Resume from \(PutioFileDetailText.clock(seconds: item.resumeSeconds))",
           bundle: .module)
       } else {
         String(localized: "Play", bundle: .module)
@@ -38,8 +38,8 @@ extension PutioFileMenuRow {
       style == .panel
         ? String(localized: "Unpin from Home", bundle: .module)
         : String(localized: "Unpin", bundle: .module)
-    case .markWatched: String(localized: "Mark as watched", bundle: .module)
-    case .markUnwatched: String(localized: "Mark as unwatched", bundle: .module)
+    case .markWatched: String(localized: "Mark as played", bundle: .module)
+    case .markUnwatched: String(localized: "Mark as unplayed", bundle: .module)
     case .rename: String(localized: "Rename", bundle: .module)
     case .move: String(localized: "Move", bundle: .module)
     case .exclusiveLink: String(localized: "Exclusive link", bundle: .module)

@@ -44,6 +44,13 @@ extension PutioRuntime {
     try await savePreferences(.init(rememberVideoTime: enabled))
   }
 
+  public func setPlayedThresholdPercent(_ percent: Int) async throws
+    -> PutioAccountPreferencesMutationResult
+  {
+    guard (0...100).contains(percent) else { throw PutioRuntimeError.invalidResponse }
+    return try await savePreferences(.init(playedThresholdPercent: percent))
+  }
+
   public func setSubtitlesVisible(_ visible: Bool) async throws
     -> PutioAccountPreferencesMutationResult
   {
@@ -122,6 +129,7 @@ extension PutioRuntime {
         patch.historyEnabled.map({ account.historyEnabled == $0 }) ?? true,
         patch.tunnelRouteName.map({ account.routeName == $0 }) ?? true,
         patch.rememberVideoTime.map({ account.rememberVideoTime == $0 }) ?? true,
+        patch.playedThresholdPercent.map({ account.playedThresholdPercent == $0 }) ?? true,
         patch.hideSubtitles.map({ account.hideSubtitles == $0 }) ?? true,
         patch.dontAutoSelectSubtitles.map({ account.dontAutoSelectSubtitles == $0 }) ?? true,
         patch.diagnosticsEnabled.map({ account.diagnosticsEnabled == $0 }) ?? true,
@@ -140,7 +148,8 @@ extension PutioRuntime {
       rememberVideoTime: patch.rememberVideoTime,
       hideSubtitles: patch.hideSubtitles, dontAutoSelectSubtitles: patch.dontAutoSelectSubtitles,
       diagnosticsEnabled: patch.diagnosticsEnabled,
-      productAnalyticsEnabled: patch.productAnalyticsEnabled)
+      productAnalyticsEnabled: patch.productAnalyticsEnabled,
+      playedThresholdPercent: patch.playedThresholdPercent)
     return await preferencesMutationResult(storageChanged: storageChanged)
   }
 

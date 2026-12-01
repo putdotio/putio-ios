@@ -81,7 +81,7 @@ public final class PutioFileItemActionModel {
   }
 
   public func setWatched(_ item: PutioFileItem, _ watched: Bool) async {
-    guard item.kind == .video, item.isWatched != watched else { return }
+    guard item.tracksPlayed, item.isWatched != watched else { return }
     let action = PutioFileAction.setWatched(
       fileID: item.id, parentID: item.parentID, name: item.name, watched: watched)
     await run(action) { [actions] in

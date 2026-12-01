@@ -160,6 +160,7 @@
     private let positionPipeline: PutioPlaybackPositionPipeline
     private let schedulePositionReports: PositionReportScheduler
     private let loadDuration: DurationLoader
+    private var loadedDurationSeconds: Double?
     private var statusObservation: (any PutioPlayerItemStatusObservation)?
     private var positionReporter: PutioVideoPositionReporter?
     private var positionObservation: Any?
@@ -420,6 +421,7 @@
 
       let driver = makeDriver(item)
       self.driver = driver
+      loadedDurationSeconds = nil
       surface.player = driver.player
       let positionReporter = PutioVideoPositionReporter(
         fileID: fileID,
@@ -432,7 +434,11 @@
             seconds: CMTimeGetSeconds(driver.currentTime))
         },
         savedPosition: remembersPlaybackPosition ? reloadSeconds ?? source.startFromSeconds : nil,
-        endOfPlayback: .keepsPosition,
+        durationSeconds: { [weak self, weak driver] in
+          guard let self, let driver, self.driver === driver else { return nil }
+          let seconds = CMTimeGetSeconds(driver.itemDuration)
+          return seconds.isFinite && seconds > 0 ? seconds : self.loadedDurationSeconds
+        },
         schedule: schedulePositionReports
       )
       self.positionReporter = positionReporter
@@ -455,7 +461,8 @@
             forName: backgroundNotification, object: nil, queue: .main
           ) { [weak self] _ in
             MainActor.assumeIsolated {
-              self?.savePosition(generation: playbackGeneration)
+              guard let self, self.generation == playbackGeneration else { return }
+              self.positionReporter?.saveEndingSession()
             }
           })
       }
@@ -507,11 +514,12 @@
         guard let self, generation == playbackGeneration, self.driver === driver,
           !failureReported
         else { return }
+        loadedDurationSeconds = duration
         let startSeconds =
           reloadSeconds
           ?? (source.resumesAfterFailure
             ? source.startFromSeconds
-            : PutioPlaybackProgress.startSeconds(
+            : positionPipeline.playedRule.startSeconds(
               savedSeconds: source.startFromSeconds, durationSeconds: duration))
         guard startSeconds > 0 else {
           positionEstablished = true

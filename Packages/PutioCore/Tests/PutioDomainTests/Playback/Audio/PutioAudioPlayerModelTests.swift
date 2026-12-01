@@ -13,7 +13,7 @@ private final class AudioEngineSpy: PutioAudioEngine {
   var durationSeconds: Int? = 240
   private(set) var events: [String] = []
 
-  func load(url: URL, startFromSeconds: Int) {
+  func load(url: URL, startFromSeconds: Int, rule: PutioPlayedRule) {
     events.append("load:\(url.lastPathComponent)@\(startFromSeconds)")
   }
   func play(rate: Float) { events.append("play:\(rate)") }
@@ -558,6 +558,52 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     XCTAssertEqual(h.model.elapsedSeconds, 1, "samples from the start count once it starts there")
   }
 
+  func testAPlayedTrackWhoseDurationArrivesLateKeepsItsMarkThroughARewatch() async {
+    let h = makeHarness(resolve: { id in
+      PutioPlaybackSource(
+        url: URL(string: "https://media.example.test/\(id.rawValue).m4a")!, startFromSeconds: 235)
+    })
+    h.engine.durationSeconds = nil
+    await h.model.start()
+    h.engine.durationSeconds = 240
+    h.engine.onReady?(0)
+    h.engine.onPositionChanged?(12)
+    h.clock.tick()
+    await h.pipeline.waitForPendingReports(fileID: track.id)
+
+    XCTAssertEqual(h.reports.reports.map(\.1), [1])
+  }
+
+  func testAPlayedTrackStoppedBeforeItsFirstReportKeepsItsMark() async {
+    let h = makeHarness(resolve: { id in
+      PutioPlaybackSource(
+        url: URL(string: "https://media.example.test/\(id.rawValue).m4a")!, startFromSeconds: 235)
+    })
+    h.engine.durationSeconds = nil
+    await h.model.start()
+    h.engine.durationSeconds = 240
+    h.engine.onReady?(0)
+    h.engine.onPositionChanged?(5)
+    h.model.stop()
+    await h.pipeline.waitForPendingReports(fileID: track.id)
+
+    XCTAssertEqual(h.reports.reports.map(\.1), [1])
+  }
+
+  func testTheTrackAndItsLengthAreKnownBeforeAnyReport() async {
+    let h = makeHarness()
+    h.engine.durationSeconds = nil
+    var known: [(PutioFileID, Int)] = []
+    h.model.onTrackDuration = { known.append(($0.id, $1)) }
+    await h.model.start()
+    XCTAssertTrue(known.isEmpty)
+
+    h.engine.durationSeconds = 240
+    h.engine.onReady?(0)
+    XCTAssertEqual(known.map(\.0), [track.id])
+    XCTAssertEqual(known.map(\.1), [240])
+  }
+
   func testASeekBeforeTheTrackIsReadyKeepsTheSeekPosition() async {
     let h = makeHarness()
     await h.model.start()
@@ -572,7 +618,7 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     XCTAssertEqual(h.model.elapsedSeconds, 101)
   }
 
-  func testEndOfTrackSavesTheWatchedMarkThenAdvancesToTheSuccessor() async {
+  func testEndOfTrackSavesThePlayedMarkThenAdvancesToTheSuccessor() async {
     let h = makeHarness()
     await h.model.start()
     h.engine.onPositionChanged?(12)
@@ -586,7 +632,7 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     await waitUntil { h.model.state == .playing(next) }
     await h.pipeline.waitForPendingReports(fileID: track.id)
 
-    XCTAssertEqual(h.reports.reports.map(\.1), [240])
+    XCTAssertEqual(h.reports.reports.map(\.1), [1])
     XCTAssertEqual(h.engine.events.filter { $0 == "pause" }.count, 1)
     XCTAssertEqual(h.engine.events.suffix(2), ["load:431.m4a@12", "play:1.0"])
   }
@@ -603,7 +649,7 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     await waitUntil { h.model.state == .playing(next) }
 
     XCTAssertEqual(h.reports.reports.map(\.0), [track.id])
-    XCTAssertEqual(h.reports.reports.map(\.1), [240])
+    XCTAssertEqual(h.reports.reports.map(\.1), [1])
   }
 
   func testEndOfFolderEndsWithoutLoadingAnotherSource() async {

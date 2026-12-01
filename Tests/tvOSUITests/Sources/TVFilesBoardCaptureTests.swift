@@ -15,7 +15,7 @@ final class TVFilesBoardCaptureTests: XCTestCase {
     XCTAssertEqual(element("files.item.412").frame.height, 104, accuracy: 1)
     capture("rd-tvos-files-01-root")
     remote.press(.right)
-    XCTAssertTrue(focus("files.panel.markUnwatched", moving: .down, limit: 6))
+    XCTAssertTrue(focus("files.panel.markWatched", moving: .down, limit: 6))
     XCTAssertTrue(element("files.panel.length").waitForExistence(timeout: 5))
     XCTAssertTrue(element("files.panel.subtitles").waitForExistence(timeout: 5))
     XCTAssertEqual(element("files.panel.subtitles").label, "English · 1 file")

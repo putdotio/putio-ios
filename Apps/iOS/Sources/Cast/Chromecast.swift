@@ -845,8 +845,8 @@ final class PutioCastModel {
         self?.reportedPosition = (fileID, seconds)
       },
       currentPosition: { [weak self] in self?.receiverPosition() },
-      savedPosition: media.startFromSeconds,
-      endOfPlayback: .keepsPosition,
+      savedPosition: media.savedSeconds,
+      durationSeconds: { [weak self] in self?.durationSeconds },
       schedule: schedulePositionSaves
     )
     self.reporter = reporter

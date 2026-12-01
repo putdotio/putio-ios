@@ -47,10 +47,10 @@ final class PlaybackErrorsJourneyTests: XCTestCase {
     XCTAssertEqual(
       failures.value as? String, "accessExpired,accessExpired,connectionLost,accessExpired",
       "the last load did not get its 403 before playing")
-    XCTAssertEqual(element("video.resume-position").value as? String, "560")
+    XCTAssertEqual(element("video.resume-position").value as? String, "520")
     let position = element("video.current-position")
     let resumed = XCTNSPredicateExpectation(
-      predicate: NSPredicate(format: "value.integerValue >= 560"), object: position)
+      predicate: NSPredicate(format: "value.integerValue >= 520"), object: position)
     XCTAssertEqual(
       XCTWaiter.wait(for: [resumed], timeout: 10), .completed,
       "Try again did not resume at the saved position")

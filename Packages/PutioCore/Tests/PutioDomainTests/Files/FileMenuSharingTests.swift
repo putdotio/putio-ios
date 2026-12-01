@@ -3,7 +3,7 @@ import XCTest
 @testable import PutioDomain
 
 final class FileMenuSharingTests: XCTestCase {
-  private let tv = PutioFileMenu.Capabilities.tv(tracksWatched: true, pinned: false)
+  private let tv = PutioFileMenu.Capabilities.tv(playedActions: .all, pinned: false)
 
   func testTheTVPanelListsTheBoardRowsForAFolder() {
     let folder = BrowserTestFixtures.item(id: 410, kind: .folder)
@@ -16,7 +16,11 @@ final class FileMenuSharingTests: XCTestCase {
     let video = BrowserTestFixtures.item(id: 412, resumePositionSeconds: 12)
     XCTAssertEqual(
       PutioFileMenu(item: video, capabilities: tv).sections,
-      [[.play, .startOver, .openInVLC], [.markUnwatched, .pin], [.rename, .move], [.trash]])
+      [[.play, .startOver, .openInVLC], [.markWatched, .pin], [.rename, .move], [.trash]])
+    let played = BrowserTestFixtures.item(id: 414, resumePositionSeconds: 1)
+    XCTAssertEqual(
+      PutioFileMenu(item: played, capabilities: tv).sections,
+      [[.play, .openInVLC], [.markUnwatched, .pin], [.rename, .move], [.trash]])
     let fresh = BrowserTestFixtures.item(id: 413)
     XCTAssertFalse(PutioFileMenu(item: fresh, capabilities: tv).contains(.startOver))
   }
@@ -26,7 +30,7 @@ final class FileMenuSharingTests: XCTestCase {
     let menu = PutioFileMenu(
       item: folder,
       capabilities: .init(
-        canEdit: true, canDownload: true, vlcInstalled: true, tracksWatched: true))
+        canEdit: true, canDownload: true, vlcInstalled: true, playedActions: .all))
     XCTAssertEqual(menu.sections, [[.select], [.rename, .move], [.trash]])
   }
 
@@ -70,7 +74,7 @@ final class FileMenuSharingTests: XCTestCase {
       PutioFileActionOutcome.succeeded(
         .setWatched(fileID: PutioFileID(rawValue: 1), parentID: .root, name: "a", watched: true)
       ).toastTitle(trashEnabled: true),
-      "Marked as watched")
+      "Marked as played")
     XCTAssertEqual(
       PutioFileActionOutcome.succeeded(
         .move(

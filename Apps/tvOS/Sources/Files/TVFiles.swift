@@ -462,7 +462,7 @@ struct TVFolderView: View {
     let menu = PutioFileMenu(
       item: item,
       capabilities: .tv(
-        tracksWatched: account.rememberVideoTime, pinned: pinnedState(item.id)))
+        playedActions: PutioPlayedActions(account: account), pinned: pinnedState(item.id)))
     return TVFilePanel(
       item: item,
       row: PutioBrowserItemPresentation(item: item, relativeTo: now, locale: locale, sort: sort)
