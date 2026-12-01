@@ -32,7 +32,7 @@ final class HomeJourneyTests: XCTestCase {
     openFile("files.item.412")
     XCTAssertTrue(element("video.resume.continue").waitForExistence(timeout: 30))
     remote.press(.select)
-    XCTAssertTrue(element("video.ended").waitForExistence(timeout: 60))
+    XCTAssertTrue(element("video.ended").waitForExistence(timeout: 100))
     XCTAssertTrue(element("video.play-next").waitForExistence(timeout: 30))
     XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.play-next") })
     remote.press(.select)
@@ -80,7 +80,11 @@ final class HomeJourneyTests: XCTestCase {
     remote.press(.down)
     openFile("files.item.412")
     let resume = element("video.resume.continue")
-    if resume.waitForExistence(timeout: 5) { remote.press(.select) }
+    if resume.waitForExistence(timeout: 5) {
+      remote.press(.down)
+      XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.resume.start-over") })
+      remote.press(.select)
+    }
     XCTAssertTrue(element("video.ready").waitForExistence(timeout: 30))
     XCTAssertEqual(element("video.source").value as? String, "original-engine")
     XCTAssertTrue(

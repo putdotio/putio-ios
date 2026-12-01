@@ -13,7 +13,7 @@ final class FilesSearchJourneyTests: XCTestCase {
   }
 
   /// The root pages through a failed continuation, sorts on the server, and
-  /// round-trips watch status, a pin, and a Trash move whose first attempt
+  /// round-trips played state, a pin, and a Trash move whose first attempt
   /// fails from the panel.
   /// Folders open, refetch on return, and show their empty and error states;
   /// a non-video file explains the app plays video only.
@@ -27,7 +27,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     let movie = element("files.item.412")
     XCTAssertTrue(movie.waitForExistence(timeout: 15))
     XCTAssertTrue(element("files.item.410").exists)
-    XCTAssertTrue(movie.label.contains("Watched"), "the watched video shows its eye")
+    XCTAssertFalse(movie.label.contains("Played"), "a partly played video shows an eye")
     attach("runtime-tv-files")
 
     // The second page's first request fails; its retry completes the root.
@@ -71,15 +71,15 @@ final class FilesSearchJourneyTests: XCTestCase {
     remote.press(.menu)
     XCTAssertTrue(movie.waitForExistence(timeout: 10))
 
-    XCTAssertTrue(panelAction("files.panel.markUnwatched", on: "files.item.412"))
-    XCTAssertTrue(label(containing: "Marked as unwatched").waitForExistence(timeout: 10))
-    XCTAssertTrue(waitUntil(timeout: 10) { !movie.label.contains("Watched") })
+    XCTAssertTrue(panelAction("files.panel.markWatched", on: "files.item.412"))
+    XCTAssertTrue(label(containing: "Marked as played").waitForExistence(timeout: 10))
+    XCTAssertTrue(waitUntil(timeout: 10) { movie.label.contains("Played") })
     XCTAssertFalse(element("video.screen.412").exists, "the panel action opened the video")
     XCTAssertTrue(
       waitUntil(timeout: 5) { self.hasFocus("files.item.412") }, "focus left the row")
 
-    XCTAssertTrue(panelAction("files.panel.markWatched", on: "files.item.412"))
-    XCTAssertTrue(waitUntil(timeout: 10) { movie.label.contains("Watched") })
+    XCTAssertTrue(panelAction("files.panel.markUnwatched", on: "files.item.412"))
+    XCTAssertTrue(waitUntil(timeout: 10) { !movie.label.contains("Played") })
 
     XCTAssertTrue(panelAction("files.panel.pin", on: "files.item.412"))
     XCTAssertTrue(element("files.panel.unpin").waitForExistence(timeout: 10))
@@ -271,7 +271,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     attach("runtime-tv-search-results")
 
     XCTAssertTrue(focus("search.item.411", moving: .down, limit: 6))
-    XCTAssertTrue(element("search.panel.markUnwatched").waitForExistence(timeout: 5))
+    XCTAssertTrue(element("search.panel.markWatched").waitForExistence(timeout: 5))
     XCTAssertFalse(element("search.panel.rename").exists, "search results offer Rename")
     XCTAssertFalse(element("search.panel.trash").exists, "search results offer Trash")
     // Move opens the folder picker at Your files; Back there closes it.
@@ -286,15 +286,15 @@ final class FilesSearchJourneyTests: XCTestCase {
     XCTAssertTrue(
       waitUntil(timeout: 5) { self.hasFocus("search.item.411") },
       "closing the sheet did not return focus to the result")
-    XCTAssertTrue(panelAction("search.panel.markUnwatched", on: "search.item.411"))
+    XCTAssertTrue(panelAction("search.panel.markWatched", on: "search.item.411"))
     attach("runtime-tv-search-menu")
-    XCTAssertTrue(label(containing: "Marked as unwatched").waitForExistence(timeout: 10))
+    XCTAssertTrue(label(containing: "Marked as played").waitForExistence(timeout: 10))
     // The action re-runs the search, whose rows now show the new state.
     let result = element("search.item.411")
     XCTAssertTrue(
       waitUntil(timeout: 10) {
         result.exists && result.label.contains("Nested Movie.mkv")
-          && !result.label.contains("Watched")
+          && result.label.contains("Played")
       })
 
     XCTAssertTrue(panelAction("search.panel.openInVLC", on: "search.item.411"))

@@ -17,8 +17,8 @@ images and documents, and opens put.io links into the same screens.
   clears them, hides them while history is off, and keeps them on a failed write.
 - `search-restoration` pages results, retries a failed page, and restores the open folder
   after a relaunch.
-- `row-menus` lists each item kind's long-press rows in order, marks watched
-  and unwatched with a seeded failure, swipes both ways, and shows Open in VLC
+- `row-menus` lists each item kind's long-press rows in order, marks played
+  and unplayed with a seeded failure, swipes both ways, and shows Open in VLC
   only with VLC installed.
 - `file-actions` creates a folder, rolls back a failed rename, retries it from
   the toast, moves by context menu and swipe, and trashes by swipe. In
@@ -35,9 +35,9 @@ images and documents, and opens put.io links into the same screens.
 - `selection-bar` changes the bar's actions as videos, audio, and a folder join
   the selection, and selects only the loaded page of a 450-file folder.
 - `selection-trash-off` deletes after a confirm, and reports the one video that
-  refuses a bulk Watched.
+  refuses a bulk Played.
 - `bulk-results` trashes three episodes and restores them with Undo, then marks
-  three watched; both leave selection.
+  three played; both leave selection.
 - `trash-disabled` deletes permanently, with copy that says so, when the account
   has Trash off.
 - `trash-undo` moves to Trash with Undo, by menu and swipe, and rolls back a
@@ -87,7 +87,7 @@ Preconditions:
 
 - Seeded `files-browser` fixtures; the root lists `Harness Folder` (410) and
   `Root Movie.mkv` (412). New folders get IDs from 415 up. Harness Folder
-  holds `Blue Lights` (440), six items with a watched episode.
+  holds `Blue Lights` (440), six items with a partly played episode.
 
 - **Folder header.** Run `--only folder-header`. Screenshot:
   `runtime-folder-header`.
@@ -126,8 +126,8 @@ Preconditions:
   four searches; `off` turns history off and `fail-write` fails the first
   write. Without it the list starts empty. Screenshots: `runtime-search-start`,
   `runtime-search-recent`, `runtime-search-recent-failed`.
-- **Item menus.** Run `--only row-menus`. The first Mark as unwatched on
-  `S04E02` (442) fails and rolls back. Screenshots: `runtime-item-swipe-left`,
+- **Item menus.** Run `--only row-menus`. `S04E02` (442) is marked played,
+  then its first Mark as unplayed fails and rolls back. Screenshots: `runtime-item-swipe-left`,
   `runtime-item-menu-folder`, `runtime-item-swipe-right`, `runtime-item-menu-vlc`.
 - **File actions and bulk.** Run `--only file-actions`. The first rename fails
   and rolls back, Try again on the toast applies it, and bulk Trash fails once,

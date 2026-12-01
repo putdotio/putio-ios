@@ -915,7 +915,7 @@ final class PreviewJourneyTests: XCTestCase {
     XCTAssertTrue(rename.appears(within: 5), "More never opened")
     XCTAssertTrue(app.buttons["Move"].firstMatch.exists)
     XCTAssertTrue(app.buttons["Exclusive link"].firstMatch.exists, "More has no Exclusive link")
-    for absent in ["Play", "Select", "Pin", "Make a copy", "Mark as watched", "Download"] {
+    for absent in ["Play", "Select", "Pin", "Make a copy", "Mark as played", "Download"] {
       XCTAssertFalse(app.buttons[absent].exists, "More lists \(absent)")
     }
   }

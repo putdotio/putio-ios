@@ -55,6 +55,7 @@ import Foundation
       var dontAutoSelectSubtitles = false
       var autoplayNextVideo = false
       var rememberVideoTime: Bool?
+      var playedThresholdPercent: Int?
       var streamingMethod: String?
       var diagnosticsEnabled = true
       var productAnalyticsEnabled = false
@@ -551,7 +552,7 @@ import Foundation
         Set(payload.keys).isSubset(of: [
           "sort_by", "trash_enabled", "history_enabled", "tunnel_route_name", "hide_subtitles",
           "dont_autoselect_subtitles", "diagnostics_enabled", "product_analytics_enabled",
-          "start_from",
+          "start_from", "played_threshold_percent",
         ])
       else {
         return (
@@ -601,6 +602,9 @@ import Foundation
             playbackPositions = playbackPositions.mapValues { _ in 0 }
           }
         }
+      }
+      if let threshold = payload["played_threshold_percent"] as? Int {
+        filePreferences?.playedThresholdPercent = threshold
       }
       if let diagnostics = payload["diagnostics_enabled"] as? Bool {
         filePreferences?.diagnosticsEnabled = diagnostics
@@ -750,7 +754,7 @@ import Foundation
     private static var refusesBulkSeasonTrash: Bool {
       ProcessInfo.processInfo.arguments.contains("--putio-harness-bulk-trash-refusal")
     }
-    private static let initialPlaybackPositions = [411: 90, 412: 560, 414: 37, 442: 1_260]
+    private static let initialPlaybackPositions = [411: 90, 412: 520, 414: 37, 442: 1_260]
     nonisolated(unsafe) private static var playbackPositions = initialPlaybackPositions
     nonisolated(unsafe) private static var watchedUpdateFailurePending = true
     nonisolated(unsafe) private static var conversionStarted = false
@@ -2608,6 +2612,8 @@ import Foundation
           )
         }
         return (200, seasonEpisodeFile(id: fileID))
+      case "POST /v2/files/442/start-from/set":
+        return setPlaybackPosition(request: request, fileID: 442)
       case "POST /v2/files/443/start-from/set":
         return setPlaybackPosition(request: request, fileID: 443)
       case "POST /v2/files/441/start-from/set" where refusesWatchedEpisode:
@@ -3931,6 +3937,7 @@ import Foundation
               "tunnel_route_name": \(jsonString(filePreferences?.routeName ?? seededRouteName)),
               "next_episode": true,
               "start_from": \(filePreferences?.rememberVideoTime ?? true),
+              "played_threshold_percent": \(filePreferences?.playedThresholdPercent ?? 90),
               "history_enabled": \(historyEnabled),
               "trash_enabled": \(trashEnabled),
               "sort_by": \(jsonString(defaultSort)),

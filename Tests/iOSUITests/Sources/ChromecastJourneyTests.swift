@@ -61,7 +61,7 @@ final class ChromecastJourneyTests: XCTestCase {
     app.buttons["video.skip-back"].tap()
     XCTAssertTrue(reported.appears(within: 5), "a seek saved no position")
     app.buttons["video.skip-back"].tap()
-    XCTAssertTrue(waitUntil(timeout: 5) { self.reportedSeconds(reported) ?? 600 < 560 })
+    XCTAssertTrue(waitUntil(timeout: 5) { self.reportedSeconds(reported) ?? 600 < 520 })
     let afterSeek = try XCTUnwrap(reportedSeconds(reported))
     XCTAssertTrue(
       waitUntil(timeout: 15) { self.reportedSeconds(reported) != afterSeek },

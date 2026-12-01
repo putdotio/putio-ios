@@ -4,7 +4,7 @@ final class ItemActionsGalleryTests: XCTestCase {
   private var app: XCUIApplication!
 
   private let boardMenu = [
-    "Play", "Download", "Share", "Select", "Pin", "Mark as unwatched",
+    "Play", "Download", "Share", "Select", "Pin", "Mark as unplayed",
     "Rename", "Move", "Exclusive link",
     "Move to trash",
   ]

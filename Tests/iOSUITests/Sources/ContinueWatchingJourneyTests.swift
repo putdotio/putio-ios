@@ -47,7 +47,7 @@ final class ContinueWatchingJourneyTests: XCTestCase {
     rootVideo.tap()
     app.answerResumePrompt()
     XCTAssertTrue(element("video.ready").appears(within: 15), "the root video never played")
-    XCTAssertTrue(element("video.ended").appears(within: 45), "the root video never finished")
+    XCTAssertTrue(element("video.ended").appears(within: 90), "the root video never finished")
     app.closeVideo()
     XCTAssertTrue(root.appears(within: 10), "the player did not return to the root")
     XCTAssertFalse(
