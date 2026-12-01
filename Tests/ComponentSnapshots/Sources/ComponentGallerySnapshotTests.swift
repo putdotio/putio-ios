@@ -34,6 +34,12 @@ final class ComponentGallerySnapshotTests: XCTestCase {
     try assertGallerySnapshot(page: .forms)
   }
 
+  #if os(iOS)
+    @MainActor func testFormsPageColumnWidth() throws {
+      try assertGallerySnapshot(page: .forms, width: SnapshotEnvironment.columnWidth)
+    }
+  #endif
+
   @MainActor func testSheetsPage() throws {
     try assertGallerySnapshot(page: .sheets)
   }

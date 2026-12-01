@@ -20,6 +20,7 @@ enum SnapshotEnvironment {
     static let platform = "ios"
     static let width: CGFloat = 390
     static let regularWidth: CGFloat = 820
+    static let columnWidth: CGFloat = 334
     static let scale: CGFloat = 2
   #endif
 
