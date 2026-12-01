@@ -65,7 +65,6 @@ struct PutioAudioUpNextList: View {
 private struct PutioAudioUpNextRow: View {
   let item: PutioQueuedAudio
   @PutioScaledMetric(PutioTheme.ScaledMetrics.contentGap) private var contentGap
-  @PutioScaledMetric(PutioTheme.ScaledMetrics.compactContentGap) private var textGap
 
   var body: some View {
     HStack(spacing: contentGap) {
@@ -75,18 +74,11 @@ private struct PutioAudioUpNextRow: View {
       )
       .foregroundStyle(PutioTheme.Components.FileRow.icon)
       .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: textGap) {
-        Text(item.name)
-          .putioFont(PutioTheme.Typography.body)
-          .foregroundStyle(PutioTheme.Colors.textPrimary)
-          .fixedSize(horizontal: false, vertical: true)
-        if let duration = item.durationSeconds {
-          Text(PutioAudioClock.text(duration))
-            .putioFont(PutioTheme.Typography.numeric)
-            .foregroundStyle(PutioTheme.Colors.textSecondary)
-        }
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      Text(item.name)
+        .putioFont(PutioTheme.Typography.body)
+        .foregroundStyle(PutioTheme.Colors.textPrimary)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)

@@ -169,13 +169,11 @@ public struct PutioQueuedAudio: Equatable, Identifiable, Sendable {
   public let id: PutioFileID
   public let parentID: PutioFileID
   public let name: String
-  public let durationSeconds: Int?
 
-  public init(id: PutioFileID, parentID: PutioFileID, name: String, durationSeconds: Int? = nil) {
+  public init(id: PutioFileID, parentID: PutioFileID, name: String) {
     self.id = id
     self.parentID = parentID
     self.name = name
-    self.durationSeconds = durationSeconds
   }
 }
 

@@ -92,9 +92,21 @@ import Foundation
       return nil
     }
 
+    private static let perRowMediaFlags: Set<String> = [
+      "video_metadata", "media_metadata", "mp4_status", "mp4_stream_url",
+    ]
+
     private static func musicListing(_ url: URL) -> (Int, String)? {
-      let parentID = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
-        .first { $0.name == "parent_id" }?.value.flatMap(Int.init)
+      let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+      if let flag = items.first(where: { perRowMediaFlags.contains($0.name) }) {
+        return (
+          400,
+          fixtureError(
+            statusCode: 400, type: "HARNESS_LIST_LOADS_MEDIA",
+            message: "List calls must not send \(flag.name)")
+        )
+      }
+      let parentID = items.first { $0.name == "parent_id" }?.value.flatMap(Int.init)
       switch parentID {
       case musicFolderID:
         return musicPage(
@@ -117,7 +129,7 @@ import Foundation
     }
 
     private static func musicRows(in folderID: Int) -> [String] {
-      musicTracks.filter { $0.parentID == folderID }.map(musicTrackObject)
+      musicTracks.filter { $0.parentID == folderID }.map { musicTrackObject($0, metadata: false) }
     }
 
     private static func musicPage(parent: String, rows: [String]) -> (Int, String) {
@@ -143,8 +155,9 @@ import Foundation
       """
     }
 
-    private static func musicTrackObject(_ track: MusicTrack) -> String {
+    private static func musicTrackObject(_ track: MusicTrack, metadata: Bool = true) -> String {
       let position = musicLock.withLock { musicPositions[track.id] ?? 0 }
+      let media = metadata ? #","video_metadata": {"duration": \#(track.durationSeconds)}"# : ""
       return """
         {
           "id": \(track.id),
@@ -154,8 +167,7 @@ import Foundation
           "size": 17772,
           "created_at": "2026-10-13T10:00:00Z",
           "updated_at": "2026-10-13T10:00:00Z",
-          "start_from": \(position),
-          "video_metadata": {"duration": \(track.durationSeconds)}
+          "start_from": \(position)\(media)
         }
         """
     }
