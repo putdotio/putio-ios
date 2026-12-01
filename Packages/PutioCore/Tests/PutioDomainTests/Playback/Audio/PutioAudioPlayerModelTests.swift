@@ -574,6 +574,20 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     XCTAssertEqual(h.reports.reports.map(\.1), [1])
   }
 
+  func testTheTrackAndItsLengthAreKnownBeforeAnyReport() async {
+    let h = makeHarness()
+    h.engine.durationSeconds = nil
+    var known: [(PutioFileID, Int)] = []
+    h.model.onTrackDuration = { known.append(($0.id, $1)) }
+    await h.model.start()
+    XCTAssertTrue(known.isEmpty)
+
+    h.engine.durationSeconds = 240
+    h.engine.onReady?(0)
+    XCTAssertEqual(known.map(\.0), [track.id])
+    XCTAssertEqual(known.map(\.1), [240])
+  }
+
   func testASeekBeforeTheTrackIsReadyKeepsTheSeekPosition() async {
     let h = makeHarness()
     await h.model.start()

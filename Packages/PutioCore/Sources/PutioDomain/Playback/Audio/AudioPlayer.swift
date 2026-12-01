@@ -135,6 +135,8 @@ public final class PutioAudioPlayerModel {
   public private(set) var speed: PutioAudioSpeed
   public private(set) var elapsedSeconds = 0
   public private(set) var durationSeconds: Int?
+  /// Called with the track and its length once the length is known.
+  public var onTrackDuration: (@MainActor (PutioAudioTrack, Int) -> Void)?
   public private(set) var neighbours: PutioAudioNeighbours?
 
   public private(set) var isOnReceiver = false
@@ -485,7 +487,7 @@ public final class PutioAudioPlayerModel {
       } else {
         engine.load(url: source.url, startFromSeconds: startFrom, rule: positionPipeline.playedRule)
       }
-      durationSeconds = engine.durationSeconds
+      learnDuration(engine.durationSeconds)
       if holdsNextStart {
         holdsNextStart = false
         state = .paused(track)
@@ -553,7 +555,7 @@ public final class PutioAudioPlayerModel {
   private func bindEngine() {
     engine.onReady = { [weak self] startSeconds in
       guard let self else { return }
-      durationSeconds = engine.durationSeconds
+      learnDuration(engine.durationSeconds)
       if let requested = loadStartSeconds, awaitedSeconds == requested,
         requested != startSeconds, !isTransitioning
       {
@@ -578,7 +580,7 @@ public final class PutioAudioPlayerModel {
         self.awaitedSeconds = nil
       }
       self.elapsedSeconds = seconds
-      if self.durationSeconds == nil { self.durationSeconds = self.engine.durationSeconds }
+      if self.durationSeconds == nil { self.learnDuration(self.engine.durationSeconds) }
     }
     engine.onEnded = { [weak self] in
       guard let self, case .playing(let track) = state else { return }
@@ -671,6 +673,11 @@ public final class PutioAudioPlayerModel {
     guard sessionIsActive else { return }
     audioSession.deactivate()
     sessionIsActive = false
+  }
+
+  private func learnDuration(_ seconds: Int?) {
+    durationSeconds = seconds
+    if let seconds { onTrackDuration?(track, seconds) }
   }
 
   private func startReporting(track: PutioAudioTrack, remembers: Bool, savedSeconds: Int) {

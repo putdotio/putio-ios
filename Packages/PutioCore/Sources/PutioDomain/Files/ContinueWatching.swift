@@ -144,6 +144,12 @@ public final class PutioContinueWatchingModel {
     update(entries.filter { Self.isInProgress($0, under: rule) })
   }
 
+  public func audioOpened(_ track: PutioAudioTrack, durationSeconds: Int) {
+    opened(
+      fileID: track.id, kind: .audio, parentID: track.parentID, name: track.title,
+      durationSeconds: Double(durationSeconds))
+  }
+
   public func opened(
     fileID: PutioFileID, kind: PutioContinueWatchingEntry.Kind = .video, parentID: PutioFileID,
     name: String, durationSeconds: Double
@@ -274,19 +280,5 @@ public final class PutioContinueWatchingModel {
     -> [PutioContinueWatchingEntry]
   {
     Array(entries.sorted { $0.watchedAt > $1.watchedAt }.prefix(limit))
-  }
-}
-
-extension PutioContinueWatchingModel {
-  /// Feeds an audio save, with the track and length the player knows.
-  public func audioPositionSaved(
-    fileID: PutioFileID, seconds: Int, player: PutioAudioPlayerModel?
-  ) {
-    if let player, player.track.id == fileID, let duration = player.durationSeconds {
-      opened(
-        fileID: fileID, kind: .audio, parentID: player.track.parentID, name: player.track.title,
-        durationSeconds: Double(duration))
-    }
-    positionSaved(fileID: fileID, seconds: seconds)
   }
 }

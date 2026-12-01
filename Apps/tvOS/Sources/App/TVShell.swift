@@ -288,7 +288,7 @@ struct TVSignedInShell: View {
     audioPlayback.present(
       TVAudioPlayback.makeModel(
         route: route, runtime: runtime, pipeline: playbackPositionPipeline,
-        continueWatching: continueWatching, player: { [audioPlayback] in audioPlayback.model }))
+        continueWatching: continueWatching))
   }
 
   @ViewBuilder

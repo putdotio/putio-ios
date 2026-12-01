@@ -752,8 +752,7 @@ struct MainTabView: View {
         } else {
           try await runtime.reportPlaybackPosition(fileID: fileID, seconds: seconds)
         }
-        continueWatching.audioPositionSaved(
-          fileID: fileID, seconds: seconds, player: audioPlayback.model)
+        continueWatching.positionSaved(fileID: fileID, seconds: seconds)
         #if DEBUG
           if scenario == .filesBrowser {
             harnessAudioSaves.append((fileID, seconds))
@@ -778,6 +777,7 @@ struct MainTabView: View {
       },
       reportFailure: { SentryTelemetry.report($0) }
     )
+    model.onTrackDuration = { continueWatching.audioOpened($0, durationSeconds: $1) }
     castAudio(model)
     audioPlayback.present(model)
   }
