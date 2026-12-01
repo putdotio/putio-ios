@@ -180,7 +180,9 @@ extension PutioRuntime {
       let file = try await performAuthenticatedOperation {
         try await sdk.getFile(fileID: fileID.rawValue, query: PutioFileDetailsQuery())
       }
-      guard file.startFrom != PutioPlayedRule.playedMarker else { return }
+      guard file.startFrom != PutioPlayedRule.playedMarker else {
+        return publishWatched(fileID: fileID, isWatched: true, isMark: true)
+      }
     }
     try await reportPlaybackPosition(fileID: fileID, seconds: seconds)
   }

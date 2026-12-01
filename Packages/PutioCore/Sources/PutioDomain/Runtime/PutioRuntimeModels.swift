@@ -222,7 +222,9 @@ public enum PutioFileKind: Hashable, Sendable {
 public struct PutioWatchedChange: Equatable, Sendable {
   public let fileID: PutioFileID
   public let isWatched: Bool
-  /// Set by Mark as played or unplayed; unset for a saved position.
+  /// Set when the played state was set outright: Mark as played or unplayed,
+  /// or a server 1 that a queued offline position yields to. Unset for a
+  /// saved position.
   public let isMark: Bool
 
   public init(fileID: PutioFileID, isWatched: Bool, isMark: Bool = false) {
