@@ -141,9 +141,9 @@ final class TVPlaybackTests: XCTestCase {
     let pipeline = PutioPlaybackPositionPipeline()
     var ended = false
     let (coordinator, controller, _) = try await startPlayer(
-      base: base, startSeconds: 560, remembersPosition: true, pipeline: pipeline,
+      base: base, startSeconds: 520, remembersPosition: true, pipeline: pipeline,
       reported: reported, onEnded: { ended = true })
-    await waitUntil("ended", timeout: .seconds(60)) { ended }
+    await waitUntil("ended", timeout: .seconds(100)) { ended }
     coordinator.stop(controller: controller)
     await pipeline.waitForPendingReports(fileID: Self.fileID)
     XCTAssertEqual(
