@@ -438,7 +438,8 @@ extension PutioRuntimeTests {
       received.append(change)
     }
     XCTAssertEqual(
-      received, [PutioWatchedChange(fileID: PutioFileID(rawValue: 441), isWatched: true, isMark: true)])
+      received,
+      [PutioWatchedChange(fileID: PutioFileID(rawValue: 441), isWatched: true, isMark: true)])
     XCTAssertFalse(
       fixtures.capturedRequests().contains { $0.url?.path.hasSuffix("start-from/set") == true })
   }
