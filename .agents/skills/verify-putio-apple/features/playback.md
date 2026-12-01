@@ -25,7 +25,7 @@ offline playback.
   and next file in the folder, retries a failed load, plays a one-file folder,
   plays from the Up next list while its mark follows playback, and pauses when
   the sleep timer runs out. The mini player stays across tabs and folders, keeps
-  the last row above it, and Stop playback saves the position, removes it, and
+  the last row above it, and Stop playback keeps a played mark through a short rewatch, removes the bar, and
   cancels the sleep timer.
 - `subtitles` picks subtitles from the player chips without changing audio, and
   follows the preferences.
