@@ -53,7 +53,7 @@ final class PutioCastAudioEngine: PutioAudioEngine {
   func resolve(_ fileID: PutioFileID) async throws -> PutioPlaybackSource {
     let media = try await resolveMedia(fileID)
     resolved = media
-    return PutioPlaybackSource(url: media.url, startFromSeconds: media.startFromSeconds)
+    return PutioPlaybackSource(url: media.url, startFromSeconds: media.savedSeconds)
   }
 
   func load(url: URL, startFromSeconds: Int, rule: PutioPlayedRule) {
@@ -73,6 +73,8 @@ final class PutioCastAudioEngine: PutioAudioEngine {
       }
       return
     }
+    let start = rule.startSeconds(
+      savedSeconds: startFromSeconds, durationSeconds: media.durationSeconds)
     pending = media
     ownsReceiverMedia = true
     loadTask = Task { @MainActor [weak self] in
@@ -81,11 +83,11 @@ final class PutioCastAudioEngine: PutioAudioEngine {
       let autoplay = wantsPlay
       do {
         try await controller.load(
-          media, startSeconds: startFromSeconds, autoplay: autoplay, activeTrackIDs: [])
+          media, startSeconds: start, autoplay: autoplay, activeTrackIDs: [])
         guard request == generation else { return }
         pending = nil
         loaded = media
-        onReady?(startFromSeconds)
+        onReady?(start)
         guard request == generation else { return }
         if let seek = pendingSeekSeconds {
           pendingSeekSeconds = nil
