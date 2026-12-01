@@ -55,116 +55,113 @@ import SwiftUI
         original: original.subtitles(subtitles, defaultKey: original.defaultSubtitleKey))
     }
   }
-#endif
 
-/// What a harness journey reads off the screen. Only debug harness runs
-/// render it.
-@MainActor
-@Observable
-final class TVPlaybackProbes {
-  var resumePosition: Int?
-  var source: String?
-  var controlsShown: Bool?
-  var lastBadge: String?
-  var focus: String?
-  var isReady = false
-  var currentPosition: Int?
-  var audioLanguage: String?
-  var subtitle: String?
-  var speed: Float?
-  var rate: Float?
-  var ended = false
-  var reportedPosition: String?
-  var speeds: [String]?
-  var failureReport: PutioPlaybackFailureReport?
-  private(set) var conversionHistory = HarnessConversionHistory()
+  /// What a harness journey reads off the screen. Only debug harness runs
+  /// render it.
+  @MainActor
+  @Observable
+  final class TVPlaybackProbes {
+    var resumePosition: Int?
+    var source: String?
+    var controlsShown: Bool?
+    var lastBadge: String?
+    var focus: String?
+    var isReady = false
+    var currentPosition: Int?
+    var audioLanguage: String?
+    var subtitle: String?
+    var speed: Float?
+    var rate: Float?
+    var ended = false
+    var reportedPosition: String?
+    var speeds: [String]?
+    var failureReport: PutioPlaybackFailureReport?
+    private(set) var conversionHistory = HarnessConversionHistory()
 
-  func record(_ state: PutioVideoPlaybackState) {
-    conversionHistory.record(state)
-  }
-
-  struct Probe: Identifiable {
-    let id: String
-    let label: String
-    let value: String
-
-    init(_ id: String, _ label: String, _ value: String) {
-      self.id = id
-      self.label = label
-      self.value = value
-    }
-  }
-
-  var values: [Probe] {
-    var values: [Probe] = []
-    if let resumePosition {
-      values.append(Probe("video.resume-position", "Resume position", "\(resumePosition)"))
-    }
-    if isReady { values.append(Probe("video.ready", "Video ready", "")) }
-    if let source { values.append(Probe("video.source", "Playback source", source)) }
-    if let currentPosition {
-      values.append(
-        Probe("video.current-position", "Current playback position", "\(currentPosition)"))
-    }
-    if let audioLanguage {
-      values.append(Probe("video.audio-language", "Selected audio language", audioLanguage))
-    }
-    if let subtitle {
-      values.append(Probe("video.subtitle", "Selected subtitle", subtitle))
-      let display = TVCaptionDisplay.system.read()
-      values.append(Probe("video.captions", "Subtitles menu", display == .alwaysOn ? "on" : "off"))
-    }
-    if let speed { values.append(Probe("video.speed", "Selected speed", Self.format(speed))) }
-    if let rate { values.append(Probe("video.rate", "Current rate", Self.format(rate))) }
-    if let controlsShown {
-      values.append(Probe("video.controls", "Player controls", controlsShown ? "shown" : "hidden"))
-    }
-    if let focus { values.append(Probe("video.focus", "Player focus", focus)) }
-    if let lastBadge { values.append(Probe("video.last-badge", "Last player badge", lastBadge)) }
-    if ended { values.append(Probe("video.ended", "Playback reached end", "")) }
-    if let speeds {
-      values.append(Probe("video.speeds", "Offered speeds", speeds.joined(separator: ",")))
+    func record(_ state: PutioVideoPlaybackState) {
+      conversionHistory.record(state)
     }
 
-    if let reportedPosition {
-      values.append(Probe("video.position-reported", "Reported position", reportedPosition))
-    }
-    if let failureReport {
-      let keys = [
-        "platform", "player", "playback_outcome", "failure_mode", "source_request_status",
-      ]
-      values.append(
-        Probe(
-          "video.failure-report", "Playback failure report",
-          keys.map { "\($0)=\(failureReport.tags[$0] ?? "")" }.joined(separator: ";")))
-    }
-    if let conversionHistory = conversionHistory.value {
-      values.append(
-        Probe("video.conversion-history", "Observed conversion states", conversionHistory))
-    }
-    return values
-  }
+    struct Probe: Identifiable {
+      let id: String
+      let label: String
+      let value: String
 
-  static func format(_ rate: Float) -> String {
-    rate.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US")))
-  }
-}
-
-struct TVPlaybackProbeView: View {
-  let probes: TVPlaybackProbes
-
-  var body: some View {
-    ZStack {
-      ForEach(probes.values) { probe in
-        Color.clear
-          .frame(width: 1, height: 1)
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel(probe.label)
-          .accessibilityValue(probe.value)
-          .accessibilityIdentifier(probe.id)
-          .allowsHitTesting(false)
+      init(_ id: String, _ label: String, _ value: String) {
+        self.id = id
+        self.label = label
+        self.value = value
       }
     }
-    .allowsHitTesting(false)
+
+    var values: [Probe] {
+      var values: [Probe] = []
+      if let resumePosition {
+        values.append(Probe("video.resume-position", "Resume position", "\(resumePosition)"))
+      }
+      if isReady { values.append(Probe("video.ready", "Video ready", "")) }
+      if let source { values.append(Probe("video.source", "Playback source", source)) }
+      if let currentPosition {
+        values.append(
+          Probe("video.current-position", "Current playback position", "\(currentPosition)"))
+      }
+      if let audioLanguage {
+        values.append(Probe("video.audio-language", "Selected audio language", audioLanguage))
+      }
+      if let subtitle { values.append(Probe("video.subtitle", "Selected subtitle", subtitle)) }
+      if let speed { values.append(Probe("video.speed", "Selected speed", Self.format(speed))) }
+      if let rate { values.append(Probe("video.rate", "Current rate", Self.format(rate))) }
+      if let controlsShown {
+        values.append(
+          Probe("video.controls", "Player controls", controlsShown ? "shown" : "hidden"))
+      }
+      if let focus { values.append(Probe("video.focus", "Player focus", focus)) }
+      if let lastBadge { values.append(Probe("video.last-badge", "Last player badge", lastBadge)) }
+      if ended { values.append(Probe("video.ended", "Playback reached end", "")) }
+      if let speeds {
+        values.append(Probe("video.speeds", "Offered speeds", speeds.joined(separator: ",")))
+      }
+
+      if let reportedPosition {
+        values.append(Probe("video.position-reported", "Reported position", reportedPosition))
+      }
+      if let failureReport {
+        let keys = [
+          "platform", "player", "playback_outcome", "failure_mode", "source_request_status",
+        ]
+        values.append(
+          Probe(
+            "video.failure-report", "Playback failure report",
+            keys.map { "\($0)=\(failureReport.tags[$0] ?? "")" }.joined(separator: ";")))
+      }
+      if let conversionHistory = conversionHistory.value {
+        values.append(
+          Probe("video.conversion-history", "Observed conversion states", conversionHistory))
+      }
+      return values
+    }
+
+    static func format(_ rate: Float) -> String {
+      rate.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US")))
+    }
   }
-}
+
+  struct TVPlaybackProbeView: View {
+    let probes: TVPlaybackProbes
+
+    var body: some View {
+      ZStack {
+        ForEach(probes.values) { probe in
+          Color.clear
+            .frame(width: 1, height: 1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(probe.label)
+            .accessibilityValue(probe.value)
+            .accessibilityIdentifier(probe.id)
+            .allowsHitTesting(false)
+        }
+      }
+      .allowsHitTesting(false)
+    }
+  }
+#endif

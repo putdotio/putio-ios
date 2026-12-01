@@ -1,6 +1,5 @@
 import AVFoundation
 import AVKit
-import MediaAccessibility
 import PutioCore
 import SwiftUI
 
@@ -73,7 +72,9 @@ struct TVVideoPlaybackView: View {
   @State private var toast: PutioToast?
   @State private var retrySequence: UInt64 = 0
   @State private var playerFailureTask: Task<Void, Never>?
-  @State private var probes = TVPlaybackProbes()
+  #if DEBUG
+    @State private var probes = TVPlaybackProbes()
+  #endif
   @State private var nextVideoTask: Task<Void, Never>?
   @State private var subtitleMemory = TVVideoPlaybackView.makeSubtitleMemory()
   @State private var wait = PutioVideoWaitModel()
@@ -191,13 +192,15 @@ struct TVVideoPlaybackView: View {
         failureReference = nil
         await model.retry()
       }
-      .onChange(of: model.state) { _, state in
-        probes.record(state)
-        if case .ready(let source) = state {
-          probes.resumePosition = source.startFromSeconds
-          probes.source = source.original?.player == .engine ? "original-engine" : "stream"
+      #if DEBUG
+        .onChange(of: model.state) { _, state in
+          probes.record(state)
+          if case .ready(let source) = state {
+            probes.resumePosition = source.startFromSeconds
+            probes.source = source.original?.player == .engine ? "original-engine" : "stream"
+          }
         }
-      }
+      #endif
       .onChange(of: nextVideoModel.state) { _, state in
         guard case .playing(let next) = state else { return }
         onPlayNext(next)
@@ -209,9 +212,11 @@ struct TVVideoPlaybackView: View {
         playerFailureTask?.cancel()
         playerFailureTask = nil
       }
-      .overlay {
-        if showsProbes { TVPlaybackProbeView(probes: probes) }
-      }
+      #if DEBUG
+        .overlay {
+          if showsProbes { TVPlaybackProbeView(probes: probes) }
+        }
+      #endif
   }
 
   @ViewBuilder
@@ -238,7 +243,7 @@ struct TVVideoPlaybackView: View {
     case .conversionRequired, .conversionQueued, .converting, .conversionCompleted:
       TVPlaybackConvertingScreen(
         state: model.state, fileName: route.title, cancelling: model.cancelsConversion,
-        backdrop: backdrop, back: onFinish, cancel: cancelConversion
+        backdrop: backdrop, back: finish, cancel: cancelConversion
       )
       .putioToast($toast)
     case .failed(let failure):
@@ -248,7 +253,7 @@ struct TVVideoPlaybackView: View {
         TVPlaybackFailureScreen(
           failure: failure, fileID: route.id, fileName: route.title,
           reference: failureReference, backdrop: backdrop, retry: { retrySequence &+= 1 },
-          back: onFinish)
+          back: finish)
       }
 
     case .ready(let source):
@@ -265,7 +270,7 @@ struct TVVideoPlaybackView: View {
           let seconds = wait.waitingFromSeconds
           wait.restart()
           Task { await model.retry(resumingAt: seconds) }
-        }, back: onFinish)
+        }, back: finish)
     } else if showsNextVideoStage {
       TVNextVideoStage(
         model: nextVideoModel,
@@ -276,7 +281,7 @@ struct TVVideoPlaybackView: View {
         },
         close: {
           nextVideoModel.cancel()
-          onFinish()
+          finish()
         })
     } else if source.original?.player == .engine {
       TVDirectVideoPlayer(
@@ -291,11 +296,27 @@ struct TVVideoPlaybackView: View {
             width: .fit)
         },
         onReportsSettled: { [route, onPlayerReportsSettled] in onPlayerReportsSettled(route) },
-        onRateChanged: { [probes] in probes.rate = $0 },
-        onControlsShown: { [probes] in probes.controlsShown = $0 },
-        onBadgeShown: { [probes] in probes.lastBadge = $0.identifier },
-        onFocusChanged: { [probes] in probes.focus = $0 },
-        onExit: onFinish
+        onRateChanged: { rate in
+          #if DEBUG
+            probes.rate = rate
+          #endif
+        },
+        onControlsShown: { shown in
+          #if DEBUG
+            probes.controlsShown = shown
+          #endif
+        },
+        onBadgeShown: { badge in
+          #if DEBUG
+            probes.lastBadge = badge.identifier
+          #endif
+        },
+        onFocusChanged: { focus in
+          #if DEBUG
+            probes.focus = focus
+          #endif
+        },
+        onExit: finish
       )
       .disabled(showsEngineUpNext)
       .overlay {
@@ -312,32 +333,40 @@ struct TVVideoPlaybackView: View {
       .id(model.playerAttempt)
       .putioToast($toast)
     } else {
-      TVSystemVideoPlayer(
-        title: route.title, source: source, fileID: route.id,
-        remembersPosition: remembersPosition,
-        pipeline: pipeline,
-        reportPosition: feedingReport,
-        onDurationKnown: durationKnown,
-        subtitlePolicy: subtitlePolicy, subtitleMemory: subtitleMemory,
-        probes: showsProbes ? probes : nil,
-        wait: wait,
-        onReady: playerReady,
-        onNextFile: nextFileAction,
-        upNext: upNextProposal,
-        onSubtitleFailed: {
-          toast = PutioToast(
-            String(localized: "Couldn’t load subtitles", bundle: .putioCore), icon: .warning,
-            width: .fit)
-        },
-        onEnded: playbackEnded,
-        onRestarted: playbackRestarted,
-        onReportsSettled: { [route, onPlayerReportsSettled] in onPlayerReportsSettled(route) },
-        onFailure: playerFailed
-      )
-      .ignoresSafeArea()
-      .id(model.playerAttempt)
-      .putioToast($toast)
+      systemPlayer(source)
+        .ignoresSafeArea()
+        .id(model.playerAttempt)
+        .putioToast($toast)
     }
+  }
+
+  private func systemPlayer(_ source: PutioPlaybackSource) -> TVSystemVideoPlayer {
+    let player = TVSystemVideoPlayer(
+      title: route.title, source: source, fileID: route.id,
+      remembersPosition: remembersPosition,
+      pipeline: pipeline,
+      reportPosition: feedingReport,
+      onDurationKnown: durationKnown,
+      subtitlePolicy: subtitlePolicy, subtitleMemory: subtitleMemory,
+      wait: wait,
+      onReady: playerReady,
+      onNextFile: nextFileAction,
+      upNext: upNextProposal,
+      onSubtitleFailed: {
+        toast = PutioToast(
+          String(localized: "Couldn’t load subtitles", bundle: .putioCore), icon: .warning,
+          width: .fit)
+      },
+      onEnded: playbackEnded,
+      onRestarted: playbackRestarted,
+      onReportsSettled: { [route, onPlayerReportsSettled] in onPlayerReportsSettled(route) },
+      onFailure: playerFailed
+    )
+    #if DEBUG
+      return showsProbes ? player.probing(probes) : player
+    #else
+      return player
+    #endif
   }
 
   private var feedingReport: PutioPlaybackPositionReport {
@@ -358,19 +387,35 @@ struct TVVideoPlaybackView: View {
       onReady: playerReady,
       onDurationKnown: durationKnown,
       observesPlaybackState: showsProbes,
-      onAudioSelected: { [probes] in probes.audioLanguage = $0 },
-      onSubtitleSelected: { [probes] in probes.subtitle = $0 },
-      onPositionChanged: { [probes] in probes.currentPosition = $0 },
+      onAudioSelected: { language in
+        #if DEBUG
+          probes.audioLanguage = language
+        #endif
+      },
+      onSubtitleSelected: { subtitle in
+        #if DEBUG
+          probes.subtitle = subtitle
+        #endif
+      },
+      onPositionChanged: { seconds in
+        #if DEBUG
+          probes.currentPosition = seconds
+        #endif
+      },
       onPlaybackEnded: playbackEnded,
       onPlaybackRestarted: playbackRestarted,
       onFailure: playerFailed)
   }
 
+  private func finish() {
+    if model.leave() { onFinish() }
+  }
+
   private func cancelConversion() {
     Task {
       if await model.cancelConversion() {
-        onFinish()
-      } else {
+        finish()
+      } else if model.state.canCancelConversion {
         toast = PutioToast(
           String(localized: "Something went wrong. Try again.", bundle: .putioCore),
           icon: .warning, width: .fit)
@@ -381,7 +426,9 @@ struct TVVideoPlaybackView: View {
 
   private func playerReady() {
     model.playerReady()
-    probes.isReady = true
+    #if DEBUG
+      probes.isReady = true
+    #endif
     switchesToStream = false
     guard model.playsConvertedFallback, !announcedFallback else { return }
     announcedFallback = true
@@ -393,11 +440,12 @@ struct TVVideoPlaybackView: View {
 
   private func playerFailed(_ failure: PutioVideoPlayerFailure) {
     playerFailureTask?.cancel()
-    let handled = model.handlePlayerFailure(failure, platform: .tvos) {
-      [probes, showsProbes] report in
+    let handled = model.handlePlayerFailure(failure, platform: .tvos) { report in
       let sent = SentryTelemetry.report(report)
       if report.outcome == .failed { failureReference = sent ? report.reference : nil }
-      if showsProbes { probes.failureReport = report }
+      #if DEBUG
+        if showsProbes { probes.failureReport = report }
+      #endif
     }
     switchesToStream = handled.fellBack
     playerFailureTask = handled.recovery
@@ -461,14 +509,18 @@ struct TVVideoPlaybackView: View {
   }
 
   private func playbackRestarted() {
-    probes.ended = false
+    #if DEBUG
+      probes.ended = false
+    #endif
     ended = false
     dismissedUpNext = false
     nextVideoModel.cancel()
   }
 
   private func playbackEnded() {
-    probes.ended = true
+    #if DEBUG
+      probes.ended = true
+    #endif
     ended = true
     dismissedUpNext = false
     runNextVideo {
@@ -484,7 +536,7 @@ struct TVVideoPlaybackView: View {
       guard !Task.isCancelled, nextVideoModel.state == .idle, nextVideoModel.upcoming == nil,
         !nextVideoModel.lookupFailed
       else { return }
-      onFinish()
+      finish()
     }
   }
 
@@ -794,7 +846,6 @@ private struct TVSystemVideoPlayer: UIViewControllerRepresentable {
   let onDurationKnown: @MainActor (Double) -> Void
   let subtitlePolicy: PutioSubtitleStartupPolicy
   let subtitleMemory: PutioSubtitleMemory
-  let probes: TVPlaybackProbes?
   let wait: PutioVideoWaitModel
   let onReady: @MainActor () -> Void
   let onNextFile: (@MainActor () -> Void)?
@@ -804,6 +855,15 @@ private struct TVSystemVideoPlayer: UIViewControllerRepresentable {
   let onRestarted: @MainActor () -> Void
   let onReportsSettled: @MainActor () -> Void
   let onFailure: @MainActor (PutioVideoPlayerFailure) -> Void
+  #if DEBUG
+    var probes: TVPlaybackProbes?
+
+    func probing(_ probes: TVPlaybackProbes) -> TVSystemVideoPlayer {
+      var player = self
+      player.probes = probes
+      return player
+    }
+  #endif
 
   func makeCoordinator() -> TVVideoPlayerCoordinator {
     TVVideoPlayerCoordinator(subtitlePolicy: subtitlePolicy, subtitleMemory: subtitleMemory)
@@ -811,17 +871,22 @@ private struct TVSystemVideoPlayer: UIViewControllerRepresentable {
 
   func makeUIViewController(context: Context) -> AVPlayerViewController {
     let controller = AVPlayerViewController()
-    let probes = probes
     let report = reportPosition
+    #if DEBUG
+      let probes = probes
+      context.coordinator.probes = probes
+    #endif
     context.coordinator.start(
       item: TVVideoPlaybackView.playerItem(asset: AVURLAsset(url: source.url), title: title),
       source: source, fileID: fileID, remembersPosition: remembersPosition,
       pipeline: pipeline,
       reportPosition: { fileID, seconds in
         try await report(fileID, seconds)
-        probes?.reportedPosition = "id=\(fileID.rawValue);seconds=\(seconds)"
+        #if DEBUG
+          probes?.reportedPosition = "id=\(fileID.rawValue);seconds=\(seconds)"
+        #endif
       },
-      in: controller, probes: probes, wait: wait, onReady: onReady,
+      in: controller, wait: wait, onReady: onReady,
       onSubtitleFailed: onSubtitleFailed, onDurationKnown: onDurationKnown, onEnded: onEnded,
       onRestarted: onRestarted, onReportsSettled: onReportsSettled, onFailure: onFailure)
     controller.view.accessibilityIdentifier = "video.system-player"
@@ -872,6 +937,9 @@ final class TVVideoPlayerCoordinator {
   private var checkedErrorEvents = 0
   private var failureTurnedSubtitlesOff = false
   private var onSubtitleFailed: (@MainActor () -> Void)?
+  #if DEBUG
+    var probes: TVPlaybackProbes?
+  #endif
 
   init(
     subtitlePolicy: PutioSubtitleStartupPolicy = .accountDefault,
@@ -903,7 +971,6 @@ final class TVVideoPlayerCoordinator {
     pipeline: PutioPlaybackPositionPipeline,
     reportPosition: @escaping PutioPlaybackPositionReport,
     in controller: AVPlayerViewController,
-    probes: TVPlaybackProbes? = nil,
     wait: PutioVideoWaitModel? = nil,
     onReady: @escaping @MainActor () -> Void = {},
     onSubtitleFailed: @escaping @MainActor () -> Void = {},
@@ -934,7 +1001,10 @@ final class TVVideoPlayerCoordinator {
     self.onSubtitleFailed = onSubtitleFailed
     self.onReportsSettled = onReportsSettled
     waitForReports = { await pipeline.waitForPendingReports(fileID: fileID) }
-    session.onSubtitleSelected = probes.map { probes in { probes.subtitle = $0 } }
+    #if DEBUG
+      let probes = probes
+      session.onSubtitleSelected = probes.map { probes in { probes.subtitle = $0 } }
+    #endif
 
     controller.speeds = PutioAudioSpeed.tvMenu.map {
       AVPlaybackSpeed(rate: $0.rawValue, localizedName: $0.title)
@@ -949,17 +1019,27 @@ final class TVVideoPlayerCoordinator {
       preparedItem: item, remembersPlaybackPosition: remembersPosition,
       reportPosition: reportPosition, in: controller,
       onReady: { [weak self, weak controller] in
-        probes?.isReady = true
+        #if DEBUG
+          probes?.isReady = true
+        #endif
         onReady()
         guard let self, let controller else { return }
         self.watchSubtitlePicks(of: item, controller: controller)
-        self.watchSubtitleFailures(of: item, probes: probes)
+        self.watchSubtitleFailures(of: item)
         self.propose(self.proposalDelegate.proposal, in: controller)
       },
       onDurationKnown: onDurationKnown,
-      observesPlaybackState: probes != nil,
-      onAudioSelected: { probes?.audioLanguage = $0 },
-      onPositionChanged: { probes?.currentPosition = $0 },
+      observesPlaybackState: observesProbes,
+      onAudioSelected: { language in
+        #if DEBUG
+          probes?.audioLanguage = language
+        #endif
+      },
+      onPositionChanged: { seconds in
+        #if DEBUG
+          probes?.currentPosition = seconds
+        #endif
+      },
       onPlaybackEnded: { onEnded() },
       onPlaybackRestarted: { onRestarted() },
       onFailure: onFailure)
@@ -969,9 +1049,19 @@ final class TVVideoPlayerCoordinator {
       if let chosen = controller.speeds.first(where: { $0.rate == speed.rawValue }) {
         controller.selectSpeed(chosen)
       }
-      observe(player, probes: probes, wait: wait)
+      observe(player, wait: wait)
     }
-    probes?.speeds = controller.speeds.map { TVPlaybackProbes.format($0.rate) }
+    #if DEBUG
+      probes?.speeds = controller.speeds.map { TVPlaybackProbes.format($0.rate) }
+    #endif
+  }
+
+  private var observesProbes: Bool {
+    #if DEBUG
+      probes != nil
+    #else
+      false
+    #endif
   }
 
   func showNextFile(_ action: (@MainActor () -> Void)?, in controller: AVPlayerViewController) {
@@ -1050,14 +1140,13 @@ final class TVVideoPlayerCoordinator {
     waitForReports = nil
   }
 
-  private func observe(_ player: AVPlayer, probes: TVPlaybackProbes?, wait: PutioVideoWaitModel?) {
+  private func observe(_ player: AVPlayer, wait: PutioVideoWaitModel?) {
     let speedStore = speedStore
     wait?.restart()
     observations = [
-      player.observe(\.defaultRate, options: [.initial, .new]) { [weak probes] player, _ in
+      player.observe(\.defaultRate, options: [.initial, .new]) { player, _ in
         let rate = player.defaultRate
         Task { @MainActor in
-          probes?.speed = rate
           if let speed = PutioAudioSpeed(rawValue: rate) { speedStore.save(speed) }
         }
       }
@@ -1076,20 +1165,27 @@ final class TVVideoPlayerCoordinator {
           Task { @MainActor in wait?.activityChanged(activity, atSeconds: seconds) }
         })
     }
-    if let probes {
-      observations.append(
-        player.observe(\.rate, options: [.initial, .new]) { [weak probes] player, _ in
-          let rate = player.rate
-          Task { @MainActor in probes?.rate = rate }
-        })
-    }
+    #if DEBUG
+      if let probes {
+        observations.append(
+          player.observe(\.defaultRate, options: [.initial, .new]) { [weak probes] player, _ in
+            let rate = player.defaultRate
+            Task { @MainActor in probes?.speed = rate }
+          })
+        observations.append(
+          player.observe(\.rate, options: [.initial, .new]) { [weak probes] player, _ in
+            let rate = player.rate
+            Task { @MainActor in probes?.rate = rate }
+          })
+      }
+    #endif
   }
 
-  private func watchSubtitleFailures(of item: AVPlayerItem, probes: TVPlaybackProbes?) {
+  private func watchSubtitleFailures(of item: AVPlayerItem) {
     errorLogObservation = NotificationCenter.default.addObserver(
       forName: AVPlayerItem.newErrorLogEntryNotification, object: item, queue: .main
     ) { [weak self] _ in
-      MainActor.assumeIsolated { self?.checkSubtitleFailures(of: item, probes: probes) }
+      MainActor.assumeIsolated { self?.checkSubtitleFailures(of: item) }
     }
     guard let master = (item.asset as? AVURLAsset)?.url,
       master.scheme == "http" || master.scheme == "https",
@@ -1101,11 +1197,11 @@ final class TVVideoPlayerCoordinator {
       else { return }
       guard let self, !Task.isCancelled else { return }
       subtitleRenditions = PutioSubtitleRenditions.uris(inMasterPlaylist: text, relativeTo: master)
-      checkSubtitleFailures(of: item, probes: probes)
+      checkSubtitleFailures(of: item)
     }
   }
 
-  private func checkSubtitleFailures(of item: AVPlayerItem, probes: TVPlaybackProbes?) {
+  private func checkSubtitleFailures(of item: AVPlayerItem) {
     guard !subtitleRenditions.isEmpty, let events = item.errorLog()?.events else { return }
     let fresh = events.dropFirst(checkedErrorEvents).filter {
       $0.errorComment?.contains(#/HTTP [45]\d\d/#) == true
@@ -1137,7 +1233,9 @@ final class TVVideoPlayerCoordinator {
         PutioSubtitleTrack(
           id: 0, title: selected.displayName,
           languageTag: selected.extendedLanguageTag ?? selected.locale?.identifier))
-      probes?.subtitle = "off"
+      #if DEBUG
+        probes?.subtitle = "off"
+      #endif
       onSubtitleFailed?()
     }
   }
@@ -1180,46 +1278,24 @@ final class TVVideoPlayerCoordinator {
   /// remembered language. The tvOS player re-applies automatic selection once
   /// playback starts, so the legible criteria name the pick's language before
   /// it is selected. Only the legible group changes: audio keeps the system's
-  /// automatic choice. The system menu's On and Off rows read the caption
-  /// display type, so the pick writes it as a menu pick would.
+  /// automatic choice. The system caption display type stays as the viewer
+  /// set it; only a pick in AVKit's subtitles menu writes it.
   static func selectStartSubtitle(
     in item: AVPlayerItem, for player: AVPlayer?, policy: PutioSubtitleStartupPolicy,
-    remembered: PutioRememberedSubtitle?, captions: TVCaptionDisplay = .system
+    remembered: PutioRememberedSubtitle?
   ) async {
-    let picked = await PutioVideoTracks.selectStartSubtitle(
+    await PutioVideoTracks.selectStartSubtitle(
       in: item, policy: policy, remembered: remembered
     ) {
-      captions.write(.alwaysOn)
       guard let language = $0.extendedLanguageTag ?? $0.locale?.identifier else { return }
       player?.setMediaSelectionCriteria(
         AVPlayerMediaSelectionCriteria(
           preferredLanguages: [language], preferredMediaCharacteristics: nil),
         forMediaCharacteristic: .legible)
     }
-    guard picked == nil, captions.read() == .alwaysOn,
-      let group = try? await item.asset.loadMediaSelectionGroup(for: .legible),
-      !PutioMediaSelection.subtitleOptions(of: group).isEmpty
-    else { return }
-    captions.write(.forcedOnly)
   }
 
-  static func selectDefaultSubtitle(
-    in item: AVPlayerItem, for player: AVPlayer, captions: TVCaptionDisplay = .system
-  ) async {
-    await selectStartSubtitle(
-      in: item, for: player, policy: .accountDefault, remembered: nil, captions: captions)
-  }
-}
-
-/// The system-wide caption display type: AVKit's subtitles menu checks On
-/// for `alwaysOn` and Off otherwise, and writes it when the viewer picks.
-struct TVCaptionDisplay {
-  let read: @MainActor () -> MACaptionAppearanceDisplayType
-  let write: @MainActor (MACaptionAppearanceDisplayType) -> Void
-
-  static var system: TVCaptionDisplay {
-    TVCaptionDisplay(
-      read: { MACaptionAppearanceGetDisplayType(.user) },
-      write: { MACaptionAppearanceSetDisplayType(.user, $0) })
+  static func selectDefaultSubtitle(in item: AVPlayerItem, for player: AVPlayer) async {
+    await selectStartSubtitle(in: item, for: player, policy: .accountDefault, remembered: nil)
   }
 }

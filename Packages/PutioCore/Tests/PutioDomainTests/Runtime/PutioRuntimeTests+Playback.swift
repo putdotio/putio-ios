@@ -185,6 +185,17 @@ extension PutioRuntimeTests {
     XCTAssertEqual(request.url?.path, "/v2/files/411/mp4")
   }
 
+  func testCancellingAMissingConversionSucceeds() async throws {
+    let (runtime, _) = await makeSignedInRuntime()
+    fixtures.setFixture("Not Found", statusCode: 404, for: "DELETE /v2/files/411/mp4")
+
+    try await runtime.cancelVideoConversion(fileID: PutioFileID(rawValue: 411))
+
+    let request = try XCTUnwrap(fixtures.capturedRequests().last)
+    XCTAssertEqual(request.httpMethod, "DELETE")
+    XCTAssertEqual(request.url?.path, "/v2/files/411/mp4")
+  }
+
   func testVideoConversionStartKeepsAResponseThatArrivesBeforeCancellation() async throws {
     let (runtime, _) = await makeSignedInRuntime()
     fixtures.gateFixture(#"{"status":"OK"}"#, for: Self.conversionStartRoute)

@@ -152,6 +152,27 @@ private final class HeldConversionStart {
 }
 
 @MainActor
+private final class HeldConvertedResolve {
+  let held = XCTestExpectation(description: "HeldConvertedResolve holds the converted source")
+  private var resolutions = 0
+  private var continuation: CheckedContinuation<PutioPlaybackResolution, Never>?
+
+  func resolve(_: PutioFileID) async throws -> PutioPlaybackResolution {
+    resolutions += 1
+    guard resolutions > 1 else { return .conversionRequired }
+    return await withCheckedContinuation { continuation in
+      self.continuation = continuation
+      held.fulfill()
+    }
+  }
+
+  func release(_ resolution: PutioPlaybackResolution) {
+    continuation?.resume(returning: resolution)
+    continuation = nil
+  }
+}
+
+@MainActor
 final class PutioVideoPlaybackModelTests: XCTestCase {
   private let fileID = PutioFileID(rawValue: 411)
 
@@ -620,6 +641,56 @@ final class PutioVideoPlaybackModelTests: XCTestCase {
     XCTAssertFalse(didCancel)
     XCTAssertTrue(cancelled.requests.isEmpty)
     XCTAssertEqual(model.state, .ready(source))
+  }
+
+  func testCompletedConversionCannotBeCancelled() async {
+    let source = playbackSource()
+    let resolver = HeldConvertedResolve()
+    let cancelled = ConversionCancelRecorder()
+    let model = PutioVideoPlaybackModel(
+      fileID: fileID,
+      startConversion: { _ in },
+      loadConversionStatus: { _ in .completed },
+      cancelConversion: { cancelled.requests.append($0) },
+      resolve: { try await resolver.resolve($0) }
+    )
+
+    let loadTask = Task { await model.loadIfNeeded() }
+    await fulfillment(of: [resolver.held], timeout: 2)
+    XCTAssertEqual(model.state, .conversionCompleted)
+    XCTAssertFalse(model.state.canCancelConversion)
+
+    let didCancel = await model.cancelConversion()
+    resolver.release(.ready(source))
+    await loadTask.value
+
+    XCTAssertFalse(didCancel)
+    XCTAssertTrue(cancelled.requests.isEmpty, "a finished MP4 is never deleted")
+    XCTAssertEqual(model.state, .ready(source))
+  }
+
+  func testBackDuringACancelLeavesOnce() async {
+    let start = HeldConversionStart()
+    let model = PutioVideoPlaybackModel(
+      fileID: fileID,
+      startConversion: { try await start.start($0) },
+      loadConversionStatus: { _ in .queued },
+      cancelConversion: { _ in },
+      resolve: { _ in .conversionRequired }
+    )
+
+    let loadTask = Task { await model.loadIfNeeded() }
+    await fulfillment(of: [start.held], timeout: 2)
+    let cancelTask = Task { await model.cancelConversion() }
+    await Task.yield()
+
+    XCTAssertTrue(model.leave(), "Back leaves")
+    start.release()
+    let didCancel = await cancelTask.value
+    await loadTask.value
+
+    XCTAssertTrue(didCancel)
+    XCTAssertFalse(model.leave(), "the finished cancel does not leave again")
   }
 
   func testResolutionFailureIsTypedAndRetryCanRecover() async {
