@@ -114,7 +114,6 @@ public final class PutioVideoPositionReporter {
   public func savePosition() {
     guard !isStopped, isReady, isPositionEstablished else { return }
     guard !hasReportedFinalPosition else { return resendUnsavedFinalPosition() }
-    healSavedPosition()
     guard let position = currentPosition(), let saved = sessionPosition(position, ends: false)
     else { return }
     enqueue(saved)
@@ -125,7 +124,6 @@ public final class PutioVideoPositionReporter {
   public func saveEndingSession() {
     guard !isStopped, isReady, isPositionEstablished else { return }
     guard !hasReportedFinalPosition else { return resendUnsavedFinalPosition() }
-    healSavedPosition()
     guard let position = currentPosition(), let saved = sessionPosition(position, ends: true)
     else { return }
     enqueue(saved)
@@ -179,6 +177,7 @@ public final class PutioVideoPositionReporter {
   }
 
   private func sessionPosition(_ position: Int, ends: Bool) -> Int? {
+    healSavedPosition()
     if ends, rule.isPastThreshold(positionSeconds: position, durationSeconds: durationSeconds()) {
       return PutioPlayedRule.playedMarker
     }
