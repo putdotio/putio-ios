@@ -104,8 +104,8 @@ public enum PutioMoveCopy {
 public enum PutioFileActionCopy {
   public static func watchStatus(_ watched: Bool) -> String {
     watched
-      ? String(localized: "Marked as watched", bundle: .module)
-      : String(localized: "Marked as unwatched", bundle: .module)
+      ? String(localized: "Marked as played", bundle: .module)
+      : String(localized: "Marked as unplayed", bundle: .module)
   }
 }
 

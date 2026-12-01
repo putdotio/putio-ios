@@ -130,7 +130,7 @@ public struct PutioFileRow: View {
                 .scaledToFit()
                 .frame(width: indicatorSize, height: indicatorSize)
                 .foregroundStyle(PutioFileRowLayout.secondaryStyle)
-                .accessibilityLabel(Text("Watched", bundle: .putioCore))
+                .accessibilityLabel(Text("Played", bundle: .putioCore))
             }
           }
         }
@@ -227,7 +227,7 @@ public struct PutioFileRow: View {
           }
           if model.isWatched {
             marker(.eye)
-              .accessibilityLabel(Text("Watched", bundle: .putioCore))
+              .accessibilityLabel(Text("Played", bundle: .putioCore))
           }
         }
       }

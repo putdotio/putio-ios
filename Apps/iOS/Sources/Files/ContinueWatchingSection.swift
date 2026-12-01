@@ -3,7 +3,7 @@ import SwiftUI
 
 struct PutioContinueWatchingContext {
   let model: PutioContinueWatchingModel
-  let play: @MainActor (PutioVideoRoute) -> Void
+  let play: @MainActor (PutioContinueWatchingEntry) -> Void
   let reconcile: @MainActor () async -> Void
 }
 
@@ -52,7 +52,7 @@ struct PutioContinueWatchingSection: View {
 private struct PutioContinueWatchingCard: View {
   let entry: PutioContinueWatchingEntry
   let isDisabled: Bool
-  let play: @MainActor (PutioVideoRoute) -> Void
+  let play: @MainActor (PutioContinueWatchingEntry) -> Void
   let remove: @MainActor () -> Void
 
   @PutioScaledMetric private var cardWidth: CGFloat
@@ -60,7 +60,7 @@ private struct PutioContinueWatchingCard: View {
 
   init(
     entry: PutioContinueWatchingEntry, isDisabled: Bool,
-    play: @escaping @MainActor (PutioVideoRoute) -> Void,
+    play: @escaping @MainActor (PutioContinueWatchingEntry) -> Void,
     remove: @escaping @MainActor () -> Void
   ) {
     self.entry = entry
@@ -73,11 +73,11 @@ private struct PutioContinueWatchingCard: View {
 
   var body: some View {
     Button {
-      play(entry.videoRoute)
+      play(entry)
     } label: {
       VStack(alignment: .leading, spacing: PutioTheme.Spacing.space2) {
         HStack(spacing: PutioTheme.Spacing.space2) {
-          Image(putioIcon: .fileVideoFill)
+          Image(putioIcon: entry.kind == .audio ? .fileAudioFill : .fileVideoFill)
             .resizable()
             .scaledToFit()
             .frame(width: iconSize, height: iconSize)

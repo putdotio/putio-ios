@@ -13,7 +13,7 @@ private final class AudioEngineSpy: PutioAudioEngine {
   var durationSeconds: Int? = 240
   private(set) var events: [String] = []
 
-  func load(url: URL, startFromSeconds: Int) {
+  func load(url: URL, startFromSeconds: Int, rule: PutioPlayedRule) {
     events.append("load:\(url.lastPathComponent)@\(startFromSeconds)")
   }
   func play(rate: Float) { events.append("play:\(rate)") }

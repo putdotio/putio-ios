@@ -8,6 +8,7 @@ public enum PutioAccountPreferenceMutation: Equatable, Sendable {
   case history(Bool)
   case route(String)
   case resumePlayback(Bool)
+  case playedThreshold(Int)
   case showSubtitles(Bool)
   case dontAutoSelectSubtitles(Bool)
   case diagnostics(Bool)
@@ -33,6 +34,7 @@ public struct PutioAccountPreferenceActions: Sendable {
       case .history(let enabled): try await runtime.setHistoryEnabled(enabled)
       case .route(let name): try await runtime.setPlaybackRoute(name: name)
       case .resumePlayback(let enabled): try await runtime.setResumePlaybackEnabled(enabled)
+      case .playedThreshold(let percent): try await runtime.setPlayedThresholdPercent(percent)
       case .showSubtitles(let show): try await runtime.setSubtitlesVisible(show)
       case .dontAutoSelectSubtitles(let disabled):
         try await runtime.setSubtitleAutoSelectionDisabled(disabled)

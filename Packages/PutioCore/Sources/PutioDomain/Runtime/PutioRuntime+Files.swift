@@ -133,9 +133,7 @@ extension PutioRuntime {
     guard response.status == "OK" else { throw PutioRuntimeError.invalidResponse }
   }
 
-  /// Marks a video watched or unwatched as put.io's watch-status action does:
-  /// watched stores a one-second resume position, unwatched deletes it. Only
-  /// unwatched videos are offered "watched", so no real position is lost.
+  /// Mark as played writes `start_from` 1; Mark as unplayed deletes it.
   public func setFileWatched(fileID: PutioFileID, watched: Bool) async throws {
     let response = try await performAuthenticatedOperation(commits: true) {
       if watched {
@@ -258,11 +256,32 @@ extension PutioRuntime {
     }
     guard file.id == fileID.rawValue else { throw PutioRuntimeError.invalidResponse }
     let duration = file.metaData.map { Int($0.duration.rounded()) }.flatMap { $0 > 0 ? $0 : nil }
+    let resume = await healedPosition(
+      fileID: fileID, startFrom: file.startFrom, durationSeconds: duration.map(Double.init))
     let tracks = await subtitles
     return PutioVideoDetails(
-      resumePositionSeconds: file.startFrom, durationSeconds: duration,
+      resumePositionSeconds: resume, durationSeconds: duration,
       subtitles: tracks?.languages, subtitleFileCount: tracks?.fileCount,
       screenshotURL: Self.screenshotURL(file.screenshot))
+  }
+
+  /// A saved position past the threshold, from before the played rule,
+  /// becomes 1 on the server.
+  private func healedPosition(fileID: PutioFileID, startFrom: Int, durationSeconds: Double?)
+    async -> Int
+  {
+    guard startFrom >= PutioPlayedRule.minimumPositionSeconds,
+      signedInRememberVideoTime,
+      playedRule.isPastThreshold(positionSeconds: startFrom, durationSeconds: durationSeconds),
+      (try? await reportPlaybackPosition(fileID: fileID, seconds: PutioPlayedRule.playedMarker))
+        != nil
+    else { return startFrom }
+    return PutioPlayedRule.playedMarker
+  }
+
+  private var signedInRememberVideoTime: Bool {
+    guard case .signedIn(let account) = session.state else { return false }
+    return account.rememberVideoTime
   }
 
   static func screenshotURL(_ raw: String) -> URL? {

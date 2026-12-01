@@ -129,7 +129,8 @@ struct TVSignedInShell: View {
     #endif
     _continueWatching = State(
       initialValue: PutioContinueWatchingModel(
-        store: PutioContinueWatchingStore(accountID: account.id)))
+        store: PutioContinueWatchingStore(accountID: account.id),
+        rule: PutioPlayedRule(thresholdPercent: account.playedThresholdPercent)))
     let showHome = PutioShowHomePreference(accountID: account.id)
     _showHome = State(initialValue: showHome)
     _navigation = State(
@@ -184,6 +185,12 @@ struct TVSignedInShell: View {
         previous: previous, current: current, folders: folderRefreshRequests,
         trash: trashReconciliation)
       navigation.reconcile(account: current, showsHome: showHome.isShown)
+      if previous.rememberVideoTime, !current.rememberVideoTime { continueWatching.removeAll() }
+    }
+    .onChange(of: account.playedThresholdPercent, initial: true) {
+      let rule = PutioPlayedRule(thresholdPercent: account.playedThresholdPercent)
+      playbackPositionPipeline.playedRule = rule
+      continueWatching.setRule(rule)
     }
     .onChange(of: showHome.isShown) { _, shown in
       navigation.reconcile(account: account, showsHome: shown)
@@ -193,7 +200,9 @@ struct TVSignedInShell: View {
       if tab == .history { historyActivations &+= 1 }
     }
     .onChange(of: scenePhase) { _, phase in
-      if phase == .active { Task { await runtime.refreshAccount() } }
+      guard phase == .active else { return }
+      Task { await runtime.refreshAccount() }
+      Task { await reconcileContinueWatching() }
     }
     .onDisappear { audioPlayback.stop() }
   }
@@ -218,7 +227,8 @@ struct TVSignedInShell: View {
       TVHomeScreen(
         runtime: runtime, account: account, continueWatching: continueWatching,
         open: { open($0, in: tab) },
-        play: { resume($0, in: tab) }
+        play: { resume($0, in: tab) },
+        reconcile: { await reconcileContinueWatching() }
       )
     case .files:
       TVFolderView(
@@ -256,7 +266,14 @@ struct TVSignedInShell: View {
       navigation.path(for: tab) + [.video(item, choice)], for: tab, account: account)
   }
 
+  private func reconcileContinueWatching() async {
+    await continueWatching.reconcileIfDue(
+      loadFile: { try await runtime.getFile(fileID: $0) },
+      markPlayed: { try await runtime.setFileWatched(fileID: $0, watched: true) })
+  }
+
   private func resume(_ entry: PutioContinueWatchingEntry, in tab: TVTab) {
+    if entry.kind == .audio { return presentAudio(entry.audioRoute) }
     audioPlayback.stop()
     navigation.setPath(
       navigation.path(for: tab) + [.continueWatching(entry)], for: tab, account: account)
@@ -269,7 +286,9 @@ struct TVSignedInShell: View {
     }
     audioPlayback.retire()
     audioPlayback.present(
-      TVAudioPlayback.makeModel(route: route, runtime: runtime, pipeline: playbackPositionPipeline))
+      TVAudioPlayback.makeModel(
+        route: route, runtime: runtime, pipeline: playbackPositionPipeline,
+        continueWatching: continueWatching, player: { [audioPlayback] in audioPlayback.model }))
   }
 
   @ViewBuilder

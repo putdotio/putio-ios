@@ -115,6 +115,7 @@ struct PutioVideoPlaybackView: View {
         loadConversionStatus: loadConversionStatus,
         chooseStart: PutioVideoStart.choice(
           for: route.start, remembersPosition: remembersPlaybackPosition,
+          rule: positionPipeline.playedRule,
           durationSeconds: { await PutioVideoLength.seconds(of: $0) },
           ask: { await resumePrompter.ask(positionSeconds: $0, durationSeconds: $1) }),
         handOffConverted: castHandOff,

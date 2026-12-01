@@ -3,7 +3,7 @@ import SwiftUI
 
 enum AccountDestination: Hashable {
   case publicLinks, trash
-  case playbackMethod, proxy
+  case playbackMethod, playedThreshold, proxy
   case downloads
   case privacy
   case loggedInApps, linkDevice
@@ -131,6 +131,8 @@ struct AccountScreen: View {
       )
     case .playbackMethod:
       PlaybackMethodView(appConfig: appConfig)
+    case .playedThreshold:
+      PlayedThresholdView(preferences: preferences)
     case .proxy:
       ProxySettingsView(runtime: runtime, preferences: preferences)
     case .downloads:

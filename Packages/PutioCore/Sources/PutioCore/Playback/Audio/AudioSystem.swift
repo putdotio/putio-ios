@@ -19,6 +19,7 @@
     private var failObserver: NSObjectProtocol?
     private var itemIsReady = false
     private var pendingStartSeconds = 0
+    private var pendingRule = PutioPlayedRule.default
     private var pendingRate: Float?
     private var startsExactly = false
 
@@ -31,7 +32,8 @@
       return Self.seconds(duration)
     }
 
-    public func load(url: URL, startFromSeconds: Int) {
+    public func load(url: URL, startFromSeconds: Int, rule: PutioPlayedRule) {
+      pendingRule = rule
       load(url: url, startFromSeconds: startFromSeconds, exact: false)
     }
 
@@ -122,7 +124,7 @@
       let start =
         startsExactly
         ? pendingStartSeconds
-        : PutioPlaybackProgress.startSeconds(
+        : pendingRule.startSeconds(
           savedSeconds: pendingStartSeconds,
           durationSeconds: player.currentItem.map { CMTimeGetSeconds($0.duration) })
       pendingStartSeconds = 0

@@ -84,7 +84,9 @@ public protocol PutioAudioEngine: AnyObject {
   var onPlayingChanged: (@MainActor (Bool) -> Void)? { get set }
   var durationSeconds: Int? { get }
 
-  func load(url: URL, startFromSeconds: Int)
+  /// Starts at the saved position unless `rule` starts the file over.
+  func load(url: URL, startFromSeconds: Int, rule: PutioPlayedRule)
+  func load(url: URL, exactlyAt seconds: Int)
   func play(rate: Float)
   func pause()
   func seek(to seconds: Int)
@@ -97,7 +99,7 @@ extension PutioAudioEngine {
   public var playsAtRate: Bool { true }
 
   public func load(url: URL, exactlyAt seconds: Int) {
-    load(url: url, startFromSeconds: seconds)
+    load(url: url, startFromSeconds: seconds, rule: .default)
   }
 }
 
@@ -472,14 +474,15 @@ public final class PutioAudioPlayerModel {
         return
       }
       let remembers = remembersPlaybackPosition()
-      let startFrom = override ?? (remembers ? source.startFromSeconds : 0)
+      let startFrom =
+        override ?? (remembers ? PutioPlayedRule.resumeSeconds(startFrom: source.startFromSeconds) : 0)
       elapsedSeconds = startFrom
       awaitedSeconds = startFrom > 0 ? startFrom : nil
       loadStartSeconds = awaitedSeconds
       if override != nil {
         engine.load(url: source.url, exactlyAt: startFrom)
       } else {
-        engine.load(url: source.url, startFromSeconds: startFrom)
+        engine.load(url: source.url, startFromSeconds: startFrom, rule: positionPipeline.playedRule)
       }
       durationSeconds = engine.durationSeconds
       if holdsNextStart {
@@ -631,7 +634,7 @@ public final class PutioAudioPlayerModel {
       guard !isOnReceiver else { return }
       pause()
     case .enteredBackground:
-      positionReporter?.savePosition()
+      positionReporter?.saveEndingSession()
     }
   }
 
@@ -675,7 +678,7 @@ public final class PutioAudioPlayerModel {
       report: reportPosition,
       currentPosition: { [weak self] in self?.reportablePosition },
       savedPosition: remembers ? savedSeconds : 0,
-      endOfPlayback: .keepsPosition,
+      durationSeconds: { [weak self] in self?.durationSeconds.map(Double.init) },
       schedule: schedulePositionReports
     )
     positionReporter = reporter

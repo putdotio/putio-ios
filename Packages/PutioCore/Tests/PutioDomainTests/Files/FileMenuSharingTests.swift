@@ -3,7 +3,7 @@ import XCTest
 @testable import PutioDomain
 
 final class FileMenuSharingTests: XCTestCase {
-  private let tv = PutioFileMenu.Capabilities.tv(tracksWatched: true, pinned: false)
+  private let tv = PutioFileMenu.Capabilities.tv(playedActions: .all, pinned: false)
 
   func testTheTVPanelListsTheBoardRowsForAFolder() {
     let folder = BrowserTestFixtures.item(id: 410, kind: .folder)
@@ -26,7 +26,7 @@ final class FileMenuSharingTests: XCTestCase {
     let menu = PutioFileMenu(
       item: folder,
       capabilities: .init(
-        canEdit: true, canDownload: true, vlcInstalled: true, tracksWatched: true))
+        canEdit: true, canDownload: true, vlcInstalled: true, playedActions: .all))
     XCTAssertEqual(menu.sections, [[.select], [.rename, .move], [.trash]])
   }
 

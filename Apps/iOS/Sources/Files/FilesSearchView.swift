@@ -7,7 +7,7 @@ import SwiftUI
 struct FilesSearchView: View {
   let runtime: PutioRuntime
   let trashEnabled: Bool
-  let tracksWatched: Bool
+  let playedActions: PutioPlayedActions
   let refreshRequests: PutioFolderRefreshRequests
   let pins: PutioPinnedFilesModel
   let onFileSelected: PutioFileSelection
@@ -37,7 +37,7 @@ struct FilesSearchView: View {
   init(
     runtime: PutioRuntime,
     trashEnabled: Bool,
-    tracksWatched: Bool,
+    playedActions: PutioPlayedActions,
     refreshRequests: PutioFolderRefreshRequests,
     pins: PutioPinnedFilesModel,
     onFileSelected: @escaping PutioFileSelection,
@@ -48,7 +48,7 @@ struct FilesSearchView: View {
   ) {
     self.runtime = runtime
     self.trashEnabled = trashEnabled
-    self.tracksWatched = tracksWatched
+    self.playedActions = playedActions
     self.refreshRequests = refreshRequests
     self.pins = pins
     self.onFileSelected = onFileSelected
@@ -107,7 +107,7 @@ struct FilesSearchView: View {
             continueLoad: { try await runtime.continueFiles(cursor: $0) },
             actions: PutioFileActions(runtime: runtime),
             trashEnabled: trashEnabled,
-            tracksWatched: tracksWatched,
+            playedActions: playedActions,
             refreshRequests: refreshRequests,
             onFileSelected: onFileSelected,
             onExternalPlayback: onExternalPlayback,
@@ -425,7 +425,7 @@ struct FilesSearchView: View {
         canEdit: true,
         canDownload: onDownload != nil,
         vlcInstalled: onExternalPlayback != nil,
-        tracksWatched: tracksWatched,
+        playedActions: playedActions,
         canShare: fileShare != nil,
         canLink: exclusiveLink != nil,
         pinned: pins.isPinned(item.id),

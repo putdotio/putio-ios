@@ -46,6 +46,8 @@ final class PutioOfflineQueue {
   @ObservationIgnored private let startConversion: PutioOfflineConversionStart
   @ObservationIgnored private let conversionStatus: PutioOfflineConversionStatus
   @ObservationIgnored private let reportPosition: PutioOfflinePositionReport
+  @ObservationIgnored private let reportQueuedPosition: PutioOfflinePositionReport
+  @ObservationIgnored private let playedRule: @MainActor () -> PutioPlayedRule
   @ObservationIgnored private let conversionPollInterval: Duration
   @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
   @ObservationIgnored private let availableStorage: @MainActor () -> Int64
@@ -134,6 +136,8 @@ final class PutioOfflineQueue {
     startConversion: @escaping PutioOfflineConversionStart,
     conversionStatus: @escaping PutioOfflineConversionStatus,
     reportPosition: @escaping PutioOfflinePositionReport,
+    reportQueuedPosition: PutioOfflinePositionReport? = nil,
+    playedRule: @escaping @MainActor () -> PutioPlayedRule = { .default },
     isLive: @escaping @MainActor () -> Bool = { true },
     isSessionConfirmed: @escaping @MainActor () -> Bool = { true },
     playbackURL: @escaping @MainActor (String) -> URL = PutioOfflineQueue.localURL(for:),
@@ -164,6 +168,8 @@ final class PutioOfflineQueue {
     self.startConversion = startConversion
     self.conversionStatus = conversionStatus
     self.reportPosition = reportPosition
+    self.reportQueuedPosition = reportQueuedPosition ?? reportPosition
+    self.playedRule = playedRule
     self.isLive = isLive
     self.isSessionConfirmed = isSessionConfirmed
     self.playbackURL = playbackURL
@@ -426,14 +432,13 @@ final class PutioOfflineQueue {
   func setWatched(fileID: PutioFileID, isWatched: Bool) {
     watchedEpochs[fileID, default: 0] += 1
     guard isLive(), let index = items.firstIndex(where: { $0.id == fileID }),
-      items[index].kind == .video, items[index].pendingPositionSeconds == nil,
-      items[index].isWatched != isWatched
+      items[index].pendingPositionSeconds == nil, items[index].isWatched != isWatched
     else { return }
     items[index].isWatched = isWatched
     persist()
   }
 
-  /// Reads put.io's watch status for stored videos, so changes made on
+  /// Reads put.io's played state for stored files, so changes made on
   /// another client or while the app was closed reach the stored flag. A
   /// position still waiting to sync, or a change seen meanwhile, wins. One
   /// pass reads at most `watchedRefreshBatch` videos, least recently read
@@ -446,7 +451,7 @@ final class PutioOfflineQueue {
       return
     }
     watchedRefreshStarted = started
-    let videos = items.filter { $0.kind == .video && $0.pendingPositionSeconds == nil }.map(\.id)
+    let videos = items.filter { $0.pendingPositionSeconds == nil }.map(\.id)
     let batch = videos.enumerated()
       .sorted {
         (watchedChecks[$0.element] ?? 0, $0.offset) < (watchedChecks[$1.element] ?? 0, $1.offset)
@@ -755,12 +760,13 @@ final class PutioOfflineQueue {
   }
 
   /// Records a position locally first, then forwards it. A failed forward
-  /// stays pending until `syncPendingPositions` succeeds.
+  /// stays pending until `syncPendingPositions` succeeds, which never
+  /// replaces a played mark the server holds.
   func recordPosition(fileID: PutioFileID, seconds: Int) async {
     guard isLive(), let index = items.firstIndex(where: { $0.id == fileID }) else { return }
     items[index].resumePositionSeconds = seconds
     items[index].pendingPositionSeconds = seconds
-    if items[index].kind == .video { items[index].isWatched = seconds > 0 }
+    items[index].isWatched = playedRule().isPlayed(startFrom: seconds)
     watchedEpochs[fileID, default: 0] += 1
     persist()
     do {
@@ -799,7 +805,7 @@ final class PutioOfflineQueue {
         guard isLive() else { return }
         guard let seconds = item.pendingPositionSeconds else { continue }
         do {
-          try await reportPosition(item.id, seconds)
+          try await reportQueuedPosition(item.id, seconds)
           guard isLive() else { return }
           guard let index = items.firstIndex(where: { $0.id == item.id }),
             items[index].pendingPositionSeconds == seconds

@@ -143,7 +143,7 @@
           return PutioVideoPositionReporter.normalizedPosition(seconds: engine.currentTime)
         },
         savedPosition: remembersPlaybackPosition ? source.startFromSeconds : nil,
-        endOfPlayback: .keepsPosition)
+        durationSeconds: { [weak engine] in engine.map { $0.duration } })
       positionReporter = reporter
       observe(engine, generation: playbackGeneration)
 
@@ -187,7 +187,7 @@
       ) { [weak self] _ in
         MainActor.assumeIsolated {
           guard let self, self.generation == playbackGeneration else { return }
-          self.positionReporter?.savePosition()
+          self.positionReporter?.saveEndingSession()
         }
       }
       guard callbacks.observesPlaybackState else { return }
@@ -268,7 +268,7 @@
         source.resumesAfterFailure
         ? source.startFromSeconds
         : remembersPlaybackPosition
-          ? PutioPlaybackProgress.startSeconds(
+          ? positionPipeline.playedRule.startSeconds(
             savedSeconds: source.startFromSeconds, durationSeconds: engine.duration) : 0
       if start > 0 {
         await engine.seek(to: Double(start))

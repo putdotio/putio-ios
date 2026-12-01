@@ -59,7 +59,7 @@ struct PutioFolderScreen: View {
   private let continueLoad: PutioFolderContinue?
   private let actions: PutioFileActions?
   private let trashEnabled: Bool
-  private let tracksWatched: Bool
+  private let playedActions: PutioPlayedActions
   private let onLoaded: @MainActor @Sendable () -> Void
   private let onFileSelected: PutioFileSelection
   private let onExternalPlayback: PutioFileSelection?
@@ -75,7 +75,7 @@ struct PutioFolderScreen: View {
     continueLoad: PutioFolderContinue? = nil,
     actions: PutioFileActions? = nil,
     trashEnabled: Bool = true,
-    tracksWatched: Bool = false,
+    playedActions: PutioPlayedActions = .hidden,
     initialContents: PutioFolderContents? = nil,
     relativeTo relativeDateReference: Date? = nil,
     locale: Locale = .current,
@@ -115,7 +115,7 @@ struct PutioFolderScreen: View {
     self.load = load
     self.continueLoad = continueLoad
     self.trashEnabled = trashEnabled
-    self.tracksWatched = tracksWatched
+    self.playedActions = playedActions
     self.onLoaded = onLoaded
     self.refreshRequests = refreshRequests
     self.onFileSelected = onFileSelected
@@ -622,7 +622,7 @@ struct PutioFolderScreen: View {
         canEdit: model.supportsActions,
         canDownload: onDownload != nil,
         vlcInstalled: onExternalPlayback != nil,
-        tracksWatched: tracksWatched,
+        playedActions: playedActions,
         canShare: fileShare != nil,
         canLink: exclusiveLink != nil,
         canCopy: copyModel != nil,
@@ -815,7 +815,7 @@ struct PutioFolderScreen: View {
     guard isEditing else { return [] }
     let items = selectedItems
     let menu = PutioFileSelectionMenu(
-      selected: items, canDownload: onBulkDownload != nil, tracksWatched: tracksWatched)
+      selected: items, canDownload: onBulkDownload != nil, playedActions: playedActions)
     return menu.actions.map { selectionAction($0, for: items) }
   }
 
@@ -840,7 +840,7 @@ struct PutioFolderScreen: View {
       let watched = action == .markWatched
       return PutioSelectionAction(
         id: watched ? "watched" : "unwatched",
-        title: watched ? String(localized: "Watched") : String(localized: "Unwatched"),
+        title: watched ? String(localized: "Played") : String(localized: "Unplayed"),
         icon: watched ? .eye : .eyeSlash,
         isDisabled: editingBlocked
       ) { actionRequest = .bulkWatched(items, watched) }
@@ -926,12 +926,10 @@ struct PutioFolderScreen: View {
   private func fileAccessibilityValue(for route: PutioFileRoute) -> String {
     switch route.openAction {
     case .video, .audio:
-      guard route.item.isWatched else { return String(localized: "Not watched") }
-      return
-        String(
-          localized:
-            "Watched, resume at \(Self.resumePositionText(seconds: route.item.resumePositionSeconds))"
-        )
+      guard route.item.isWatched else { return String(localized: "Not played") }
+      let resume = PutioPlayedRule.resumeSeconds(startFrom: route.item.resumePositionSeconds)
+      guard resume > 0 else { return String(localized: "Played") }
+      return String(localized: "Played, resume at \(Self.resumePositionText(seconds: resume))")
     case .preview(let preview):
       return preview.kind == .image ? String(localized: "Image") : String(localized: "Document")
     case .unsupported:
@@ -1282,8 +1280,8 @@ struct PutioFolderScreen: View {
       return String(localized: "\(failed) items are still in Files.")
     case .setWatched(let watched):
       return watched
-        ? String(localized: "Couldn’t mark \(failed) items as watched.")
-        : String(localized: "Couldn’t mark \(failed) items as unwatched.")
+        ? String(localized: "Couldn’t mark \(failed) items as played.")
+        : String(localized: "Couldn’t mark \(failed) items as unplayed.")
     }
   }
 

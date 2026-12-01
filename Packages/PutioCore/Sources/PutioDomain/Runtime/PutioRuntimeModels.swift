@@ -92,6 +92,8 @@ public struct PutioAccountSnapshot: Equatable, Sendable, Codable {
   public let email: String
   public let suggestNextVideo: Bool
   public let rememberVideoTime: Bool
+  /// `played_threshold_percent`, 0 to 100.
+  public let playedThresholdPercent: Int
   public let defaultSort: PutioFolderSort?
   public let historyEnabled: Bool
   public let trashEnabled: Bool
@@ -132,13 +134,15 @@ public struct PutioAccountSnapshot: Equatable, Sendable, Codable {
     trashSizeBytes: Int64 = 0,
     status: Status = .active,
     isSubAccount: Bool = false,
-    filesDeletionDate: Date? = nil
+    filesDeletionDate: Date? = nil,
+    playedThresholdPercent: Int = PutioPlayedRule.defaultThresholdPercent
   ) {
     self.id = id
     self.username = username
     self.email = email
     self.suggestNextVideo = suggestNextVideo
     self.rememberVideoTime = rememberVideoTime
+    self.playedThresholdPercent = playedThresholdPercent
     self.defaultSort = defaultSort
     self.historyEnabled = historyEnabled
     self.trashEnabled = trashEnabled
@@ -168,6 +172,7 @@ extension PutioAccountSnapshot: CustomReflectable {
         "email": email,
         "suggestNextVideo": suggestNextVideo,
         "rememberVideoTime": rememberVideoTime,
+        "playedThresholdPercent": playedThresholdPercent,
         "defaultSort": defaultSort as Any,
         "historyEnabled": historyEnabled,
         "trashEnabled": trashEnabled,
@@ -209,7 +214,8 @@ public enum PutioFileKind: Hashable, Sendable {
   case other(String)
 }
 
-/// put.io counts a video as watched while it has a resume position.
+/// A file's played state after a Mark as played or unplayed, or a saved
+/// position.
 public struct PutioWatchedChange: Equatable, Sendable {
   public let fileID: PutioFileID
   public let isWatched: Bool
@@ -234,9 +240,21 @@ public struct PutioFileItem: Identifiable, Hashable, Sendable {
   public let isShared: Bool
   public let isSharedRoot: Bool
   public let durationSeconds: Int?
+  public let playedRule: PutioPlayedRule
 
+  /// Played under put.io's rule; only video and audio carry the mark.
   public var isWatched: Bool {
-    kind == .video && resumePositionSeconds > 0
+    tracksPlayed && playedRule.isPlayed(startFrom: resumePositionSeconds)
+  }
+
+  /// The position a resume starts from: 1 and positions under 5 seconds read
+  /// as 0.
+  public var resumeSeconds: Int {
+    PutioPlayedRule.resumeSeconds(startFrom: resumePositionSeconds)
+  }
+
+  public var tracksPlayed: Bool {
+    kind == .video || kind == .audio
   }
 
   public init(
@@ -250,7 +268,8 @@ public struct PutioFileItem: Identifiable, Hashable, Sendable {
     resumePositionSeconds: Int,
     isShared: Bool = false,
     isSharedRoot: Bool = false,
-    durationSeconds: Int? = nil
+    durationSeconds: Int? = nil,
+    playedRule: PutioPlayedRule = .default
   ) {
     self.id = id
     self.parentID = parentID
@@ -263,6 +282,7 @@ public struct PutioFileItem: Identifiable, Hashable, Sendable {
     self.isShared = isShared
     self.isSharedRoot = isSharedRoot
     self.durationSeconds = durationSeconds
+    self.playedRule = playedRule
   }
 }
 

@@ -67,7 +67,8 @@ enum TVAccountSection: CaseIterable, Identifiable {
       (account.trashEnabled ? [.manageTrash] : [])
         + [.trash, .defaultSort, .history, .showHome]
     case .playback:
-      offersAutoplay ? [.resume, .autoplay, .proxy] : [.resume, .proxy]
+      [.resume] + (account.rememberVideoTime ? [.playedThreshold] : [])
+        + (offersAutoplay ? [.autoplay, .proxy] : [.proxy])
     case .subtitles:
       account.hideSubtitles ? [.showSubtitles] : [.showSubtitles, .subtitleSelection]
     case .privacy:
@@ -87,6 +88,7 @@ enum TVAccountRow: Hashable, Identifiable {
   case history
   case showHome
   case resume
+  case playedThreshold
   case autoplay
   case proxy
   case showSubtitles
@@ -107,6 +109,7 @@ enum TVAccountRow: Hashable, Identifiable {
     case .history: String(localized: "Keep account history", bundle: .putioCore)
     case .showHome: String(localized: "Show Home", bundle: .putioCore)
     case .resume: String(localized: "Resume where you left off", bundle: .putioCore)
+    case .playedThreshold: PutioPlayedThresholdChoices.title
     case .autoplay: String(localized: "Autoplay next video", bundle: .putioCore)
     case .proxy: String(localized: "Choose your proxy", bundle: .putioCore)
     case .showSubtitles: String(localized: "Show subtitles", bundle: .putioCore)
@@ -127,6 +130,7 @@ enum TVAccountRow: Hashable, Identifiable {
     case .history: "account.history"
     case .showHome: "account.show-home"
     case .resume: "account.resume"
+    case .playedThreshold: "account.played-threshold"
     case .autoplay: "account.autoplay"
     case .proxy: "account.proxy"
     case .showSubtitles: "account.show-subtitles"
@@ -147,6 +151,7 @@ enum TVAccountRow: Hashable, Identifiable {
     case .history: .putio(.clockCounterClockwise)
     case .showHome: .system("house")
     case .resume: .putio(.playCircle)
+    case .playedThreshold: .putio(.eye)
     case .autoplay: .putio(.skipForward)
     case .proxy: .putio(.globe)
     case .showSubtitles: .putio(.closedCaptioning)
@@ -167,6 +172,7 @@ enum TVAccountRow: Hashable, Identifiable {
     case .history: .putio(.clockCounterClockwiseFill)
     case .showHome: .system("house.fill")
     case .resume: .putio(.playCircleFill)
+    case .playedThreshold: .system("eye.fill")
     case .autoplay: .putio(.skipForwardFill)
     case .proxy: .putio(.globeFill)
     case .showSubtitles: .putio(.closedCaptioningFill)
@@ -192,8 +198,8 @@ enum TVAccountRow: Hashable, Identifiable {
     case .autoplay: autoplay
     case .showSubtitles: !account.hideSubtitles
     case .subtitleSelection: !account.dontAutoSelectSubtitles
-    case .manageTrash, .defaultSort, .proxy, .privacy, .appInfo, .licenses, .manageAccount,
-      .signOut:
+    case .manageTrash, .defaultSort, .playedThreshold, .proxy, .privacy, .appInfo, .licenses,
+      .manageAccount, .signOut:
       nil
     }
   }
@@ -209,8 +215,8 @@ enum TVAccountRow: Hashable, Identifiable {
     case .autoplay: .autoplay(isOn)
     case .showSubtitles: .save(.showSubtitles(isOn))
     case .subtitleSelection: .save(.dontAutoSelectSubtitles(!isOn))
-    case .manageTrash, .defaultSort, .proxy, .privacy, .appInfo, .licenses, .manageAccount,
-      .signOut:
+    case .manageTrash, .defaultSort, .playedThreshold, .proxy, .privacy, .appInfo, .licenses,
+      .manageAccount, .signOut:
       nil
     }
   }
@@ -546,6 +552,17 @@ struct TVAccountScreen: View {
       .disabled(!status.canSave)
       .accessibilityIdentifier(row.identifier)
       .accessibilityValue(sortValue)
+    case .playedThreshold:
+      let value = PutioPlayedThresholdChoices.title(for: account.playedThresholdPercent)
+      TVPlayedThresholdMenu(
+        current: account.playedThresholdPercent, save: { save(.playedThreshold($0)) }
+      ) {
+        TVAccountRowLabel(row: row, value: value, opens: true)
+          .onFocusedChange { if $0 { panelRow = row } }
+      }
+      .disabled(!status.canSave)
+      .accessibilityIdentifier(row.identifier)
+      .accessibilityValue(value)
     case .signOut:
       Button {
         confirmation = .signOut
@@ -613,6 +630,8 @@ struct TVAccountScreen: View {
         localized:
           "Saves your place in every video and picks up from there on any device.",
         bundle: .putioCore)
+    case .playedThreshold:
+      content.description = PutioPlayedThresholdChoices.summary
     case .proxy:
       content.description = PutioProxyChoices.summary
     case .subtitleSelection:
@@ -821,6 +840,40 @@ struct TVDefaultSortMenu<Content: View>: View {
         Text(title)
       }
     }
+  }
+}
+
+/// "Mark as played after" as the system menu, the default marked.
+struct TVPlayedThresholdMenu<Content: View>: View {
+  let current: Int
+  let save: (Int) -> Void
+  @ViewBuilder let label: Content
+
+  var body: some View {
+    Menu {
+      Section(PutioPlayedThresholdChoices.title) {
+        ForEach(PutioPlayedThresholdChoices.options(including: current), id: \.self) { percent in
+          Button {
+            save(percent)
+          } label: {
+            if percent == current {
+              Label(title(for: percent), systemImage: "checkmark")
+            } else {
+              Text(title(for: percent))
+            }
+          }
+        }
+      }
+    } label: {
+      label
+    }
+    .menuStyle(.button)
+  }
+
+  private func title(for percent: Int) -> String {
+    let title = PutioPlayedThresholdChoices.title(for: percent)
+    guard PutioPlayedThresholdChoices.isDefault(percent) else { return title }
+    return String(localized: "\(title) (default)", bundle: .putioCore)
   }
 }
 

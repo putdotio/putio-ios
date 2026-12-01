@@ -2,7 +2,13 @@ import Foundation
 import Observation
 
 public struct PutioContinueWatchingEntry: Identifiable, Codable, Hashable, Sendable {
+  public enum Kind: String, Codable, Hashable, Sendable {
+    case video
+    case audio
+  }
+
   public let fileID: PutioFileID
+  public let kind: Kind
   public var parentID: PutioFileID
   public var name: String
   public var positionSeconds: Int
@@ -11,11 +17,27 @@ public struct PutioContinueWatchingEntry: Identifiable, Codable, Hashable, Senda
 
   public var id: PutioFileID { fileID }
 
+  private enum CodingKeys: String, CodingKey {
+    case fileID, kind, parentID, name, positionSeconds, durationSeconds, watchedAt
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    fileID = try container.decode(PutioFileID.self, forKey: .fileID)
+    kind = try container.decodeIfPresent(Kind.self, forKey: .kind) ?? .video
+    parentID = try container.decode(PutioFileID.self, forKey: .parentID)
+    name = try container.decode(String.self, forKey: .name)
+    positionSeconds = try container.decode(Int.self, forKey: .positionSeconds)
+    durationSeconds = try container.decode(Double.self, forKey: .durationSeconds)
+    watchedAt = try container.decode(Date.self, forKey: .watchedAt)
+  }
+
   public init(
-    fileID: PutioFileID, parentID: PutioFileID, name: String, positionSeconds: Int,
-    durationSeconds: Double, watchedAt: Date
+    fileID: PutioFileID, kind: Kind = .video, parentID: PutioFileID, name: String,
+    positionSeconds: Int, durationSeconds: Double, watchedAt: Date
   ) {
     self.fileID = fileID
+    self.kind = kind
     self.parentID = parentID
     self.name = name
     self.positionSeconds = positionSeconds
@@ -46,10 +68,9 @@ public struct PutioContinueWatchingEntry: Identifiable, Codable, Hashable, Senda
   public var videoRoute: PutioVideoRoute {
     PutioVideoRoute(id: fileID, parentID: parentID, title: name)
   }
-  public static func isInProgress(positionSeconds: Int, durationSeconds: Double) -> Bool {
-    guard durationSeconds.isFinite, durationSeconds > 0, positionSeconds > 0 else { return false }
-    let position = Double(positionSeconds)
-    return position < durationSeconds * 0.95 && durationSeconds - position > 10
+
+  public var audioRoute: PutioAudioRoute {
+    PutioAudioRoute(id: fileID, parentID: parentID, title: name)
   }
 }
 @MainActor
@@ -66,11 +87,7 @@ public final class PutioContinueWatchingStore {
     guard let data = defaults.data(forKey: key),
       let entries = try? JSONDecoder().decode([PutioContinueWatchingEntry].self, from: data)
     else { return [] }
-    return entries.filter {
-      $0.fileID.rawValue > 0 && !$0.name.isEmpty
-        && PutioContinueWatchingEntry.isInProgress(
-          positionSeconds: $0.positionSeconds, durationSeconds: $0.durationSeconds)
-    }
+    return entries.filter { $0.fileID.rawValue > 0 && !$0.name.isEmpty }
   }
 
   public func write(_ entries: [PutioContinueWatchingEntry]) {
@@ -86,14 +103,19 @@ public final class PutioContinueWatchingStore {
     "putio.files.continue-watching.\(accountID)"
   }
 }
+/// Continue playing: at most 10 videos and audio files this device left in
+/// progress, newest first. The server's `start_from` wins on reconcile, which
+/// runs at most every 15 minutes.
 @MainActor
 @Observable
 public final class PutioContinueWatchingModel {
   public static let limit = 10
+  public static let reconcileInterval: TimeInterval = 15 * 60
 
   public private(set) var entries: [PutioContinueWatchingEntry]
 
   private struct Media {
+    let kind: PutioContinueWatchingEntry.Kind
     let parentID: PutioFileID
     let name: String
     let durationSeconds: Double
@@ -102,20 +124,33 @@ public final class PutioContinueWatchingModel {
   @ObservationIgnored private var media: [PutioFileID: Media] = [:]
   @ObservationIgnored private let store: PutioContinueWatchingStore
   @ObservationIgnored private let clock: @MainActor () -> Date
+  @ObservationIgnored private var reconciledAt: Date?
+  @ObservationIgnored public private(set) var rule: PutioPlayedRule
 
   public init(
-    store: PutioContinueWatchingStore, clock: @escaping @MainActor () -> Date = { .now }
+    store: PutioContinueWatchingStore, rule: PutioPlayedRule = .default,
+    clock: @escaping @MainActor () -> Date = { .now }
   ) {
     self.store = store
+    self.rule = rule
     self.clock = clock
-    entries = Self.ordered(store.read())
+    entries = Self.ordered(store.read().filter { Self.isInProgress($0, under: rule) })
+  }
+
+  /// Applies the account's threshold; entries now played leave.
+  public func setRule(_ rule: PutioPlayedRule) {
+    guard rule != self.rule else { return }
+    self.rule = rule
+    update(entries.filter { Self.isInProgress($0, under: rule) })
   }
 
   public func opened(
-    fileID: PutioFileID, parentID: PutioFileID, name: String, durationSeconds: Double
+    fileID: PutioFileID, kind: PutioContinueWatchingEntry.Kind = .video, parentID: PutioFileID,
+    name: String, durationSeconds: Double
   ) {
     guard durationSeconds.isFinite, durationSeconds > 0 else { return }
-    media[fileID] = Media(parentID: parentID, name: name, durationSeconds: durationSeconds)
+    media[fileID] = Media(
+      kind: kind, parentID: parentID, name: name, durationSeconds: durationSeconds)
     update(
       entries.map {
         guard $0.fileID == fileID else { return $0 }
@@ -130,28 +165,49 @@ public final class PutioContinueWatchingModel {
     guard
       let known = media[fileID]
         ?? existing.map({
-          Media(parentID: $0.parentID, name: $0.name, durationSeconds: $0.durationSeconds)
+          Media(
+            kind: $0.kind, parentID: $0.parentID, name: $0.name,
+            durationSeconds: $0.durationSeconds)
         })
     else { return }
     let others = entries.filter { $0.fileID != fileID }
-    if PutioContinueWatchingEntry.isInProgress(
-      positionSeconds: seconds, durationSeconds: known.durationSeconds)
-    {
+    if rule.isInProgress(positionSeconds: seconds, durationSeconds: known.durationSeconds) {
       let entry = PutioContinueWatchingEntry(
-        fileID: fileID, parentID: known.parentID, name: known.name, positionSeconds: seconds,
-        durationSeconds: known.durationSeconds, watchedAt: clock())
+        fileID: fileID, kind: known.kind, parentID: known.parentID, name: known.name,
+        positionSeconds: seconds, durationSeconds: known.durationSeconds, watchedAt: clock())
       update([entry] + others)
     } else if existing != nil {
       update(others)
     }
   }
 
+  public func removeAll() {
+    media = [:]
+    update([])
+  }
+
   public func remove(_ fileID: PutioFileID) {
     media[fileID] = nil
     update(entries.filter { $0.fileID != fileID })
   }
+  /// Reconciles unless the last pass started under 15 minutes ago.
+  public func reconcileIfDue(
+    loadFile: @MainActor (PutioFileID) async throws -> PutioFileItem,
+    markPlayed: @MainActor (PutioFileID) async throws -> Void,
+    keepsLocalPosition: @MainActor (PutioFileID) -> Bool = { _ in false }
+  ) async {
+    let now = clock()
+    if let reconciledAt, now.timeIntervalSince(reconciledAt) < Self.reconcileInterval { return }
+    reconciledAt = now
+    await reconcile(
+      loadFile: loadFile, markPlayed: markPlayed, keepsLocalPosition: keepsLocalPosition)
+  }
+
+  /// One `files.get` per entry. A played, missing or deleted file leaves; a
+  /// server position past the threshold writes 1 and leaves.
   public func reconcile(
     loadFile: @MainActor (PutioFileID) async throws -> PutioFileItem,
+    markPlayed: @MainActor (PutioFileID) async throws -> Void,
     keepsLocalPosition: @MainActor (PutioFileID) -> Bool = { _ in false }
   ) async {
     for read in entries {
@@ -159,7 +215,14 @@ public final class PutioContinueWatchingModel {
       do {
         let item = try await loadFile(read.fileID)
         guard entries.contains(read) else { continue }
-        refresh(read, from: item, keepsPosition: keepsLocalPosition(read.fileID))
+        let keepsPosition = keepsLocalPosition(read.fileID)
+        if !keepsPosition,
+          rule.isPastThreshold(
+            positionSeconds: item.resumePositionSeconds, durationSeconds: read.durationSeconds)
+        {
+          try? await markPlayed(read.fileID)
+        }
+        refresh(read, from: item, keepsPosition: keepsPosition)
       } catch let error as PutioRuntimeError where error == .notFound {
         guard entries.contains(where: { $0.fileID == read.fileID }) else { continue }
         media[read.fileID] = nil
@@ -175,9 +238,8 @@ public final class PutioContinueWatchingModel {
   ) {
     let position = keepsPosition ? entry.positionSeconds : item.resumePositionSeconds
     guard
-      item.kind == .video,
-      PutioContinueWatchingEntry.isInProgress(
-        positionSeconds: position, durationSeconds: entry.durationSeconds)
+      item.tracksPlayed,
+      rule.isInProgress(positionSeconds: position, durationSeconds: entry.durationSeconds)
     else {
       media[entry.fileID] = nil
       update(entries.filter { $0.fileID != entry.fileID })
@@ -194,6 +256,12 @@ public final class PutioContinueWatchingModel {
       })
   }
 
+  private static func isInProgress(
+    _ entry: PutioContinueWatchingEntry, under rule: PutioPlayedRule
+  ) -> Bool {
+    rule.isInProgress(positionSeconds: entry.positionSeconds, durationSeconds: entry.durationSeconds)
+  }
+
   private func update(_ next: [PutioContinueWatchingEntry]) {
     let kept = Self.ordered(next)
     guard kept != entries else { return }
@@ -205,5 +273,19 @@ public final class PutioContinueWatchingModel {
     -> [PutioContinueWatchingEntry]
   {
     Array(entries.sorted { $0.watchedAt > $1.watchedAt }.prefix(limit))
+  }
+}
+
+extension PutioContinueWatchingModel {
+  /// Feeds an audio save, with the track and length the player knows.
+  public func audioPositionSaved(
+    fileID: PutioFileID, seconds: Int, player: PutioAudioPlayerModel?
+  ) {
+    if let player, player.track.id == fileID, let duration = player.durationSeconds {
+      opened(
+        fileID: fileID, kind: .audio, parentID: player.track.parentID, name: player.track.title,
+        durationSeconds: Double(duration))
+    }
+    positionSaved(fileID: fileID, seconds: seconds)
   }
 }

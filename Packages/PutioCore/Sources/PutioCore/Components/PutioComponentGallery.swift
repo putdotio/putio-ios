@@ -1347,7 +1347,7 @@ enum GalleryFixtures {
         [
           action("select", "Select", .checkCircle, on: name, log: log),
           action("pin", "Pin", .pushPin, on: name, log: log),
-          action("unwatched", "Mark as unwatched", .eyeSlash, on: name, log: log),
+          action("unwatched", "Mark as unplayed", .eyeSlash, on: name, log: log),
         ],
         [
           action("rename", "Rename", .pencilSimple, on: name, log: log),
@@ -1448,7 +1448,7 @@ enum GalleryFixtures {
       [(id: String, title: String, icon: PutioIcon, isDestructive: Bool)] = [
         ("move", "Move", .folderSimpleDashed, false),
         ("download", "Download", .arrowCircleDown, false),
-        ("watched", "Watched", .eye, false),
+        ("watched", "Played", .eye, false),
         ("trash", "Trash", .trash, true),
       ]
 

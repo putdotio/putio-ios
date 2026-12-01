@@ -56,7 +56,7 @@ final class PutioCastAudioEngine: PutioAudioEngine {
     return PutioPlaybackSource(url: media.url, startFromSeconds: media.startFromSeconds)
   }
 
-  func load(url: URL, startFromSeconds: Int) {
+  func load(url: URL, startFromSeconds: Int, rule: PutioPlayedRule) {
     generation &+= 1
     let request = generation
     loadTask?.cancel()

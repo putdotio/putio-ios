@@ -180,8 +180,15 @@ public final class PutioRuntime {
       isSharedRoot: file.isSharedRoot,
       durationSeconds: file.metaData.map { Int($0.duration.rounded()) }.flatMap {
         $0 > 0 ? $0 : nil
-      }
+      },
+      playedRule: playedRule
     )
+  }
+
+  /// The signed-in account's played rule.
+  public var playedRule: PutioPlayedRule {
+    guard case .signedIn(let account) = session.state else { return .default }
+    return PutioPlayedRule(thresholdPercent: account.playedThresholdPercent)
   }
 
   func kind(for type: PutioFileType) -> PutioFileKind {

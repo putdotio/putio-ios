@@ -5,7 +5,7 @@ import XCTest
 
 final class FileMenuTests: XCTestCase {
   private let everything = PutioFileMenu.Capabilities(
-    canEdit: true, canDownload: true, vlcInstalled: true, tracksWatched: true)
+    canEdit: true, canDownload: true, vlcInstalled: true, playedActions: .all)
 
   func testRowsFollowTheIssueOrderPerItemKind() {
     XCTAssertEqual(
@@ -25,13 +25,13 @@ final class FileMenuTests: XCTestCase {
     let video = PutioFileMenu.searchResult(
       item: item(.video, resume: 1_260),
       capabilities: .init(
-        canEdit: true, canDownload: true, vlcInstalled: false, tracksWatched: true, pinned: false))
+        canEdit: true, canDownload: true, vlcInstalled: false, playedActions: .all, pinned: false))
     XCTAssertEqual(video.sections, [[.play, .download], [.pin, .markUnwatched], [.move]])
     XCTAssertEqual(video.trailingSwipe, [.download])
     let folder = PutioFileMenu.searchResult(
       item: item(.folder),
       capabilities: .init(
-        canEdit: true, canDownload: true, vlcInstalled: true, tracksWatched: true, pinned: true))
+        canEdit: true, canDownload: true, vlcInstalled: true, playedActions: .all, pinned: true))
     XCTAssertEqual(folder.sections, [[.unpin], [.move]])
   }
 
@@ -112,7 +112,7 @@ final class FileMenuTests: XCTestCase {
     let menu = PutioFileMenu(
       item: item(.video, resume: 0),
       capabilities: .init(
-        canEdit: true, canDownload: false, vlcInstalled: false, tracksWatched: false))
+        canEdit: true, canDownload: false, vlcInstalled: false, playedActions: .hidden))
     XCTAssertEqual(menu.sections, [[.play], [.select], [.rename, .move], [.trash]])
     XCTAssertEqual(menu.trailingSwipe, [.trash])
   }
@@ -135,7 +135,7 @@ final class FileMenuTests: XCTestCase {
     let menu = PutioFileMenu(
       item: item(.video, resume: 0),
       capabilities: .init(
-        canEdit: false, canDownload: true, vlcInstalled: false, tracksWatched: true))
+        canEdit: false, canDownload: true, vlcInstalled: false, playedActions: .all))
     XCTAssertEqual(menu.sections, [[.play, .download]])
     XCTAssertEqual(menu.leadingSwipe, [])
   }
@@ -151,7 +151,7 @@ final class FileMenuTests: XCTestCase {
 
   func testSharedFilesAddMakeACopyAndSharedFoldersStayEmpty() {
     let copying = PutioFileMenu.Capabilities(
-      canEdit: true, canDownload: true, vlcInstalled: false, tracksWatched: true,
+      canEdit: true, canDownload: true, vlcInstalled: false, playedActions: .all,
       canShare: true, canCopy: true)
     XCTAssertEqual(
       PutioFileMenu(item: item(.video, shared: true), capabilities: copying, isDownloaded: true)
@@ -183,18 +183,18 @@ final class FileMenuTests: XCTestCase {
   func testSelectionWatchStatusIsForVideosOnlyWithResumeTrackingOn() {
     XCTAssertEqual(selectionBar([item(.video), item(.audio)]), [.move, .download, .trash])
     XCTAssertEqual(
-      PutioFileSelectionMenu(selected: [item(.video)], canDownload: false, tracksWatched: false)
+      PutioFileSelectionMenu(selected: [item(.video)], canDownload: false, playedActions: .hidden)
         .actions,
       [.move, .trash])
   }
 
   private func selectionBar(_ items: [PutioFileItem]) -> [PutioFileSelectionAction] {
-    PutioFileSelectionMenu(selected: items, canDownload: true, tracksWatched: true).actions
+    PutioFileSelectionMenu(selected: items, canDownload: true, playedActions: .all).actions
   }
 
   func testShareFollowsDownloadForFilesUnderThePreviewCap() {
     let sharing = PutioFileMenu.Capabilities(
-      canEdit: true, canDownload: true, vlcInstalled: false, tracksWatched: false,
+      canEdit: true, canDownload: true, vlcInstalled: false, playedActions: .hidden,
       canShare: true)
     let cap = PutioPreviewRoute.maximumBytes
     func rows(_ kind: PutioFileKind, size: Int64 = 1, downloaded: Bool = false)
