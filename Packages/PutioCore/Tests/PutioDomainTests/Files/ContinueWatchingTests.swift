@@ -188,6 +188,22 @@ final class ContinueWatchingTests: XCTestCase {
     XCTAssertEqual(marked, [1, 1])
   }
 
+  func testAFailedPlayedMarkKeepsTheEntryForTheNextReconcile() async {
+    let model = makeModel()
+    play(model, 1, at: 300)
+    let load: @MainActor (PutioFileID) async throws -> PutioFileItem = { id in
+      BrowserTestFixtures.item(id: id.rawValue, resumePositionSeconds: 950)
+    }
+
+    await model.reconcile(loadFile: load, markPlayed: { _ in throw PutioRuntimeError.transient })
+    XCTAssertEqual(model.entries.map(\.fileID.rawValue), [1])
+
+    var marked: [Int] = []
+    await model.reconcile(loadFile: load, markPlayed: { marked.append($0.rawValue) })
+    XCTAssertEqual(marked, [1])
+    XCTAssertEqual(model.entries, [])
+  }
+
   func testAudioIsListedAndResumesAsAudio() async {
     let model = makeModel()
     model.opened(

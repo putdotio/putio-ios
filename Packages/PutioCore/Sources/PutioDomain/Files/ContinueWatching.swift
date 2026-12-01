@@ -220,7 +220,7 @@ public final class PutioContinueWatchingModel {
           rule.isPastThreshold(
             positionSeconds: item.resumePositionSeconds, durationSeconds: read.durationSeconds)
         {
-          try? await markPlayed(read.fileID)
+          try await markPlayed(read.fileID)
         }
         refresh(read, from: item, keepsPosition: keepsPosition)
       } catch let error as PutioRuntimeError where error == .notFound {
