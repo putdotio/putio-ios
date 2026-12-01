@@ -548,11 +548,23 @@ struct MainTabView: View {
     }
   }
 
-  private func reconcileContinueWatching() async {
-    await continueWatching.reconcileIfDue(
-      loadFile: { try await runtime.getFile(fileID: $0) },
-      markPlayed: { try await runtime.setFileWatched(fileID: $0, watched: true) },
-      keepsLocalPosition: { offlineQueue.item(for: $0)?.isPlayable == true })
+  private func reconcileContinueWatching(now: Bool = false) async {
+    let loadFile: @MainActor (PutioFileID) async throws -> PutioFileItem = {
+      try await runtime.getFile(fileID: $0)
+    }
+    let markPlayed: @MainActor (PutioFileID) async throws -> Void = {
+      try await runtime.setFileWatched(fileID: $0, watched: true)
+    }
+    let keepsLocalPosition: @MainActor (PutioFileID) -> Bool = {
+      offlineQueue.item(for: $0)?.isPlayable == true
+    }
+    if now {
+      await continueWatching.reconcile(
+        loadFile: loadFile, markPlayed: markPlayed, keepsLocalPosition: keepsLocalPosition)
+    } else {
+      await continueWatching.reconcileIfDue(
+        loadFile: loadFile, markPlayed: markPlayed, keepsLocalPosition: keepsLocalPosition)
+    }
   }
 
   private func resume(_ entry: PutioContinueWatchingEntry) {
@@ -878,11 +890,11 @@ struct MainTabView: View {
       \.putioContinueWatching,
       PutioContinueWatchingContext(
         model: continueWatching, play: { resume($0) },
-        reconcile: { await reconcileContinueWatching() })
+        reconcile: { await reconcileContinueWatching(now: true) })
     )
     .environment(\.putioAccountStorage, account.storage)
     .task(id: folderRefreshRequests.revision) {
-      await reconcileContinueWatching()
+      await reconcileContinueWatching(now: folderRefreshRequests.revision > 0)
     }
   }
 

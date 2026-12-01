@@ -160,11 +160,12 @@ final class AudioJourneyTests: XCTestCase {
 
     app.buttons["audio.collapse"].tap()
     XCTAssertTrue(track.appears(within: 5))
-    for _ in 0..<3 {
+    for attempt in 0..<3 {
       track.tap()
       XCTAssertTrue(waitForValue(state, "id=408;state=playing", timeout: 10))
       assertPlaybackAdvances()
       XCTAssertEqual(speed.value as? String, "1.5×")
+      if attempt == 2 { app.buttons["audio.skip-forward"].tap() }
       app.buttons["audio.collapse"].tap()
     }
 

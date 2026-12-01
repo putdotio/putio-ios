@@ -2445,7 +2445,9 @@ final class FilesBrowserJourneyTests: XCTestCase {
     rootVideo.tap()
     XCTAssertTrue(ready.appears(within: 10), "the played video never became ready")
     XCTAssertFalse(app.resumePrompt.exists, "a played video asked where to start")
-    XCTAssertEqual(element(identifier: "video.resume-position").value as? String, "0")
+    XCTAssertEqual(
+      element(identifier: "video.resume-position").value as? String, "1",
+      "the player did not get the played mark")
     let currentPosition = element(identifier: "video.current-position")
     let fromTheStart = XCTNSPredicateExpectation(
       predicate: NSPredicate { object, _ in
