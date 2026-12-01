@@ -45,4 +45,11 @@ final class PlayedRuleTests: XCTestCase {
         XCTAssertEqual(session.position(atSeconds: 70, durationSeconds: 600, event: .progress), 70)
         XCTAssertEqual(session.position(atSeconds: 40, durationSeconds: 600, event: .progress), 40)
     }
+
+    func testASavedPositionPastTheThresholdWritesPlayedOnceTheLengthIsKnown() {
+        var session = PlayedSession(rule: rule, savedStartFrom: 580)
+        XCTAssertEqual(session.position(atSeconds: 12, durationSeconds: 600, event: .progress), 1)
+        XCTAssertNil(session.position(atSeconds: 40, durationSeconds: 600, event: .progress))
+        XCTAssertEqual(session.position(atSeconds: 70, durationSeconds: 600, event: .progress), 70)
+    }
 }

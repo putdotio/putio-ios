@@ -39,15 +39,21 @@ struct PlayedSession {
     }
 
     let rule: PlayedRule
+    private let savedStartFrom: Int
     private var isRewatching: Bool
+    private var checksSavedPosition = true
     private var endedAt: Int?
 
     init(rule: PlayedRule, savedStartFrom: Int) {
         self.rule = rule
+        self.savedStartFrom = savedStartFrom
         isRewatching = savedStartFrom == PlayedRule.playedMarker
     }
 
     mutating func position(atSeconds seconds: Int, durationSeconds: Double?, event: Event) -> Int? {
+        if healsSavedPosition(durationSeconds: durationSeconds), event != .ended {
+            return PlayedRule.playedMarker
+        }
         if event == .ended {
             endedAt = seconds
             return PlayedRule.playedMarker
@@ -65,5 +71,18 @@ struct PlayedSession {
             isRewatching = false
         }
         return seconds >= PlayedRule.minimumPositionSeconds ? seconds : nil
+    }
+
+    private mutating func healsSavedPosition(durationSeconds: Double?) -> Bool {
+        guard checksSavedPosition, let durationSeconds, durationSeconds.isFinite, durationSeconds > 0 else {
+            return false
+        }
+        checksSavedPosition = false
+        guard !isRewatching,
+            rule.isPastThreshold(
+                positionSeconds: PlayedRule.resumeSeconds(startFrom: savedStartFrom), durationSeconds: durationSeconds)
+        else { return false }
+        isRewatching = true
+        return true
     }
 }
