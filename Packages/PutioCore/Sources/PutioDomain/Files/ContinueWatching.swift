@@ -259,7 +259,8 @@ public final class PutioContinueWatchingModel {
   private static func isInProgress(
     _ entry: PutioContinueWatchingEntry, under rule: PutioPlayedRule
   ) -> Bool {
-    rule.isInProgress(positionSeconds: entry.positionSeconds, durationSeconds: entry.durationSeconds)
+    rule.isInProgress(
+      positionSeconds: entry.positionSeconds, durationSeconds: entry.durationSeconds)
   }
 
   private func update(_ next: [PutioContinueWatchingEntry]) {

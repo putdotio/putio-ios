@@ -189,7 +189,8 @@ public enum PutioFileSelectionAction: String, Equatable, Sendable {
 public struct PutioFileSelectionMenu: Equatable, Sendable {
   public let actions: [PutioFileSelectionAction]
 
-  public init(selected items: [PutioFileItem], canDownload: Bool, playedActions: PutioPlayedActions) {
+  public init(selected items: [PutioFileItem], canDownload: Bool, playedActions: PutioPlayedActions)
+  {
     let routes = items.map { $0.kind == .folder ? nil : PutioFileRoute(item: $0) }
     let onlyPlayable = !routes.isEmpty && routes.allSatisfy { $0?.isPlayable == true }
     var actions: [PutioFileSelectionAction] = [.move]

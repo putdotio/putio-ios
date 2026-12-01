@@ -475,7 +475,8 @@ public final class PutioAudioPlayerModel {
       }
       let remembers = remembersPlaybackPosition()
       let startFrom =
-        override ?? (remembers ? PutioPlayedRule.resumeSeconds(startFrom: source.startFromSeconds) : 0)
+        override
+        ?? (remembers ? PutioPlayedRule.resumeSeconds(startFrom: source.startFromSeconds) : 0)
       elapsedSeconds = startFrom
       awaitedSeconds = startFrom > 0 ? startFrom : nil
       loadStartSeconds = awaitedSeconds

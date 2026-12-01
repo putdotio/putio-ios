@@ -69,19 +69,24 @@ private final class ReporterHarness {
 final class PutioVideoResumePromptTests: XCTestCase {
   func testPromptAppearsOnlyWithAnUnwatchedRememberedPositionAndDuration() {
     XCTAssertNotNil(
-      PutioVideoResumePrompt(startFromSeconds: 90, durationSeconds: 5400, remembersPosition: true, rule: .default))
+      PutioVideoResumePrompt(
+        startFromSeconds: 90, durationSeconds: 5400, remembersPosition: true, rule: .default))
     XCTAssertNil(
-      PutioVideoResumePrompt(startFromSeconds: 90, durationSeconds: 5400, remembersPosition: false, rule: .default))
+      PutioVideoResumePrompt(
+        startFromSeconds: 90, durationSeconds: 5400, remembersPosition: false, rule: .default))
     XCTAssertNil(
-      PutioVideoResumePrompt(startFromSeconds: 0, durationSeconds: 5400, remembersPosition: true, rule: .default))
+      PutioVideoResumePrompt(
+        startFromSeconds: 0, durationSeconds: 5400, remembersPosition: true, rule: .default))
     XCTAssertNil(
       PutioVideoResumePrompt(
         startFromSeconds: 5130, durationSeconds: 5400, remembersPosition: true, rule: .default),
       "a watched position")
     XCTAssertNil(
-      PutioVideoResumePrompt(startFromSeconds: 90, durationSeconds: nil, remembersPosition: true, rule: .default))
+      PutioVideoResumePrompt(
+        startFromSeconds: 90, durationSeconds: nil, remembersPosition: true, rule: .default))
     XCTAssertNil(
-      PutioVideoResumePrompt(startFromSeconds: 90, durationSeconds: 0, remembersPosition: true, rule: .default))
+      PutioVideoResumePrompt(
+        startFromSeconds: 90, durationSeconds: 0, remembersPosition: true, rule: .default))
     XCTAssertNil(
       PutioVideoResumePrompt(
         startFromSeconds: 90, durationSeconds: .infinity, remembersPosition: true, rule: .default))
@@ -89,7 +94,8 @@ final class PutioVideoResumePromptTests: XCTestCase {
 
   func testChoicesStartAtThePositionOrTheBeginningAndPreviewTheirProgress() throws {
     let prompt = try XCTUnwrap(
-      PutioVideoResumePrompt(startFromSeconds: 1350, durationSeconds: 5400, remembersPosition: true, rule: .default)
+      PutioVideoResumePrompt(
+        startFromSeconds: 1350, durationSeconds: 5400, remembersPosition: true, rule: .default)
     )
     XCTAssertEqual(prompt.startSeconds(for: .resume), 1350)
     XCTAssertEqual(prompt.startSeconds(for: .startOver), 0)
@@ -99,7 +105,8 @@ final class PutioVideoResumePromptTests: XCTestCase {
 
   func testOneCopySetUsesThePlaybackClockAndVoiceOverHearsADuration() throws {
     let short = try XCTUnwrap(
-      PutioVideoResumePrompt(startFromSeconds: 1931, durationSeconds: 5400, remembersPosition: true, rule: .default)
+      PutioVideoResumePrompt(
+        startFromSeconds: 1931, durationSeconds: 5400, remembersPosition: true, rule: .default)
     )
     XCTAssertEqual(
       PutioVideoResumePrompt.question(positionSeconds: short.positionSeconds), "Resume from 32:11?")
@@ -107,7 +114,8 @@ final class PutioVideoResumePromptTests: XCTestCase {
       PutioVideoResumePrompt.resumeAccessibilityLabel(positionSeconds: short.positionSeconds),
       "Resume from 32 minutes, 11 seconds")
     let long = try XCTUnwrap(
-      PutioVideoResumePrompt(startFromSeconds: 3725, durationSeconds: 7200, remembersPosition: true, rule: .default)
+      PutioVideoResumePrompt(
+        startFromSeconds: 3725, durationSeconds: 7200, remembersPosition: true, rule: .default)
     )
     XCTAssertEqual(
       PutioVideoResumePrompt.question(positionSeconds: long.positionSeconds), "Resume from 1:02:05?"
@@ -164,7 +172,8 @@ final class PutioVideoStartTests: XCTestCase {
     ) {
       var asked: (Int, Double?)?
       let choose = PutioVideoStart.choice(
-        for: .asksInPlayer, remembersPosition: remembers, rule: .default, durationSeconds: { _ in duration },
+        for: .asksInPlayer, remembersPosition: remembers, rule: .default,
+        durationSeconds: { _ in duration },
         ask: {
           asked = ($0, $1)
           return .resume
@@ -221,7 +230,8 @@ final class PutioVideoStartTests: XCTestCase {
     func start(_ saved: Int, measured: Double?) async -> (Int, Double?)? {
       var asked: (Int, Double?)?
       let choose = PutioVideoStart.choice(
-        for: .asksInPlayer, remembersPosition: true, rule: .default, durationSeconds: { _ in measured },
+        for: .asksInPlayer, remembersPosition: true, rule: .default,
+        durationSeconds: { _ in measured },
         metadataDurationSeconds: {
           lookups += 1
           return 5400
@@ -567,7 +577,9 @@ final class PutioPlayedRuleTests: XCTestCase {
 
   func testContinuePlayingKeepsPositionsFromFiveSecondsToTheThreshold() {
     XCTAssertEqual(
-      [3, 5, 300, 539, 540, 600].map { rule.isInProgress(positionSeconds: $0, durationSeconds: 600) },
+      [3, 5, 300, 539, 540, 600].map {
+        rule.isInProgress(positionSeconds: $0, durationSeconds: 600)
+      },
       [false, true, true, true, false, false])
     XCTAssertFalse(rule.isInProgress(positionSeconds: 300, durationSeconds: 0))
     XCTAssertTrue(

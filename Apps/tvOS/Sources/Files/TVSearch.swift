@@ -360,7 +360,8 @@ struct TVSearchView: View {
   private func panel(_ item: PutioFileItem) -> some View {
     let menu = PutioFileMenu.searchResult(
       item: item,
-      capabilities: .tv(playedActions: PutioPlayedActions(account: account), pinned: pinnedState(item.id)))
+      capabilities: .tv(
+        playedActions: PutioPlayedActions(account: account), pinned: pinnedState(item.id)))
     return TVFilePanel(
       item: item,
       row: PutioBrowserItemPresentation(item: item, relativeTo: now, locale: locale).row,

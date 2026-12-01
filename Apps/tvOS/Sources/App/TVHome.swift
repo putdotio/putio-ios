@@ -214,7 +214,8 @@ struct TVContinueWatchingCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      TVHomeCardTitle(icon: entry.kind == .audio ? .fileAudioFill : .fileVideoFill, name: entry.name)
+      TVHomeCardTitle(
+        icon: entry.kind == .audio ? .fileAudioFill : .fileVideoFill, name: entry.name)
       Spacer(minLength: 0)
       TVHomeProgressLine(fraction: entry.fraction)
       Spacer(minLength: 0)
