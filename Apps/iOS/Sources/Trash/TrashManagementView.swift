@@ -55,7 +55,7 @@ struct TrashManagementView: View {
       if !selection.isActive {
         ToolbarItem(placement: .principal) {
           Text("Trash")
-            .font(.system(size: 17, weight: .semibold))
+            .font(.headline)
             .lineLimit(1)
             .accessibilityAddTraits(.isHeader)
         }

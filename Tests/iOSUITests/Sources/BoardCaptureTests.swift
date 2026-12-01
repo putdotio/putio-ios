@@ -5119,6 +5119,12 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertEqual(
       title.midX, (columnStart + columnEnd) / 2, accuracy: 8,
       "the Trash title \(title) is off the centre of \(columnStart)...\(columnEnd)")
+    if !isPortraitBoard {
+      let account = app.navigationBars.staticTexts["Account"].firstMatch.frame
+      XCTAssertEqual(
+        title.height, account.height, accuracy: 1,
+        "the Trash title \(title) is not drawn at the Account title size \(account)")
+    }
     if isDuoOpen {
       let bar = tabButton("Account").frame
       XCTAssertEqual(
