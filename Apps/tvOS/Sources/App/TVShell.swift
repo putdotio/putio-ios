@@ -205,6 +205,10 @@ struct TVSignedInShell: View {
       Task { await reconcileContinueWatching() }
     }
     .task { await continueWatching.follow(runtime.watchedChanges()) }
+    .task(id: folderRefreshRequests.allFoldersSequence) {
+      guard folderRefreshRequests.allFoldersSequence > 0 else { return }
+      await reconcileContinueWatching(now: true)
+    }
     .onDisappear { audioPlayback.stop() }
   }
 
@@ -267,10 +271,18 @@ struct TVSignedInShell: View {
       navigation.path(for: tab) + [.video(item, choice)], for: tab, account: account)
   }
 
-  private func reconcileContinueWatching() async {
-    await continueWatching.reconcileIfDue(
-      loadFile: { try await runtime.getFile(fileID: $0) },
-      markPlayed: { try await runtime.setFileWatched(fileID: $0, watched: true) })
+  private func reconcileContinueWatching(now: Bool = false) async {
+    let loadFile: @MainActor (PutioFileID) async throws -> PutioFileItem = {
+      try await runtime.getFile(fileID: $0)
+    }
+    let markPlayed: @MainActor (PutioFileID) async throws -> Void = {
+      try await runtime.setFileWatched(fileID: $0, watched: true)
+    }
+    if now {
+      await continueWatching.reconcile(loadFile: loadFile, markPlayed: markPlayed)
+    } else {
+      await continueWatching.reconcileIfDue(loadFile: loadFile, markPlayed: markPlayed)
+    }
   }
 
   private func resume(_ entry: PutioContinueWatchingEntry, in tab: TVTab) {
