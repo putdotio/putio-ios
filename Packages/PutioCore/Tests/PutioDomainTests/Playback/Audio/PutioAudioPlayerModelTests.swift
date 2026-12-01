@@ -558,6 +558,22 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     XCTAssertEqual(h.model.elapsedSeconds, 1, "samples from the start count once it starts there")
   }
 
+  func testAPlayedTrackWhoseDurationArrivesLateKeepsItsMarkThroughARewatch() async {
+    let h = makeHarness(resolve: { id in
+      PutioPlaybackSource(
+        url: URL(string: "https://media.example.test/\(id.rawValue).m4a")!, startFromSeconds: 235)
+    })
+    h.engine.durationSeconds = nil
+    await h.model.start()
+    h.engine.durationSeconds = 240
+    h.engine.onReady?(0)
+    h.engine.onPositionChanged?(12)
+    h.clock.tick()
+    await h.pipeline.waitForPendingReports(fileID: track.id)
+
+    XCTAssertEqual(h.reports.reports.map(\.1), [1])
+  }
+
   func testASeekBeforeTheTrackIsReadyKeepsTheSeekPosition() async {
     let h = makeHarness()
     await h.model.start()
