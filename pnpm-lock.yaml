@@ -186,8 +186,8 @@ importers:
   .:
     devDependencies:
       '@putdotio/design':
-        specifier: 4.0.1
-        version: 4.0.1
+        specifier: 5.4.1
+        version: 5.4.1
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -331,8 +331,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@putdotio/design@4.0.1':
-    resolution: {integrity: sha512-8KaIVlYijHl5eUml/cuVMKTC6/W4UFUYRrdUKaukPqhzI2OSDVxXRgbD5Q9y66rnGJPOVlWXXkuw0lR0KeuYIw==}
+  '@putdotio/design@5.4.1':
+    resolution: {integrity: sha512-E4iWxZK75CuXO1TC2K2lXVM+/xkNGdzn+gpFFe5qZAqPyrxRVSKHrSywMH3z3KBkrf1u6jAXfQ71wsmvc3cxTA==}
 
   '@types/node@26.6.11':
     resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
@@ -556,7 +556,7 @@ snapshots:
   '@oxfmt/binding-win32-x64-msvc@0.80.0':
     optional: true
 
-  '@putdotio/design@4.0.1': {}
+  '@putdotio/design@5.4.1': {}
 
   '@types/node@26.6.11':
     dependencies:
