@@ -57,6 +57,16 @@ final class PutioCastAudioEngine: PutioAudioEngine {
   }
 
   func load(url: URL, startFromSeconds: Int, rule: PutioPlayedRule) {
+    load(url: url) {
+      rule.startSeconds(savedSeconds: startFromSeconds, durationSeconds: $0.durationSeconds)
+    }
+  }
+
+  func load(url: URL, exactlyAt seconds: Int) {
+    load(url: url) { _ in seconds }
+  }
+
+  private func load(url: URL, startFor: (PutioCastMedia) -> Int) {
     generation &+= 1
     let request = generation
     loadTask?.cancel()
@@ -73,8 +83,7 @@ final class PutioCastAudioEngine: PutioAudioEngine {
       }
       return
     }
-    let start = rule.startSeconds(
-      savedSeconds: startFromSeconds, durationSeconds: media.durationSeconds)
+    let start = startFor(media)
     pending = media
     ownsReceiverMedia = true
     loadTask = Task { @MainActor [weak self] in
