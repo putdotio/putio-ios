@@ -60,10 +60,11 @@ final class TVAccountHistoryTrashTests: XCTestCase {
     XCTAssertEqual(
       TVAccountSection.library.rows(for: Self.account(trashEnabled: false)),
       [.trash, .defaultSort, .history, .showHome])
-    XCTAssertEqual(TVAccountSection.playback.rows(for: Self.account()), [.resume, .proxy])
+    XCTAssertEqual(
+      TVAccountSection.playback.rows(for: Self.account()), [.resume, .playedThreshold, .proxy])
     XCTAssertEqual(
       TVAccountSection.playback.rows(for: Self.account(), offersAutoplay: true),
-      [.resume, .autoplay, .proxy])
+      [.resume, .playedThreshold, .autoplay, .proxy])
     XCTAssertEqual(
       TVAccountSection.subtitles.rows(for: Self.account()), [.showSubtitles, .subtitleSelection])
     XCTAssertEqual(

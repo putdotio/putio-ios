@@ -17,7 +17,7 @@ final class TVFilesTests: XCTestCase {
     ).joined()
     XCTAssertEqual(Set(folderRows).subtracting(searchRows), [.rename, .trash])
     XCTAssertEqual(
-      Array(searchRows), [.play, .startOver, .openInVLC, .markUnwatched, .pin, .move])
+      Array(searchRows), [.play, .startOver, .openInVLC, .markWatched, .pin, .move])
   }
 
   func testSizesUnderAKilobyteAndOfflineSearchUseTheBoardCopy() throws {
