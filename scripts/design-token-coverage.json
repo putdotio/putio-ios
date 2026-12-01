@@ -1,5 +1,5 @@
 {
-  "sourcePackageVersion": "4.0.1",
+  "sourcePackageVersion": "5.4.1",
   "generated": [
     "border.width",
     "color.neutral.dark.border",
@@ -141,7 +141,11 @@
     "component.field.radius": "radius.default",
     "component.input.radius": "radius.default",
     "radius.tv": "tv.radius",
-    "typography.fontSize.4xl": "typography.fontSize.3xl"
+    "typography.fontSize.4xl": "typography.fontSize.3xl",
+    "typography.role.body": "typography.fontSize.base",
+    "typography.role.caption": "typography.fontSize.xs",
+    "typography.role.field": "typography.fontSize.base",
+    "typography.role.ui": "typography.fontSize.sm"
   },
   "excluded": {
     "channel-art": [
