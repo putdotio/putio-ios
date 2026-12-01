@@ -227,6 +227,7 @@ public final class PutioContinueWatchingModel {
             positionSeconds: item.resumePositionSeconds, durationSeconds: read.durationSeconds)
         {
           try await markPlayed(read.fileID)
+          guard entries.contains(read) else { continue }
         }
         refresh(read, from: item, keepsPosition: keepsPosition)
       } catch let error as PutioRuntimeError where error == .notFound {

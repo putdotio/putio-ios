@@ -204,6 +204,19 @@ final class ContinueWatchingTests: XCTestCase {
     XCTAssertEqual(model.entries, [])
   }
 
+  func testASaveDuringThePlayedMarkKeepsTheNewerEntry() async {
+    let model = makeModel()
+    play(model, 1, at: 300)
+
+    await model.reconcile(
+      loadFile: { id in BrowserTestFixtures.item(id: id.rawValue, resumePositionSeconds: 950) },
+      markPlayed: { model.positionSaved(fileID: $0, seconds: 310) })
+
+    XCTAssertEqual(model.entries.map(\.positionSeconds), [310])
+    model.positionSaved(fileID: PutioFileID(rawValue: 1), seconds: 320)
+    XCTAssertEqual(model.entries.map(\.positionSeconds), [320])
+  }
+
   func testAudioIsListedAndResumesAsAudio() async {
     let model = makeModel()
     model.opened(
