@@ -459,7 +459,9 @@ final class BoardCaptureTests: XCTestCase {
         ],
         order: ["size", "downloaded", "length", "audio", "subtitles"])
       XCTAssertTrue(app.staticTexts["On this iPhone"].exists, "the open Duo does not say iPhone")
+      showDownloadsListTop()
       try captureBoard("rd-ios-dl-26-duo-open")
+      assertStorageLineUnderInlineTitle()
       try exerciseDuoDownloads()
     default:
       exerciseDownloadsDetail(empty: empty)
@@ -618,6 +620,27 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(row.disappears(within: 5), "the removed download stayed")
     XCTAssertTrue(
       element("putio.list-detail.empty").appears(within: 5), "the detail kept the removed download")
+  }
+
+  private func showDownloadsListTop() {
+    let storage = element("downloads.storage-used")
+    let list = app.collectionViews["downloads.screen"]
+    var swipes = 0
+    while !(storage.exists && storage.isHittable), swipes < 4 {
+      list.swipeDown()
+      swipes += 1
+    }
+    XCTAssertTrue(storage.isHittable, "the Downloads list hides its storage line")
+  }
+
+  private func assertStorageLineUnderInlineTitle() {
+    let bar = app.navigationBars["Downloads"].firstMatch
+    XCTAssertTrue(bar.exists, "the Downloads list has no navigation bar")
+    XCTAssertLessThan(
+      bar.frame.height, 80, "the Downloads title is large: its bar is \(bar.frame.height) pt tall")
+    XCTAssertGreaterThanOrEqual(
+      element("downloads.storage-used").frame.minY, bar.frame.maxY - 1,
+      "the storage line hides under the Downloads bar")
   }
 
   private func selectDownload(_ id: Int, actions: [String]) {
@@ -939,6 +962,9 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(stored.contains("on this iPhone"), "the storage line names no device: \(stored)")
     let finished = app.buttons["downloads.item.9001"].firstMatch
     app.bringIntoView(finished)
+    if finished.frame.maxY > app.mainWindow.frame.maxY - 40 {
+      app.collectionViews["downloads.screen"].swipeUp()
+    }
     finished.swipeLeft()
     app.buttons["downloads.remove.9001"].firstMatch.tap()
     let remove = app.buttons["downloads.remove-confirm"].firstMatch
@@ -6129,6 +6155,7 @@ final class BoardCaptureTests: XCTestCase {
     "rd-ios-15-duo-open": 14, "rd-ios-16-duo-nothing": 14, "rd-ios-duo-05-open-files": 14,
     "rd-ios-acc-62-duo-open": 14, "rd-ios-dl-26-duo-open": 14, "rd-ios-trash-24-duo-open": 14,
     "rd-ios-12-ipad-split": 96, "rd-ios-24-ipad-selection": 96, "rd-ios-trash-19-ipad": 96,
+    "rd-ios-ses-24-ipad-sign-out": 96,
   ]
 
   private static func isAcceptedXXLargeClip(

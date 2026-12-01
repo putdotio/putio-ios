@@ -4,6 +4,7 @@ public struct PutioFileNameParts: Equatable, Sendable {
   public let lead: String
   public let middle: String
   public let tail: String
+  private let episode: String
 
   public init?(_ name: String) {
     guard let marker = name.firstMatch(of: #/[Ss]\d{1,2}[Ee]\d{1,3}/#) else { return nil }
@@ -13,6 +14,7 @@ public struct PutioFileNameParts: Equatable, Sendable {
       ?? rest.lastIndex(of: ".")
       ?? rest.endIndex
     lead = String(name[..<marker.range.upperBound])
+    episode = String(marker.output)
     middle = String(rest[..<tailStart])
     tail = String(rest[tailStart...])
   }
@@ -27,6 +29,11 @@ public struct PutioFileNameParts: Equatable, Sendable {
     let tails = (1..<max(tail.count, 1)).reversed().map {
       lead + ellipsis + tail.suffix($0)
     }
-    return [name] + middles + tails
+    let leadOnly: [String] = tail.isEmpty ? [] : [lead + ellipsis]
+    let series = lead.dropLast(episode.count)
+    let seriesCuts: [String] = (1..<max(series.count, 1)).reversed().map {
+      String(series.prefix($0)) + ellipsis + episode
+    }
+    return [name] + middles + tails + leadOnly + seriesCuts
   }
 }
