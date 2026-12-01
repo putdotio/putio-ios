@@ -30,6 +30,9 @@ class ChromecastManager: NSObject {
     }
 
     var castingFileId: Int?
+    private var castPlayedSession: PlayedSession?
+    private var castDurationSeconds: Double?
+    private var lastCastPosition: Int?
     var timer: Timer?
     private(set) var receiver: CastReceiver = .defaultMedia
     private var receiverChannel: PutioCastChannel?
@@ -148,7 +151,7 @@ class ChromecastManager: NSObject {
     func createGCKMediaLoadOptions(for file: PutioFile) -> GCKMediaLoadOptions {
         let mediaLoadOptions = GCKMediaLoadOptions()
         mediaLoadOptions.autoplay = true
-        mediaLoadOptions.playPosition = TimeInterval(file.startFrom)
+        mediaLoadOptions.playPosition = TimeInterval(PlayedRule.resumeSeconds(startFrom: file.startFrom))
         return mediaLoadOptions
     }
 
@@ -160,7 +163,7 @@ class ChromecastManager: NSObject {
         PutioCastLoad(
             fileID: file.id,
             method: userConfig?.chromecastPlaybackType == "hls" ? .hls : .file,
-            position: file.startFrom,
+            position: PlayedRule.resumeSeconds(startFrom: file.startFrom),
             token: token,
             hidesSubtitles: hidesSubtitles
         )
@@ -293,6 +296,12 @@ class ChromecastManager: NSObject {
                     }
 
                     self.castingFileId = fileID
+                    self.castDurationSeconds = file.metaData.map { Double($0.duration) }
+                    self.lastCastPosition = nil
+                    self.castPlayedSession = PlayedSession(
+                        rule: PlayedRule(settings: PutioRealm.open(context: "ChromecastManager.castVideo")?.objects(User.self).first?.settings),
+                        savedStartFrom: file.startFrom
+                    )
                     self.timer = Timer.scheduledTimer(timeInterval: 15, target: self, selector: #selector(self.saveVideoTime), userInfo: nil, repeats: true)
 
                     if let load = currentCastSession?.remoteMediaClient?.loadMedia(mediaInformation, with: mediaLoadOptions) {
@@ -333,8 +342,20 @@ class ChromecastManager: NSObject {
         if timeInt == 0 {
             timer?.invalidate()
         } else {
-            api.setStartFrom(fileID: id, time: timeInt, completion: { _ in })
+            lastCastPosition = timeInt
+            if let position = castPlayedSession?.position(
+                atSeconds: timeInt, durationSeconds: castDurationSeconds, event: .progress) {
+                api.setStartFrom(fileID: id, time: position, completion: { _ in })
+            }
         }
+    }
+
+    private func saveEndingCastSession() {
+        guard let id = castingFileId, let lastCastPosition,
+            let position = castPlayedSession?.position(
+                atSeconds: lastCastPosition, durationSeconds: castDurationSeconds, event: .sessionEnd),
+            position == PlayedRule.playedMarker else { return }
+        api.setStartFrom(fileID: id, time: position, completion: { _ in })
     }
 
     func logError(error: Error) {
@@ -464,6 +485,7 @@ extension ChromecastManager: GCKSessionManagerListener {
 
     func sessionManager(_ sessionManager: GCKSessionManager, didEnd session: GCKCastSession, withError error: Error?) {
         if timer != nil { timer?.invalidate() }
+        saveEndingCastSession()
         detachReceiverChannel(from: session)
         flushPendingReceiverFailure()
         playbackTracker.sessionEnded()

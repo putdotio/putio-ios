@@ -21,7 +21,7 @@ class PutioRealm {
     }
 
     private static let needsDownloadRecoveryKey = "PutioRealm.needsDownloadRecovery"
-    static let latestSchemaVersion: UInt64 = 15
+    static let latestSchemaVersion: UInt64 = 16
 
     static var needsDownloadRecovery: Bool {
         return needsDownloadRecovery(defaults: .standard)
@@ -305,6 +305,12 @@ class PutioRealm {
         if oldSchemaVersion < 15 {
             migration.enumerateObjects(ofType: UserConfig.className()) { _, newUserConfig in
                 newUserConfig!["usesPutioCastReceiver"] = false
+            }
+        }
+
+        if oldSchemaVersion < 16 {
+            migration.enumerateObjects(ofType: UserSettings.className()) { _, newAppUserSettings in
+                newAppUserSettings!["playedThresholdPercent"] = PlayedRule.defaultThresholdPercent
             }
         }
     }

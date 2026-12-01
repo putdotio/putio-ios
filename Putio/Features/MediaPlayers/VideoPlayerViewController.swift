@@ -22,6 +22,7 @@ class VideoPlayerViewController: AVPlayerViewController {
     private var hasBeenReadyToPlay = false
     private var playbackAnalytics: PlaybackAnalytics?
     private var playbackStartSignpost: PerfSignpost.Interval?
+    private var playedSession: PlayedSession?
 
     override var player: AVPlayer? {
         didSet {
@@ -60,7 +61,7 @@ class VideoPlayerViewController: AVPlayerViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        persistPlaybackPosition(shouldSyncRemoteInBackground: true)
+        persistPlaybackPosition(.sessionEnd, shouldSyncRemoteInBackground: true)
 
         DispatchQueue.main.async { [weak self] in
             guard let self = self, !self.isPlayingInPictureOnPictureMode else { return }
@@ -75,8 +76,7 @@ class VideoPlayerViewController: AVPlayerViewController {
 
     func getInitialVideoTime(completion: @escaping (_ time: Int) -> Void) {
         if item.consumptionType == .offline {
-            guard item.startFrom > 0 else { return completion(0) }
-            return showStartFromDialog(item.startFrom) { (selectedStartFrom) in completion(selectedStartFrom) }
+            return completeInitialVideoTime(item.startFrom, completion: completion)
         }
 
         if let localEntry = playbackPositionStore.entry(for: item.id),
@@ -158,15 +158,17 @@ class VideoPlayerViewController: AVPlayerViewController {
 
     func handlePictureInPictureDidStart() {
         isPlayingInPictureOnPictureMode = true
-        persistPlaybackPosition(shouldSyncRemoteInBackground: true)
+        persistPlaybackPosition(.progress, shouldSyncRemoteInBackground: true)
     }
 
     func handlePictureInPictureDidStop() {
         isPlayingInPictureOnPictureMode = false
-        persistPlaybackPosition(shouldSyncRemoteInBackground: true)
+        persistPlaybackPosition(.progress, shouldSyncRemoteInBackground: true)
     }
 
-    private func completeInitialVideoTime(_ startFrom: Int, completion: @escaping (_ time: Int) -> Void) {
+    private func completeInitialVideoTime(_ savedStartFrom: Int, completion: @escaping (_ time: Int) -> Void) {
+        playedSession = PlayedSession(rule: PlayedRule(settings: user?.settings), savedStartFrom: savedStartFrom)
+        let startFrom = PlayedRule.resumeSeconds(startFrom: savedStartFrom)
         guard startFrom > 0 else { return completion(0) }
         showStartFromDialog(startFrom) { completion($0) }
     }
@@ -183,10 +185,12 @@ class VideoPlayerViewController: AVPlayerViewController {
         }
     }
 
-    private func persistPlaybackPosition(shouldSyncRemoteInBackground: Bool) {
+    private func persistPlaybackPosition(_ event: PlayedSession.Event, shouldSyncRemoteInBackground: Bool) {
         guard user?.settings?.rememberVideoTime == true else { return }
         guard let (currentTime, duration) = getCurrentTimeAndDuration() else { return }
-        let startFrom = (currentTime >= duration - 10) ? 0 : currentTime
+        guard let startFrom = playedSession?.position(
+            atSeconds: currentTime, durationSeconds: Double(duration), event: event
+        ) else { return }
 
         if item.consumptionType == .online {
             playbackPositionStore.saveLocalPosition(for: item.id, position: startFrom)
@@ -235,7 +239,7 @@ class VideoPlayerViewController: AVPlayerViewController {
         onLocalFileFailure = nil
 
         if shouldPersistPlaybackPosition {
-            persistPlaybackPosition(shouldSyncRemoteInBackground: shouldSyncRemoteInBackground)
+            persistPlaybackPosition(.sessionEnd, shouldSyncRemoteInBackground: shouldSyncRemoteInBackground)
         }
 
         unregisterPlayerTimeObserver()
@@ -253,7 +257,7 @@ class VideoPlayerViewController: AVPlayerViewController {
             queue: .main,
             using: { [weak self] _ in
                 guard let self = self, (self.player?.rate ?? 0) > 0 else { return }
-                self.persistPlaybackPosition(shouldSyncRemoteInBackground: false)
+                self.persistPlaybackPosition(.progress, shouldSyncRemoteInBackground: false)
         })
     }
 
@@ -313,15 +317,15 @@ class VideoPlayerViewController: AVPlayerViewController {
     }
 
     @objc private func handleApplicationDidEnterBackground() {
-        persistPlaybackPosition(shouldSyncRemoteInBackground: true)
+        persistPlaybackPosition(.sessionEnd, shouldSyncRemoteInBackground: true)
     }
 
     @objc private func handleApplicationWillTerminate() {
-        persistPlaybackPosition(shouldSyncRemoteInBackground: true)
+        persistPlaybackPosition(.sessionEnd, shouldSyncRemoteInBackground: true)
     }
 
     @objc private func handleMemoryWarning() {
-        persistPlaybackPosition(shouldSyncRemoteInBackground: true)
+        persistPlaybackPosition(.progress, shouldSyncRemoteInBackground: true)
     }
 
     @objc private func handleAudioSessionInterruption(_ notification: Notification) {
@@ -329,18 +333,18 @@ class VideoPlayerViewController: AVPlayerViewController {
             let interruptionType = userInfo[AVAudioSessionInterruptionTypeKey] as? UInt,
             interruptionType == AVAudioSession.InterruptionType.began.rawValue else { return }
 
-        persistPlaybackPosition(shouldSyncRemoteInBackground: true)
+        persistPlaybackPosition(.progress, shouldSyncRemoteInBackground: true)
     }
 
     @objc private func handlePlaybackStalled(_ notification: Notification) {
         guard isNotificationForCurrentPlayerItem(notification) else { return }
-        persistPlaybackPosition(shouldSyncRemoteInBackground: true)
+        persistPlaybackPosition(.progress, shouldSyncRemoteInBackground: true)
     }
 
     @objc private func handlePlaybackFailed(_ notification: Notification) {
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isNotificationForCurrentPlayerItem(notification) else { return }
-            self.persistPlaybackPosition(shouldSyncRemoteInBackground: true)
+            self.persistPlaybackPosition(.progress, shouldSyncRemoteInBackground: true)
             let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
             self.playbackAnalytics?.fail(error)
             self.leaveForLocalFileRecoveryIfNeeded(after: error)
@@ -380,7 +384,7 @@ class VideoPlayerViewController: AVPlayerViewController {
 
     @objc private func handlePlaybackEnded(_ notification: Notification) {
         guard isNotificationForCurrentPlayerItem(notification) else { return }
-        persistPlaybackPosition(shouldSyncRemoteInBackground: true)
+        persistPlaybackPosition(.ended, shouldSyncRemoteInBackground: true)
         playbackAnalytics?.didReachEnd()
     }
 
@@ -405,10 +409,6 @@ class VideoPlayerViewController: AVPlayerViewController {
             backgroundTaskID = .invalid
         }
 
-        if startFrom == 0 {
-            api.resetStartFrom(fileID: item.id, completion: completion)
-        } else {
-            api.setStartFrom(fileID: item.id, time: startFrom, completion: completion)
-        }
+        api.setStartFrom(fileID: item.id, time: startFrom, completion: completion)
     }
 }

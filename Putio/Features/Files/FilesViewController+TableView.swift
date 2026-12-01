@@ -241,7 +241,7 @@ extension FilesViewController: UITableViewDataSource {
             relativeDate = file.createdAt.timeAgoSinceDate()
         }
 
-        cell.configure(with: file, download: download, relativeDate: relativeDate)
+        cell.configure(with: file, download: download, relativeDate: relativeDate, playedRule: PlayedRule(settings: userSettings))
         return cell
     }
 }

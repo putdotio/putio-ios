@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/putdotio/putio-sdk-swift",
       "state" : {
-        "revision" : "24826a73301e614b36b8c8f984a573700f3fe90e",
-        "version" : "5.1.1"
+        "revision" : "16d26e089cde39ace095657fae6bdf213c590d8e",
+        "version" : "5.2.0"
       }
     },
     {

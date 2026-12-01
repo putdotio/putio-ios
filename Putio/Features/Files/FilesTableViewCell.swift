@@ -77,7 +77,7 @@ class FilesTableViewCell: UITableViewCell {
         }
     }
 
-    func configure(with file: PutioFile, download: Download?, relativeDate: String) {
+    func configure(with file: PutioFile, download: Download?, relativeDate: String, playedRule: PlayedRule = .default) {
         accessibilityIdentifier = "putio-file-\(file.id)"
         accessibilityLabel = file.name
         title.text = file.name
@@ -101,13 +101,11 @@ class FilesTableViewCell: UITableViewCell {
 
         case .video:
             icon.image = PutioIcon.fileVideo.image
-            if file.startFrom > 0 {
-                iconRight.isHidden = false
-                iconRight.image = PutioIcon.eye.image
-            }
+            showsPlayedMark(playedRule.isPlayed(startFrom: file.startFrom))
 
         case .audio:
             icon.image = PutioIcon.fileAudio.image
+            showsPlayedMark(playedRule.isPlayed(startFrom: file.startFrom))
 
         default:
             icon.image = PutioIcon.file.image
@@ -122,5 +120,11 @@ class FilesTableViewCell: UITableViewCell {
                 ? UIColor.Putio.Yellow.textSecondary
                 : UIColor.Putio.Neutral.textSecondary
         }
+    }
+
+    private func showsPlayedMark(_ isPlayed: Bool) {
+        guard isPlayed else { return }
+        iconRight.isHidden = false
+        iconRight.image = PutioIcon.eye.image
     }
 }

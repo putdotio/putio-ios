@@ -101,7 +101,7 @@ extension AudioPlayerViewController {
         updateTimeDisplay(currentTime: currentTime, duration: duration)
         updateMPNowPlayingInfo(for: item, currentTime: currentTime, duration: duration)
         if !timeSlider.isTracking {
-            saveAudioTime(for: item, currentTime: currentTime, duration: duration)
+            saveAudioTime(for: item, currentTime: currentTime, duration: duration, event: .progress)
         }
     }
 

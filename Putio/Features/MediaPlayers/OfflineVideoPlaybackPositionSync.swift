@@ -183,6 +183,14 @@ final class OfflineVideoPlaybackPositionSynchronizer {
             return
         }
 
+        if remotePosition == PlayedRule.playedMarker, update.position != PlayedRule.playedMarker {
+            if resolveLocalConflict(pass.accountID, update.fileID, remotePosition) {
+                store.removeIfCurrent(update)
+            }
+            advance(updates, from: index, accountID: pass.accountID, generation: pass.generation)
+            return
+        }
+
         if remotePosition == update.position {
             needsAnotherPass = store.markRemoteUpdated(update) || needsAnotherPass
             advance(updates, from: index, accountID: pass.accountID, generation: pass.generation)
