@@ -52,8 +52,8 @@ public final class PutioRuntime {
     return stream
   }
 
-  func publishWatched(fileID: PutioFileID, isWatched: Bool) {
-    let change = PutioWatchedChange(fileID: fileID, isWatched: isWatched)
+  func publishWatched(fileID: PutioFileID, isWatched: Bool, isMark: Bool = false) {
+    let change = PutioWatchedChange(fileID: fileID, isWatched: isWatched, isMark: isMark)
     for continuation in watchedObservers.values { continuation.yield(change) }
   }
 

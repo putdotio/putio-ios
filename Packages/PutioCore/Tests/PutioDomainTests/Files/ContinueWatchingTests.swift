@@ -217,6 +217,21 @@ final class ContinueWatchingTests: XCTestCase {
     XCTAssertEqual(model.entries.map(\.positionSeconds), [320])
   }
 
+  func testAMarkedFileLeavesAtOnceAndASavedPositionStays() async {
+    let model = makeModel()
+    play(model, 1, at: 300)
+    play(model, 2, at: 300)
+    let (changes, continuation) = AsyncStream.makeStream(of: PutioWatchedChange.self)
+    continuation.yield(PutioWatchedChange(fileID: PutioFileID(rawValue: 1), isWatched: false))
+    continuation.yield(
+      PutioWatchedChange(fileID: PutioFileID(rawValue: 2), isWatched: false, isMark: true))
+    continuation.finish()
+
+    await model.follow(changes)
+
+    XCTAssertEqual(model.entries.map(\.fileID.rawValue), [1])
+  }
+
   func testAudioIsListedAndResumesAsAudio() async {
     let model = makeModel()
     model.opened(

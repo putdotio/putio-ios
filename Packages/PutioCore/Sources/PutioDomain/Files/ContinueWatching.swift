@@ -196,6 +196,14 @@ public final class PutioContinueWatchingModel {
     media[fileID] = nil
     update(entries.filter { $0.fileID != fileID })
   }
+
+  /// A file marked played or unplayed leaves at once.
+  public func follow(_ changes: AsyncStream<PutioWatchedChange>) async {
+    for await change in changes where change.isMark {
+      remove(change.fileID)
+    }
+  }
+
   /// Reconciles unless the last pass started under 15 minutes ago.
   public func reconcileIfDue(
     loadFile: @MainActor (PutioFileID) async throws -> PutioFileItem,

@@ -204,6 +204,7 @@ struct TVSignedInShell: View {
       Task { await runtime.refreshAccount() }
       Task { await reconcileContinueWatching() }
     }
+    .task { await continueWatching.follow(runtime.watchedChanges()) }
     .onDisappear { audioPlayback.stop() }
   }
 

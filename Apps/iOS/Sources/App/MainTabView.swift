@@ -893,6 +893,7 @@ struct MainTabView: View {
         reconcile: { await reconcileContinueWatching(now: true) })
     )
     .environment(\.putioAccountStorage, account.storage)
+    .task { await continueWatching.follow(runtime.watchedChanges()) }
     .task(id: folderRefreshRequests.revision) { await reconcileContinueWatching() }
     .task(id: folderRefreshRequests.allFoldersSequence) {
       guard folderRefreshRequests.allFoldersSequence > 0 else { return }

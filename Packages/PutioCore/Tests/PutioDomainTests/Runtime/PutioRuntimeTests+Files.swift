@@ -217,8 +217,8 @@ extension PutioRuntimeTests {
     XCTAssertEqual(
       received,
       [
-        PutioWatchedChange(fileID: file, isWatched: true),
-        PutioWatchedChange(fileID: file, isWatched: false),
+        PutioWatchedChange(fileID: file, isWatched: true, isMark: true),
+        PutioWatchedChange(fileID: file, isWatched: false, isMark: true),
         PutioWatchedChange(fileID: file, isWatched: true),
         PutioWatchedChange(fileID: file, isWatched: false),
       ])

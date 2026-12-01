@@ -222,10 +222,13 @@ public enum PutioFileKind: Hashable, Sendable {
 public struct PutioWatchedChange: Equatable, Sendable {
   public let fileID: PutioFileID
   public let isWatched: Bool
+  /// Set by Mark as played or unplayed; unset for a saved position.
+  public let isMark: Bool
 
-  public init(fileID: PutioFileID, isWatched: Bool) {
+  public init(fileID: PutioFileID, isWatched: Bool, isMark: Bool = false) {
     self.fileID = fileID
     self.isWatched = isWatched
+    self.isMark = isMark
   }
 }
 
