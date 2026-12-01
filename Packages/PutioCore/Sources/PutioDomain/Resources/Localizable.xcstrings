@@ -5842,7 +5842,7 @@
       }
     },
     "Mark as played" : {
-      "comment" : "android: mobile_files_mark_played | differs: played-state wording, Android renames it in its played-state change",
+      "comment" : "android: mobile_files_mark_watched | differs: played-state wording, Android renames it in its played-state change",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5853,7 +5853,7 @@
       }
     },
     "Mark as unplayed" : {
-      "comment" : "android: mobile_files_mark_unplayed | differs: played-state wording, Android renames it in its played-state change",
+      "comment" : "android: mobile_files_mark_unwatched | differs: played-state wording, Android renames it in its played-state change",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5886,7 +5886,7 @@
       }
     },
     "Played" : {
-      "comment" : "android: mobile_files_played | differs: played-state wording, Android renames it in its played-state change",
+      "comment" : "android: mobile_files_watched | differs: played-state wording, Android renames it in its played-state change",
       "localizations" : {
         "en" : {
           "stringUnit" : {

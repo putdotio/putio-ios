@@ -4016,7 +4016,7 @@
       }
     },
     "Played" : {
-      "comment" : "android: mobile_files_played | differs: played-state wording, Android renames it in its played-state change",
+      "comment" : "android: mobile_files_watched | differs: played-state wording, Android renames it in its played-state change",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4027,7 +4027,7 @@
       }
     },
     "Unplayed" : {
-      "comment" : "android: mobile_files_unplayed | differs: played-state wording, Android renames it in its played-state change",
+      "comment" : "android: mobile_files_unwatched | differs: played-state wording, Android renames it in its played-state change",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4038,7 +4038,7 @@
       }
     },
     "Not played" : {
-      "comment" : "android: mobile_files_unplayed | differs: played-state wording, Android renames it in its played-state change",
+      "comment" : "android: mobile_files_unwatched | differs: played-state wording, Android renames it in its played-state change",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4049,7 +4049,7 @@
       }
     },
     "Couldn’t mark %lld items as played." : {
-      "comment" : "android: mobile_files_mark_played_failed_many | differs: played-state wording, Android renames it in its played-state change",
+      "comment" : "android: mobile_files_mark_watched_failed_many | differs: played-state wording, Android renames it in its played-state change",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -4072,7 +4072,7 @@
       }
     },
     "Couldn’t mark %lld items as unplayed." : {
-      "comment" : "android: mobile_files_mark_unplayed_failed_many | differs: played-state wording, Android renames it in its played-state change",
+      "comment" : "android: mobile_files_mark_unwatched_failed_many | differs: played-state wording, Android renames it in its played-state change",
       "localizations" : {
         "en" : {
           "variations" : {
