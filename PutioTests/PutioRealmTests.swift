@@ -615,6 +615,36 @@ final class PutioRealmTests: XCTestCase {
         XCTAssertEqual(store.pendingUpdate(for: 42, accountID: 1)?.expectedRemotePosition, 240)
     }
 
+    func testOfflinePlaybackSyncNeverOverwritesAPlayedMarkButSendsOne() {
+        let store = OfflineVideoPlaybackPositionStore(userDefaults: defaults)
+        store.enqueue(accountID: 1, fileID: 42, position: 300, expectedRemotePosition: 1)
+        store.enqueue(accountID: 1, fileID: 43, position: 1, expectedRemotePosition: 120)
+
+        var remotePositions = [42: 1, 43: 120]
+        var resolvedLocalPositions: [Int: Int] = [:]
+        let synchronizer = OfflineVideoPlaybackPositionSynchronizer(
+            store: store,
+            currentAccountID: { 1 },
+            fetchRemotePosition: { fileID, completion in
+                completion(.success(remotePositions[fileID] ?? 0))
+            },
+            updateRemotePosition: { fileID, position, completion in
+                remotePositions[fileID] = position
+                completion(.success(()))
+            },
+            resolveLocalConflict: { _, fileID, position in
+                resolvedLocalPositions[fileID] = position
+                return true
+            }
+        )
+
+        synchronizer.syncPendingUpdates()
+
+        XCTAssertEqual(remotePositions, [42: 1, 43: 1])
+        XCTAssertEqual(resolvedLocalPositions, [42: 1])
+        XCTAssertNil(store.pendingUpdate(for: 42, accountID: 1))
+    }
+
     func testLegacyOfflinePlaybackConflictFavorsRemotePosition() {
         let store = OfflineVideoPlaybackPositionStore(userDefaults: defaults)
         store.enqueue(

@@ -24,6 +24,8 @@ class AudioPlayerViewController: UIViewController {
     var playerTimeObserver: Any?
     var playerSetStartFromTimeObserver: Any?
     var setStartFromMap = [Int: Int]()
+    private var playedSessions = [Int: PlayedSession]()
+    private var playbackEndObserver: NSObjectProtocol?
 
     var commandCenterTargets: [String: Any] = [:]
     var queuePlaybackRate: Float = 1
@@ -171,20 +173,23 @@ class AudioPlayerViewController: UIViewController {
 
         registerPlayerObservers()
         registerPlayerTimeObservers()
+        registerPlaybackEndObserver()
         registerRemoteMediaControls()
 
         playbackAnalytics?.track(playerItem, playback: media.analyticsPlayback, fileID: media.id)
         player?.insert(playerItem, after: player?.currentItem)
-        player?.seek(to: CMTimeMakeWithSeconds(Float64(media.startFrom), preferredTimescale: 600))
+        player?.seek(to: CMTimeMakeWithSeconds(Float64(PlayedRule.resumeSeconds(startFrom: media.startFrom)), preferredTimescale: 600))
         playAtQueueRate()
         playbackAnalytics?.start(following: player)
     }
 
     func disposePlayer() {
+        saveCurrentAudioTime(.sessionEnd)
         playbackAnalytics?.close()
         player?.pause()
         unregisterPlayerObservers()
         unregisterPlayerTimeObservers()
+        unregisterPlaybackEndObserver()
         unregisterRemoteMediaControls()
         player = nil
     }
@@ -300,11 +305,38 @@ class AudioPlayerViewController: UIViewController {
                     guard let media = self?.findMediaItem(by: player.currentItem) else { return }
                     guard let currentTime = player.currentItem?.currentTime().getFiniteSeconds() else { return }
                     guard let duration = player.currentItem?.duration.getFiniteSeconds() else { return }
-                    self?.saveAudioTime(for: media, currentTime: currentTime, duration: duration)
+                    self?.saveAudioTime(for: media, currentTime: currentTime, duration: duration, event: .progress)
                     self?.updateMPNowPlayingInfo(for: media, currentTime: currentTime, duration: duration)
                 }
             }
         )
+    }
+
+    func registerPlaybackEndObserver() {
+        guard playbackEndObserver == nil else { return }
+        playbackEndObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main
+        ) { [weak self] notification in
+            guard let self,
+                let playerItem = notification.object as? AVPlayerItem,
+                let media = self.findMediaItem(by: playerItem),
+                let duration = playerItem.duration.getFiniteSeconds() else { return }
+            self.saveAudioTime(for: media, currentTime: duration, duration: duration, event: .ended)
+        }
+    }
+
+    func unregisterPlaybackEndObserver() {
+        guard let playbackEndObserver else { return }
+        NotificationCenter.default.removeObserver(playbackEndObserver)
+        self.playbackEndObserver = nil
+    }
+
+    private func saveCurrentAudioTime(_ event: PlayedSession.Event) {
+        guard let currentItem = player?.currentItem,
+            let media = findMediaItem(by: currentItem),
+            let currentTime = currentItem.currentTime().getFiniteSeconds(),
+            let duration = currentItem.duration.getFiniteSeconds() else { return }
+        saveAudioTime(for: media, currentTime: currentTime, duration: duration, event: event)
     }
 
     func unregisterPlayerTimeObservers() {
@@ -319,13 +351,19 @@ class AudioPlayerViewController: UIViewController {
         playerSetStartFromTimeObserver = nil
     }
 
-    func saveAudioTime(for item: MediaPlayerItem, currentTime: Double, duration: Double) {
+    func saveAudioTime(for item: MediaPlayerItem, currentTime: Double, duration: Double, event: PlayedSession.Event) {
         guard let userSettings = user?.settings, userSettings.rememberVideoTime else { return }
 
-        let startFrom = Int((currentTime >= duration - 15.0) ? 0 : currentTime)
+        var session = playedSessions[item.id]
+            ?? PlayedSession(rule: PlayedRule(settings: userSettings), savedStartFrom: item.startFrom)
+        let position = session.position(atSeconds: Int(currentTime), durationSeconds: duration, event: event)
+        playedSessions[item.id] = session
+        guard let startFrom = position else { return }
 
         if let lastStartFrom = setStartFromMap[item.id] {
-            if abs(startFrom - lastStartFrom) < 15 { return }
+            if startFrom == lastStartFrom { return }
+            if startFrom != PlayedRule.playedMarker, lastStartFrom != PlayedRule.playedMarker,
+                event == .progress, abs(startFrom - lastStartFrom) < 15 { return }
         }
 
         log.debug("[\(item.id) - \(item.name)] | [\(currentTime) : \(duration)]")

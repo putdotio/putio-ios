@@ -98,6 +98,8 @@
 		AC0FC8BD1FC2D18B002E775B /* String+Truncate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0FC8BC1FC2D18B002E775B /* String+Truncate.swift */; };
 		AC0FC8BF1FC2D6DF002E775B /* Utils.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0FC8BE1FC2D6DF002E775B /* Utils.swift */; };
 		AC11C72620444E650001CD89 /* MediaPlayerItemModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC11C72520444E650001CD89 /* MediaPlayerItemModel.swift */; };
+		1A9D00000000000000000001 /* PlayedRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A9D00000000000000000002 /* PlayedRule.swift */; };
+		1A9D00000000000000000003 /* PlayedRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A9D00000000000000000004 /* PlayedRuleTests.swift */; };
 		AC11C7292044502A0001CD89 /* VideoPlayerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC11C7282044502A0001CD89 /* VideoPlayerViewController.swift */; };
 		AC16C0361FBF62A300069733 /* MoveFiles.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AC16C0351FBF62A300069733 /* MoveFiles.storyboard */; };
 		AC16C0411FBF76E200069733 /* MediaPlayers.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AC16C0401FBF76E200069733 /* MediaPlayers.storyboard */; };
@@ -320,6 +322,8 @@
 		AC0FC8BC1FC2D18B002E775B /* String+Truncate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "String+Truncate.swift"; sourceTree = "<group>"; };
 		AC0FC8BE1FC2D6DF002E775B /* Utils.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utils.swift; sourceTree = "<group>"; };
 		AC11C72520444E650001CD89 /* MediaPlayerItemModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPlayerItemModel.swift; sourceTree = "<group>"; };
+		1A9D00000000000000000002 /* PlayedRule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayedRule.swift; sourceTree = "<group>"; };
+		1A9D00000000000000000004 /* PlayedRuleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlayedRuleTests.swift; sourceTree = "<group>"; };
 		AC11C7282044502A0001CD89 /* VideoPlayerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlayerViewController.swift; sourceTree = "<group>"; };
 		AC16C0351FBF62A300069733 /* MoveFiles.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = MoveFiles.storyboard; sourceTree = "<group>"; };
 		AC16C0401FBF76E200069733 /* MediaPlayers.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = MediaPlayers.storyboard; sourceTree = "<group>"; };
@@ -498,6 +502,7 @@
 			isa = PBXGroup;
 			children = (
 				103000000000000000000004 /* AudioPlayerTests.swift */,
+				1A9D00000000000000000004 /* PlayedRuleTests.swift */,
 				5A0F00000000000000000405 /* AcknowledgementsTests.swift */,
 				333E41E81298A2E8796ACE97 /* APIErrorLocalizerTests.swift */,
 				8B5C2D1E4F60718293A4B5C7 /* ErrorPresentationTests.swift */,
@@ -778,6 +783,7 @@
 			children = (
 				AC16C0401FBF76E200069733 /* MediaPlayers.storyboard */,
 				AC11C72520444E650001CD89 /* MediaPlayerItemModel.swift */,
+				1A9D00000000000000000002 /* PlayedRule.swift */,
 				101000000000000000000004 /* OfflineVideoPlaybackPositionStore.swift */,
 				101000000000000000000002 /* OfflineVideoPlaybackPositionSync.swift */,
 				ACC92DD91FC5843100064BF9 /* AudioPlayerViewController.swift */,
@@ -1216,6 +1222,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				103000000000000000000003 /* AudioPlayerTests.swift in Sources */,
+				1A9D00000000000000000003 /* PlayedRuleTests.swift in Sources */,
 				5A0F00000000000000000406 /* AcknowledgementsTests.swift in Sources */,
 				0E4F147822C01DF9814EE2C9 /* APIErrorLocalizerTests.swift in Sources */,
 				8B5C2D1E4F60718293A4B5C6 /* ErrorPresentationTests.swift in Sources */,
@@ -1330,6 +1337,7 @@
 				ACABA8921FB47CB50015B86D /* AuthAppsTableViewController.swift in Sources */,
 				ED28084F9520548186023362 /* AuthAppsList.swift in Sources */,
 				AC11C72620444E650001CD89 /* MediaPlayerItemModel.swift in Sources */,
+				1A9D00000000000000000001 /* PlayedRule.swift in Sources */,
 				101000000000000000000003 /* OfflineVideoPlaybackPositionStore.swift in Sources */,
 				101000000000000000000001 /* OfflineVideoPlaybackPositionSync.swift in Sources */,
 				ACAD072020E1260500C3FB5F /* ImageViewController.swift in Sources */,
@@ -1851,7 +1859,7 @@
 			repositoryURL = "https://github.com/putdotio/putio-sdk-swift";
 			requirement = {
 				kind = exactVersion;
-				version = 5.1.1;
+				version = 5.2.0;
 			};
 		};
 		5A0F00000000000000000107 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */ = {
