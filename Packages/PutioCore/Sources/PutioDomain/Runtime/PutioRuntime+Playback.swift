@@ -124,8 +124,7 @@ extension PutioRuntime {
     var page = try await performAuthenticatedOperation {
       try await sdk.getFiles(
         parentID: parentID.rawValue,
-        query: PutioFilesListQuery(
-          perPage: Self.audioQueuePageSize, fileType: .audio, videoMetadata: true))
+        query: PutioFilesListQuery(perPage: Self.audioQueuePageSize, fileType: .audio))
     }
     let folderName = page.parent.flatMap { $0.id == parentID.rawValue ? $0.name : nil }
     var queue: [PutioQueuedAudio] = []
@@ -136,11 +135,8 @@ extension PutioRuntime {
       where file.type == .audio && file.parentID == parentID.rawValue
         && seen.insert(file.id).inserted
       {
-        let duration = file.metaData.map { Int($0.duration.rounded()) }
         queue.append(
-          PutioQueuedAudio(
-            id: PutioFileID(rawValue: file.id), parentID: parentID, name: file.name,
-            durationSeconds: duration.flatMap { $0 > 0 ? $0 : nil }))
+          PutioQueuedAudio(id: PutioFileID(rawValue: file.id), parentID: parentID, name: file.name))
       }
       guard let cursor = page.cursor, !cursor.isEmpty else { break }
       guard cursors.insert(cursor).inserted else { throw PutioRuntimeError.invalidResponse }

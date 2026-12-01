@@ -231,35 +231,31 @@ extension PutioRuntimeTests {
   }
 
   private static func audioRow(
-    _ id: Int, _ name: String, type: String = "AUDIO", parent: Int = 7, duration: Double? = nil
+    _ id: Int, _ name: String, type: String = "AUDIO", parent: Int = 7
   ) -> String {
-    let metadata = duration.map { #","video_metadata":{"duration":\#($0)}"# } ?? ""
-    return
-      #"{"id":\#(id),"name":"\#(name)","file_type":"\#(type)","parent_id":\#(parent),"size":1,"created_at":"2026-08-28T10:00:00Z","updated_at":"2026-08-29T10:00:00Z"\#(metadata)}"#
+    #"{"id":\#(id),"name":"\#(name)","file_type":"\#(type)","parent_id":\#(parent),"size":1,"created_at":"2026-08-28T10:00:00Z","updated_at":"2026-08-29T10:00:00Z"}"#
   }
 
-  private static func queued(_ id: Int, _ name: String, duration: Int? = nil) -> PutioQueuedAudio {
-    PutioQueuedAudio(
-      id: PutioFileID(rawValue: id), parentID: PutioFileID(rawValue: 7), name: name,
-      durationSeconds: duration)
+  private static func queued(_ id: Int, _ name: String) -> PutioQueuedAudio {
+    PutioQueuedAudio(id: PutioFileID(rawValue: id), parentID: PutioFileID(rawValue: 7), name: name)
   }
 
-  func testAudioNeighboursListTheFolderInItsOwnOrderWithLengthsAcrossPages() async throws {
+  func testAudioNeighboursListTheFolderInItsOwnOrderAcrossPages() async throws {
     let (runtime, _) = await makeSignedInRuntime()
     let folder = Self.audioRow(7, "Music", type: "FOLDER", parent: 0)
     fixtures.setFixture(
-      #"{"parent":\#(folder),"cursor":"audio-2","files":[\#(Self.audioRow(432, "D.mp3", duration: 3254.4)),\#(Self.audioRow(430, "B.mp3", duration: 0))]}"#,
+      #"{"parent":\#(folder),"cursor":"audio-2","files":[\#(Self.audioRow(432, "D.mp3")),\#(Self.audioRow(430, "B.mp3"))]}"#,
       for: "GET /v2/files/list")
     fixtures.setFixture(
-      #"{"cursor":"","files":[\#(Self.audioRow(500, "Elsewhere.mp3", parent: 8)),\#(Self.audioRow(431, "C.mp3", duration: 61.6)),\#(Self.audioRow(429, "A.mp3"))]}"#,
+      #"{"cursor":"","files":[\#(Self.audioRow(500, "Elsewhere.mp3", parent: 8)),\#(Self.audioRow(431, "C.mp3")),\#(Self.audioRow(429, "A.mp3"))]}"#,
       for: "POST /v2/files/list/continue")
 
     let neighbours = try await runtime.audioNeighbours(
       of: PutioFileID(rawValue: 430), in: PutioFileID(rawValue: 7))
 
     let queue = [
-      Self.queued(432, "D.mp3", duration: 3254), Self.queued(430, "B.mp3"),
-      Self.queued(431, "C.mp3", duration: 62), Self.queued(429, "A.mp3"),
+      Self.queued(432, "D.mp3"), Self.queued(430, "B.mp3"), Self.queued(431, "C.mp3"),
+      Self.queued(429, "A.mp3"),
     ]
     XCTAssertEqual(
       neighbours,
@@ -270,7 +266,11 @@ extension PutioRuntimeTests {
     let items =
       URLComponents(url: try XCTUnwrap(list.url), resolvingAgainstBaseURL: false)?.queryItems ?? []
     let query = Set(items.map { "\($0.name)=\($0.value ?? "")" })
-    XCTAssertTrue(query.isSuperset(of: ["parent_id=7", "file_type=AUDIO", "video_metadata=1"]))
+    XCTAssertTrue(query.isSuperset(of: ["parent_id=7", "file_type=AUDIO"]))
+    XCTAssertTrue(
+      Set(items.map(\.name)).isDisjoint(
+        with: ["video_metadata", "media_metadata", "mp4_status", "mp4_stream_url"]),
+      "a list call loads no per-row media")
     XCTAssertFalse(items.contains { $0.name == "sort_by" }, "the folder's own sort applies")
   }
 
