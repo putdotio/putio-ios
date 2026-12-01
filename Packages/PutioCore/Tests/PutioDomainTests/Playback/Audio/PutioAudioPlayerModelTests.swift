@@ -572,7 +572,7 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     XCTAssertEqual(h.model.elapsedSeconds, 101)
   }
 
-  func testEndOfTrackSavesTheWatchedMarkThenAdvancesToTheSuccessor() async {
+  func testEndOfTrackSavesThePlayedMarkThenAdvancesToTheSuccessor() async {
     let h = makeHarness()
     await h.model.start()
     h.engine.onPositionChanged?(12)
@@ -586,7 +586,7 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     await waitUntil { h.model.state == .playing(next) }
     await h.pipeline.waitForPendingReports(fileID: track.id)
 
-    XCTAssertEqual(h.reports.reports.map(\.1), [240])
+    XCTAssertEqual(h.reports.reports.map(\.1), [1])
     XCTAssertEqual(h.engine.events.filter { $0 == "pause" }.count, 1)
     XCTAssertEqual(h.engine.events.suffix(2), ["load:431.m4a@12", "play:1.0"])
   }
@@ -603,7 +603,7 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     await waitUntil { h.model.state == .playing(next) }
 
     XCTAssertEqual(h.reports.reports.map(\.0), [track.id])
-    XCTAssertEqual(h.reports.reports.map(\.1), [240])
+    XCTAssertEqual(h.reports.reports.map(\.1), [1])
   }
 
   func testEndOfFolderEndsWithoutLoadingAnotherSource() async {

@@ -459,7 +459,7 @@
             forName: backgroundNotification, object: nil, queue: .main
           ) { [weak self] _ in
             MainActor.assumeIsolated {
-              guard let self, generation == playbackGeneration else { return }
+              guard let self, self.generation == playbackGeneration else { return }
               self.positionReporter?.saveEndingSession()
             }
           })

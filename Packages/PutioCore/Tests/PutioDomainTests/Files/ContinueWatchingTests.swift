@@ -50,18 +50,13 @@ final class ContinueWatchingTests: XCTestCase {
     XCTAssertEqual(PutioHomeCopy.timeLeft(model.entries[0]), "11:40 left")
   }
 
-  func testInProgressIsAboveZeroBelowNinetyFivePercentAndMoreThanTenSecondsBeforeTheEnd() async {
-    let cases: [(position: Int, duration: Double, inProgress: Bool)] = [
-      (0, 600, false), (1, 600, true), (569, 600, true), (570, 600, false),
-      (89, 100, true), (90, 100, false), (179, 190, true), (180, 190, false),
-      (5, 0, false), (5, .infinity, false),
-    ]
-    for (position, duration, inProgress) in cases {
-      XCTAssertEqual(
-        PutioContinueWatchingEntry.isInProgress(
-          positionSeconds: position, durationSeconds: duration),
-        inProgress, "\(position) of \(duration)")
-    }
+  func testInProgressRunsFromFiveSecondsToTheAccountThreshold() async {
+    let model = makeModel()
+    for (id, seconds) in [(1, 4), (2, 5), (3, 899), (4, 900)] { play(model, id, at: seconds) }
+    XCTAssertEqual(model.entries.map(\.fileID.rawValue).sorted(), [2, 3])
+
+    model.setRule(PutioPlayedRule(thresholdPercent: 80))
+    XCTAssertEqual(model.entries.map(\.fileID.rawValue), [2], "a stricter threshold drops 899")
   }
 
   func testTimeLeftReadsAsMinutesUnderAnHourAndHoursFromOne() async {
@@ -103,9 +98,9 @@ final class ContinueWatchingTests: XCTestCase {
     XCTAssertEqual(makeModel().entries, [])
   }
 
-  func testAVideoPlayedPastNinetyFivePercentIsNeverListed() async {
+  func testAVideoPlayedPastTheThresholdIsNeverListed() async {
     let model = makeModel()
-    play(model, 1, at: 951)
+    play(model, 1, at: 901)
     XCTAssertEqual(model.entries, [])
   }
 
@@ -134,7 +129,8 @@ final class ContinueWatchingTests: XCTestCase {
   func testReconcileDropsGoneAndFinishedFilesMovesPositionsAndKeepsOnFailure() async {
     let model = makeModel()
     for id in 1...5 { play(model, id, name: "\(id).mkv", at: 300) }
-    let positions = [1: 500, 3: 990, 4: 0]
+    let positions = [1: 500, 3: 1, 4: 0]
+    var marked: [Int] = []
 
     await model.reconcile(
       loadFile: { id in
@@ -146,9 +142,11 @@ final class ContinueWatchingTests: XCTestCase {
             id: id.rawValue, parentID: 9, name: "Renamed \(id.rawValue).mkv",
             resumePositionSeconds: positions[id.rawValue] ?? 0)
         }
-      })
+      },
+      markPlayed: { marked.append($0.rawValue) })
 
     XCTAssertEqual(model.entries.map(\.fileID.rawValue).sorted(), [1, 5])
+    XCTAssertEqual(marked, [], "played, missing and unstarted files only leave")
     let first = model.entries.first { $0.fileID.rawValue == 1 }
     XCTAssertEqual(first?.positionSeconds, 500)
     XCTAssertEqual(first?.name, "Renamed 1.mkv")
@@ -163,9 +161,40 @@ final class ContinueWatchingTests: XCTestCase {
       loadFile: { id in
         BrowserTestFixtures.item(id: id.rawValue, parentID: 0, name: "Sintel.mkv")
       },
+      markPlayed: { _ in XCTFail("the device owns the position") },
       keepsLocalPosition: { _ in true })
 
     XCTAssertEqual(model.entries.map(\.positionSeconds), [300])
+  }
+
+  func testReconcileMarksAServerPositionPastTheThresholdPlayed() async {
+    let model = makeModel()
+    play(model, 1, at: 300)
+    var marked: [Int] = []
+    let load: @MainActor (PutioFileID) async throws -> PutioFileItem = { id in
+      BrowserTestFixtures.item(id: id.rawValue, resumePositionSeconds: 950)
+    }
+
+    await model.reconcileIfDue(loadFile: load, markPlayed: { marked.append($0.rawValue) })
+    XCTAssertEqual(marked, [1])
+    XCTAssertEqual(model.entries, [])
+
+    play(model, 1, at: 300)
+    now = now.addingTimeInterval(14 * 60)
+    await model.reconcileIfDue(loadFile: load, markPlayed: { marked.append($0.rawValue) })
+    XCTAssertEqual(marked, [1], "at most every 15 minutes")
+    now = now.addingTimeInterval(60)
+    await model.reconcileIfDue(loadFile: load, markPlayed: { marked.append($0.rawValue) })
+    XCTAssertEqual(marked, [1, 1])
+  }
+
+  func testAudioIsListedAndResumesAsAudio() async {
+    let model = makeModel()
+    model.opened(
+      fileID: PutioFileID(rawValue: 1), kind: .audio, parentID: .root, name: "Talk.mp3",
+      durationSeconds: 1_000)
+    model.positionSaved(fileID: PutioFileID(rawValue: 1), seconds: 300)
+    XCTAssertEqual(makeModel().entries.map(\.kind), [.audio])
   }
 
   func testADamagedDocumentReadsAsEmpty() async {

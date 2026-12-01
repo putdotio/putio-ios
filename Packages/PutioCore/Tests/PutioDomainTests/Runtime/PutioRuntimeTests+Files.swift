@@ -126,7 +126,7 @@ extension PutioRuntimeTests {
     XCTAssertEqual(video.name, "Episode 1.mkv")
     XCTAssertEqual(video.sizeBytes, 1_024)
     XCTAssertEqual(video.resumePositionSeconds, 42)
-    XCTAssertTrue(video.isWatched)
+    XCTAssertFalse(video.isWatched, "a resume position is not played")
     XCTAssertFalse(video.isShared)
     XCTAssertEqual(
       video.createdAt,
@@ -197,7 +197,7 @@ extension PutioRuntimeTests {
 
     try await runtime.setFileWatched(fileID: file, watched: true)
     try await runtime.setFileWatched(fileID: file, watched: false)
-    try await runtime.reportPlaybackPosition(fileID: file, seconds: 91)
+    try await runtime.reportPlaybackPosition(fileID: file, seconds: 1)
     fixtures.setFixture(
       #"{"status":"ERROR","error_type":"FEATURE_DISABLED","status_code":400}"#,
       statusCode: 400, for: setRoute)

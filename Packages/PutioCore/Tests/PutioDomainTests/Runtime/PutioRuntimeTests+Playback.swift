@@ -693,7 +693,7 @@ extension PutioRuntimeTests {
     }
   }
 
-  func testCastingAWatchedVideoStartsFromTheBeginning() async throws {
+  func testCastingAPlayedVideoStartsFromTheBeginning() async throws {
     let (runtime, _) = await makeSignedInRuntime()
     let file = { (startFrom: Int) in
       """
@@ -704,7 +704,7 @@ extension PutioRuntimeTests {
       """
     }
     var starts: [Int] = []
-    for startFrom in [569, 570] {
+    for startFrom in [539, 540, 1, 4] {
       fixtures.setFixture(file(startFrom), for: "GET /v2/files/412")
       guard
         case .ready(let media) = try await runtime.resolveCastMedia(
@@ -712,7 +712,7 @@ extension PutioRuntimeTests {
       else { return XCTFail("expected ready media") }
       starts.append(media.startFromSeconds)
     }
-    XCTAssertEqual(starts, [569, 0])
+    XCTAssertEqual(starts, [539, 0, 0, 0])
   }
 
   func testCastMediaGatesOnConversionLikeTheLocalPlayer() async throws {

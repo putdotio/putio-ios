@@ -1615,7 +1615,7 @@ final class PutioFolderModelTests: XCTestCase {
   }
 
   func testBulkWatchedSkipsWatchedVideosAndRollsBackOnlyRefusedOnes() async throws {
-    let watched = BrowserTestFixtures.item(id: 7, resumePositionSeconds: 90)
+    let watched = BrowserTestFixtures.item(id: 7, resumePositionSeconds: 1)
     let accepted = BrowserTestFixtures.item(id: 8)
     let refused = BrowserTestFixtures.item(id: 9)
     let original = BrowserTestFixtures.contents(items: [watched, accepted, refused])
@@ -1637,7 +1637,7 @@ final class PutioFolderModelTests: XCTestCase {
 
     await model.setWatched([watched, accepted, refused], true)
 
-    XCTAssertEqual(calls, ["8 true", "9 true"], "a watched video keeps its resume position")
+    XCTAssertEqual(calls, ["8 true", "9 true"], "a played file needs no request")
     try await waitForState(
       model,
       .loaded(
@@ -1650,7 +1650,7 @@ final class PutioFolderModelTests: XCTestCase {
   }
 
   func testBulkWatchedReportsSuccessWhenEveryVideoAlreadyMatches() async {
-    let watched = BrowserTestFixtures.item(id: 7, resumePositionSeconds: 90)
+    let watched = BrowserTestFixtures.item(id: 7, resumePositionSeconds: 1)
     let original = BrowserTestFixtures.contents(items: [watched])
     var calls = 0
     let model = PutioFolderModel(
@@ -1673,9 +1673,9 @@ final class PutioFolderModelTests: XCTestCase {
       PutioBulkFileOutcome(action: .setWatched(true), succeeded: [watched], failures: []))
   }
 
-  func testBulkWatchedIgnoresSelectionsWithAnythingButVideos() async {
+  func testBulkPlayedIgnoresSelectionsWithAnythingButMedia() async {
     let video = BrowserTestFixtures.item(id: 7)
-    let audio = BrowserTestFixtures.item(id: 8, kind: .audio)
+    let audio = BrowserTestFixtures.item(id: 8, kind: .other("pdf"))
     let original = BrowserTestFixtures.contents(items: [video, audio])
     var calls = 0
     let model = PutioFolderModel(
@@ -1697,10 +1697,10 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertEqual(model.state, .loaded(original))
   }
 
-  func testWatchStatusChangesOnlyVideosWhoseStateDiffers() async {
-    let watched = BrowserTestFixtures.item(id: 7, resumePositionSeconds: 90)
+  func testPlayedStateChangesOnlyMediaWhoseStateDiffers() async {
+    let watched = BrowserTestFixtures.item(id: 7, resumePositionSeconds: 1)
     let unwatched = BrowserTestFixtures.item(id: 8)
-    let audio = BrowserTestFixtures.item(id: 9, kind: .audio)
+    let audio = BrowserTestFixtures.item(id: 9, kind: .other("pdf"))
     let folder = BrowserTestFixtures.item(id: 10, kind: .folder)
     let original = BrowserTestFixtures.contents(items: [watched, unwatched, audio, folder])
     var calls: [String] = []
@@ -1721,7 +1721,7 @@ final class PutioFolderModelTests: XCTestCase {
     await model.setWatched(unwatched, false)
     await model.setWatched(audio, true)
     await model.setWatched(folder, true)
-    XCTAssertEqual(calls, [], "no request when the state already matches or is not a video")
+    XCTAssertEqual(calls, [], "no request when the state already matches or is not media")
     XCTAssertNil(model.actionOutcome)
 
     let committed = await model.setWatched(watched, false)

@@ -16,7 +16,11 @@ final class FileMenuSharingTests: XCTestCase {
     let video = BrowserTestFixtures.item(id: 412, resumePositionSeconds: 12)
     XCTAssertEqual(
       PutioFileMenu(item: video, capabilities: tv).sections,
-      [[.play, .startOver, .openInVLC], [.markUnwatched, .pin], [.rename, .move], [.trash]])
+      [[.play, .startOver, .openInVLC], [.markWatched, .pin], [.rename, .move], [.trash]])
+    let played = BrowserTestFixtures.item(id: 414, resumePositionSeconds: 1)
+    XCTAssertEqual(
+      PutioFileMenu(item: played, capabilities: tv).sections,
+      [[.play, .openInVLC], [.markUnwatched, .pin], [.rename, .move], [.trash]])
     let fresh = BrowserTestFixtures.item(id: 413)
     XCTAssertFalse(PutioFileMenu(item: fresh, capabilities: tv).contains(.startOver))
   }
@@ -70,7 +74,7 @@ final class FileMenuSharingTests: XCTestCase {
       PutioFileActionOutcome.succeeded(
         .setWatched(fileID: PutioFileID(rawValue: 1), parentID: .root, name: "a", watched: true)
       ).toastTitle(trashEnabled: true),
-      "Marked as watched")
+      "Marked as played")
     XCTAssertEqual(
       PutioFileActionOutcome.succeeded(
         .move(

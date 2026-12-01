@@ -13,11 +13,11 @@ final class PutioSystemAudioEngineTests: XCTestCase {
     ended.isInverted = true
     engine.onEnded = { ended.fulfill() }
     let url = FileManager.default.temporaryDirectory.appending(path: "putio-retired-audio.m4a")
-    engine.load(url: url, startFromSeconds: 0)
+    engine.load(url: url, startFromSeconds: 0, rule: .default)
     let retiredItem = try XCTUnwrap(engine.player.currentItem)
     NotificationCenter.default.post(
       name: AVPlayerItem.didPlayToEndTimeNotification, object: retiredItem)
-    engine.load(url: url, startFromSeconds: 0)
+    engine.load(url: url, startFromSeconds: 0, rule: .default)
     await fulfillment(of: [ended], timeout: 0.2)
   }
 
@@ -27,7 +27,7 @@ final class PutioSystemAudioEngineTests: XCTestCase {
     failed.isInverted = true
     engine.onFailed = { _ in failed.fulfill() }
     let url = FileManager.default.temporaryDirectory.appending(path: "putio-stopped-audio.m4a")
-    engine.load(url: url, startFromSeconds: 0)
+    engine.load(url: url, startFromSeconds: 0, rule: .default)
     let retiredItem = try XCTUnwrap(engine.player.currentItem)
     NotificationCenter.default.post(
       name: AVPlayerItem.failedToPlayToEndTimeNotification, object: retiredItem)

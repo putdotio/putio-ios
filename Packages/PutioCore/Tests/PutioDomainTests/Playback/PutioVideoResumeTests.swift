@@ -34,7 +34,7 @@ private final class ReporterHarness {
   func reporter(
     remembersPosition: Bool = true,
     savedPosition: Int? = nil,
-    endOfPlayback: PutioVideoPositionReporter.EndOfPlayback = .resetsPosition
+    durationSeconds: Double? = nil
   ) -> PutioVideoPositionReporter {
     PutioVideoPositionReporter(
       fileID: fileID,
@@ -43,7 +43,7 @@ private final class ReporterHarness {
       report: { [weak self] _, seconds in try self?.save(seconds) },
       currentPosition: { [weak self] in self?.position },
       savedPosition: savedPosition,
-      endOfPlayback: endOfPlayback,
+      durationSeconds: { durationSeconds },
       schedule: { [weak self] interval, callback in
         let schedule = ManualSchedule(interval: interval, callback: callback)
         self?.schedules.append(schedule)
@@ -69,27 +69,27 @@ private final class ReporterHarness {
 final class PutioVideoResumePromptTests: XCTestCase {
   func testPromptAppearsOnlyWithAnUnwatchedRememberedPositionAndDuration() {
     XCTAssertNotNil(
-      PutioVideoResumePrompt(startFromSeconds: 90, durationSeconds: 5400, remembersPosition: true))
+      PutioVideoResumePrompt(startFromSeconds: 90, durationSeconds: 5400, remembersPosition: true, rule: .default))
     XCTAssertNil(
-      PutioVideoResumePrompt(startFromSeconds: 90, durationSeconds: 5400, remembersPosition: false))
+      PutioVideoResumePrompt(startFromSeconds: 90, durationSeconds: 5400, remembersPosition: false, rule: .default))
     XCTAssertNil(
-      PutioVideoResumePrompt(startFromSeconds: 0, durationSeconds: 5400, remembersPosition: true))
+      PutioVideoResumePrompt(startFromSeconds: 0, durationSeconds: 5400, remembersPosition: true, rule: .default))
     XCTAssertNil(
       PutioVideoResumePrompt(
-        startFromSeconds: 5130, durationSeconds: 5400, remembersPosition: true),
+        startFromSeconds: 5130, durationSeconds: 5400, remembersPosition: true, rule: .default),
       "a watched position")
     XCTAssertNil(
-      PutioVideoResumePrompt(startFromSeconds: 90, durationSeconds: nil, remembersPosition: true))
+      PutioVideoResumePrompt(startFromSeconds: 90, durationSeconds: nil, remembersPosition: true, rule: .default))
     XCTAssertNil(
-      PutioVideoResumePrompt(startFromSeconds: 90, durationSeconds: 0, remembersPosition: true))
+      PutioVideoResumePrompt(startFromSeconds: 90, durationSeconds: 0, remembersPosition: true, rule: .default))
     XCTAssertNil(
       PutioVideoResumePrompt(
-        startFromSeconds: 90, durationSeconds: .infinity, remembersPosition: true))
+        startFromSeconds: 90, durationSeconds: .infinity, remembersPosition: true, rule: .default))
   }
 
   func testChoicesStartAtThePositionOrTheBeginningAndPreviewTheirProgress() throws {
     let prompt = try XCTUnwrap(
-      PutioVideoResumePrompt(startFromSeconds: 1350, durationSeconds: 5400, remembersPosition: true)
+      PutioVideoResumePrompt(startFromSeconds: 1350, durationSeconds: 5400, remembersPosition: true, rule: .default)
     )
     XCTAssertEqual(prompt.startSeconds(for: .resume), 1350)
     XCTAssertEqual(prompt.startSeconds(for: .startOver), 0)
@@ -99,7 +99,7 @@ final class PutioVideoResumePromptTests: XCTestCase {
 
   func testOneCopySetUsesThePlaybackClockAndVoiceOverHearsADuration() throws {
     let short = try XCTUnwrap(
-      PutioVideoResumePrompt(startFromSeconds: 1931, durationSeconds: 5400, remembersPosition: true)
+      PutioVideoResumePrompt(startFromSeconds: 1931, durationSeconds: 5400, remembersPosition: true, rule: .default)
     )
     XCTAssertEqual(
       PutioVideoResumePrompt.question(positionSeconds: short.positionSeconds), "Resume from 32:11?")
@@ -107,7 +107,7 @@ final class PutioVideoResumePromptTests: XCTestCase {
       PutioVideoResumePrompt.resumeAccessibilityLabel(positionSeconds: short.positionSeconds),
       "Resume from 32 minutes, 11 seconds")
     let long = try XCTUnwrap(
-      PutioVideoResumePrompt(startFromSeconds: 3725, durationSeconds: 7200, remembersPosition: true)
+      PutioVideoResumePrompt(startFromSeconds: 3725, durationSeconds: 7200, remembersPosition: true, rule: .default)
     )
     XCTAssertEqual(
       PutioVideoResumePrompt.question(positionSeconds: long.positionSeconds), "Resume from 1:02:05?"
@@ -130,12 +130,16 @@ final class PutioVideoStartTests: XCTestCase {
   func testAsksOnlyForAPositionAboveZeroAndBelowTheWatchedMarkWithTheSettingOn() {
     func asks(_ saved: Int, _ duration: Double?, remembers: Bool = true) -> Bool {
       PutioVideoStart.asksWhereToStart(
-        savedSeconds: saved, durationSeconds: duration, remembersPosition: remembers)
+        savedSeconds: saved, durationSeconds: duration, remembersPosition: remembers,
+        rule: .default)
     }
     XCTAssertFalse(asks(0, 5400), "no saved position")
+    XCTAssertFalse(asks(1, 5400), "played")
+    XCTAssertFalse(asks(4, 5400), "not started")
+    XCTAssertTrue(asks(5, 5400), "the 5 second floor")
     XCTAssertTrue(asks(1122, 5400), "mid-file")
-    XCTAssertTrue(asks(5129, 5400), "just below 95%")
-    XCTAssertFalse(asks(5130, 5400), "95%")
+    XCTAssertTrue(asks(4859, 5400), "just below 90%")
+    XCTAssertFalse(asks(4860, 5400), "90%")
     XCTAssertFalse(asks(5184, 5400), "96%")
     XCTAssertFalse(asks(1122, 5400, remembers: false), "setting off")
     XCTAssertTrue(asks(1122, nil), "an unknown length cannot be watched")
@@ -160,7 +164,7 @@ final class PutioVideoStartTests: XCTestCase {
     ) {
       var asked: (Int, Double?)?
       let choose = PutioVideoStart.choice(
-        for: .asksInPlayer, remembersPosition: remembers, durationSeconds: { _ in duration },
+        for: .asksInPlayer, remembersPosition: remembers, rule: .default, durationSeconds: { _ in duration },
         ask: {
           asked = ($0, $1)
           return .resume
@@ -168,12 +172,13 @@ final class PutioVideoStartTests: XCTestCase {
       let source = await choose(PutioPlaybackSource(url: url, startFromSeconds: saved), false)
       return (asked, source)
     }
-    let asked = await start(5129, 5400)
-    XCTAssertEqual(asked.asked?.0, 5129, "just below 95%")
+    let asked = await start(4859, 5400)
+    XCTAssertEqual(asked.asked?.0, 4859, "just below 90%")
     XCTAssertEqual(asked.asked?.1, 5400)
     for (saved, duration, remembers, label) in [
-      (5130, 5400.0, true, "95%"), (600, 590, true, "past the end"),
+      (4860, 5400.0, true, "90%"), (600, 590, true, "past the end"),
       (1122, 5400, false, "setting off"), (0, 5400, true, "no saved position"),
+      (1, 5400, true, "played"),
     ] {
       let result = await start(saved, duration, remembers: remembers)
       XCTAssertNil(result.asked, label)
@@ -192,7 +197,7 @@ final class PutioVideoStartTests: XCTestCase {
     ) {
       var asked: (Int, Double?)?
       let choose = PutioVideoStart.choice(
-        for: .asksInPlayer, remembersPosition: true, durationSeconds: { _ in nil },
+        for: .asksInPlayer, remembersPosition: true, rule: .default, durationSeconds: { _ in nil },
         metadataDurationSeconds: { metadata },
         ask: {
           asked = ($0, $1)
@@ -216,7 +221,7 @@ final class PutioVideoStartTests: XCTestCase {
     func start(_ saved: Int, measured: Double?) async -> (Int, Double?)? {
       var asked: (Int, Double?)?
       let choose = PutioVideoStart.choice(
-        for: .asksInPlayer, remembersPosition: true, durationSeconds: { _ in measured },
+        for: .asksInPlayer, remembersPosition: true, rule: .default, durationSeconds: { _ in measured },
         metadataDurationSeconds: {
           lookups += 1
           return 5400
@@ -241,7 +246,7 @@ final class PutioVideoStartTests: XCTestCase {
     let url = try XCTUnwrap(URL(string: "https://media.example.test/original.mkv"))
     var asked = false
     let choose = PutioVideoStart.choice(
-      for: .asksInPlayer, remembersPosition: true, durationSeconds: { _ in nil },
+      for: .asksInPlayer, remembersPosition: true, rule: .default, durationSeconds: { _ in nil },
       metadataDurationSeconds: {
         withUnsafeCurrentTask { $0?.cancel() }
         return nil
@@ -408,21 +413,9 @@ final class PutioVideoPositionReporterTests: XCTestCase {
     XCTAssertEqual(harness.reported, [61])
   }
 
-  func testAnEndThatKeepsItsPositionSavesTheWatchedMarkOnce() async {
-    let harness = ReporterHarness()
-    let reporter = harness.reporter(endOfPlayback: .keepsPosition)
-    reporter.positionEstablished()
-    reporter.ready()
-    harness.position = 590
-    XCTAssertTrue(reporter.playbackEnded())
-    reporter.stop()
-    await harness.drain()
-    XCTAssertEqual(harness.reported, [590])
-  }
-
   func testAFailedEndSaveIsSentAgainOnTheNextTick() async throws {
     let harness = ReporterHarness()
-    let reporter = harness.reporter(endOfPlayback: .keepsPosition)
+    let reporter = harness.reporter()
     reporter.positionEstablished()
     reporter.ready()
     let schedule = try XCTUnwrap(harness.schedules.first)
@@ -434,12 +427,12 @@ final class PutioVideoPositionReporterTests: XCTestCase {
     XCTAssertEqual(harness.reported, [])
     schedule.tick()
     await harness.drain()
-    XCTAssertEqual(harness.attempted, [590, 590])
-    XCTAssertEqual(harness.reported, [590])
+    XCTAssertEqual(harness.attempted, [1, 1])
+    XCTAssertEqual(harness.reported, [1])
     schedule.tick()
     reporter.stop()
     await harness.drain()
-    XCTAssertEqual(harness.attempted, [590, 590])
+    XCTAssertEqual(harness.attempted, [1, 1])
   }
 
   func testNoCadenceBeforeThePositionIsEstablished() async {
@@ -477,7 +470,7 @@ final class PutioVideoPositionReporterTests: XCTestCase {
     XCTAssertEqual(harness.reported, [], "a teardown during the resume seek must not erase it")
   }
 
-  func testEndResetsToZeroAndTheExitDoesNotRestoreTheDuration() async {
+  func testEndWritesPlayedAndTheExitDoesNotRestoreTheDuration() async {
     let harness = ReporterHarness()
     let reporter = harness.reporter()
     reporter.positionEstablished()
@@ -487,7 +480,7 @@ final class PutioVideoPositionReporterTests: XCTestCase {
     XCTAssertFalse(reporter.playbackEnded(), "one end per pass")
     reporter.stop()
     await harness.drain()
-    XCTAssertEqual(harness.reported, [0])
+    XCTAssertEqual(harness.reported, [1])
   }
 
   func testRestartAfterTheEndReportsTheNewExitPosition() async {
@@ -501,7 +494,7 @@ final class PutioVideoPositionReporterTests: XCTestCase {
     harness.position = 12
     reporter.stop()
     await harness.drain()
-    XCTAssertEqual(harness.reported, [0, 12])
+    XCTAssertEqual(harness.reported, [1, 12])
   }
 
   func testRememberPositionOffReportsNothingButStillCountsTheEnd() async {
@@ -540,17 +533,138 @@ final class PutioVideoPositionReporterTests: XCTestCase {
   }
 }
 
-final class PutioPlaybackProgressTests: XCTestCase {
-  func testNinetyFivePercentOfTheLengthMarksWatchedAndPlaysFromTheStart() {
-    XCTAssertFalse(PutioPlaybackProgress.isWatched(positionSeconds: 560, durationSeconds: 590))
-    XCTAssertTrue(PutioPlaybackProgress.isWatched(positionSeconds: 561, durationSeconds: 590))
-    XCTAssertTrue(PutioPlaybackProgress.isWatched(positionSeconds: 590, durationSeconds: 590))
-    XCTAssertFalse(PutioPlaybackProgress.isWatched(positionSeconds: 589, durationSeconds: nil))
-    XCTAssertFalse(PutioPlaybackProgress.isWatched(positionSeconds: 589, durationSeconds: .nan))
-    XCTAssertEqual(PutioPlaybackProgress.startSeconds(savedSeconds: 560, durationSeconds: 590), 560)
-    XCTAssertEqual(PutioPlaybackProgress.startSeconds(savedSeconds: 567, durationSeconds: 590), 0)
-    XCTAssertEqual(PutioPlaybackProgress.startSeconds(savedSeconds: 567, durationSeconds: nil), 567)
-    XCTAssertEqual(PutioPlaybackProgress.startSeconds(savedSeconds: 0, durationSeconds: 590), 0)
+final class PutioPlayedRuleTests: XCTestCase {
+  private let rule = PutioPlayedRule.default
+
+  func testOneIsPlayedAndTheThresholdOnlyChangesTheEyeAtZero() {
+    XCTAssertEqual([0, 1, 3, 5, 300].map(rule.isPlayed), [false, true, false, false, false])
+    let anyProgress = PutioPlayedRule(thresholdPercent: 0)
+    XCTAssertEqual([0, 1, 3, 5, 300].map(anyProgress.isPlayed), [false, true, false, true, true])
+  }
+
+  func testResumeReadsOneAndUnderFiveSecondsAsTheStart() {
+    XCTAssertEqual(
+      [0, 1, 2, 4, 5, 300].map(PutioPlayedRule.resumeSeconds), [0, 0, 0, 0, 5, 300])
+    XCTAssertEqual(rule.startSeconds(savedSeconds: 300, durationSeconds: 600), 300)
+    XCTAssertEqual(rule.startSeconds(savedSeconds: 580, durationSeconds: 600), 0, "legacy past 90%")
+    XCTAssertEqual(rule.startSeconds(savedSeconds: 580, durationSeconds: nil), 580)
+    XCTAssertEqual(
+      PutioPlayedRule(thresholdPercent: 0).startSeconds(savedSeconds: 300, durationSeconds: 600),
+      300, "any progress still resumes")
+  }
+
+  func testOnlyAThresholdBetweenOneAndNinetyNineEndsASessionPlayed() {
+    XCTAssertFalse(rule.isPastThreshold(positionSeconds: 539, durationSeconds: 600))
+    XCTAssertTrue(rule.isPastThreshold(positionSeconds: 540, durationSeconds: 600))
+    XCTAssertFalse(rule.isPastThreshold(positionSeconds: 560, durationSeconds: nil))
+    XCTAssertFalse(rule.isPastThreshold(positionSeconds: 560, durationSeconds: .nan))
+    for percent in [0, 100] {
+      XCTAssertFalse(
+        PutioPlayedRule(thresholdPercent: percent).isPastThreshold(
+          positionSeconds: 600, durationSeconds: 600), "\(percent)")
+    }
+  }
+
+  func testContinuePlayingKeepsPositionsFromFiveSecondsToTheThreshold() {
+    XCTAssertEqual(
+      [3, 5, 300, 539, 540, 600].map { rule.isInProgress(positionSeconds: $0, durationSeconds: 600) },
+      [false, true, true, true, false, false])
+    XCTAssertFalse(rule.isInProgress(positionSeconds: 300, durationSeconds: 0))
+    XCTAssertTrue(
+      PutioPlayedRule(thresholdPercent: 0).isInProgress(positionSeconds: 300, durationSeconds: 600))
+  }
+}
+
+@MainActor
+final class PutioPlayedSessionTests: XCTestCase {
+  private func started(
+    saved: Int? = nil, duration: Double? = 600, at position: Int = 0
+  ) -> (ReporterHarness, PutioVideoPositionReporter) {
+    let harness = ReporterHarness()
+    harness.position = position
+    let reporter = harness.reporter(savedPosition: saved, durationSeconds: duration)
+    reporter.positionEstablished()
+    reporter.ready()
+    return (harness, reporter)
+  }
+
+  func testStopUnderFiveSecondsSavesNothing() async {
+    let (harness, reporter) = started(at: 3)
+    reporter.savePosition()
+    reporter.stop()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [])
+  }
+
+  func testStopBelowTheThresholdSavesThePosition() async {
+    let (harness, reporter) = started(at: 300)
+    reporter.stop()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [300])
+  }
+
+  func testStopPastTheThresholdWritesPlayedAfterSavingRealPositions() async {
+    let (harness, reporter) = started(at: 560)
+    reporter.savePosition()
+    reporter.stop()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [560, 1])
+  }
+
+  func testSeekingBackBelowTheThresholdSavesThatPosition() async {
+    let (harness, reporter) = started(at: 570)
+    reporter.savePosition()
+    harness.position = 250
+    reporter.stop()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [570, 250])
+  }
+
+  func testGoingToTheBackgroundPastTheThresholdWritesPlayed() async {
+    let (harness, reporter) = started(at: 560)
+    reporter.saveEndingSession()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [1])
+  }
+
+  func testAnUnknownLengthWritesPlayedOnlyOnTheEndedEvent() async {
+    let (harness, reporter) = started(duration: nil, at: 560)
+    reporter.saveEndingSession()
+    XCTAssertTrue(reporter.playbackEnded())
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [560, 1])
+  }
+
+  func testAnyProgressNeverEndsASessionPlayed() async {
+    let harness = ReporterHarness()
+    harness.pipeline.playedRule = PutioPlayedRule(thresholdPercent: 0)
+    harness.position = 590
+    let reporter = harness.reporter(durationSeconds: 600)
+    reporter.positionEstablished()
+    reporter.ready()
+    reporter.stop()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [590])
+  }
+
+  func testARewatchSavesNothingUntilOneMinute() async {
+    let (short, shortReporter) = started(saved: 1, at: 40)
+    shortReporter.stop()
+    await short.drain()
+    XCTAssertEqual(short.reported, [], "still played")
+
+    let (long, longReporter) = started(saved: 1, at: 90)
+    longReporter.stop()
+    await long.drain()
+    XCTAssertEqual(long.reported, [90], "in progress again")
+  }
+
+  func testOpeningALegacyPositionPastTheThresholdWritesPlayed() async {
+    let (harness, reporter) = started(saved: 580, at: 0)
+    harness.position = 30
+    reporter.stop()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [1], "healed, and the rewatch saves nothing yet")
   }
 }
 

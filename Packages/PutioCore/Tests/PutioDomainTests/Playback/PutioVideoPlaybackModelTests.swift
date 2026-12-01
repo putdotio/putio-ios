@@ -952,7 +952,7 @@ final class PutioVideoPlaybackModelTests: XCTestCase {
       let label = "\(method) converts: \(converts) \(choice)"
       var asked: [Int] = []
       let opening = PutioVideoStart.opening(
-        route, from: startPoint, method: method, remembersPosition: true)
+        route, from: startPoint, method: method, remembersPosition: true, rule: .default)
       let shown: PutioVideoRoute
       switch opening {
       case .show(let route):
@@ -971,7 +971,7 @@ final class PutioVideoPlaybackModelTests: XCTestCase {
         loadConversionStatus: { try await conversion.status($0) },
         sleep: { try await conversion.sleep(for: $0) },
         chooseStart: PutioVideoStart.choice(
-          for: shown.start, remembersPosition: true,
+          for: shown.start, remembersPosition: true, rule: .default,
           durationSeconds: { _ in 5400 },
           ask: { position, _ in
             asked.append(position)

@@ -180,7 +180,7 @@ final class PutioFileRouteTests: XCTestCase {
       name: "The.Wire.S03E04.Back.Burners.mkv",
       kind: .video,
       sizeBytes: 4_682_500_000,
-      resumePositionSeconds: 120
+      resumePositionSeconds: 1
     )
 
     let presentation = PutioBrowserItemPresentation(
