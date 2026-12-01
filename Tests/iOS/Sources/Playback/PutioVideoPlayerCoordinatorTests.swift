@@ -992,7 +992,7 @@ final class PutioVideoPlayerCoordinatorTests: XCTestCase {
     XCTAssertEqual(capture.positionReportSchedule?.invalidationCount, 1)
   }
 
-  func testAWatchedVideoPlaysFromTheStartWithoutSeeking() async throws {
+  func testAVideoSavedPastTheThresholdPlaysFromTheStartAndKeepsItsMark() async throws {
     let statusObservation = PlayerItemStatusObservationSpy()
     let (coordinator, capture) = makeCoordinator(
       audioSession: PlaybackAudioSessionSpy(),
@@ -1022,7 +1022,7 @@ final class PutioVideoPlayerCoordinatorTests: XCTestCase {
     await coordinator.waitForPendingPositionReports()
 
     XCTAssertNil(driver.seekTime)
-    XCTAssertEqual(reports.completed.map(\.1), [10])
+    XCTAssertEqual(reports.completed.map(\.1), [1])
   }
 
   func testAPartlyWatchedVideoResumesAtItsSavedPosition() async throws {

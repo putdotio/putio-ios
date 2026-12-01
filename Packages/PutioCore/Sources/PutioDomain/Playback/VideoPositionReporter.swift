@@ -34,6 +34,7 @@ public final class PutioVideoPositionReporter {
   private let rule: PutioPlayedRule
   private let savedPosition: Int?
   private var isRewatching: Bool
+  private var checksSavedPosition = false
   private let schedule: Scheduler
   private var activeSchedule: (any PutioPositionReportSchedule)?
   private var isStopped = false
@@ -70,11 +71,26 @@ public final class PutioVideoPositionReporter {
   public func positionEstablished() {
     guard !isPositionEstablished else { return }
     isPositionEstablished = true
-    guard let savedPosition, !isRewatching,
+    checksSavedPosition = true
+    healSavedPosition()
+  }
+
+  /// A saved position past the threshold writes 1 once the length is known.
+  private func healSavedPosition() {
+    guard checksSavedPosition, let savedPosition, !isRewatching else {
+      checksSavedPosition = false
+      return
+    }
+    let duration = durationSeconds()
+    guard
       rule.isPastThreshold(
         positionSeconds: PutioPlayedRule.resumeSeconds(startFrom: savedPosition),
-        durationSeconds: durationSeconds())
-    else { return }
+        durationSeconds: duration)
+    else {
+      if duration != nil { checksSavedPosition = false }
+      return
+    }
+    checksSavedPosition = false
     isRewatching = true
     enqueue(PutioPlayedRule.playedMarker, preservesOrdering: true)
   }
@@ -98,6 +114,7 @@ public final class PutioVideoPositionReporter {
   public func savePosition() {
     guard !isStopped, isReady, isPositionEstablished else { return }
     guard !hasReportedFinalPosition else { return resendUnsavedFinalPosition() }
+    healSavedPosition()
     guard let position = currentPosition(), let saved = sessionPosition(position, ends: false)
     else { return }
     enqueue(saved)
@@ -108,6 +125,7 @@ public final class PutioVideoPositionReporter {
   public func saveEndingSession() {
     guard !isStopped, isReady, isPositionEstablished else { return }
     guard !hasReportedFinalPosition else { return resendUnsavedFinalPosition() }
+    healSavedPosition()
     guard let position = currentPosition(), let saved = sessionPosition(position, ends: true)
     else { return }
     enqueue(saved)

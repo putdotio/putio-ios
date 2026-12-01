@@ -160,6 +160,7 @@
     private let positionPipeline: PutioPlaybackPositionPipeline
     private let schedulePositionReports: PositionReportScheduler
     private let loadDuration: DurationLoader
+    private var loadedDurationSeconds: Double?
     private var statusObservation: (any PutioPlayerItemStatusObservation)?
     private var positionReporter: PutioVideoPositionReporter?
     private var positionObservation: Any?
@@ -420,6 +421,7 @@
 
       let driver = makeDriver(item)
       self.driver = driver
+      loadedDurationSeconds = nil
       surface.player = driver.player
       let positionReporter = PutioVideoPositionReporter(
         fileID: fileID,
@@ -435,7 +437,7 @@
         durationSeconds: { [weak self, weak driver] in
           guard let self, let driver, self.driver === driver else { return nil }
           let seconds = CMTimeGetSeconds(driver.itemDuration)
-          return seconds.isFinite && seconds > 0 ? seconds : nil
+          return seconds.isFinite && seconds > 0 ? seconds : self.loadedDurationSeconds
         },
         schedule: schedulePositionReports
       )
@@ -512,6 +514,7 @@
         guard let self, generation == playbackGeneration, self.driver === driver,
           !failureReported
         else { return }
+        loadedDurationSeconds = duration
         let startSeconds =
           reloadSeconds
           ?? (source.resumesAfterFailure

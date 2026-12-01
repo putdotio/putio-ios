@@ -563,8 +563,6 @@ public final class PutioAudioPlayerModel {
         elapsedSeconds = startSeconds
       }
       loadStartSeconds = nil
-      positionReporter?.positionEstablished()
-      positionReporter?.startReporting()
       publishNowPlaying()
     }
     engine.onPositionChanged = { [weak self] seconds in
@@ -692,7 +690,7 @@ public final class PutioAudioPlayerModel {
       schedule: schedulePositionReports
     )
     positionReporter = reporter
-    if durationSeconds != nil { reporter.positionEstablished() }
+    reporter.positionEstablished()
     reporter.ready()
   }
 
