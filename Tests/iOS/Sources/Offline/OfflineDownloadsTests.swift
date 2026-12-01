@@ -1352,6 +1352,26 @@ final class OfflineDownloadsTests: XCTestCase {
       queue.item(for: video)?.isWatched, false, "a stopped queue follows no later change")
   }
 
+  func testMarkingADownloadPlayedOrUnplayedResetsItsStoredPosition() async {
+    let (changes, sender) = AsyncStream.makeStream(of: PutioWatchedChange.self)
+    let queue = makeQueue(watchedChanges: changes)
+    let video = PutioFileID(rawValue: 1)
+    queue.enqueue(fileID: video, parentID: .root, name: "a", kind: .video, isWatched: false)
+    reportShouldFail = true
+    await queue.recordPosition(fileID: video, seconds: 300)
+
+    sender.yield(PutioWatchedChange(fileID: video, isWatched: true, isMark: true))
+    await settle()
+    XCTAssertEqual(makeQueue().item(for: video)?.isWatched, true)
+    XCTAssertEqual(makeQueue().item(for: video)?.resumePositionSeconds, 1)
+    XCTAssertEqual(queue.pendingPositionCount, 0)
+
+    sender.yield(PutioWatchedChange(fileID: video, isWatched: false, isMark: true))
+    await settle()
+    XCTAssertEqual(makeQueue().item(for: video)?.isWatched, false)
+    XCTAssertEqual(makeQueue().item(for: video)?.resumePositionSeconds, 0)
+  }
+
   func testOpeningDownloadsTakesTheWatchStatusPutioStoresAcrossRelaunch() async {
     serverWatched = [1: true, 2: false, 3: false]
     let queue = makeQueue(watchedStatus: { fileID in

@@ -193,7 +193,11 @@ final class PutioOfflineQueue {
     if let watchedChanges {
       watchedTask = Task { @MainActor [weak self] in
         for await change in watchedChanges {
-          self?.setWatched(fileID: change.fileID, isWatched: change.isWatched)
+          if change.isMark {
+            self?.markWatched(fileID: change.fileID, isWatched: change.isWatched)
+          } else {
+            self?.setWatched(fileID: change.fileID, isWatched: change.isWatched)
+          }
         }
       }
     }
@@ -427,6 +431,17 @@ final class PutioOfflineQueue {
     persist()
     schedule()
     return item
+  }
+
+  /// Mark as played or unplayed also resets the stored position, so the
+  /// download starts over and saves nothing over the mark.
+  func markWatched(fileID: PutioFileID, isWatched: Bool) {
+    watchedEpochs[fileID, default: 0] += 1
+    guard isLive(), let index = items.firstIndex(where: { $0.id == fileID }) else { return }
+    items[index].isWatched = isWatched
+    items[index].resumePositionSeconds = isWatched ? PutioPlayedRule.playedMarker : 0
+    items[index].pendingPositionSeconds = nil
+    persist()
   }
 
   func setWatched(fileID: PutioFileID, isWatched: Bool) {
