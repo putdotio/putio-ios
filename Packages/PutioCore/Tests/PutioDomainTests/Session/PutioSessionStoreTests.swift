@@ -866,6 +866,26 @@ final class PutioSessionStoreTests: XCTestCase {
     XCTAssertNil(store.read())
   }
 
+  func testAccountSnapshotSavedBeforeThePlayedThresholdStillRestores() throws {
+    let suite = "putio.tests.account-snapshot.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let account = PutioAccountSnapshot(
+      id: 1001, username: "moviebuff", email: "tests@example.com", suggestNextVideo: false,
+      rememberVideoTime: true, defaultSort: nil, historyEnabled: false, trashEnabled: true,
+      storage: PutioAccountSnapshot.Storage(availableBytes: 10, totalBytes: 30, usedBytes: 20),
+      playedThresholdPercent: 80)
+    var json = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: JSONEncoder().encode(account)) as? [String: Any])
+    XCTAssertNotNil(json.removeValue(forKey: "storedPlayedThresholdPercent"))
+    defaults.set(
+      try JSONSerialization.data(withJSONObject: json),
+      forKey: PutioUserDefaultsAccountSnapshotStore.defaultKey)
+    let restored = try XCTUnwrap(PutioUserDefaultsAccountSnapshotStore(defaults: defaults).read())
+    XCTAssertEqual(restored.id, 1001)
+    XCTAssertEqual(restored.playedThresholdPercent, PutioPlayedRule.defaultThresholdPercent)
+  }
+
   private static let keychainUnavailable =
     PutioSignedOutReason.authenticationFailed("This device's keychain is unavailable. Try again.")
   private static let secureStorageFailed = PutioSessionState.signedOut(

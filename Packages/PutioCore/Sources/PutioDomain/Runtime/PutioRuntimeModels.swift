@@ -93,7 +93,10 @@ public struct PutioAccountSnapshot: Equatable, Sendable, Codable {
   public let suggestNextVideo: Bool
   public let rememberVideoTime: Bool
   /// `played_threshold_percent`, 0 to 100.
-  public let playedThresholdPercent: Int
+  public var playedThresholdPercent: Int {
+    storedPlayedThresholdPercent ?? PutioPlayedRule.defaultThresholdPercent
+  }
+  private let storedPlayedThresholdPercent: Int?
   public let defaultSort: PutioFolderSort?
   public let historyEnabled: Bool
   public let trashEnabled: Bool
@@ -142,7 +145,7 @@ public struct PutioAccountSnapshot: Equatable, Sendable, Codable {
     self.email = email
     self.suggestNextVideo = suggestNextVideo
     self.rememberVideoTime = rememberVideoTime
-    self.playedThresholdPercent = playedThresholdPercent
+    self.storedPlayedThresholdPercent = playedThresholdPercent
     self.defaultSort = defaultSort
     self.historyEnabled = historyEnabled
     self.trashEnabled = trashEnabled
