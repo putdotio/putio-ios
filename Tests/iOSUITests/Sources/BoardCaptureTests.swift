@@ -962,6 +962,9 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(stored.contains("on this iPhone"), "the storage line names no device: \(stored)")
     let finished = app.buttons["downloads.item.9001"].firstMatch
     app.bringIntoView(finished)
+    if finished.frame.maxY > app.mainWindow.frame.maxY - 40 {
+      app.collectionViews["downloads.screen"].swipeUp()
+    }
     finished.swipeLeft()
     app.buttons["downloads.remove.9001"].firstMatch.tap()
     let remove = app.buttons["downloads.remove-confirm"].firstMatch
