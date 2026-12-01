@@ -273,6 +273,8 @@ public enum PutioAccountPreferencesReconciliation {
   ) {
     guard previous.id == current.id else { return }
     if previous.defaultSort != current.defaultSort || previous.trashEnabled != current.trashEnabled
+      || previous.rememberVideoTime != current.rememberVideoTime
+      || previous.playedThresholdPercent != current.playedThresholdPercent
     {
       folders.requestAllLoadedFolders()
     }

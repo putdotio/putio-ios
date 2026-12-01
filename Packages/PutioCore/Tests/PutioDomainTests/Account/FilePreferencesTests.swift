@@ -163,6 +163,20 @@ final class FilePreferencesTests: XCTestCase {
     XCTAssertTrue(trash.prune(page).items.isEmpty)
   }
 
+  func testPlayedRuleChangesReloadLoadedFolders() async {
+    for (previous, current) in [
+      (Self.account(resume: true), Self.account(resume: true, playedThreshold: 0)),
+      (Self.account(resume: true), Self.account(resume: false)),
+    ] {
+      let folders = PutioFolderRefreshRequests()
+      let owner = UUID()
+      folders.register(folderID: .root, owner: owner)
+      PutioAccountPreferencesReconciliation.apply(
+        previous: previous, current: current, folders: folders, trash: PutioTrashReconciliation())
+      XCTAssertNotNil(folders.sequence(for: .root, owner: owner))
+    }
+  }
+
   func testUnchangedPreferencesAndDifferentAccountsDoNotReconcileOldState() async {
     let folders = PutioFolderRefreshRequests()
     let owner = UUID()
@@ -372,12 +386,14 @@ final class FilePreferencesTests: XCTestCase {
   }
 
   fileprivate static func account(
-    id: Int = 10, sort: PutioFolderSort = .nameAscending, trash: Bool = true, history: Bool = true
+    id: Int = 10, sort: PutioFolderSort = .nameAscending, trash: Bool = true, history: Bool = true,
+    resume: Bool = false, playedThreshold: Int = PutioPlayedRule.defaultThresholdPercent
   ) -> PutioAccountSnapshot {
     PutioAccountSnapshot(
       id: id, username: "fixture", email: "fixture@example.invalid", suggestNextVideo: false,
-      rememberVideoTime: false, defaultSort: sort, historyEnabled: history, trashEnabled: trash,
-      storage: .init(availableBytes: 100, totalBytes: 200, usedBytes: 100))
+      rememberVideoTime: resume, defaultSort: sort, historyEnabled: history, trashEnabled: trash,
+      storage: .init(availableBytes: 100, totalBytes: 200, usedBytes: 100),
+      playedThresholdPercent: playedThreshold)
   }
 }
 
