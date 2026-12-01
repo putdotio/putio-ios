@@ -243,7 +243,11 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
       let refreshed = try await runtime.listFiles(parentID: parentID)
       let refreshedFile = try XCTUnwrap(refreshed.items.first { $0.id == fileID })
       XCTAssertEqual(refreshedFile.resumePositionSeconds, 137)
-      XCTAssertTrue(refreshedFile.isWatched)
+      XCTAssertFalse(refreshedFile.isWatched, "a resume position is not played")
+
+      try await runtime.reportPlaybackPosition(fileID: fileID, seconds: 1)
+      let played = try await runtime.listFiles(parentID: parentID)
+      XCTAssertTrue(try XCTUnwrap(played.items.first { $0.id == fileID }).isWatched)
 
       try await runtime.reportPlaybackPosition(fileID: fileID, seconds: 0)
       let reset = try await runtime.listFiles(parentID: parentID)
