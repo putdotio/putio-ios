@@ -20,7 +20,7 @@ final class TVHomeBoardCaptureTests: XCTestCase {
     pause(1)
     capture("rd-tvos-home-02-card")
     remote.press(.select, forDuration: 1.2)
-    XCTAssertTrue(menuItem("Remove from Continue watching").waitForExistence(timeout: 5))
+    XCTAssertTrue(menuItem("Remove from Continue playing").waitForExistence(timeout: 5))
     pause(1)
     capture("rd-tvos-home-03-card-menu")
     remote.press(.menu)

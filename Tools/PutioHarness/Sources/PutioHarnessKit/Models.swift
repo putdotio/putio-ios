@@ -1407,7 +1407,7 @@ enum TVPlaybackJourneyContract {
   ]
 }
 
-/// TV Home: playback feeds Continue watching, cards resume and leave through
+/// TV Home: playback feeds Continue playing, cards resume and leave through
 /// their menus, pins open and unpin, and sign-out clears the cards.
 enum TVHomeJourneyContract {
   static let feedTestIdentifier =

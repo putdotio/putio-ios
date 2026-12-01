@@ -1,7 +1,7 @@
 import PutioCore
 import SwiftUI
 
-/// Home: Continue watching and Pinned as focusable cards, each with a long
+/// Home: Continue playing and Pinned as focusable cards, each with a long
 /// press menu, or the add-files empty state when both are empty.
 struct TVHomeScreen: View {
   let runtime: PutioRuntime

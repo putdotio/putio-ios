@@ -24,7 +24,7 @@ final class ContinueWatchingJourneyTests: XCTestCase {
     let allFiles = element("files.all-files")
     XCTAssertTrue(allFiles.appears(within: 5), "the root has no All files header")
     XCTAssertEqual(allFiles.label, "All files, 30.6 GB of 1.1 TB")
-    XCTAssertFalse(section.exists, "Continue watching showed before anything was played")
+    XCTAssertFalse(section.exists, "Continue playing showed before anything was played")
 
     playNestedMovieToTheMiddle(convertsFirst: true)
     let card = element("files.continue-watching.item.411")
@@ -35,7 +35,7 @@ final class ContinueWatchingJourneyTests: XCTestCase {
     addScreenshot(named: "continue-watching-card")
 
     card.press(forDuration: 1)
-    let remove = app.buttons["Remove from Continue watching"]
+    let remove = app.buttons["Remove from Continue playing"]
     XCTAssertTrue(remove.appears(within: 5), "the card offers no Remove")
     addScreenshot(named: "continue-watching-menu")
     remove.tap()

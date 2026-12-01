@@ -96,11 +96,11 @@ public enum PutioRecentSearchesCopy {
 
 public enum PutioHomeCopy {
   public static var continueWatching: String {
-    String(localized: "Continue watching", bundle: .module)
+    String(localized: "Continue playing", bundle: .module)
   }
 
   public static var removeFromContinueWatching: String {
-    String(localized: "Remove from Continue watching", bundle: .module)
+    String(localized: "Remove from Continue playing", bundle: .module)
   }
 
   public static func timeLeft(_ entry: PutioContinueWatchingEntry) -> String {
@@ -134,7 +134,7 @@ public enum PutioPinnedCopy {
 
 extension PutioContinueWatchingModel {
   /// Wraps a playback position report so every saved position also feeds
-  /// Continue watching, on any player.
+  /// Continue playing, on any player.
   public func feeding(
     _ report: @escaping @MainActor @Sendable (PutioFileID, Int) async throws -> Void
   ) -> @MainActor @Sendable (PutioFileID, Int) async throws -> Void {

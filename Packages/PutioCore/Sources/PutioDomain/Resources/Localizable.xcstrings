@@ -5730,24 +5730,24 @@
         }
       }
     },
-    "Continue watching" : {
-      "comment" : "android: mobile_files_continue_watching",
+    "Continue playing" : {
+      "comment" : "android: mobile_files_continue_watching | differs: the row covers audio too",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continue watching"
+            "value" : "Continue playing"
           }
         }
       }
     },
-    "Remove from Continue watching" : {
-      "comment" : "android: mobile_files_continue_watching_remove",
+    "Remove from Continue playing" : {
+      "comment" : "android: mobile_files_continue_watching_remove | differs: the row covers audio too",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove from Continue watching"
+            "value" : "Remove from Continue playing"
           }
         }
       }

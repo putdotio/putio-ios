@@ -2501,7 +2501,7 @@ final class BoardCaptureTests: XCTestCase {
     app.launch()
     reachFilesRoot()
     let card = element("files.continue-watching.item.442")
-    XCTAssertTrue(card.appears(within: 10), "Continue watching never loaded")
+    XCTAssertTrue(card.appears(within: 10), "Continue playing never loaded")
     try captureBoard("rd-ios-duo-02-closed-files")
     let list = element("files.screen.0")
     for _ in 0..<2 where card.exists && card.isHittable { list.swipeUp() }
@@ -2906,7 +2906,7 @@ final class BoardCaptureTests: XCTestCase {
     try reachContinueWatching()
     element("files.continue-watching.item.442").press(forDuration: 1)
     XCTAssertTrue(
-      app.buttons["Remove from Continue watching"].appears(within: 5),
+      app.buttons["Remove from Continue playing"].appears(within: 5),
       "the card menu has no Remove")
     try captureBoard("rd-ios-25-continue-watching-menu")
   }
@@ -4104,7 +4104,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(notice.appears(within: 10), "the \(account) notice never showed")
     XCTAssertLessThanOrEqual(
       notice.frame.maxY, element("files.continue-watching.item.442").frame.minY,
-      "the \(account) notice is not above Continue watching")
+      "the \(account) notice is not above Continue playing")
   }
 
   private func openLongPreview() {
@@ -4252,7 +4252,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(element("analytics-prompt").disappears(within: 10), "the prompt stayed open")
     XCTAssertTrue(
       element("files.continue-watching.item.442").appears(within: 10),
-      "Continue watching was not behind the prompt")
+      "Continue playing was not behind the prompt")
     assertEmptyFileDetail()
   }
 
