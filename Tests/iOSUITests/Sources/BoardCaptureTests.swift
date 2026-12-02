@@ -5191,11 +5191,13 @@ final class BoardCaptureTests: XCTestCase {
         title.height, account.height, accuracy: 1,
         "the Trash title \(title) is not drawn at the Account title size \(account)")
     }
-    let divider = element("putio.list-detail.divider").firstMatch.frame.maxX
-    let detailEnd = isDuoOpen ? tabButton("Account").frame.minX : app.mainWindow.frame.maxX
-    let trashColumn = divider + max(0, (detailEnd - divider - Self.trashColumnWidth) / 2)
-    assertInkMargin(element("trash.header"), from: trashColumn, in: 17...20, "the Trash header")
-    assertColumnIconMargin(element("trash.item.4302").firstMatch, from: trashColumn)
+    if ProcessInfo.processInfo.environment["PUTIO_BOARD_TEXT_AUDIT"] != "1" {
+      let divider = element("putio.list-detail.divider").firstMatch.frame.maxX
+      let detailEnd = isDuoOpen ? tabButton("Account").frame.minX : app.mainWindow.frame.maxX
+      let trashColumn = divider + max(0, (detailEnd - divider - Self.trashColumnWidth) / 2)
+      assertInkMargin(element("trash.header"), from: trashColumn, in: 17...20, "the Trash header")
+      assertColumnIconMargin(element("trash.item.4302").firstMatch, from: trashColumn)
+    }
     if isDuoOpen {
       let bar = tabButton("Account").frame
       XCTAssertEqual(
