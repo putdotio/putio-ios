@@ -7,8 +7,9 @@
 ///
 /// The played rule comes from the pipeline when playback starts. Positions
 /// under 5 seconds are not saved. A session that ends past the threshold, and
-/// every ended event, writes 1. A file opened played saves nothing until
-/// playback passes one minute; a file opened past the threshold writes 1.
+/// every ended event, writes 1. A file opened played, or marked played during
+/// the session, saves nothing until playback passes one minute; a file opened
+/// past the threshold writes 1.
 @MainActor
 public final class PutioVideoPositionReporter {
   public typealias Scheduler =
@@ -142,6 +143,7 @@ public final class PutioVideoPositionReporter {
     }
     hasReportedFinalPosition = true
     guard remembersPosition else { return true }
+    isRewatching = true
     finalPosition = PutioPlayedRule.playedMarker
     enqueue(PutioPlayedRule.playedMarker, preservesOrdering: true)
     return true
@@ -179,6 +181,7 @@ public final class PutioVideoPositionReporter {
   private func sessionPosition(_ position: Int, ends: Bool) -> Int? {
     healSavedPosition()
     if ends, rule.isPastThreshold(positionSeconds: position, durationSeconds: durationSeconds()) {
+      isRewatching = true
       return PutioPlayedRule.playedMarker
     }
     if isRewatching {

@@ -501,10 +501,25 @@ final class PutioVideoPositionReporterTests: XCTestCase {
     XCTAssertTrue(reporter.playbackEnded())
     XCTAssertTrue(reporter.playbackRestarted())
     XCTAssertFalse(reporter.playbackRestarted())
-    harness.position = 12
+    harness.position = 90
     reporter.stop()
     await harness.drain()
-    XCTAssertEqual(harness.reported, [1, 12])
+    XCTAssertEqual(harness.reported, [1, 90])
+  }
+
+  func testAReplayAfterTheEndKeepsThePlayedMarkUntilOneMinute() async {
+    let harness = ReporterHarness()
+    let reporter = harness.reporter()
+    reporter.positionEstablished()
+    reporter.ready()
+    XCTAssertTrue(reporter.playbackEnded())
+    XCTAssertTrue(reporter.playbackRestarted())
+    harness.position = 15
+    reporter.savePosition()
+    harness.position = 40
+    reporter.stop()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [1], "a replay under one minute keeps the played mark")
   }
 
   func testRememberPositionOffReportsNothingButStillCountsTheEnd() async {
@@ -635,6 +650,15 @@ final class PutioPlayedSessionTests: XCTestCase {
   func testGoingToTheBackgroundPastTheThresholdWritesPlayed() async {
     let (harness, reporter) = started(at: 560)
     reporter.saveEndingSession()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [1])
+  }
+
+  func testABackgroundPlayedMarkKeepsAShortRewindFromOverwritingIt() async {
+    let (harness, reporter) = started(at: 560)
+    reporter.saveEndingSession()
+    harness.position = 20
+    reporter.savePosition()
     await harness.drain()
     XCTAssertEqual(harness.reported, [1])
   }
