@@ -1,4 +1,5 @@
 import PutioCore
+import SwiftUI
 import UIKit
 import XCTest
 
@@ -37,6 +38,23 @@ final class ComponentGallerySnapshotTests: XCTestCase {
   #if os(iOS)
     @MainActor func testFormsPageColumnWidth() throws {
       try assertGallerySnapshot(page: .forms, width: SnapshotEnvironment.columnWidth)
+    }
+  #endif
+
+  #if os(iOS)
+    @MainActor func testMenuRowTitleWrapsBesideValueInColumn() throws {
+      try assertRenderingSnapshot(
+        name: SnapshotEnvironment.platform,
+        view: PutioMenuRow(
+          "Default sort order",
+          icon: .sortAscending,
+          selection: 0,
+          save: { _ in },
+          valueLabel: { _ in "Name, A to Z" }
+        ) { _ in EmptyView() }
+        .background(.black),
+        size: CGSize(width: 266, height: 56)
+      )
     }
   #endif
 
