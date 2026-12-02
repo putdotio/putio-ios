@@ -52,11 +52,6 @@ final class TVPlaybackTests: XCTestCase {
     XCTAssertEqual(value, "Root Movie.mkv")
   }
 
-  /// put.io shapes the subtitle renditions from the account: the first one
-  /// `DEFAULT` with auto-selection on, none `DEFAULT` with it off, and none
-  /// at all while subtitles are hidden. Applying that default changes only
-  /// the subtitle group, whichever audio track is playing, and leaves the
-  /// viewer's system-wide caption display type alone.
   func testDefaultSubtitleFollowsEachServerShapeWithoutMovingTheAudio() async throws {
     let (server, base) = try await serveMedia()
     defer { server.stop() }
