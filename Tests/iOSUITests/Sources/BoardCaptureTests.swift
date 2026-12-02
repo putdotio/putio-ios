@@ -711,7 +711,11 @@ final class BoardCaptureTests: XCTestCase {
         return yellow ? red > 200 && green > 150 && blue < 100 : max(red, green, blue) > 110
       }
     }.min()
-    let inset = CGFloat(edge ?? 0) + content.frame.minX - columnMinX
+    guard let edge else {
+      XCTFail("\(name) draws no ink right of its column edge", file: file, line: line)
+      return
+    }
+    let inset = CGFloat(edge) + content.frame.minX - columnMinX
     XCTAssertTrue(
       range.contains(inset),
       "\(name) draws \(inset) pt from its column edge; the boards' 16 pt margin puts it \(range)",
@@ -5216,7 +5220,8 @@ final class BoardCaptureTests: XCTestCase {
     let detailEnd = isDuoOpen ? tabButton("Account").frame.minX : app.mainWindow.frame.maxX
     let trashColumn = divider + max(0, (detailEnd - divider - Self.trashColumnWidth) / 2)
     assertInkMargin(element("trash.header"), from: trashColumn, in: 17...20, "the Trash header")
-    assertColumnIconMargin(element("trash.item.4302").firstMatch, from: trashColumn)
+    assertColumnIconMargin(
+      app.cells.containing(.any, identifier: "trash.item.4302").firstMatch, from: trashColumn)
     if isDuoOpen {
       let bar = tabButton("Account").frame
       XCTAssertEqual(
