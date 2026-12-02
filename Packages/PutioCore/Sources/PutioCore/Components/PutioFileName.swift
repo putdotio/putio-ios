@@ -16,7 +16,6 @@ public struct PutioFileName: View {
             .fixedSize()
         }
         Text(verbatim: parts.episode)
-          .fixedSize()
       }
       .lineLimit(1)
       .accessibilityElement(children: .ignore)

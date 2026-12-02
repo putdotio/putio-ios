@@ -56,8 +56,6 @@ import SwiftUI
     }
   }
 
-  /// What a harness journey reads off the screen. Only debug harness runs
-  /// render it.
   @MainActor
   @Observable
   final class TVPlaybackProbes {
