@@ -56,6 +56,7 @@ struct PlayedSession {
         }
         if event == .ended {
             endedAt = seconds
+            isRewatching = true
             return PlayedRule.playedMarker
         }
         if let endedAt {
@@ -64,6 +65,7 @@ struct PlayedSession {
         }
         if event == .sessionEnd,
             rule.isPastThreshold(positionSeconds: seconds, durationSeconds: durationSeconds) {
+            isRewatching = true
             return PlayedRule.playedMarker
         }
         if isRewatching {

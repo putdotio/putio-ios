@@ -35,7 +35,20 @@ final class PlayedRuleTests: XCTestCase {
         var session = PlayedSession(rule: PlayedRule(thresholdPercent: 100), savedStartFrom: 0)
         XCTAssertEqual(session.position(atSeconds: 600, durationSeconds: 600, event: .ended), 1)
         XCTAssertNil(session.position(atSeconds: 600, durationSeconds: 600, event: .sessionEnd))
-        XCTAssertEqual(session.position(atSeconds: 12, durationSeconds: 600, event: .sessionEnd), 12)
+        XCTAssertNil(session.position(atSeconds: 12, durationSeconds: 600, event: .sessionEnd))
+        XCTAssertEqual(session.position(atSeconds: 70, durationSeconds: 600, event: .progress), 70)
+    }
+
+    func testAPlayedMarkWrittenInTheSessionStartsTheRewatchRule() {
+        var replay = PlayedSession(rule: rule, savedStartFrom: 0)
+        XCTAssertEqual(replay.position(atSeconds: 600, durationSeconds: 600, event: .ended), 1)
+        XCTAssertNil(replay.position(atSeconds: 15, durationSeconds: 600, event: .progress))
+        XCTAssertNil(replay.position(atSeconds: 40, durationSeconds: 600, event: .sessionEnd))
+        XCTAssertEqual(replay.position(atSeconds: 70, durationSeconds: 600, event: .progress), 70)
+
+        var resumed = PlayedSession(rule: rule, savedStartFrom: 0)
+        XCTAssertEqual(resumed.position(atSeconds: 560, durationSeconds: 600, event: .sessionEnd), 1)
+        XCTAssertNil(resumed.position(atSeconds: 20, durationSeconds: 600, event: .progress))
     }
 
     func testARewatchSavesNothingUntilOneMinute() {
