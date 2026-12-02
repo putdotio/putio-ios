@@ -445,9 +445,13 @@ public struct PutioPickerRow<Option: Hashable>: View {
               .frame(height: 0)
               .hidden()
               .accessibilityHidden(true)
-            PutioSettingsLabel(title: title, subtitle: nil, icon: icon)
-              .multilineTextAlignment(.leading)
-              .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+            ViewThatFits(in: .horizontal) {
+              ForEach(titleSplits, id: \.self) { split in
+                PutioSettingsLabel(title: split, subtitle: nil, icon: icon)
+                  .fixedSize()
+              }
+            }
+            .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
           }
           valueLabel
             .fixedSize()
@@ -464,15 +468,24 @@ public struct PutioPickerRow<Option: Hashable>: View {
     }
 
     private var twoLineTitle: String {
-      let words = title.split(whereSeparator: \.isWhitespace).map(String.init)
-      guard words.count > 1 else { return title }
-      let lines = (1..<words.count).map { split in
-        [words[..<split], words[split...]].map { $0.joined(separator: " ") }
-      }
+      let lines = titleLines
       let balanced = lines.min { lhs, rhs in
         lhs.map(\.count).max() ?? 0 < rhs.map(\.count).max() ?? 0
       }
       return balanced?.joined(separator: "\n") ?? title
+    }
+
+    private var titleSplits: [String] {
+      let lines = titleLines.reversed().map { $0.joined(separator: "\n") }
+      return lines.isEmpty ? [title] : lines
+    }
+
+    private var titleLines: [[String]] {
+      let words = title.split(whereSeparator: \.isWhitespace).map(String.init)
+      guard words.count > 1 else { return [] }
+      return (1..<words.count).map { split in
+        [words[..<split], words[split...]].map { $0.joined(separator: " ") }
+      }
     }
 
     private var valueLabel: some View {
