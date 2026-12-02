@@ -4,7 +4,7 @@ public struct PutioFileNameParts: Equatable, Sendable {
   public let lead: String
   public let middle: String
   public let tail: String
-  private let episode: String
+  public let episode: String
 
   public init?(_ name: String) {
     guard let marker = name.firstMatch(of: #/[Ss]\d{1,2}[Ee]\d{1,3}/#) else { return nil }
@@ -34,6 +34,6 @@ public struct PutioFileNameParts: Equatable, Sendable {
     let seriesCuts: [String] = (1..<max(series.count, 1)).reversed().map {
       String(series.prefix($0)) + ellipsis + episode
     }
-    return [name] + middles + tails + leadOnly + seriesCuts
+    return [name] + middles + tails + leadOnly + seriesCuts + [ellipsis + episode]
   }
 }
