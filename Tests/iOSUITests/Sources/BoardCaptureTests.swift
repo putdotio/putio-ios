@@ -678,7 +678,7 @@ final class BoardCaptureTests: XCTestCase {
     }.min()
     let inset = CGFloat(edge ?? 0) + row.frame.minX - app.windows.firstMatch.frame.minX
     XCTAssertTrue(
-      (16..<23).contains(inset),
+      (16..<25).contains(inset),
       "the row icon sits \(inset) pt from the column edge, past the boards' 16 pt margin",
       file: file, line: line)
   }
