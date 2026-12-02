@@ -1,5 +1,5 @@
 {
-  "originHash" : "4ae6a1ee0c89708712df81d6327dd1ff3bd3637795fcd3daf66c7d5d510f44d3",
+  "originHash" : "3cd070e1556a36f322c219dc91475257c1799c8ffa312cf489760fe6008909b3",
   "pins" : [
     {
       "identity" : "google-cast-ios-sdk",
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PostHog/posthog-ios",
       "state" : {
-        "revision" : "4e9850f767988f394e8584b0bf61ce85674775eb",
-        "version" : "3.93.6"
+        "revision" : "cd5c5c4472ae090d4bcd3901647b49a88ef045c3",
+        "version" : "4.1.1"
       }
     },
     {

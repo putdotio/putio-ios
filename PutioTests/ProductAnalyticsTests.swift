@@ -223,7 +223,7 @@ final class ProductAnalyticsTests: XCTestCase {
         XCTAssertEqual(Set(events.map { $0["distinct_id"] as? String }), ["1001"])
         let paths = requests(token: token).compactMap(\.url?.path)
         XCTAssertTrue(paths.contains("/array/\(token)/config"), "\(paths)")
-        XCTAssertTrue(paths.contains("/batch"), "\(paths)")
+        XCTAssertTrue(paths.contains("/i/v1/analytics/events"), "\(paths)")
         XCTAssertFalse(paths.contains { $0.hasPrefix("/flags") || $0.contains("push_subscriptions") }, "\(paths)")
         XCTAssertTrue(requests(token: token).allSatisfy { $0.url?.host == "burrow.put.io" })
         let properties = try XCTUnwrap(events.last?["properties"] as? [String: Any])
@@ -312,7 +312,7 @@ final class ProductAnalyticsTests: XCTestCase {
         gate.capture(.screenViewed(.files))
         let events = try waitForEvents(token: token, count: 2)
 
-        XCTAssertEqual(events.map { ($0["timestamp"] as? String).flatMap(toISO8601Date) }, [opened, clock])
+        XCTAssertEqual(events.map { ($0["timestamp"] as? String).flatMap(parsePostHogTimestamp) }, [opened, clock])
     }
 
     func testABackgroundWithoutAnOpenSinceTheStartIsDropped() throws {
@@ -347,7 +347,7 @@ final class ProductAnalyticsTests: XCTestCase {
         XCTAssertEqual(events.map { $0["event"] as? String }, ["app_opened", "app_backgrounded"])
         XCTAssertEqual((events.first?["properties"] as? [String: Any])?["entry"] as? String, "direct")
         XCTAssertEqual((events.first?["properties"] as? [String: Any])?["route"] as? String, "europe")
-        XCTAssertEqual((events.first?["timestamp"] as? String).flatMap(toISO8601Date), consentAt)
+        XCTAssertEqual((events.first?["timestamp"] as? String).flatMap(parsePostHogTimestamp), consentAt)
         XCTAssertEqual((events.last?["properties"] as? [String: Any])?["session_duration"] as? String, "lt_1m")
     }
 
@@ -367,7 +367,7 @@ final class ProductAnalyticsTests: XCTestCase {
 
         XCTAssertEqual(events.map { $0["event"] as? String }, ["app_opened", "app_backgrounded"])
         XCTAssertEqual((events.first?["properties"] as? [String: Any])?["entry"] as? String, "resume")
-        XCTAssertEqual((events.first?["timestamp"] as? String).flatMap(toISO8601Date), consentAt)
+        XCTAssertEqual((events.first?["timestamp"] as? String).flatMap(parsePostHogTimestamp), consentAt)
         XCTAssertEqual((events.last?["properties"] as? [String: Any])?["session_duration"] as? String, "lt_1m")
     }
 
@@ -405,7 +405,7 @@ final class ProductAnalyticsTests: XCTestCase {
 
         XCTAssertEqual(events.map { $0["event"] as? String }, ["app_opened", "app_opened"])
         XCTAssertEqual(events.map { $0["distinct_id"] as? String }, ["1001", "1002"])
-        XCTAssertEqual((events.last?["timestamp"] as? String).flatMap(toISO8601Date), clock)
+        XCTAssertEqual((events.last?["timestamp"] as? String).flatMap(parsePostHogTimestamp), clock)
     }
 
     func testALoadThatFailsBeforeAnyAnswerTimesTheNextOpenFromConsent() throws {
@@ -418,7 +418,7 @@ final class ProductAnalyticsTests: XCTestCase {
         gate.update(accountID: 1002, productAnalyticsEnabled: true)
         let events = try waitForEvents(token: token, count: 1)
 
-        XCTAssertEqual((events.first?["timestamp"] as? String).flatMap(toISO8601Date), clock)
+        XCTAssertEqual((events.first?["timestamp"] as? String).flatMap(parsePostHogTimestamp), clock)
     }
 
     func testAResumeAfterHalfAnHourAwayOpensInANewSession() throws {
@@ -439,7 +439,7 @@ final class ProductAnalyticsTests: XCTestCase {
         gate.keepAnswer()
         let events = try waitForEvents(token: token, count: 3)
 
-        let sessions = events.map { ($0["properties"] as? [String: Any])?["$session_id"] as? String }
+        let sessions = events.map { $0["session_id"] as? String }
         let earlier = try XCTUnwrap(sessions[0])
         let resumed = try XCTUnwrap(sessions[2], "the resume open left without a session")
         XCTAssertNotEqual(resumed, earlier)
@@ -837,7 +837,7 @@ final class ProductAnalyticsTests: XCTestCase {
 
     private func requests(token: String) -> [RecordingURLProtocol.Request] {
         RecordingURLProtocol.requests.filter { request in
-            request.url?.path.contains(token) == true || (request.json?["api_key"] as? String) == token
+            request.url?.path.contains(token) == true || request.token == token
         }
     }
 
@@ -902,9 +902,14 @@ private final class RecordingURLProtocol: URLProtocol {
     struct Request {
         let url: URL?
         let body: Data?
+        let authorization: String?
 
         var json: [String: Any]? {
             body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        }
+
+        var token: String? {
+            authorization.flatMap { $0.hasPrefix("Bearer ") ? String($0.dropFirst(7)) : nil }
         }
     }
 
@@ -957,13 +962,17 @@ private final class RecordingURLProtocol: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        let recorded = Request(url: request.url, body: request.httpBody ?? request.httpBodyStream.map(Self.read))
+        let recorded = Request(
+            url: request.url,
+            body: request.httpBody ?? request.httpBodyStream.map(Self.read),
+            authorization: request.value(forHTTPHeaderField: "Authorization")
+        )
         Self.recorded.withLock { $0.append(recorded) }
         let isConfig = recorded.url?.path.hasSuffix("/config") == true
         let hold: Hold? = if isConfig {
             recorded.url.flatMap { $0.pathComponents.dropLast().last }.map { .config(token: $0) }
         } else {
-            (recorded.json?["api_key"] as? String).map { .batches(token: $0) }
+            recorded.token.map { .batches(token: $0) }
         }
         let thread = Thread.current
         let mode = RunLoop.current.currentMode ?? .default
@@ -1008,4 +1017,17 @@ private final class RecordingURLProtocol: URLProtocol {
         }
         return data
     }
+}
+
+private func parsePostHogTimestamp(_ value: String) -> Date? {
+    for format in ["yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'"] {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = format
+        if let date = formatter.date(from: value) {
+            return date
+        }
+    }
+    return nil
 }
