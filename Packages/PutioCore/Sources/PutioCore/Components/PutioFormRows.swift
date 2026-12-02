@@ -451,6 +451,7 @@ public struct PutioPickerRow<Option: Hashable>: View {
                   .fixedSize()
               }
             }
+            .multilineTextAlignment(.leading)
             .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
           }
           valueLabel

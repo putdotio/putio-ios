@@ -51,7 +51,8 @@ final class ComponentGallerySnapshotTests: XCTestCase {
           selection: 0,
           save: { _ in },
           valueLabel: { _ in "Name, A to Z" }
-        ) { _ in EmptyView() },
+        ) { _ in EmptyView() }
+        .background(.black),
         size: CGSize(width: 266, height: 56)
       )
     }
