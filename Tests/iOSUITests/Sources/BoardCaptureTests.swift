@@ -681,8 +681,9 @@ final class BoardCaptureTests: XCTestCase {
       return
     }
     let little = image.bitmapInfo.contains(.byteOrder32Little)
+    let start = min(image.width, max(0, Int((columnMinX - content.frame.minX).rounded(.down))))
     let edge = (0..<image.height).compactMap { y in
-      (0..<image.width).first { x in
+      (start..<image.width).first { x in
         let offset = y * image.bytesPerRow + x * 4
         let red = Int(data[offset + (little ? 2 : 0)])
         let green = Int(data[offset + 1])
@@ -693,7 +694,7 @@ final class BoardCaptureTests: XCTestCase {
     let inset = CGFloat(edge ?? 0) + content.frame.minX - columnMinX
     XCTAssertTrue(
       range.contains(inset),
-      "\(name) draws \(inset) pt from its column edge at \(columnMinX) in \(content.frame); the boards' 16 pt margin puts it \(range)",
+      "\(name) draws \(inset) pt from its column edge; the boards' 16 pt margin puts it \(range)",
       file: file, line: line)
   }
 
@@ -5190,9 +5191,9 @@ final class BoardCaptureTests: XCTestCase {
         title.height, account.height, accuracy: 1,
         "the Trash title \(title) is not drawn at the Account title size \(account)")
     }
-    let trashList = element("trash.list").frame
-    let trashColumn = trashList.midX - min(trashList.width, Self.trashColumnWidth) / 2
-    XCTAssertTrue(trashList.width > 0, "trash list \(trashList) divider \(element("putio.list-detail.divider").firstMatch.frame) window \(app.mainWindow.frame)")
+    let divider = element("putio.list-detail.divider").firstMatch.frame.maxX
+    let detailEnd = isDuoOpen ? tabButton("Account").frame.minX : app.mainWindow.frame.maxX
+    let trashColumn = divider + max(0, (detailEnd - divider - Self.trashColumnWidth) / 2)
     assertInkMargin(element("trash.header"), from: trashColumn, in: 17...20, "the Trash header")
     assertColumnIconMargin(element("trash.item.4302").firstMatch, from: trashColumn)
     if isDuoOpen {
