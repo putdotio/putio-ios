@@ -148,11 +148,11 @@ jobs:
           echo "schemes=${schemes[*]}" >> "$GITHUB_OUTPUT"
 
       - name: Check Markdown links
-        uses: putdotio/.github/.github/actions/links@ee50827ef66cf4e3e6736703b3eb1300e0525336 # v2.3.4
+        uses: putdotio/.github/.github/actions/links@5f34c3a75a452ff6e72662483d657b50c3f8bc3a # v2.3.5
 
       - name: Scan secrets and workflows
         if: ${{ !cancelled() }}
-        uses: putdotio/.github/.github/actions/scan@ee50827ef66cf4e3e6736703b3eb1300e0525336 # v2.3.4
+        uses: putdotio/.github/.github/actions/scan@5f34c3a75a452ff6e72662483d657b50c3f8bc3a # v2.3.5
 
   tooling:
     name: Tooling
@@ -170,7 +170,7 @@ jobs:
       - name: Install Node.js and pnpm
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          version: "2026.11.15"
+          version: "2026.11.16"
           cache_save: ${{ github.event_name == 'push' }}
           install_args: node pnpm
 
@@ -216,7 +216,7 @@ jobs:
       - name: Install Node.js, pnpm, and asc
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          version: "2026.11.15"
+          version: "2026.11.16"
           cache_save: ${{ github.event_name == 'push' }}
           install_args: node pnpm github:rorkai/App-Store-Connect-CLI
 
@@ -425,7 +425,7 @@ jobs:
       - name: Install Node.js
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          version: "2026.11.15"
+          version: "2026.11.16"
           cache_save: false
           install_args: node
 
