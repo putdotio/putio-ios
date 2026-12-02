@@ -1252,14 +1252,14 @@ final class PutioVideoPlayerCoordinatorTests: XCTestCase {
     driver.currentTime = CMTime(seconds: 120, preferredTimescale: 600)
 
     notificationCenter.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: item)
-    driver.currentTime = CMTime(seconds: 8, preferredTimescale: 600)
+    driver.currentTime = CMTime(seconds: 90, preferredTimescale: 600)
     notificationCenter.post(name: AVPlayerItem.timeJumpedNotification, object: item)
     coordinator.stop(surface: surface)
     reports.releaseFirstReport()
     await coordinator.waitForPendingPositionReports()
 
     XCTAssertEqual(restartCount, 1)
-    XCTAssertEqual(reports.completed.map(\.1), [15, 1, 8])
+    XCTAssertEqual(reports.completed.map(\.1), [15, 1, 90])
   }
 
   func testTimeJumpToTheItemEndAfterEOFKeepsThePlayedMark() async throws {
@@ -1330,14 +1330,14 @@ final class PutioVideoPlayerCoordinatorTests: XCTestCase {
     defer { reports.releaseFirstReport() }
     await fulfillment(of: [reports.firstReportStarted], timeout: 2)
     guard !reports.started.isEmpty else { return }
-    driver.currentTime = CMTime(seconds: 8, preferredTimescale: 600)
+    driver.currentTime = CMTime(seconds: 90, preferredTimescale: 600)
     notificationCenter.post(name: AVPlayerItem.timeJumpedNotification, object: item)
     coordinator.stop(surface: surface)
     reports.releaseFirstReport()
     await coordinator.waitForPendingPositionReports()
 
-    XCTAssertEqual(reports.started.map(\.1), [1, 1, 8])
-    XCTAssertEqual(reports.completed.map(\.1), [1, 8])
+    XCTAssertEqual(reports.started.map(\.1), [1, 1, 90])
+    XCTAssertEqual(reports.completed.map(\.1), [1, 90])
   }
 
   func testReportsRemainOrderedAndFailureDoesNotBecomePlaybackFailure() async throws {

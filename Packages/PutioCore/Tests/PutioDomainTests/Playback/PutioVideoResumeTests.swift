@@ -498,13 +498,29 @@ final class PutioVideoPositionReporterTests: XCTestCase {
     let reporter = harness.reporter()
     reporter.positionEstablished()
     reporter.ready()
+    harness.position = 600
     XCTAssertTrue(reporter.playbackEnded())
     XCTAssertTrue(reporter.playbackRestarted())
     XCTAssertFalse(reporter.playbackRestarted())
-    harness.position = 12
+    harness.position = 90
     reporter.stop()
     await harness.drain()
-    XCTAssertEqual(harness.reported, [1, 12])
+    XCTAssertEqual(harness.reported, [1, 90])
+  }
+
+  func testAReplayAfterTheEndKeepsThePlayedMarkUntilOneMinute() async {
+    let harness = ReporterHarness()
+    let reporter = harness.reporter()
+    reporter.positionEstablished()
+    reporter.ready()
+    XCTAssertTrue(reporter.playbackEnded())
+    XCTAssertTrue(reporter.playbackRestarted())
+    harness.position = 15
+    reporter.savePosition()
+    harness.position = 40
+    reporter.stop()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [1], "a replay under one minute keeps the played mark")
   }
 
   func testRememberPositionOffReportsNothingButStillCountsTheEnd() async {
@@ -637,6 +653,63 @@ final class PutioPlayedSessionTests: XCTestCase {
     reporter.saveEndingSession()
     await harness.drain()
     XCTAssertEqual(harness.reported, [1])
+  }
+
+  func testASecondBackgroundKeepsTheFirstMarkAndAnEndReplacesIt() async {
+    let (harness, reporter) = started(at: 540)
+    reporter.saveEndingSession()
+    harness.position = 575
+    reporter.saveEndingSession()
+    harness.position = 560
+    reporter.savePosition()
+    harness.position = 600
+    XCTAssertTrue(reporter.playbackEnded())
+    XCTAssertTrue(reporter.playbackRestarted())
+    harness.position = 550
+    reporter.savePosition()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [1, 1, 550])
+  }
+
+  func testAnEndMarksAtTheEndSoAJumpToTheEndDoesNotOverwriteIt() async {
+    let (harness, reporter) = started(at: 540)
+    reporter.saveEndingSession()
+    harness.position = 600
+    XCTAssertTrue(reporter.playbackEnded())
+    XCTAssertTrue(reporter.playbackRestarted())
+    reporter.savePosition()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [1, 1])
+  }
+
+  func testAFailedBackgroundMarkLeavesTheBoundaryToTheMarkThatLands() async {
+    let (harness, reporter) = started(at: 540)
+    harness.failingSaves = 1
+    reporter.saveEndingSession()
+    await harness.drain()
+    harness.position = 575
+    reporter.saveEndingSession()
+    await harness.drain()
+    harness.position = 550
+    reporter.savePosition()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [1, 550])
+  }
+
+  func testABackgroundPlayedMarkKeepsAShortRewindFromOverwritingIt() async {
+    let (harness, reporter) = started(at: 560)
+    reporter.saveEndingSession()
+    reporter.savePosition()
+    harness.position = 575
+    reporter.savePosition()
+    harness.position = 20
+    reporter.savePosition()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [1])
+    harness.position = 70
+    reporter.savePosition()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [1, 70])
   }
 
   func testAnUnknownLengthWritesPlayedOnlyOnTheEndedEvent() async {
