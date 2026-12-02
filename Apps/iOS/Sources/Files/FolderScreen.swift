@@ -484,6 +484,7 @@ struct PutioFolderScreen: View {
         }
       }
       .id(ListTop.header)
+      .putioFilesColumnRowInsets()
       .listRowSeparator(.hidden)
       .listRowBackground(PutioTheme.Colors.background)
       .selectionDisabled()

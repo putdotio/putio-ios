@@ -410,6 +410,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(empty.appears(within: 5), "landscape iPad Downloads shows no detail column")
     XCTAssertTrue(app.staticTexts["No download selected"].exists)
     XCTAssertTrue(app.staticTexts["Tap a download to see it here."].exists)
+    assertColumnMargin(element("downloads.item.442"))
     switch state {
     case "finished":
       selectDownload(441, actions: ["play", "remove"])
@@ -641,6 +642,45 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(
       element("downloads.storage-used").frame.minY, bar.frame.maxY - 1,
       "the storage line hides under the Downloads bar")
+  }
+
+  private func assertColumnMargin(
+    _ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    XCTAssertTrue(row.appears(within: 5), "the column row never appeared", file: file, line: line)
+    XCTAssertEqual(
+      row.frame.minX - app.windows.firstMatch.frame.minX, 16, accuracy: 0.5,
+      "the row content misses the boards' 16 pt column margin", file: file, line: line)
+  }
+
+  private func assertColumnIconMargin(
+    _ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    XCTAssertTrue(row.appears(within: 5), "the column row never appeared", file: file, line: line)
+    let shot = row.screenshot().image
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let flat = UIGraphicsImageRenderer(size: shot.size, format: format).image { _ in
+      shot.draw(in: CGRect(origin: .zero, size: shot.size))
+    }
+    guard let image = flat.cgImage, let data = image.dataProvider?.data as Data? else {
+      XCTFail("the row screenshot has no pixels", file: file, line: line)
+      return
+    }
+    let little = image.bitmapInfo.contains(.byteOrder32Little)
+    let edge = (0..<image.height).compactMap { y in
+      (0..<min(60, image.width)).first { x in
+        let offset = y * image.bytesPerRow + x * 4
+        let red = Int(data[offset + (little ? 2 : 0)])
+        let blue = Int(data[offset + (little ? 0 : 2)])
+        return red > 200 && Int(data[offset + 1]) > 150 && blue < 100
+      }
+    }.min()
+    let inset = CGFloat(edge ?? 0) + row.frame.minX - app.windows.firstMatch.frame.minX
+    XCTAssertTrue(
+      (16..<25).contains(inset),
+      "the row icon sits \(inset) pt from the column edge, past the boards' 16 pt margin",
+      file: file, line: line)
   }
 
   private func selectDownload(_ id: Int, actions: [String]) {
@@ -2483,6 +2523,7 @@ final class BoardCaptureTests: XCTestCase {
     assertFact("folder", "Folder, Harness Folder / Blue Lights")
     XCTAssertTrue(
       element("files.detail.preview-poster").appears(within: 15), "the poster frame never showed")
+    assertColumnIconMargin(row)
     try captureBoard("rd-ios-15-duo-open")
 
     try fold()
@@ -2946,6 +2987,7 @@ final class BoardCaptureTests: XCTestCase {
       app.staticTexts["No file selected"].exists, "the empty detail is missing beside the root")
     XCTAssertTrue(app.staticTexts["Tap a file to see it here."].exists)
     assertPinsStayOutOfTheTabBar()
+    assertColumnIconMargin(element("files.item.410"))
     try captureBoard("rd-ios-26-ipad-root")
   }
 
