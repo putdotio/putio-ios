@@ -312,7 +312,7 @@ final class ProductAnalyticsTests: XCTestCase {
         gate.capture(.screenViewed(.files))
         let events = try waitForEvents(token: token, count: 2)
 
-        XCTAssertEqual(events.map { ($0["timestamp"] as? String).flatMap(toISO8601Date) }, [opened, clock])
+        XCTAssertEqual(events.map { ($0["timestamp"] as? String).flatMap(parsePostHogTimestamp) }, [opened, clock])
     }
 
     func testABackgroundWithoutAnOpenSinceTheStartIsDropped() throws {
@@ -347,7 +347,7 @@ final class ProductAnalyticsTests: XCTestCase {
         XCTAssertEqual(events.map { $0["event"] as? String }, ["app_opened", "app_backgrounded"])
         XCTAssertEqual((events.first?["properties"] as? [String: Any])?["entry"] as? String, "direct")
         XCTAssertEqual((events.first?["properties"] as? [String: Any])?["route"] as? String, "europe")
-        XCTAssertEqual((events.first?["timestamp"] as? String).flatMap(toISO8601Date), consentAt)
+        XCTAssertEqual((events.first?["timestamp"] as? String).flatMap(parsePostHogTimestamp), consentAt)
         XCTAssertEqual((events.last?["properties"] as? [String: Any])?["session_duration"] as? String, "lt_1m")
     }
 
@@ -367,7 +367,7 @@ final class ProductAnalyticsTests: XCTestCase {
 
         XCTAssertEqual(events.map { $0["event"] as? String }, ["app_opened", "app_backgrounded"])
         XCTAssertEqual((events.first?["properties"] as? [String: Any])?["entry"] as? String, "resume")
-        XCTAssertEqual((events.first?["timestamp"] as? String).flatMap(toISO8601Date), consentAt)
+        XCTAssertEqual((events.first?["timestamp"] as? String).flatMap(parsePostHogTimestamp), consentAt)
         XCTAssertEqual((events.last?["properties"] as? [String: Any])?["session_duration"] as? String, "lt_1m")
     }
 
@@ -405,7 +405,7 @@ final class ProductAnalyticsTests: XCTestCase {
 
         XCTAssertEqual(events.map { $0["event"] as? String }, ["app_opened", "app_opened"])
         XCTAssertEqual(events.map { $0["distinct_id"] as? String }, ["1001", "1002"])
-        XCTAssertEqual((events.last?["timestamp"] as? String).flatMap(toISO8601Date), clock)
+        XCTAssertEqual((events.last?["timestamp"] as? String).flatMap(parsePostHogTimestamp), clock)
     }
 
     func testALoadThatFailsBeforeAnyAnswerTimesTheNextOpenFromConsent() throws {
@@ -418,7 +418,7 @@ final class ProductAnalyticsTests: XCTestCase {
         gate.update(accountID: 1002, productAnalyticsEnabled: true)
         let events = try waitForEvents(token: token, count: 1)
 
-        XCTAssertEqual((events.first?["timestamp"] as? String).flatMap(toISO8601Date), clock)
+        XCTAssertEqual((events.first?["timestamp"] as? String).flatMap(parsePostHogTimestamp), clock)
     }
 
     func testAResumeAfterHalfAnHourAwayOpensInANewSession() throws {
@@ -1008,4 +1008,17 @@ private final class RecordingURLProtocol: URLProtocol {
         }
         return data
     }
+}
+
+private func parsePostHogTimestamp(_ value: String) -> Date? {
+    for format in ["yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'"] {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = format
+        if let date = formatter.date(from: value) {
+            return date
+        }
+    }
+    return nil
 }
