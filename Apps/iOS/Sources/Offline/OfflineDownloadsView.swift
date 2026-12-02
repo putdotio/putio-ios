@@ -144,20 +144,20 @@ struct PutioOfflineDownloadsView: View {
     let sections = PutioOfflineSections(
       queue.items, waitingForSlot: queue.slotWaiters, removing: queue.removing)
     return List {
-      Group {
-        if isEditing { selectionSummary } else { storageLine }
+      Section {
+        Group {
+          if isEditing { selectionSummary } else { storageLine }
+        }
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        if notifications.showsRow(hasDownloads: !queue.items.isEmpty) {
+          PutioOfflineNotificationsOffRow()
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        }
       }
-      .listRowBackground(Color.clear)
-      .listRowSeparator(.hidden)
       .putioOfflineColumnRowInsets(onSelect != nil)
       .putioOfflineColumnMargins(onSelect != nil)
-      if notifications.showsRow(hasDownloads: !queue.items.isEmpty) {
-        PutioOfflineNotificationsOffRow()
-          .listRowBackground(Color.clear)
-          .listRowSeparator(.hidden)
-          .putioOfflineColumnRowInsets(onSelect != nil)
-          .putioOfflineColumnMargins(onSelect != nil)
-      }
       ForEach(sections.sections) { section in
         Section {
           let separatorBreaks = selection.separatorBreaks(among: section.items.map(\.id))
