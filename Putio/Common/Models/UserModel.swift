@@ -54,6 +54,7 @@ class UserSettings: Object {
     @objc dynamic var dontAutoSelectSubtitles: Bool = false
     @objc dynamic var diagnosticsEnabled: Bool = true
     @objc dynamic var productAnalyticsEnabled: Bool = false
+    @objc dynamic var playedThresholdPercent: Int = PlayedRule.defaultThresholdPercent
 
     convenience init?(settings: PutioAccount.Settings) {
         self.init()
@@ -69,6 +70,7 @@ class UserSettings: Object {
         self.dontAutoSelectSubtitles = settings.dontAutoSelectSubtitles
         self.diagnosticsEnabled = settings.diagnosticsEnabled
         self.productAnalyticsEnabled = settings.productAnalyticsEnabled
+        self.playedThresholdPercent = settings.playedThresholdPercent
     }
 }
 

@@ -1,5 +1,5 @@
 {
-  "originHash" : "963adc8d559592aeba4ed84fc99afadcbc06d3fc539a18de944c550c07e304a9",
+  "originHash" : "3cd070e1556a36f322c219dc91475257c1799c8ffa312cf489760fe6008909b3",
   "pins" : [
     {
       "identity" : "google-cast-ios-sdk",
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/intercom/intercom-ios-sp",
       "state" : {
-        "revision" : "752ddd4412720141c8e97e1075fa3c88f699dde8",
-        "version" : "19.10.0"
+        "revision" : "b3f99b82a3ea9a7ebe7ec61aae2e97b9cecfbdd1",
+        "version" : "19.13.0"
       }
     },
     {
@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/putdotio/putio-sdk-swift",
       "state" : {
-        "revision" : "24826a73301e614b36b8c8f984a573700f3fe90e",
-        "version" : "5.1.1"
+        "revision" : "16d26e089cde39ace095657fae6bdf213c590d8e",
+        "version" : "5.2.0"
       }
     },
     {
