@@ -28,7 +28,9 @@ final class PlayedRuleTests: XCTestCase {
         XCTAssertEqual(session.position(atSeconds: 300, durationSeconds: 600, event: .sessionEnd), 300)
         XCTAssertEqual(session.position(atSeconds: 560, durationSeconds: 600, event: .progress), 560)
         XCTAssertEqual(session.position(atSeconds: 560, durationSeconds: 600, event: .sessionEnd), 1)
-        XCTAssertEqual(session.position(atSeconds: 560, durationSeconds: nil, event: .sessionEnd), 560)
+
+        var unknownLength = PlayedSession(rule: rule, savedStartFrom: 0)
+        XCTAssertEqual(unknownLength.position(atSeconds: 560, durationSeconds: nil, event: .sessionEnd), 560)
     }
 
     func testTheEndedEventWritesPlayedAndTheExitKeepsIt() {
@@ -48,7 +50,10 @@ final class PlayedRuleTests: XCTestCase {
 
         var resumed = PlayedSession(rule: rule, savedStartFrom: 0)
         XCTAssertEqual(resumed.position(atSeconds: 560, durationSeconds: 600, event: .sessionEnd), 1)
+        XCTAssertNil(resumed.position(atSeconds: 560, durationSeconds: 600, event: .progress))
+        XCTAssertNil(resumed.position(atSeconds: 575, durationSeconds: 600, event: .progress))
         XCTAssertNil(resumed.position(atSeconds: 20, durationSeconds: 600, event: .progress))
+        XCTAssertEqual(resumed.position(atSeconds: 70, durationSeconds: 600, event: .progress), 70)
     }
 
     func testARewatchSavesNothingUntilOneMinute() {
