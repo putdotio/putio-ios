@@ -680,9 +680,10 @@ final class BoardCaptureTests: XCTestCase {
     _ row: XCUIElement, from columnMinX: CGFloat? = nil,
     file: StaticString = #filePath, line: UInt = #line
   ) {
+    let xxl = ProcessInfo.processInfo.environment["PUTIO_BOARD_TEXT_AUDIT"] == "1"
     assertInkMargin(
-      row, from: columnMinX ?? app.windows.firstMatch.frame.minX, in: 19...23, yellow: true,
-      "the row icon", file: file, line: line)
+      row, from: columnMinX ?? app.windows.firstMatch.frame.minX,
+      in: xxl ? 21...24.5 : 20...23.5, yellow: true, "the row icon", file: file, line: line)
   }
 
   private func assertInkMargin(
