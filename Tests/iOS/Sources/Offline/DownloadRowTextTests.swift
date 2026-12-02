@@ -18,6 +18,16 @@ final class DownloadRowTextTests: XCTestCase {
       "\(Int(width)) pt lost the head or the episode: \(lines)")
   }
 
+  func testAnEpisodeNameNarrowerThanItsShortestHeadKeepsTheWholeEpisode() async throws {
+    _ = SnapshotEnvironment.registersBrandFonts
+    let width = try idealWidth(name(Text(verbatim: "…S04E02")), size: .xxLarge) + 1
+    let lines = try await read(
+      name(PutioFileName(episode)), width: width, label: "episode", size: .xxLarge)
+    XCTAssertTrue(
+      lines.contains { normalized($0).hasSuffix("S04E02") },
+      "\(Int(width)) pt cut the episode: \(lines)")
+  }
+
   func testLargeTextDetailsWrapBetweenWords() async throws {
     _ = SnapshotEnvironment.registersBrandFonts
     let row = PutioFileRow(
@@ -40,8 +50,8 @@ final class DownloadRowTextTests: XCTestCase {
     line.replacingOccurrences(of: "O", with: "0").replacingOccurrences(of: "...", with: "…")
   }
 
-  private func idealWidth(_ view: some View) throws -> CGFloat {
-    let renderer = ImageRenderer(content: view.fixedSize().dynamicTypeSize(.large))
+  private func idealWidth(_ view: some View, size: DynamicTypeSize = .large) throws -> CGFloat {
+    let renderer = ImageRenderer(content: view.fixedSize().dynamicTypeSize(size))
     renderer.scale = 1
     return CGFloat(try XCTUnwrap(renderer.cgImage, "the name did not render").width)
   }

@@ -27,8 +27,9 @@ final class FileNamePartsTests: XCTestCase {
     XCTAssertTrue(shortenings.contains("Blue.Lights.S04E01…ORGANiC.mkv"))
     XCTAssertTrue(shortenings.contains("Blue.Lights.S04E01…"))
     XCTAssertTrue(shortenings.contains("Blue.Li…S04E01"))
-    XCTAssertEqual(shortenings.last, "B…S04E01")
-    XCTAssertTrue(shortenings.allSatisfy { $0.hasPrefix("B") && $0.contains("S04E01") })
+    XCTAssertTrue(shortenings.contains("B…S04E01"))
+    XCTAssertEqual(shortenings.last, "…S04E01")
+    XCTAssertTrue(shortenings.allSatisfy { $0.contains("S04E01") })
     XCTAssertEqual(shortenings.count, Set(shortenings).count)
     XCTAssertEqual(shortenings, shortenings.sorted { $0.count > $1.count })
   }

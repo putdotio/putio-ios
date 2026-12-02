@@ -1274,6 +1274,12 @@ final class TVVideoPlayerCoordinator {
     }
   }
 
+  /// The shared start pick, from the account's subtitle settings and the
+  /// remembered language. The tvOS player re-applies automatic selection once
+  /// playback starts, so the legible criteria name the pick's language before
+  /// it is selected. Only the legible group changes: audio keeps the system's
+  /// automatic choice. The system caption display type stays as the viewer
+  /// set it; only a pick in AVKit's subtitles menu writes it.
   static func selectStartSubtitle(
     in item: AVPlayerItem, for player: AVPlayer?, policy: PutioSubtitleStartupPolicy,
     remembered: PutioRememberedSubtitle?
