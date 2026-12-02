@@ -1,5 +1,5 @@
 {
-  "originHash" : "b1a3aaf1e462cfa097d0a753235a53e9a7a39a2246a1f4b425ad7b8d16de5d4c",
+  "originHash" : "963adc8d559592aeba4ed84fc99afadcbc06d3fc539a18de944c550c07e304a9",
   "pins" : [
     {
       "identity" : "google-cast-ios-sdk",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/google/gtm-session-fetcher.git",
       "state" : {
-        "revision" : "724a52eea6329b7e12d3ad8300d76ca9f3895fcc",
-        "version" : "5.3.1"
+        "revision" : "a2ab612cb980066ee56d90d60d8462992c07f24b",
+        "version" : "3.5.0"
       }
     },
     {
