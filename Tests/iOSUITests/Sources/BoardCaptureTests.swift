@@ -32,6 +32,14 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(title.appears(within: 5), "the folder has no title")
     let environment = ProcessInfo.processInfo.environment
     if environment["PUTIO_BOARD_TEXT_AUDIT"] != "1",
+      environment["PUTIO_BOARD_DEVICE"] == "duo-open"
+    {
+      let back = navigationBack().frame
+      let sort = app.buttons["files.sort"].firstMatch.frame
+      XCTAssertEqual(
+        title.frame.midX, (back.maxX + sort.minX) / 2, accuracy: 4,
+        "the folder title \(title.frame) is not centred between \(back) and \(sort)")
+    } else if environment["PUTIO_BOARD_TEXT_AUDIT"] != "1",
       environment["PUTIO_BOARD_DEVICE"] != "duo-folded"
     {
       XCTAssertEqual(
@@ -653,6 +661,17 @@ final class BoardCaptureTests: XCTestCase {
       "the row content misses the boards' 16 pt column margin", file: file, line: line)
   }
 
+  private func assertListMargin(
+    _ content: XCUIElement, in column: CGRect, _ name: String,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    XCTAssertTrue(content.appears(within: 5), "\(name) never appeared", file: file, line: line)
+    XCTAssertEqual(
+      content.frame.minX - column.minX, 16, accuracy: 0.5,
+      "\(name) sits \(content.frame.minX - column.minX) pt from its column, off the boards' 16 pt",
+      file: file, line: line)
+  }
+
   private func assertColumnIconMargin(
     _ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line
   ) {
@@ -678,8 +697,8 @@ final class BoardCaptureTests: XCTestCase {
     }.min()
     let inset = CGFloat(edge ?? 0) + row.frame.minX - app.windows.firstMatch.frame.minX
     XCTAssertTrue(
-      (16..<25).contains(inset),
-      "the row icon sits \(inset) pt from the column edge, past the boards' 16 pt margin",
+      (19...23).contains(inset),
+      "the row icon sits \(inset) pt from the column edge; the boards' 16 pt margin puts it 19 to 23 pt in",
       file: file, line: line)
   }
 
@@ -3218,6 +3237,11 @@ final class BoardCaptureTests: XCTestCase {
         element("history.item.\(id)").label.contains(kind), "event \(id) does not read \(kind)")
     }
     assertHistoryColumn()
+    if app.mainWindow.horizontalSizeClass == .regular {
+      let column = element("history.list").frame
+      assertListMargin(element("history.item.907"), in: column, "the History row")
+      assertListMargin(app.staticTexts["Today"], in: column, "the History day header")
+    }
     try captureBoard("rd-ios-hist-01-list")
   }
 
@@ -5167,6 +5191,9 @@ final class BoardCaptureTests: XCTestCase {
         title.height, account.height, accuracy: 1,
         "the Trash title \(title) is not drawn at the Account title size \(account)")
     }
+    let trashList = element("trash.list").frame
+    assertListMargin(element("trash.header"), in: trashList, "the Trash header")
+    assertListMargin(element("trash.item.4302").firstMatch, in: trashList, "the Trash row")
     if isDuoOpen {
       let bar = tabButton("Account").frame
       XCTAssertEqual(

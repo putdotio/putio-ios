@@ -783,10 +783,10 @@ enum BoardCaptureContract {
         "rd-ios-dl-10-ipad", .ipad, "testDownloadsDetail",
         environment: ["PUTIO_DOWNLOADS_DETAIL": "finished"]),
       BoardCapture(
-        "rd-ios-dl-22-ipad-downloading", .ipad, "testDownloadsDetail", screenBase: false,
+        "rd-ios-dl-22-ipad-downloading", .ipad, "testDownloadsDetail",
         environment: ["PUTIO_DOWNLOADS_DETAIL": "downloading"]),
       BoardCapture(
-        "rd-ios-dl-23-ipad-failed", .ipad, "testDownloadsDetail", screenBase: false,
+        "rd-ios-dl-23-ipad-failed", .ipad, "testDownloadsDetail",
         environment: ["PUTIO_DOWNLOADS_DETAIL": "failed"]),
       BoardCapture(
         "ipad-downloads-detail", .ipad, "testDownloadsDetail", screenBase: false,
@@ -795,7 +795,7 @@ enum BoardCaptureContract {
         "rd-ios-dl-24-ipad-empty", .ipad, "testDownloadsFixture", screenBase: false,
         environment: ["PUTIO_DOWNLOADS_FIXTURE": "empty"]),
       BoardCapture(
-        "rd-ios-dl-25-ipad-selection", .ipad, "testDownloadsDetail", screenBase: false,
+        "rd-ios-dl-25-ipad-selection", .ipad, "testDownloadsDetail",
         environment: ["PUTIO_DOWNLOADS_DETAIL": "selection"]),
       BoardCapture(
         "rd-ios-dl-26-duo-open", .duoOpen, "testDownloadsDetail",

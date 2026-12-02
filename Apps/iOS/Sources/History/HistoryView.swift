@@ -121,6 +121,10 @@ struct HistoryView: View {
 
   private var isBusy: Bool { model.mutation != nil || model.openingEventID != nil }
 
+  private var columnRowInset: CGFloat? {
+    horizontalSizeClass == .regular ? HistoryLayout.columnRowInset : nil
+  }
+
   private var moreMenu: some View {
     Menu {
       PutioItemMenuContent(
@@ -243,6 +247,7 @@ struct HistoryView: View {
       ForEach(days) { day in
         PutioHistoryDayHeader(title: day.title)
           .listRowInsets(.vertical, 0)
+          .listRowInsets(.leading, columnRowInset)
           .listRowSeparator(.hidden)
           .listRowBackground(PutioTheme.Colors.background)
         ForEach(day.items) { event in
@@ -250,6 +255,7 @@ struct HistoryView: View {
             .padding(.trailing, PutioTheme.Spacing.space1)
             .listRowInsets(.vertical, PutioTheme.Spacing.space2)
             .listRowInsets(.trailing, 0)
+            .listRowInsets(.leading, columnRowInset)
             .alignmentGuide(.listRowSeparatorTrailing) {
               horizontalSizeClass == .regular ? $0.width * 2 : $0[.trailing]
             }
@@ -386,6 +392,7 @@ private struct PutioHistoryDayHeader: View {
 
 private enum HistoryLayout {
   static let readableWidth = PutioTheme.Spacing.space8 + PutioTheme.Spacing.space6
+  static let columnRowInset = PutioTheme.Spacing.space3
 }
 
 private struct PutioHistoryRow: View {

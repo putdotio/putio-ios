@@ -11,6 +11,7 @@ struct TrashManagementView: View {
   @State private var selection = PutioSelection<PutioFileID>()
   @Environment(\.locale) private var locale
   @Environment(\.calendar) private var calendar
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @PutioScaledMetric private var rowMinHeight: CGFloat
 
   init(
@@ -147,6 +148,7 @@ struct TrashManagementView: View {
           }
           .listRowInsets(.top, PutioTheme.Spacing.space0)
           .listRowInsets(.bottom, PutioTheme.Spacing.space2)
+          .listRowInsets(.leading, columnRowInset)
           .listRowSeparator(.hidden)
           .listRowBackground(PutioTheme.Colors.background)
         }
@@ -172,6 +174,7 @@ struct TrashManagementView: View {
           row(item)
             .listRowInsets(.vertical, PutioTheme.Spacing.space0)
             .listRowInsets(.trailing, PutioTheme.Spacing.space1)
+            .listRowInsets(.leading, columnRowInset)
             .alignmentGuide(.listRowSeparatorTrailing) {
               $0[.trailing] + PutioTheme.Spacing.space1
             }
@@ -232,6 +235,11 @@ struct TrashManagementView: View {
   }
 
   private static let prefetchDistance = 5
+  private static let columnRowInset = PutioTheme.Spacing.space3
+
+  private var columnRowInset: CGFloat? {
+    horizontalSizeClass == .regular ? Self.columnRowInset : nil
+  }
 
   private struct PageRequest: Equatable {
     let cursor: String
