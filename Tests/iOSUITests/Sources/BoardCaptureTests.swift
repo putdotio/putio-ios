@@ -446,6 +446,9 @@ final class BoardCaptureTests: XCTestCase {
       assertSelectionSummary(bytes: 1_386_000_000 + 3_240_000_000)
       try captureBoard("rd-ios-dl-25-ipad-selection")
       exerciseIPadSelection(empty: empty)
+    case "duo-selection":
+      selectDownloads([442, 443])
+      try captureBoard("duo-downloads-selection")
     case "duo":
       selectDownload(441, actions: ["play", "remove"])
       let play = app.buttons["downloads.detail.play"]
@@ -654,32 +657,44 @@ final class BoardCaptureTests: XCTestCase {
   }
 
   private func assertColumnIconMargin(
-    _ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+    _ row: XCUIElement, from columnMinX: CGFloat? = nil,
+    file: StaticString = #filePath, line: UInt = #line
   ) {
-    XCTAssertTrue(row.appears(within: 5), "the column row never appeared", file: file, line: line)
-    let shot = row.screenshot().image
+    assertInkMargin(
+      row, from: columnMinX ?? app.windows.firstMatch.frame.minX, in: 19...23, yellow: true,
+      "the row icon", file: file, line: line)
+  }
+
+  private func assertInkMargin(
+    _ content: XCUIElement, from columnMinX: CGFloat, in range: ClosedRange<CGFloat>,
+    yellow: Bool = false, _ name: String, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    XCTAssertTrue(content.appears(within: 5), "\(name) never appeared", file: file, line: line)
+    let shot = content.screenshot().image
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     let flat = UIGraphicsImageRenderer(size: shot.size, format: format).image { _ in
       shot.draw(in: CGRect(origin: .zero, size: shot.size))
     }
     guard let image = flat.cgImage, let data = image.dataProvider?.data as Data? else {
-      XCTFail("the row screenshot has no pixels", file: file, line: line)
+      XCTFail("\(name) has no pixels", file: file, line: line)
       return
     }
     let little = image.bitmapInfo.contains(.byteOrder32Little)
+    let start = min(image.width, max(0, Int((columnMinX - content.frame.minX).rounded(.down))))
     let edge = (0..<image.height).compactMap { y in
-      (0..<min(60, image.width)).first { x in
+      (start..<image.width).first { x in
         let offset = y * image.bytesPerRow + x * 4
         let red = Int(data[offset + (little ? 2 : 0)])
+        let green = Int(data[offset + 1])
         let blue = Int(data[offset + (little ? 0 : 2)])
-        return red > 200 && Int(data[offset + 1]) > 150 && blue < 100
+        return yellow ? red > 200 && green > 150 && blue < 100 : max(red, green, blue) > 110
       }
     }.min()
-    let inset = CGFloat(edge ?? 0) + row.frame.minX - app.windows.firstMatch.frame.minX
+    let inset = CGFloat(edge ?? 0) + content.frame.minX - columnMinX
     XCTAssertTrue(
-      (16..<25).contains(inset),
-      "the row icon sits \(inset) pt from the column edge, past the boards' 16 pt margin",
+      range.contains(inset),
+      "\(name) draws \(inset) pt from its column edge; the boards' 16 pt margin puts it \(range)",
       file: file, line: line)
   }
 
@@ -3218,6 +3233,14 @@ final class BoardCaptureTests: XCTestCase {
         element("history.item.\(id)").label.contains(kind), "event \(id) does not read \(kind)")
     }
     assertHistoryColumn()
+    if app.mainWindow.horizontalSizeClass == .regular {
+      let column = element("history.list").frame.minX
+      let xxl = ProcessInfo.processInfo.environment["PUTIO_BOARD_TEXT_AUDIT"] == "1"
+      assertInkMargin(
+        element("history.item.907"), from: column, in: xxl ? 23...26 : 21...24,
+        "the History row icon")
+      assertInkMargin(app.staticTexts["Today"], from: column, in: 15...18, "the History day header")
+    }
     try captureBoard("rd-ios-hist-01-list")
   }
 
@@ -3292,6 +3315,7 @@ final class BoardCaptureTests: XCTestCase {
   }
 
   private static let historyColumnWidth: CGFloat = 640
+  private static let trashColumnWidth: CGFloat = 600
   private static let historyMoreInset: CGFloat = 48
 
   func testHistoryMore() throws {
@@ -5166,6 +5190,13 @@ final class BoardCaptureTests: XCTestCase {
       XCTAssertEqual(
         title.height, account.height, accuracy: 1,
         "the Trash title \(title) is not drawn at the Account title size \(account)")
+    }
+    if ProcessInfo.processInfo.environment["PUTIO_BOARD_TEXT_AUDIT"] != "1" {
+      let divider = element("putio.list-detail.divider").firstMatch.frame.maxX
+      let detailEnd = isDuoOpen ? tabButton("Account").frame.minX : app.mainWindow.frame.maxX
+      let trashColumn = divider + max(0, (detailEnd - divider - Self.trashColumnWidth) / 2)
+      assertInkMargin(element("trash.header"), from: trashColumn, in: 17...20, "the Trash header")
+      assertColumnIconMargin(element("trash.item.4302").firstMatch, from: trashColumn)
     }
     if isDuoOpen {
       let bar = tabButton("Account").frame
