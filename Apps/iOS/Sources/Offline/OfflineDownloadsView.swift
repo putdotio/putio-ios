@@ -149,10 +149,14 @@ struct PutioOfflineDownloadsView: View {
       }
       .listRowBackground(Color.clear)
       .listRowSeparator(.hidden)
+      .putioOfflineColumnRowInsets(onSelect != nil)
+      .putioOfflineColumnMargins(onSelect != nil)
       if notifications.showsRow(hasDownloads: !queue.items.isEmpty) {
         PutioOfflineNotificationsOffRow()
           .listRowBackground(Color.clear)
           .listRowSeparator(.hidden)
+          .putioOfflineColumnRowInsets(onSelect != nil)
+          .putioOfflineColumnMargins(onSelect != nil)
       }
       ForEach(sections.sections) { section in
         Section {
@@ -163,8 +167,11 @@ struct PutioOfflineDownloadsView: View {
           }
         } header: {
           Text(title(section.kind))
+            .putioOfflineColumnRowInsets(onSelect != nil)
         }
+        .putioOfflineColumnMargins(onSelect != nil)
       }
+      .putioOfflineColumnRowInsets(onSelect != nil)
     }
     .listStyle(.insetGrouped)
     .tint(PutioTheme.Colors.accent)
@@ -460,6 +467,21 @@ private struct PutioOfflineRowTap: ViewModifier {
   }
 }
 
+extension View {
+  func putioOfflineColumnMargins(_ inColumns: Bool) -> some View {
+    listSectionMargins(.horizontal, inColumns ? PutioTheme.Spacing.space0 : nil)
+      .listSectionSeparator(inColumns ? .hidden : .automatic)
+  }
+
+  func putioOfflineColumnRowInsets(_ inColumns: Bool) -> some View {
+    listRowInsets(.horizontal, inColumns ? PutioOfflineColumnLayout.rowInset : nil)
+  }
+}
+
+enum PutioOfflineColumnLayout {
+  static let rowInset = PutioTheme.Spacing.space3
+}
+
 private struct PutioOfflineColumnRow: ViewModifier {
   let id: PutioFileID
   let inColumns: Bool
@@ -467,7 +489,9 @@ private struct PutioOfflineColumnRow: ViewModifier {
 
   func body(content: Content) -> some View {
     if inColumns {
-      content.putioListDetailRow(id)
+      content
+        .putioListDetailRow(id)
+        .alignmentGuide(.listRowSeparatorTrailing) { $0.width * 2 }
     } else if isOpen {
       content
         .listRowBackground(
