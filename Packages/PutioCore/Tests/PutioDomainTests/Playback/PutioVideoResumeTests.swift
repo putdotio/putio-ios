@@ -657,10 +657,17 @@ final class PutioPlayedSessionTests: XCTestCase {
   func testABackgroundPlayedMarkKeepsAShortRewindFromOverwritingIt() async {
     let (harness, reporter) = started(at: 560)
     reporter.saveEndingSession()
+    reporter.savePosition()
+    harness.position = 575
+    reporter.savePosition()
     harness.position = 20
     reporter.savePosition()
     await harness.drain()
     XCTAssertEqual(harness.reported, [1])
+    harness.position = 70
+    reporter.savePosition()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [1, 70])
   }
 
   func testAnUnknownLengthWritesPlayedOnlyOnTheEndedEvent() async {
