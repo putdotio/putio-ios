@@ -801,6 +801,9 @@ enum BoardCaptureContract {
         "rd-ios-dl-26-duo-open", .duoOpen, "testDownloadsDetail",
         environment: ["PUTIO_DOWNLOADS_DETAIL": "duo"]),
       BoardCapture(
+        "duo-downloads-selection", .duoOpen, "testDownloadsDetail",
+        environment: ["PUTIO_DOWNLOADS_DETAIL": "duo-selection"]),
+      BoardCapture(
         "rd-ios-dl-27-duo-folded", .duoFolded, "testDownloadsFixture",
         environment: ["PUTIO_DOWNLOADS_FIXTURE": "list"]),
       BoardCapture(

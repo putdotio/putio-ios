@@ -30,7 +30,6 @@ struct PutioFolderScreen: View {
   @State private var lastKnownFolderName: String?
   @State private var pinMoveRequest: PutioFileItemActionRequest?
   @State private var pinItemActions: PutioFileItemActionModel?
-  @State private var barMidX: CGFloat = 0
   @Environment(\.putioDefaultFolderSort) private var defaultSort
   @Environment(\.putioPinnedFiles) private var pinned
   @Environment(\.putioContinueWatching) private var continueWatching
@@ -158,16 +157,17 @@ struct PutioFolderScreen: View {
       route.id == .root && !isEditing && detailSelect == nil ? .large : .inline
     )
     .navigationBarBackButtonHidden(navigationLocked || isEditing)
-    .onGeometryChange(for: CGFloat.self) {
-      $0.frame(in: .global).midX
-    } action: {
-      barMidX = $0
-    }
     .putioContentBackground()
     .toolbar {
       if !isEditing, route.id != .root {
         ToolbarItem(placement: .principal) {
-          PutioFolderTitle(title: folderTitle, barMidX: barMidX)
+          Text(folderTitle)
+            .putioFont(PutioTheme.Typography.subheading)
+            .foregroundStyle(PutioTheme.Colors.textPrimary)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("files.title")
         }
       }
       if !isEditing, model.supportsActions {
