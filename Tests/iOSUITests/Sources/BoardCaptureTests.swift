@@ -31,7 +31,9 @@ final class BoardCaptureTests: XCTestCase {
     let title = element("files.title")
     XCTAssertTrue(title.appears(within: 5), "the folder has no title")
     let environment = ProcessInfo.processInfo.environment
-    if environment["PUTIO_BOARD_TEXT_AUDIT"] != "1",
+    if environment["PUTIO_BOARD_DEVICE"] == "duo-open" {
+      assertTitleClearsBarButtons(title)
+    } else if environment["PUTIO_BOARD_TEXT_AUDIT"] != "1",
       environment["PUTIO_BOARD_DEVICE"] != "duo-folded"
     {
       XCTAssertEqual(
@@ -39,6 +41,24 @@ final class BoardCaptureTests: XCTestCase {
         "the folder title is not centred")
     }
     try captureBoard("rd-ios-02-folder")
+  }
+
+  private func assertTitleClearsBarButtons(
+    _ title: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let back = app.navigationBars.buttons["BackButton"].firstMatch
+    let sort = element("files.sort").firstMatch
+    let more = element("files.menu").firstMatch
+    XCTAssertTrue(
+      back.exists && sort.exists && more.exists, "the folder bar lacks Back, Sort or More",
+      file: file, line: line)
+    let group = sort.frame.union(more.frame)
+    let frame = title.frame
+    XCTAssertGreaterThan(frame.width, 0, "the folder title draws nothing", file: file, line: line)
+    XCTAssertTrue(
+      frame.minX >= back.frame.maxX && frame.maxX <= group.minX,
+      "the folder title \(frame) overlaps Back \(back.frame) or Sort and More \(group)",
+      file: file, line: line)
   }
 
   func testEmptyFolder() throws {
@@ -660,9 +680,10 @@ final class BoardCaptureTests: XCTestCase {
     _ row: XCUIElement, from columnMinX: CGFloat? = nil,
     file: StaticString = #filePath, line: UInt = #line
   ) {
+    let xxl = ProcessInfo.processInfo.environment["PUTIO_BOARD_TEXT_AUDIT"] == "1"
     assertInkMargin(
-      row, from: columnMinX ?? app.windows.firstMatch.frame.minX, in: 19...23, yellow: true,
-      "the row icon", file: file, line: line)
+      row, from: columnMinX ?? app.windows.firstMatch.frame.minX,
+      in: xxl ? 21...24.5 : 20...23.5, yellow: true, "the row icon", file: file, line: line)
   }
 
   private func assertInkMargin(
@@ -691,7 +712,11 @@ final class BoardCaptureTests: XCTestCase {
         return yellow ? red > 200 && green > 150 && blue < 100 : max(red, green, blue) > 110
       }
     }.min()
-    let inset = CGFloat(edge ?? 0) + content.frame.minX - columnMinX
+    guard let edge else {
+      XCTFail("\(name) draws no ink right of its column edge", file: file, line: line)
+      return
+    }
+    let inset = CGFloat(edge) + content.frame.minX - columnMinX
     XCTAssertTrue(
       range.contains(inset),
       "\(name) draws \(inset) pt from its column edge; the boards' 16 pt margin puts it \(range)",
@@ -3487,6 +3512,7 @@ final class BoardCaptureTests: XCTestCase {
     openSidebar()
     XCTAssertTrue(element("files.screen.410").exists, "opening the sidebar reset the Files path")
     assertSidebarPins([440, 410, 412])
+    assertTitleClearsBarButtons(element("files.title"))
     try captureBoard("rd-ios-13-ipad-sidebar")
 
     sidebarPin(440).tap()
@@ -5191,13 +5217,12 @@ final class BoardCaptureTests: XCTestCase {
         title.height, account.height, accuracy: 1,
         "the Trash title \(title) is not drawn at the Account title size \(account)")
     }
-    if ProcessInfo.processInfo.environment["PUTIO_BOARD_TEXT_AUDIT"] != "1" {
-      let divider = element("putio.list-detail.divider").firstMatch.frame.maxX
-      let detailEnd = isDuoOpen ? tabButton("Account").frame.minX : app.mainWindow.frame.maxX
-      let trashColumn = divider + max(0, (detailEnd - divider - Self.trashColumnWidth) / 2)
-      assertInkMargin(element("trash.header"), from: trashColumn, in: 17...20, "the Trash header")
-      assertColumnIconMargin(element("trash.item.4302").firstMatch, from: trashColumn)
-    }
+    let divider = element("putio.list-detail.divider").firstMatch.frame.maxX
+    let detailEnd = isDuoOpen ? tabButton("Account").frame.minX : app.mainWindow.frame.maxX
+    let trashColumn = divider + max(0, (detailEnd - divider - Self.trashColumnWidth) / 2)
+    assertInkMargin(element("trash.header"), from: trashColumn, in: 17...20, "the Trash header")
+    assertColumnIconMargin(
+      app.cells.containing(.any, identifier: "trash.item.4302").firstMatch, from: trashColumn)
     if isDuoOpen {
       let bar = tabButton("Account").frame
       XCTAssertEqual(
