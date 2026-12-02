@@ -654,6 +654,22 @@ final class PutioPlayedSessionTests: XCTestCase {
     XCTAssertEqual(harness.reported, [1])
   }
 
+  func testASecondBackgroundKeepsTheFirstMarkAndAnEndReplacesIt() async {
+    let (harness, reporter) = started(at: 540)
+    reporter.saveEndingSession()
+    harness.position = 575
+    reporter.saveEndingSession()
+    harness.position = 560
+    reporter.savePosition()
+    harness.position = 600
+    XCTAssertTrue(reporter.playbackEnded())
+    XCTAssertTrue(reporter.playbackRestarted())
+    harness.position = 550
+    reporter.savePosition()
+    await harness.drain()
+    XCTAssertEqual(harness.reported, [1, 1, 550])
+  }
+
   func testABackgroundPlayedMarkKeepsAShortRewindFromOverwritingIt() async {
     let (harness, reporter) = started(at: 560)
     reporter.saveEndingSession()

@@ -146,6 +146,7 @@ public final class PutioVideoPositionReporter {
     hasReportedFinalPosition = true
     guard remembersPosition else { return true }
     isRewatching = true
+    markedPosition = nil
     finalPosition = PutioPlayedRule.playedMarker
     enqueue(PutioPlayedRule.playedMarker, preservesOrdering: true)
     return true
@@ -184,7 +185,7 @@ public final class PutioVideoPositionReporter {
     healSavedPosition()
     if ends, rule.isPastThreshold(positionSeconds: position, durationSeconds: durationSeconds()) {
       isRewatching = true
-      markedPosition = position
+      markedPosition = min(markedPosition ?? position, position)
       return PutioPlayedRule.playedMarker
     }
     if let markedPosition {
