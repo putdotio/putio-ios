@@ -682,7 +682,7 @@ final class BoardCaptureTests: XCTestCase {
     }
     let little = image.bitmapInfo.contains(.byteOrder32Little)
     let edge = (0..<image.height).compactMap { y in
-      (0..<min(80, image.width)).first { x in
+      (0..<image.width).first { x in
         let offset = y * image.bytesPerRow + x * 4
         let red = Int(data[offset + (little ? 2 : 0)])
         let green = Int(data[offset + 1])
@@ -693,7 +693,7 @@ final class BoardCaptureTests: XCTestCase {
     let inset = CGFloat(edge ?? 0) + content.frame.minX - columnMinX
     XCTAssertTrue(
       range.contains(inset),
-      "\(name) draws \(inset) pt from its column edge; the boards' 16 pt margin puts it \(range)",
+      "\(name) draws \(inset) pt from its column edge at \(columnMinX) in \(content.frame); the boards' 16 pt margin puts it \(range)",
       file: file, line: line)
   }
 
@@ -5192,6 +5192,7 @@ final class BoardCaptureTests: XCTestCase {
     }
     let trashList = element("trash.list").frame
     let trashColumn = trashList.midX - min(trashList.width, Self.trashColumnWidth) / 2
+    XCTAssertTrue(trashList.width > 0, "trash list \(trashList) divider \(element("putio.list-detail.divider").firstMatch.frame) window \(app.mainWindow.frame)")
     assertInkMargin(element("trash.header"), from: trashColumn, in: 17...20, "the Trash header")
     assertColumnIconMargin(element("trash.item.4302").firstMatch, from: trashColumn)
     if isDuoOpen {
