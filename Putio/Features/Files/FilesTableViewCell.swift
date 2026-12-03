@@ -8,6 +8,12 @@ class FilesTableViewCell: UITableViewCell {
     @IBOutlet weak var subtitleIcon: UIImageView!
     @IBOutlet weak var iconRight: UIImageView!
     var prevIsHidden: Bool!
+    private(set) var fileID: Int?
+
+    /// Sits beside the subtitle while the file's original saves to Files.
+    private let exportProgress = UIProgressView(progressViewStyle: .default)
+    private var subtitleWithoutExport: String?
+    private var accessibilityValueWithoutExport: String?
 
     /// The row height at the default text size; it grows with the text so the
     /// subtitle never clips and the padding keeps its proportion.
@@ -31,6 +37,11 @@ class FilesTableViewCell: UITableViewCell {
         minimumHeight.priority = .required - 1
         minimumHeight.isActive = true
         minimumHeightConstraint = minimumHeight
+
+        exportProgress.isHidden = true
+        exportProgress.progressTintColor = UIColor.Putio.Yellow.solid
+        exportProgress.isAccessibilityElement = false
+        (subtitleText.superview as? UIStackView)?.addArrangedSubview(exportProgress)
 
         iconSizes = TextScaledSizes([icon, subtitleIcon, iconRight])
         scaleWithText()
@@ -79,11 +90,18 @@ class FilesTableViewCell: UITableViewCell {
         }
     }
 
-    func configure(with file: PutioFile, download: Download?, relativeDate: String, playedThresholdPercent: Int?) {
+    func configure(
+        with file: PutioFile,
+        download: Download?,
+        relativeDate: String,
+        playedThresholdPercent: Int?,
+        export: OriginalFileExport? = nil
+    ) {
+        fileID = file.id
         accessibilityIdentifier = "putio-file-\(file.id)"
         accessibilityLabel = file.name
         title.text = file.name
-        subtitleText.text = String(
+        subtitleWithoutExport = String(
             format: NSLocalizedString("%@ - %@", comment: ""),
             file.size.bytesToHumanReadable(),
             relativeDate
@@ -91,7 +109,7 @@ class FilesTableViewCell: UITableViewCell {
         subtitleIcon.isHidden = true
         iconRight.isHidden = true
         iconRight.alpha = 1
-        accessibilityValue = nil
+        accessibilityValueWithoutExport = nil
         icon.tintColor = UIColor.Putio.Neutral.textSecondary
         iconRight.tintColor = UIColor.Putio.Yellow.solid
         subtitleIcon.tintColor = UIColor.Putio.Neutral.textSecondary
@@ -124,6 +142,33 @@ class FilesTableViewCell: UITableViewCell {
                 ? UIColor.Putio.Yellow.textSecondary
                 : UIColor.Putio.Neutral.textSecondary
         }
+
+        showExportProgress(export)
+    }
+
+    /// Swaps the subtitle for the export's byte counts and shows its bar, or
+    /// puts the usual subtitle back once there's no export.
+    func showExportProgress(_ export: OriginalFileExport?) {
+        guard let export, export.isDownloading else {
+            exportProgress.isHidden = true
+            subtitleText.text = subtitleWithoutExport
+            accessibilityValue = accessibilityValueWithoutExport
+            return
+        }
+
+        let progress = String(
+            format: NSLocalizedString("%@ of %@", comment: "Download progress, e.g. 1.2 GB of 4.5 GB."),
+            ByteCountFormatter.string(fromByteCount: export.completedBytes, countStyle: .file),
+            ByteCountFormatter.string(fromByteCount: export.totalBytes, countStyle: .file)
+        )
+        // Animates only along one export, not when a reused row first shows it.
+        exportProgress.setProgress(export.fractionCompleted, animated: !exportProgress.isHidden)
+        exportProgress.isHidden = false
+        subtitleText.text = progress
+        accessibilityValue = String(
+            format: NSLocalizedString("Saving original, %@", comment: "VoiceOver value while a file's original saves to Files; the byte progress."),
+            progress
+        )
     }
 
     private func showsPlaybackMark(_ mark: PutioIcon, for file: PutioFile, playedThresholdPercent: Int?) {
@@ -140,7 +185,7 @@ class FilesTableViewCell: UITableViewCell {
         iconRight.isHidden = false
         iconRight.image = mark.image
         iconRight.tintColor = UIColor.Putio.Neutral.textSecondary
-        accessibilityValue = label
+        accessibilityValueWithoutExport = label
     }
 
     static let startedMarkOpacity: CGFloat = 0.55

@@ -43,16 +43,40 @@ final class PutioE2EMockURLProtocol: URLProtocol {
         }
 
         let fixture = PutioE2EMockAPI.fixture(for: request, url: url)
+        var headerFields = ["Content-Type": fixture.contentType]
+        if fixture.isStreamed {
+            // Lets the client report progress against the full length.
+            headerFields["Content-Length"] = String(fixture.body.count)
+        }
         let response = HTTPURLResponse(
             url: url,
             statusCode: fixture.statusCode,
             httpVersion: nil,
-            headerFields: ["Content-Type": fixture.contentType]
+            headerFields: headerFields
         )!
 
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        guard !fixture.isStreamed else {
+            return stream(fixture.body, from: 0)
+        }
         client?.urlProtocol(self, didLoad: fixture.body)
         client?.urlProtocolDidFinishLoading(self)
+    }
+
+    /// Hands the body over a chunk at a time, so download progress moves the
+    /// way it does on a real connection; stops as soon as the task cancels.
+    private func stream(_ body: Data, from offset: Int) {
+        guard !isStopped.withLock({ $0 }) else { return }
+        guard offset < body.count else {
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
+
+        let end = min(offset + PutioE2EMockAPI.streamChunkSize, body.count)
+        client?.urlProtocol(self, didLoad: body.subdata(in: offset..<end))
+        DispatchQueue.global().asyncAfter(deadline: .now() + PutioE2EMockAPI.streamChunkInterval) { [weak self] in
+            self?.stream(body, from: end)
+        }
     }
 
     override func stopLoading() {
@@ -66,11 +90,20 @@ private enum PutioE2EMockAPI {
         let statusCode: Int
         let contentType: String
         let body: Data
+        /// Delivered in chunks over a few seconds instead of all at once.
+        var isStreamed = false
 
         init(statusCode: Int = 200, contentType: String = "application/json", body: String) {
             self.statusCode = statusCode
             self.contentType = contentType
             self.body = Data(body.utf8)
+        }
+
+        init(original body: Data) {
+            statusCode = 200
+            contentType = "application/octet-stream"
+            self.body = body
+            isStreamed = true
         }
 
         init(_ response: PutioE2ELargeFixture.Response) {
@@ -126,7 +159,7 @@ private enum PutioE2EMockAPI {
             return Fixture(contentType: "application/vnd.apple.mpegurl", body: hlsPlaylist)
         }
 
-        if let fixture = routes[routeKey] {
+        if let fixture = routes[routeKey] ?? originalDownload(for: routeKey) {
             return fixture
         }
 
@@ -169,6 +202,24 @@ private enum PutioE2EMockAPI {
               milliseconds > 0 else { return nil }
         return .milliseconds(milliseconds)
     }()
+
+    // Any file's original, as "Save Original to Files" fetches it. Large-fixture
+    // images and PDFs answer first with their own bodies.
+    private static func originalDownload(for routeKey: String) -> Fixture? {
+        let components = routeKey.split(separator: " ", maxSplits: 1)
+        guard components.count == 2, components[0] == "GET" else { return nil }
+        let path = components[1].split(separator: "/")
+        guard path.count == 4, path[0] == "v2", path[1] == "files", Int(path[2]) != nil, path[3] == "download" else {
+            return nil
+        }
+        return Fixture(original: originalBody)
+    }
+
+    // 8 MiB in 64 chunks, 200 ms apart: about 13 seconds, long enough to watch
+    // or capture the progress, short enough for a test to wait out.
+    private static let originalBody = Data(count: 8 * 1_024 * 1_024)
+    static let streamChunkSize = 128 * 1_024
+    static let streamChunkInterval: DispatchTimeInterval = .milliseconds(200)
 
     // "inactive" answers /account/info as a deactivated account; unset is active.
     private static let accountScenario = ProcessInfo.processInfo.environment["PUTIO_E2E_ACCOUNT"]

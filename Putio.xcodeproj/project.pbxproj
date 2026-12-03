@@ -68,6 +68,7 @@
 		53457AFE39DF68A6E14E3AA9 /* PlaybackSmokeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6152DB33E9792260A66491D4 /* PlaybackSmokeUITests.swift */; };
 		DE3603D7171E42FC98761431 /* VideoConversionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A35BC4E3941C4BD3835C54AF /* VideoConversionUITests.swift */; };
 		66592A832C92EA206BAB25BF /* DownloadSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15797E9117171E8D87F34F1C /* DownloadSupport.swift */; };
+		68FDFB0C8B9C539C5C08FF39 /* OriginalFileExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 055051A1C7496C6CF4C8C42D /* OriginalFileExport.swift */; };
 		109000000000000000000001 /* DownloadQueueController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000002 /* DownloadQueueController.swift */; };
 		109100000000000000000001 /* DownloadQueueControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109100000000000000000002 /* DownloadQueueControllerTests.swift */; };
 		6E7F8A9B0C1D2E3F4A5B6C7D /* BrandFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F8A9B0C1D2E3F4A5B6C7D8E /* BrandFont.swift */; };
@@ -214,6 +215,7 @@
 		DC635AF0F100AD63CD875379 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EEE14DC43F881736BEDFD030 /* Foundation.framework */; };
 		DF84BAD3CCED8B054A1E09E7 /* FilesViewController+TableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28B31D9D86843A740051235A /* FilesViewController+TableView.swift */; };
 		F5F55CEFFA917A837390DE86 /* PutioRealmTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E635BD2FC5C6F52E07A922B3 /* PutioRealmTests.swift */; };
+		F6C016479A45962604D5AE51 /* OriginalFileExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE70F0BBCFF6E428FA45EF6E /* OriginalFileExportTests.swift */; };
 		F7A35C2E9B1D4E6F8A0C2E41 /* putio-2.58.0.realm in Resources */ = {isa = PBXBuildFile; fileRef = F7A35C2E9B1D4E6F8A0C2E42 /* putio-2.58.0.realm */; };
 		F7A35C2E9B1D4E6F8A0C2E45 /* CastLoad in Resources */ = {isa = PBXBuildFile; fileRef = F7A35C2E9B1D4E6F8A0C2E46 /* CastLoad */; };
 		F9E4EEE0C7237C463865FD19 /* FilesViewController+Navigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 969D8492C4F12034E0FD0421 /* FilesViewController+Navigation.swift */; };
@@ -281,6 +283,7 @@
 		C4E37FB6D557730098AC8864 /* PutioE2EDownloadFixtures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PutioE2EDownloadFixtures.swift; sourceTree = "<group>"; };
 		9F3A1C7D2E4B6A8C0D1E2F30 /* PutioE2EEnvironment.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PutioE2EEnvironment.swift; sourceTree = "<group>"; };
 		D6FB68E371D4069DB3CB62B1 /* PutioE2ELargeFixture+Media.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "PutioE2ELargeFixture+Media.swift"; sourceTree = "<group>"; };
+		DE70F0BBCFF6E428FA45EF6E /* OriginalFileExportTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OriginalFileExportTests.swift; sourceTree = "<group>"; };
 		D5C5079B7A1C5D4F669A9434 /* PerformanceUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PerformanceUITests.swift; sourceTree = "<group>"; };
 		BF2F8616DE5FE6A0FF36D1FA /* PutioE2EPerfProbe.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PutioE2EPerfProbe.swift; sourceTree = "<group>"; };
 		E4A1C365D24A9274371C36C6 /* PutioE2ELargeFixture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PutioE2ELargeFixture.swift; sourceTree = "<group>"; };
@@ -394,6 +397,7 @@
 		ACBAF5981FB0B1FF00BEDE1D /* SettingsTableViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTableViewController.swift; sourceTree = "<group>"; };
 		ACC38DB22196DB530065241F /* VideoConversionPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoConversionPresenter.swift; sourceTree = "<group>"; };
 		0398B766BC25D7BA227CF37E /* VideoConversionSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoConversionSession.swift; sourceTree = "<group>"; };
+		055051A1C7496C6CF4C8C42D /* OriginalFileExport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OriginalFileExport.swift; sourceTree = "<group>"; };
 		ACC92DD91FC5843100064BF9 /* AudioPlayerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPlayerViewController.swift; sourceTree = "<group>"; };
 		ACC92DDF1FC5993800064BF9 /* Stylize.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stylize.swift; sourceTree = "<group>"; };
 		ACCAE1CE27A90E56007DA85F /* PutioSDK.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PutioSDK.swift; sourceTree = "<group>"; };
@@ -516,6 +520,7 @@
 				5A45C0000000000000000001 /* CastResourcesTests.swift */,
 				0E977407085148A2174714E3 /* FilesListStub.swift */,
 				63B93179C8F56EEDCD2C2877 /* VideoConversionSessionTests.swift */,
+				DE70F0BBCFF6E428FA45EF6E /* OriginalFileExportTests.swift */,
 				E1845221008DE68CC9F30ECF /* AuthAppsListTests.swift */,
 				109100000000000000000002 /* DownloadQueueControllerTests.swift */,
 				7A112233445566778899AABC /* NavigationLocalizationTests.swift */,
@@ -772,6 +777,7 @@
 				AC87F8F1269A1F4300953C42 /* FolderCreatorPresenter.swift */,
 				969D8492C4F12034E0FD0421 /* FilesViewController+Navigation.swift */,
 				67587EFA32AA04C84BD5E5F5 /* FilesViewController+Playback.swift */,
+				055051A1C7496C6CF4C8C42D /* OriginalFileExport.swift */,
 				46A8E3AED9C75CAB1221EDFD /* FilesViewController+Selection.swift */,
 				28B31D9D86843A740051235A /* FilesViewController+TableView.swift */,
 			);
@@ -1236,6 +1242,7 @@
 				5A45C0000000000000000002 /* CastResourcesTests.swift in Sources */,
 				C2FAE30F6EA726D70174E5A4 /* FilesListStub.swift in Sources */,
 				357CF86FCEE47F2437B05021 /* VideoConversionSessionTests.swift in Sources */,
+				F6C016479A45962604D5AE51 /* OriginalFileExportTests.swift in Sources */,
 				AEC00AD466B75DCC2DD81B80 /* AuthAppsListTests.swift in Sources */,
 				109100000000000000000001 /* DownloadQueueControllerTests.swift in Sources */,
 				7A112233445566778899AABB /* NavigationLocalizationTests.swift in Sources */,
@@ -1397,6 +1404,7 @@
 				109000000000000000000001 /* DownloadQueueController.swift in Sources */,
 				F9E4EEE0C7237C463865FD19 /* FilesViewController+Navigation.swift in Sources */,
 				49366D1A1B213117EB390D4E /* FilesViewController+Playback.swift in Sources */,
+				68FDFB0C8B9C539C5C08FF39 /* OriginalFileExport.swift in Sources */,
 				48A3319779B5E73F59983FC9 /* FilesViewController+Selection.swift in Sources */,
 				DF84BAD3CCED8B054A1E09E7 /* FilesViewController+TableView.swift in Sources */,
 				BD88F29F86DB1FF2928003F1 /* SettingsViewModel+Persistence.swift in Sources */,

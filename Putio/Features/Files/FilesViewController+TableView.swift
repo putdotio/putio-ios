@@ -145,6 +145,22 @@ extension FilesViewController {
                 }
 
                 actionSheet.addAction(openInVLCButton)
+
+                if let export = OriginalFileExport.active[file.id] {
+                    let cancelSaveButton = UIAlertAction(title: NSLocalizedString("Stop Saving Original", comment: ""), style: .destructive) { _ in
+                        handler(true)
+                        export.cancel()
+                    }
+
+                    actionSheet.addAction(cancelSaveButton)
+                } else {
+                    let saveOriginalButton = UIAlertAction(title: NSLocalizedString("Save Original to Files", comment: ""), style: .default) { _ in
+                        handler(true)
+                        self.saveOriginalToFiles(file)
+                    }
+
+                    actionSheet.addAction(saveOriginalButton)
+                }
             }
 
             let cancelButton = UIAlertAction(title: NSLocalizedString("Cancel", comment: ""), style: .cancel) { _ in handler(false) }
@@ -241,7 +257,13 @@ extension FilesViewController: UITableViewDataSource {
             relativeDate = file.createdAt.timeAgoSinceDate()
         }
 
-        cell.configure(with: file, download: download, relativeDate: relativeDate, playedThresholdPercent: userSettings.playedThresholdPercent)
+        cell.configure(
+            with: file,
+            download: download,
+            relativeDate: relativeDate,
+            playedThresholdPercent: userSettings.playedThresholdPercent,
+            export: OriginalFileExport.active[file.id]
+        )
         return cell
     }
 }
