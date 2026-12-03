@@ -1,4 +1,5 @@
 import Foundation
+import PutioSDK
 
 public struct PutioAccountSnapshot: Equatable, Sendable, Codable {
   public struct Storage: Equatable, Sendable, Codable {
@@ -253,6 +254,11 @@ public struct PutioFileItem: Identifiable, Hashable, Sendable {
   /// Played under put.io's rule; only video and audio carry the mark.
   public var isWatched: Bool {
     tracksPlayed && playedRule.isPlayed(startFrom: resumePositionSeconds)
+  }
+
+  /// The one value file rows switch on; only video and audio carry a mark.
+  public var playbackState: PutioPlaybackState {
+    tracksPlayed ? playedRule.playbackState(startFrom: resumePositionSeconds) : .unplayed
   }
 
   /// The position a resume starts from: 1 and positions under 5 seconds read

@@ -1,4 +1,5 @@
 import Foundation
+import PutioSDK
 
 public struct PutioFileRowModel: Equatable, Sendable {
   public enum Kind: CaseIterable, Sendable {
@@ -20,7 +21,7 @@ public struct PutioFileRowModel: Equatable, Sendable {
   public let dateNumerals: [String]
   public let secondaryText: String?
   public let isOnDevice: Bool
-  public let isWatched: Bool
+  public let playbackState: PutioPlaybackState
   public let showsDisclosure: Bool
   public let downloadState: PutioDownloadState
 
@@ -33,7 +34,7 @@ public struct PutioFileRowModel: Equatable, Sendable {
     dateNumerals: [String] = [],
     secondaryText: String? = nil,
     isOnDevice: Bool = false,
-    isWatched: Bool = false,
+    playbackState: PutioPlaybackState = .unplayed,
     showsDisclosure: Bool = true,
     downloadState: PutioDownloadState = .idle
   ) {
@@ -45,7 +46,7 @@ public struct PutioFileRowModel: Equatable, Sendable {
     self.dateNumerals = dateNumerals
     self.secondaryText = secondaryText
     self.isOnDevice = isOnDevice
-    self.isWatched = isWatched
+    self.playbackState = playbackState
     self.showsDisclosure = showsDisclosure
     self.downloadState = downloadState
   }
@@ -74,6 +75,20 @@ public struct PutioFileRowModel: Equatable, Sendable {
 
   package var icon: PutioIcon { kind.icon }
 
+  package var playbackMark: PutioPlaybackMark? {
+    let icon: PutioIcon
+    switch kind {
+    case .video: icon = .eye
+    case .audio: icon = .headphones
+    case .folder, .image, .pdf, .text, .archive, .file: return nil
+    }
+    switch playbackState {
+    case .unplayed: return nil
+    case .started: return PutioPlaybackMark(icon: icon, isPlayed: false)
+    case .played: return PutioPlaybackMark(icon: icon, isPlayed: true)
+    }
+  }
+
   #if os(tvOS)
     package var detailText: String? {
       let parts = [sizeText, dateText].compactMap { $0 }
@@ -95,4 +110,13 @@ extension PutioFileRowModel.Kind {
     case .file: .fileFill
     }
   }
+}
+
+package struct PutioPlaybackMark: Equatable, Sendable {
+  package static let startedOpacity = 0.55
+
+  package let icon: PutioIcon
+  package let isPlayed: Bool
+
+  package var opacity: Double { isPlayed ? 1 : Self.startedOpacity }
 }

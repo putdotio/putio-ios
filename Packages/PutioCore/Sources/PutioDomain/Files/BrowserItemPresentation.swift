@@ -36,7 +36,7 @@ public struct PutioBrowserItemPresentation: Equatable, Identifiable, Sendable {
         relativeTo: referenceDate,
         locale: locale
       ),
-      isWatched: item.isWatched
+      playbackState: item.playbackState
     )
   }
 

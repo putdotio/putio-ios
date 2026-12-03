@@ -198,7 +198,8 @@ struct PutioOfflineDownloadsView: View {
       sizeText: finished && !removing ? item.storedSizeText : nil,
       dateText: finished && !removing
         ? PutioBrowserItemPresentation.relativeDateText(for: item.createdAt, locale: locale) : nil,
-      isWatched: finished && !removing && item.isWatched == true,
+      playbackState: finished && !removing
+        ? queue.currentPlayedRule.playbackState(startFrom: item.playbackStartFrom) : .unplayed,
       showsDisclosure: false,
       downloadState: removing
         ? .removing(on: isPad ? .iPad : .iPhone)

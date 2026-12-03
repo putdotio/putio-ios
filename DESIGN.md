@@ -73,6 +73,14 @@ fill. Up Next is an AVKit content proposal: a bottom-right card over the video.
 Watch interactions are counts, states, and remote control, with one action per
 screen. File browsing and text entry belong on the phone.
 
+## File row marks
+
+Video and audio rows on iOS and tvOS show the file's played state from
+`PutioPlaybackState`: the outline eye for video, the outline headphones for
+audio, in the row's secondary colour. Started shows it at 55% opacity, played
+at full opacity, unplayed shows nothing. VoiceOver reads "Started" or "Played".
+Rows carry no progress bar, percentage, or duration.
+
 ## Feature scope
 
 Design contracts do not authorize implementing a feature early. The owning

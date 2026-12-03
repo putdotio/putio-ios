@@ -5896,6 +5896,17 @@
         }
       }
     },
+    "Started" : {
+      "comment" : "ios-only: VoiceOver label for the started mark on video and audio file rows; Android adds its own key in its row-mark change",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started"
+          }
+        }
+      }
+    },
     "Mark as played after" : {
       "comment" : "ios-only: Played state setting (rd-ios-acc-65, rd-tvos-acc-18); Android adds its string in its played-state change",
       "localizations" : {

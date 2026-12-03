@@ -123,14 +123,15 @@ public struct PutioFileRow: View {
               if model.dateText != nil { detail("·").accessibilityHidden(true) }
             }
             if let date = model.dateText { detail(date) }
-            if model.isWatched {
+            if let mark = model.playbackMark {
               detail("·").accessibilityHidden(true)
-              Image(putioIcon: .eye)
+              Image(putioIcon: mark.icon)
                 .resizable()
                 .scaledToFit()
                 .frame(width: indicatorSize, height: indicatorSize)
                 .foregroundStyle(PutioFileRowLayout.secondaryStyle)
-                .accessibilityLabel(Text("Played", bundle: .putioCore))
+                .opacity(mark.opacity)
+                .accessibilityLabel(mark.label)
             }
           }
         }
@@ -198,7 +199,7 @@ public struct PutioFileRow: View {
           }
         }
       } else if model.locationText != nil || model.sizeText != nil || model.dateText != nil
-        || model.isOnDevice || model.isWatched
+        || model.isOnDevice || model.playbackMark != nil
       {
         if wrapsDetails, model.locationText == nil {
           ViewThatFits(in: .horizontal) {
@@ -249,9 +250,10 @@ public struct PutioFileRow: View {
         marker(.arrowCircleDownFill)
           .accessibilityLabel(onDeviceLabel)
       }
-      if model.isWatched {
-        marker(.eye)
-          .accessibilityLabel(Text("Played", bundle: .putioCore))
+      if let mark = model.playbackMark {
+        marker(mark.icon)
+          .opacity(mark.opacity)
+          .accessibilityLabel(mark.label)
       }
     }
 
@@ -326,6 +328,12 @@ public struct PutioFileRow: View {
         }
     }
   #endif
+}
+
+extension PutioPlaybackMark {
+  var label: Text {
+    isPlayed ? Text("Played", bundle: .putioCore) : Text("Started", bundle: .putioCore)
+  }
 }
 
 enum PutioFileRowLayout {

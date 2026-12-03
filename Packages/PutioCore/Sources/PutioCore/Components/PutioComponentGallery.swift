@@ -1129,14 +1129,14 @@ enum GalleryFixtures {
       sizeText: "3.2 GB",
       dateText: "Oct 13",
       isOnDevice: true,
-      isWatched: true
+      playbackState: .played
     ),
     PutioFileRowModel(
       name: "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv",
       kind: .video,
       sizeText: "3.3 GB",
       dateText: "Oct 13",
-      isWatched: true
+      playbackState: .played
     ),
     PutioFileRowModel(
       name: "Kind of Blue — 01 So What.flac",
@@ -1198,7 +1198,7 @@ enum GalleryFixtures {
       name: "Big_Buck_Bunny_1080_10s_30MB.mp4",
       kind: .video,
       sizeText: "31 MB",
-      isWatched: true
+      playbackState: .played
     )
 
     static let loadedRows = [
@@ -1211,7 +1211,7 @@ enum GalleryFixtures {
         name: "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv",
         kind: .video,
         sizeText: "3.3 GB",
-        isWatched: true
+        playbackState: .played
       ),
       PutioFileRowModel(name: "Blue.Lights.S04E01.en.srt", kind: .text, sizeText: "41 kB"),
     ]
@@ -1273,7 +1273,7 @@ enum GalleryFixtures {
         kind: .video,
         sizeText: "3.3 GB",
         dateText: "Oct 13",
-        isWatched: true
+        playbackState: .played
       ),
       PutioFileRowModel(
         name: "Blue.Lights.S04E03.1080p.HDTV.H264-ORGANiC.mkv",
@@ -1299,7 +1299,7 @@ enum GalleryFixtures {
         dateText: "Oct 13", isOnDevice: true),
       PutioFileRowModel(
         name: "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv", kind: .video, sizeText: "3.3 GB",
-        dateText: "Oct 13", isWatched: true),
+        dateText: "Oct 13", playbackState: .played),
       PutioFileRowModel(
         name: "Blue.Lights.S04E03.1080p.HDTV.H264-ORGANiC.mkv", kind: .video, sizeText: "3.1 GB",
         dateText: "Oct 20"),
@@ -1426,7 +1426,7 @@ enum GalleryFixtures {
         sizeText: "31 MB",
         dateText: "Aug 25",
         isOnDevice: true,
-        isWatched: true
+        playbackState: .played
       ),
       PutioFileRowModel(
         name: "Sintel.2010.1080p.mkv", kind: .video, sizeText: "1.1 GB", dateText: "Sep 9",
