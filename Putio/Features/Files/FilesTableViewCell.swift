@@ -19,6 +19,8 @@ class FilesTableViewCell: UITableViewCell {
     override func prepareForReuse() {
         super.prepareForReuse()
         iconRight.isHidden = true
+        iconRight.alpha = 1
+        accessibilityValue = nil
     }
 
     override func awakeFromNib() {
@@ -77,7 +79,7 @@ class FilesTableViewCell: UITableViewCell {
         }
     }
 
-    func configure(with file: PutioFile, download: Download?, relativeDate: String, playedRule: PlayedRule = .default) {
+    func configure(with file: PutioFile, download: Download?, relativeDate: String, playedThresholdPercent: Int?) {
         accessibilityIdentifier = "putio-file-\(file.id)"
         accessibilityLabel = file.name
         title.text = file.name
@@ -88,6 +90,8 @@ class FilesTableViewCell: UITableViewCell {
         )
         subtitleIcon.isHidden = true
         iconRight.isHidden = true
+        iconRight.alpha = 1
+        accessibilityValue = nil
         icon.tintColor = UIColor.Putio.Neutral.textSecondary
         iconRight.tintColor = UIColor.Putio.Yellow.solid
         subtitleIcon.tintColor = UIColor.Putio.Neutral.textSecondary
@@ -101,11 +105,11 @@ class FilesTableViewCell: UITableViewCell {
 
         case .video:
             icon.image = PutioIcon.fileVideo.image
-            showsPlayedMark(playedRule.isPlayed(startFrom: file.startFrom))
+            showsPlaybackMark(.eye, for: file, playedThresholdPercent: playedThresholdPercent)
 
         case .audio:
             icon.image = PutioIcon.fileAudio.image
-            showsPlayedMark(playedRule.isPlayed(startFrom: file.startFrom))
+            showsPlaybackMark(.headphones, for: file, playedThresholdPercent: playedThresholdPercent)
 
         default:
             icon.image = PutioIcon.file.image
@@ -122,9 +126,22 @@ class FilesTableViewCell: UITableViewCell {
         }
     }
 
-    private func showsPlayedMark(_ isPlayed: Bool) {
-        guard isPlayed else { return }
+    private func showsPlaybackMark(_ mark: PutioIcon, for file: PutioFile, playedThresholdPercent: Int?) {
+        let label: String
+        switch PutioPlaybackState.from(startFrom: file.startFrom, playedThresholdPercent: playedThresholdPercent) {
+        case .unplayed:
+            return
+        case .started:
+            iconRight.alpha = Self.startedMarkOpacity
+            label = NSLocalizedString("Started", comment: "")
+        case .played:
+            label = NSLocalizedString("Played", comment: "")
+        }
         iconRight.isHidden = false
-        iconRight.image = PutioIcon.eye.image
+        iconRight.image = mark.image
+        iconRight.tintColor = UIColor.Putio.Neutral.textSecondary
+        accessibilityValue = label
     }
+
+    static let startedMarkOpacity: CGFloat = 0.55
 }

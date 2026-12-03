@@ -209,6 +209,43 @@ final class ComponentSnapshotTests: XCTestCase {
         )
     }
 
+    func testFileCellMarksStartedAndPlayedVideoAndAudio() throws {
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: FilesViewController.self))
+        let folder = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "Files") as? FilesViewController)
+        folder.loadViewIfNeeded()
+
+        func mark(fileType: String, startFrom: Int, threshold: Int?) throws -> (PutioIcon?, CGFloat, String?) {
+            let file = try JSONDecoder().decode(PutioFile.self, from: JSONSerialization.data(withJSONObject: [
+                "id": 42, "name": "Episode", "icon": "file", "parent_id": 1, "file_type": fileType,
+                "size": 1024, "created_at": "2026-04-20T00:00:00Z", "updated_at": "2026-04-20T00:00:00Z",
+                "is_shared": false, "start_from": startFrom
+            ]))
+            let cell = try XCTUnwrap(folder.tableView.dequeueReusableCell(withIdentifier: "fileReuse") as? FilesTableViewCell)
+            cell.configure(with: file, download: nil, relativeDate: "now", playedThresholdPercent: threshold)
+            guard !cell.iconRight.isHidden else { return (nil, cell.iconRight.alpha, cell.accessibilityValue) }
+            let icon = [PutioIcon.eye, .headphones].first { cell.iconRight.image == $0.image }
+            return (icon, cell.iconRight.alpha, cell.accessibilityValue)
+        }
+
+        let cases: [(String, Int, Int?, PutioIcon?, CGFloat, String?)] = [
+            ("VIDEO", 0, 90, nil, 1, nil),
+            ("VIDEO", 300, 90, .eye, FilesTableViewCell.startedMarkOpacity, "Started"),
+            ("VIDEO", 1, 90, .eye, 1, "Played"),
+            ("VIDEO", 300, 0, .eye, 1, "Played"),
+            ("AUDIO", 0, nil, nil, 1, nil),
+            ("AUDIO", 300, nil, .headphones, FilesTableViewCell.startedMarkOpacity, "Started"),
+            ("AUDIO", 1, nil, .headphones, 1, "Played"),
+            ("AUDIO", 300, 250, .headphones, FilesTableViewCell.startedMarkOpacity, "Started")
+        ]
+        for (fileType, startFrom, threshold, icon, alpha, label) in cases {
+            let actual = try mark(fileType: fileType, startFrom: startFrom, threshold: threshold)
+            let context = "\(fileType) start_from \(startFrom) threshold \(String(describing: threshold))"
+            XCTAssertEqual(actual.0, icon, context)
+            XCTAssertEqual(actual.1, alpha, accuracy: 0.001, context)
+            XCTAssertEqual(actual.2, label, context)
+        }
+    }
+
     func testHistoryCell() throws {
         // Relative, not fixed: a fixed date drifts through timeAgoSinceDate
         // buckets as time passes.
