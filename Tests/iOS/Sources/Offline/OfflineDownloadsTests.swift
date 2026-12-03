@@ -504,7 +504,8 @@ final class OfflineDownloadsTests: XCTestCase {
     await queue.recordPosition(fileID: fileID, seconds: 150)
     playedRule = .default
     XCTAssertEqual(
-      row()?.playbackState, .started, "a position saved under Any progress reads under 90%")
+      row()?.playbackState, .started(position: 150),
+      "a position saved under Any progress reads under 90%")
   }
 
   func testAPlayedMarkFromPutioOverridesAStaleStoredPosition() async {
