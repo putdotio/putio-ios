@@ -153,30 +153,30 @@ url = "https://github.com/getsentry/sentry-cli/releases/download/3.8.2/sentry-cl
 url_api = "https://api.github.com/repos/getsentry/sentry-cli/releases/assets/665583207"
 
 [[tools.tuist]]
-version = "4.218.7"
+version = "4.218.9"
 backend = "aqua:tuist/tuist"
-specifiers = ["4.218.7"]
+specifiers = ["4.218.9"]
 
 [tools.tuist."platforms.linux-arm64"]
-checksum = "sha256:269da27593209c92ace93af5681354261854d89b0d8a5a3373b974584b702c54"
+checksum = "sha256:d74f22707c8184efe070ac913cef66c256eb6bcb9511d2e0192af0dfcd4cb518"
 checksum_source = "mise-versions"
-url = "https://github.com/tuist/tuist/releases/download/4.218.7/tuist-linux-aarch64.tar.gz"
-url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/814190449"
+url = "https://github.com/tuist/tuist/releases/download/4.218.9/tuist-linux-aarch64.tar.gz"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/817831591"
 
 [tools.tuist."platforms.linux-x64"]
-checksum = "sha256:04c2c82aa1ee945f6ae4dbe4b587965cd3e4b4ce258837b54806fa91a843485a"
+checksum = "sha256:60fbc31e3bd9da9fef4f2a7649c26073e48bb2a67d59aca3fd1c59d562e74332"
 checksum_source = "mise-versions"
-url = "https://github.com/tuist/tuist/releases/download/4.218.7/tuist-linux-x86_64.tar.gz"
-url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/814190451"
+url = "https://github.com/tuist/tuist/releases/download/4.218.9/tuist-linux-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/817831576"
 
 [tools.tuist."platforms.macos-arm64"]
-checksum = "sha256:de70bb0913714cc0e61da7fc2565c556a0ec7501610005bee99a7e9eebd3be78"
+checksum = "sha256:a7f04bc156a4d143dcadfc53c222852f58b700bc54bb06738d226a90c81f2c39"
 checksum_source = "mise-versions"
-url = "https://github.com/tuist/tuist/releases/download/4.218.7/tuist.zip"
-url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/814190455"
+url = "https://github.com/tuist/tuist/releases/download/4.218.9/tuist.zip"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/817831574"
 
 [tools.tuist."platforms.macos-x64"]
-checksum = "sha256:de70bb0913714cc0e61da7fc2565c556a0ec7501610005bee99a7e9eebd3be78"
+checksum = "sha256:a7f04bc156a4d143dcadfc53c222852f58b700bc54bb06738d226a90c81f2c39"
 checksum_source = "mise-versions"
-url = "https://github.com/tuist/tuist/releases/download/4.218.7/tuist.zip"
-url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/814190455"
+url = "https://github.com/tuist/tuist/releases/download/4.218.9/tuist.zip"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/817831574"
