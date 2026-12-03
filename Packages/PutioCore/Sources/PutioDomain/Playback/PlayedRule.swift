@@ -14,9 +14,11 @@ public struct PutioPlayedRule: Equatable, Hashable, Sendable {
   public static let `default` = PutioPlayedRule(thresholdPercent: defaultThresholdPercent)
 
   public let thresholdPercent: Int
+  public let accountThresholdPercent: Int
 
   public init(thresholdPercent: Int) {
     self.thresholdPercent = min(max(thresholdPercent, 0), 100)
+    self.accountThresholdPercent = thresholdPercent
   }
 
   /// Threshold 0, "Any progress", also shows the eye on any resume position.
@@ -52,7 +54,7 @@ public struct PutioPlayedRule: Equatable, Hashable, Sendable {
   }
 
   public func playbackState(startFrom: Int) -> PutioPlaybackState {
-    PutioPlaybackState.from(startFrom: startFrom, playedThresholdPercent: thresholdPercent)
+    PutioPlaybackState.from(startFrom: startFrom, playedThresholdPercent: accountThresholdPercent)
   }
 
   public static func resumeSeconds(startFrom: Int) -> Int {

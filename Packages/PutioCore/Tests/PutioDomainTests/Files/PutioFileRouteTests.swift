@@ -134,6 +134,8 @@ final class PutioFileRouteTests: XCTestCase {
       (.video, 300, 90, .eye, 0.55),
       (.video, 1, 90, .eye, 1),
       (.video, 300, 0, .eye, 1),
+      (.video, 300, -5, .eye, 0.55),
+      (.audio, 300, 150, .headphones, 0.55),
       (.audio, 0, 90, nil, nil),
       (.audio, 300, 95, .headphones, 0.55),
       (.audio, 1, 95, .headphones, 1),

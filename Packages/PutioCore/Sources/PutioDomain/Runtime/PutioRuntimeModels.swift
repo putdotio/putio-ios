@@ -256,7 +256,6 @@ public struct PutioFileItem: Identifiable, Hashable, Sendable {
     tracksPlayed && playedRule.isPlayed(startFrom: resumePositionSeconds)
   }
 
-  /// The one value file rows switch on; only video and audio carry a mark.
   public var playbackState: PutioPlaybackState {
     tracksPlayed ? playedRule.playbackState(startFrom: resumePositionSeconds) : .unplayed
   }

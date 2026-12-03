@@ -83,7 +83,6 @@ struct PutioOfflineItem: Identifiable, Codable, Equatable, Sendable {
   var durationSeconds: Double? = nil
   var completedAt: Date?
 
-  /// put.io's played state wins over a local 1 it has since cleared.
   var playbackStartFrom: Int {
     let position = pendingPositionSeconds ?? resumePositionSeconds
     switch isWatched {
