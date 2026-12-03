@@ -86,7 +86,9 @@ struct PutioOfflineItem: Identifiable, Codable, Equatable, Sendable {
   var playbackStartFrom: Int {
     let position = pendingPositionSeconds ?? resumePositionSeconds
     switch isWatched {
-    case true?: return PutioPlayedRule.playedMarker
+    case true?:
+      return position >= PutioPlayedRule.minimumPositionSeconds
+        ? position : PutioPlayedRule.playedMarker
     case false?: return position == PutioPlayedRule.playedMarker ? 0 : position
     case nil: return position
     }
