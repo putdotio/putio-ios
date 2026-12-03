@@ -127,7 +127,9 @@ final class ComponentKitTests: XCTestCase {
     )
     XCTAssertTrue(GalleryFixtures.toasts.contains { $0.action != nil })
     XCTAssertTrue(GalleryFixtures.toasts.contains { $0.action == nil })
-    XCTAssertTrue(GalleryFixtures.fileRows.contains(where: \.isWatched))
+    let marks = GalleryFixtures.fileRows.compactMap(\.playbackMark)
+    XCTAssertEqual(Set(marks.map(\.isPlayed)), [true, false])
+    XCTAssertEqual(Set(marks.map(\.icon)), [.eye, .headphones])
   }
 
   #if os(macOS)

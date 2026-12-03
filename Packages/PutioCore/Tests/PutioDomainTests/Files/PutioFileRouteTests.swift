@@ -217,7 +217,7 @@ final class PutioFileRouteTests: XCTestCase {
 
     XCTAssertEqual(presentation.row.name, item.name)
     XCTAssertEqual(presentation.row.kind, .video)
-    XCTAssertTrue(presentation.row.isWatched)
+    XCTAssertEqual(presentation.row.playbackState, .played)
     XCTAssertEqual(presentation.row.sizeText, "4.7 GB")
     XCTAssertNotNil(presentation.row.dateText)
   }

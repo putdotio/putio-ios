@@ -1136,13 +1136,14 @@ enum GalleryFixtures {
       kind: .video,
       sizeText: "3.3 GB",
       dateText: "Oct 13",
-      playbackState: .played
+      playbackState: .started(position: 1_260)
     ),
     PutioFileRowModel(
       name: "Kind of Blue — 01 So What.flac",
       kind: .audio,
       sizeText: "48.2 MB",
-      dateText: "Oct 20"
+      dateText: "Oct 20",
+      playbackState: .played
     ),
     PutioFileRowModel(name: "IMG_2041.HEIC", kind: .image, sizeText: "3.1 MB", dateText: "Oct 20"),
     PutioFileRowModel(
