@@ -70,6 +70,13 @@
       "sha256": "76421492d1c41c4ff90efaf2bbd537d25733b53bd195ee36a5ae4dd31ad0ce03"
     },
     {
+      "name": "headphones",
+      "weight": "regular",
+      "asset_name": "headphones-regular",
+      "source_path": "package/assets/regular/headphones.svg",
+      "sha256": "325a6624f8bf36a8faa05233c26475d7e0229ebe450fdc994321d5b78a3ed443"
+    },
+    {
       "name": "download-simple",
       "weight": "regular",
       "asset_name": "download-simple-regular",

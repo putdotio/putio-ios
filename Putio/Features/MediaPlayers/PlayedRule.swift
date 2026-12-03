@@ -21,11 +21,6 @@ struct PlayedRule: Equatable {
         startFrom >= minimumPositionSeconds ? startFrom : 0
     }
 
-    func isPlayed(startFrom: Int) -> Bool {
-        startFrom == Self.playedMarker
-            || (thresholdPercent == 0 && startFrom >= Self.minimumPositionSeconds)
-    }
-
     func isPastThreshold(positionSeconds: Int, durationSeconds: Double?) -> Bool {
         guard (1...99).contains(thresholdPercent), let durationSeconds, durationSeconds.isFinite,
             durationSeconds > 0 else { return false }

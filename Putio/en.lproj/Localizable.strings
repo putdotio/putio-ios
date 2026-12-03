@@ -563,6 +563,9 @@
 "Playback speed" = "Playback speed";
 
 /* No comment provided by engineer. */
+"Played" = "Played";
+
+/* No comment provided by engineer. */
 "Please check your code and try again." = "Please check your code and try again.";
 
 /* No comment provided by engineer. */
@@ -711,6 +714,9 @@
 
 /* No comment provided by engineer. */
 "Start from the beginning" = "Start from the beginning";
+
+/* No comment provided by engineer. */
+"Started" = "Started";
 
 /* No comment provided by engineer. */
 "Starting..." = "Starting...";

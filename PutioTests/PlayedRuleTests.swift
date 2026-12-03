@@ -4,12 +4,6 @@ import XCTest
 final class PlayedRuleTests: XCTestCase {
     private let rule = PlayedRule.default
 
-    func testOneIsPlayedAndAnyProgressAlsoCountsPositions() {
-        XCTAssertEqual([0, 1, 3, 5, 300].map(rule.isPlayed), [false, true, false, false, false])
-        let anyProgress = PlayedRule(thresholdPercent: 0)
-        XCTAssertEqual([0, 1, 3, 5, 300].map(anyProgress.isPlayed), [false, true, false, true, true])
-    }
-
     func testPlayersReadOneAndUnderFiveSecondsAsTheStart() {
         XCTAssertEqual([0, 1, 2, 4, 5, 300].map(PlayedRule.resumeSeconds), [0, 0, 0, 0, 5, 300])
     }

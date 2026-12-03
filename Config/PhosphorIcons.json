@@ -15,6 +15,7 @@
     { "name": "file-video", "weight": "regular" },
     { "name": "file-audio", "weight": "regular" },
     { "name": "eye", "weight": "regular" },
+    { "name": "headphones", "weight": "regular" },
     { "name": "download-simple", "weight": "regular" },
     { "name": "download-simple", "weight": "fill" },
     { "name": "upload-simple", "weight": "regular" },

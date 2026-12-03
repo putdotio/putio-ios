@@ -52,6 +52,7 @@ enum PutioIcon: String, CaseIterable {
     case folderPlus = "folder-plus-regular"
     case folderMinus = "folder-minus-regular"
     case hardDrives = "hard-drives-regular"
+    case headphones = "headphones-regular"
     case info = "info-regular"
     case imageIcon = "image-regular"
     case key = "key-regular"
