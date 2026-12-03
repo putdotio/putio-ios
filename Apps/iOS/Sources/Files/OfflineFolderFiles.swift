@@ -25,7 +25,7 @@ struct PutioOfflineFolderFiles {
       queue.items
         .filter { $0.parentID == folderID && $0.isPlayable }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        .map(\.folderFileItem)
+        .map { $0.folderFileItem(playedRule: queue.currentPlayedRule) }
     }
     status = { fileID in
       guard let item = queue.item(for: fileID) else { return .remote }
@@ -39,7 +39,7 @@ struct PutioOfflineFolderFiles {
 }
 
 extension PutioOfflineItem {
-  fileprivate var folderFileItem: PutioFileItem {
+  fileprivate func folderFileItem(playedRule: PutioPlayedRule) -> PutioFileItem {
     PutioFileItem(
       id: id,
       parentID: parentID,
@@ -48,7 +48,8 @@ extension PutioOfflineItem {
       sizeBytes: storedBytes,
       createdAt: createdAt,
       updatedAt: createdAt,
-      resumePositionSeconds: pendingPositionSeconds ?? resumePositionSeconds
+      resumePositionSeconds: playbackStartFrom,
+      playedRule: playedRule
     )
   }
 }

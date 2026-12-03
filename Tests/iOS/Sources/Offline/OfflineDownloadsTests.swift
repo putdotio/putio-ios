@@ -291,6 +291,7 @@ final class OfflineDownloadsTests: XCTestCase {
     deletePackages: PutioOfflinePackageDeletion? = nil,
     watchedChanges: AsyncStream<PutioWatchedChange>? = nil,
     watchedStatus: PutioOfflineWatchedStatus? = nil,
+    playedRule: PutioPlayedRule = .default,
     now: (@MainActor () -> ContinuousClock.Instant)? = nil
   ) -> PutioOfflineQueue {
     PutioOfflineQueue(
@@ -333,6 +334,7 @@ final class OfflineDownloadsTests: XCTestCase {
         if self.reportShouldFail { throw PutioRuntimeError.transient }
         self.reports.append((fileID.rawValue, seconds))
       },
+      playedRule: { playedRule },
       isLive: isLive,
       isSessionConfirmed: { self.sessionConfirmed },
       deletePackages: deletePackages,
@@ -484,6 +486,17 @@ final class OfflineDownloadsTests: XCTestCase {
       finished("Movie.mp4", .directPlay).playsOriginalInAVPlayer,
       "an original stored before the engine check left AVPlayer")
     XCTAssertFalse(finished("Movie.mp4", .directPlay, enginePlays: true).playsOriginalInAVPlayer)
+  }
+
+  func testAnOfflineFolderRowMarksPlaybackUnderTheAccountThreshold() async throws {
+    let queue = makeQueue(playedRule: PutioPlayedRule(thresholdPercent: 0))
+    let fileID = PutioFileID(rawValue: 1)
+    queue.enqueue(fileID: fileID, parentID: .root, name: "Episode.mp4", kind: .video)
+    await settle()
+    try engine.finish(fileID, at: directory)
+    try await settle { queue.item(for: fileID)?.stage == .completed }
+    let row = PutioOfflineFolderFiles(queue: queue, open: { _ in }).items(.root).first
+    XCTAssertEqual(row?.playbackState, .played)
   }
 
   func testConcurrencyLimitBoundsActiveDownloadsAcrossMixedKinds() async throws {
