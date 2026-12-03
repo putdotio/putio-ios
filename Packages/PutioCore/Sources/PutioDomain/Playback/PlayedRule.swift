@@ -1,4 +1,5 @@
 import Foundation
+import PutioSDK
 
 /// put.io's played state, shared by every app. `start_from` 1 marks a video
 /// or audio file played; 0 and 2 to 4 read as not started; 5 or more is a
@@ -13,9 +14,11 @@ public struct PutioPlayedRule: Equatable, Hashable, Sendable {
   public static let `default` = PutioPlayedRule(thresholdPercent: defaultThresholdPercent)
 
   public let thresholdPercent: Int
+  public let accountThresholdPercent: Int
 
   public init(thresholdPercent: Int) {
     self.thresholdPercent = min(max(thresholdPercent, 0), 100)
+    self.accountThresholdPercent = thresholdPercent
   }
 
   /// Threshold 0, "Any progress", also shows the eye on any resume position.
@@ -48,6 +51,10 @@ public struct PutioPlayedRule: Equatable, Hashable, Sendable {
     else { return false }
     return Double(positionSeconds) < durationSeconds
       && !isPastThreshold(positionSeconds: positionSeconds, durationSeconds: durationSeconds)
+  }
+
+  public func playbackState(startFrom: Int) -> PutioPlaybackState {
+    PutioPlaybackState.from(startFrom: startFrom, playedThresholdPercent: accountThresholdPercent)
   }
 
   public static func resumeSeconds(startFrom: Int) -> Int {

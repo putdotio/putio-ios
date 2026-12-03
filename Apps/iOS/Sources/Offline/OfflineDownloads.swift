@@ -444,12 +444,20 @@ final class PutioOfflineQueue {
     persist()
   }
 
+  var currentPlayedRule: PutioPlayedRule { playedRule() }
+
   func setWatched(fileID: PutioFileID, isWatched: Bool) {
     watchedEpochs[fileID, default: 0] += 1
     guard isLive(), let index = items.firstIndex(where: { $0.id == fileID }),
-      items[index].pendingPositionSeconds == nil, items[index].isWatched != isWatched
+      items[index].pendingPositionSeconds == nil
     else { return }
+    let position = items[index].resumePositionSeconds
+    let resume =
+      isWatched && !playedRule().isPlayed(startFrom: position)
+      ? PutioPlayedRule.playedMarker : position
+    guard items[index].isWatched != isWatched || resume != position else { return }
     items[index].isWatched = isWatched
+    items[index].resumePositionSeconds = resume
     persist()
   }
 

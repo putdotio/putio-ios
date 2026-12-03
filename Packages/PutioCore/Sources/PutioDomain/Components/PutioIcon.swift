@@ -58,6 +58,7 @@ public enum PutioIcon: String, CaseIterable, Sendable {
   case gauge = "gauge-regular"
   case globe = "globe-regular"
   case globeFill = "globe-fill"
+  case headphones = "headphones-regular"
   case image = "image-regular"
   case imageFill = "image-fill"
   case info = "info-regular"

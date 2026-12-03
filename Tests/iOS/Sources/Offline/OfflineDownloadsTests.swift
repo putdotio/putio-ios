@@ -172,6 +172,7 @@ final class OfflineDownloadsTests: XCTestCase {
   private var sessionConfirmed = true
   private var freeBytes: Int64 = 0
   private var serverWatched: [Int: Bool] = [:]
+  private var playedRule = PutioPlayedRule.default
   private var watchedThrottled = false
   private var watchedCancelled = false
   private var clock = ContinuousClock.now
@@ -333,6 +334,7 @@ final class OfflineDownloadsTests: XCTestCase {
         if self.reportShouldFail { throw PutioRuntimeError.transient }
         self.reports.append((fileID.rawValue, seconds))
       },
+      playedRule: { self.playedRule },
       isLive: isLive,
       isSessionConfirmed: { self.sessionConfirmed },
       deletePackages: deletePackages,
@@ -484,6 +486,37 @@ final class OfflineDownloadsTests: XCTestCase {
       finished("Movie.mp4", .directPlay).playsOriginalInAVPlayer,
       "an original stored before the engine check left AVPlayer")
     XCTAssertFalse(finished("Movie.mp4", .directPlay, enginePlays: true).playsOriginalInAVPlayer)
+  }
+
+  func testAnOfflineFolderRowMarksPlaybackUnderTheAccountThreshold() async throws {
+    playedRule = PutioPlayedRule(thresholdPercent: 0)
+    let queue = makeQueue()
+    let fileID = PutioFileID(rawValue: 1)
+    queue.enqueue(fileID: fileID, parentID: .root, name: "Episode.mp4", kind: .video)
+    await settle()
+    try engine.finish(fileID, at: directory)
+    try await settle { queue.item(for: fileID)?.stage == .completed }
+    let row = { PutioOfflineFolderFiles(queue: queue, open: { _ in }).items(.root).first }
+    XCTAssertEqual(row()?.playbackState, .played)
+
+    queue.setOnline(false)
+    reportShouldFail = true
+    await queue.recordPosition(fileID: fileID, seconds: 150)
+    playedRule = .default
+    XCTAssertEqual(
+      row()?.playbackState, .started(position: 150),
+      "a position saved under Any progress reads under 90%")
+  }
+
+  func testAPlayedMarkFromPutioOverridesAStaleStoredPosition() async {
+    let fileID = PutioFileID(rawValue: 1)
+    serverWatched = [1: true]
+    let queue = makeQueue(watchedStatus: { self.serverWatched[$0.rawValue] ?? false })
+    queue.enqueue(fileID: fileID, parentID: .root, name: "a", kind: .video)
+    await settle()
+    await queue.recordPosition(fileID: fileID, seconds: 150)
+    await queue.refreshWatched()
+    XCTAssertEqual(queue.item(for: fileID)?.playbackStartFrom, PutioPlayedRule.playedMarker)
   }
 
   func testConcurrencyLimitBoundsActiveDownloadsAcrossMixedKinds() async throws {

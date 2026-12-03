@@ -587,7 +587,7 @@ struct PutioFolderScreen: View {
     return PutioFileRowModel(
       name: row.name, kind: row.kind, locationText: row.locationText, sizeText: row.sizeText,
       dateText: row.dateText, secondaryText: row.secondaryText,
-      isOnDevice: offlineFiles.isOnDevice(presentation.id), isWatched: row.isWatched,
+      isOnDevice: offlineFiles.isOnDevice(presentation.id), playbackState: row.playbackState,
       showsDisclosure: row.showsDisclosure,
       downloadState: offlineFiles.downloadState(presentation.id))
   }
@@ -676,7 +676,7 @@ struct PutioFolderScreen: View {
         PutioFileRowModel(
           name: row.name, kind: row.kind, sizeText: row.sizeText,
           dateText: String(localized: "Shared by \(sharedBy)"), secondaryText: row.secondaryText,
-          isOnDevice: row.isOnDevice, isWatched: row.isWatched,
+          isOnDevice: row.isOnDevice, playbackState: row.playbackState,
           showsDisclosure: row.showsDisclosure, downloadState: row.downloadState)
       )
       .padding(.horizontal, PutioTheme.Spacing.space3)
@@ -994,7 +994,7 @@ struct PutioFolderScreen: View {
       PutioFileRow(
         PutioFileRowModel(
           name: row.name, kind: row.kind, sizeText: row.sizeText, dateText: row.dateText,
-          isOnDevice: true, isWatched: row.isWatched, showsDisclosure: false)
+          isOnDevice: true, playbackState: row.playbackState, showsDisclosure: false)
       )
       .contentShape(Rectangle())
     }

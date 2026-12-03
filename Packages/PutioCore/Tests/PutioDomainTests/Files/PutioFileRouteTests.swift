@@ -128,6 +128,34 @@ final class PutioFileRouteTests: XCTestCase {
     }
   }
 
+  func testRowsMarkStartedAndPlayedVideoAndAudio() {
+    let cases: [(PutioFileKind, Int, Int, PutioIcon?, Double?)] = [
+      (.video, 0, 90, nil, nil),
+      (.video, 300, 90, .eye, 0.55),
+      (.video, 1, 90, .eye, 1),
+      (.video, 300, 0, .eye, 1),
+      (.video, 300, -5, .eye, 0.55),
+      (.audio, 300, 150, .headphones, 0.55),
+      (.audio, 0, 90, nil, nil),
+      (.audio, 300, 95, .headphones, 0.55),
+      (.audio, 1, 95, .headphones, 1),
+      (.audio, 3, 80, .headphones, 0.55),
+      (.image, 300, 90, nil, nil),
+      (.folder, 1, 90, nil, nil),
+    ]
+
+    for (kind, startFrom, threshold, icon, opacity) in cases {
+      let item = PutioFileItem(
+        id: PutioFileID(rawValue: 1), parentID: .root, name: "file", kind: kind, sizeBytes: 1,
+        createdAt: .distantPast, updatedAt: .distantPast, resumePositionSeconds: startFrom,
+        playedRule: PutioPlayedRule(thresholdPercent: threshold))
+      let mark = PutioBrowserItemPresentation(item: item).row.playbackMark
+      let context = "\(kind) start_from \(startFrom) threshold \(threshold)"
+      XCTAssertEqual(mark?.icon, icon, context)
+      XCTAssertEqual(mark?.opacity, opacity, context)
+    }
+  }
+
   func testOnlyVideoRoutesRefineIntoPlaybackRoutes() throws {
     let video = PutioFileRoute(item: BrowserTestFixtures.item(id: 20, kind: .video))
     let videoRoute = try XCTUnwrap(video.videoPlaybackRoute)
@@ -191,7 +219,7 @@ final class PutioFileRouteTests: XCTestCase {
 
     XCTAssertEqual(presentation.row.name, item.name)
     XCTAssertEqual(presentation.row.kind, .video)
-    XCTAssertTrue(presentation.row.isWatched)
+    XCTAssertEqual(presentation.row.playbackState, .played)
     XCTAssertEqual(presentation.row.sizeText, "4.7 GB")
     XCTAssertNotNil(presentation.row.dateText)
   }

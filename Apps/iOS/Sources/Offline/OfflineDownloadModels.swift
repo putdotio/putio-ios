@@ -83,6 +83,17 @@ struct PutioOfflineItem: Identifiable, Codable, Equatable, Sendable {
   var durationSeconds: Double? = nil
   var completedAt: Date?
 
+  var playbackStartFrom: Int {
+    let position = pendingPositionSeconds ?? resumePositionSeconds
+    switch isWatched {
+    case true?:
+      return position >= PutioPlayedRule.minimumPositionSeconds
+        ? position : PutioPlayedRule.playedMarker
+    case false?: return position == PutioPlayedRule.playedMarker ? 0 : position
+    case nil: return position
+    }
+  }
+
   var receivedBytes: Int64 {
     Int64((Double(estimatedBytes) * progress).rounded(.down))
   }

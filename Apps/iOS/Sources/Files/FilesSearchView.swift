@@ -390,7 +390,7 @@ struct FilesSearchView: View {
       sizeText: isFolder ? nil : PutioFileRowModel.sizeText(bytes: item.sizeBytes, locale: locale),
       dateText: isFolder
         ? PutioBrowserItemPresentation.relativeDateText(for: item.updatedAt, locale: locale) : nil,
-      isWatched: item.isWatched)
+      playbackState: item.playbackState)
   }
 
   @ViewBuilder
