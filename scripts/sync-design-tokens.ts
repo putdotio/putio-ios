@@ -10,14 +10,14 @@ const TOKENS_PATH = join(ROOT, "Config", "DesignTokens.json");
 const COLORS_ROOT = join(ROOT, "Putio", "Assets.xcassets", "Colors");
 const SWIFT_PATH = join(ROOT, "Putio", "Common", "Extensions", "UIColor+Putio.swift");
 
-export interface Components {
+interface Components {
   red: string;
   green: string;
   blue: string;
   alpha: string;
 }
 
-export interface ColorToken {
+interface ColorToken {
   group: string;
   key: string;
   light: Components;
@@ -189,7 +189,7 @@ export function parseHsl(value: unknown): Components {
   };
 }
 
-export function collectColorTokens(tokens: Record<string, unknown>): ColorToken[] {
+function collectColorTokens(tokens: Record<string, unknown>): ColorToken[] {
   const collected: ColorToken[] = [];
   for (const [group, entries] of Object.entries(tokens)) {
     if (group.startsWith("$")) continue;
@@ -252,7 +252,7 @@ function colorEntry(components: Components, appearances: unknown[] | null): Reco
   return entry;
 }
 
-export function colorsetContents(token: ColorToken): string {
+function colorsetContents(token: ColorToken): string {
   const contents = {
     colors: [
       colorEntry(token.light, null),
@@ -263,7 +263,7 @@ export function colorsetContents(token: ColorToken): string {
   return `${JSON.stringify(contents, null, 2)}\n`;
 }
 
-export function swiftSource(colorTokens: ColorToken[]): string {
+function swiftSource(colorTokens: ColorToken[]): string {
   const groups = new Map<string, ColorToken[]>();
   for (const token of colorTokens) {
     const list = groups.get(token.group) ?? [];

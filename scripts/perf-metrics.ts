@@ -1,32 +1,25 @@
-// Summarizes `xcrun xcresulttool get test-results metrics` output into one row
-// per test and metric. Kept apart from perf.ts so the arithmetic is tested
-// without a simulator.
-
-export interface XcresultMetric {
+interface XcresultMetric {
   displayName: string;
   unitOfMeasurement: string;
   measurements: number[];
 }
 
-export interface XcresultTest {
+interface XcresultTest {
   testIdentifier: string;
   testRuns: { metrics: XcresultMetric[] }[];
 }
 
-export interface SummaryRow {
+interface SummaryRow {
   test: string;
   metric: string;
   unit: string;
   n: number;
   median: number;
-  /** Median absolute deviation: a spread one outlier cannot move. */
   mad: number;
   min: number;
   max: number;
 }
 
-// XCTest reports durations in seconds and memory in kilobytes; at this scale
-// milliseconds and megabytes read without counting digits.
 const CONVERSIONS: Record<string, { unit: string; factor: number }> = {
   s: { unit: "ms", factor: 1000 },
   kB: { unit: "MB", factor: 1 / 1024 },
@@ -45,7 +38,6 @@ export function summarize(tests: XcresultTest[]): SummaryRow[] {
   const rows: SummaryRow[] = [];
 
   for (const test of tests) {
-    // "PerformanceUITests/testLaunchToFiles()" reads as "testLaunchToFiles".
     const name = test.testIdentifier.replace(/^.*\//, "").replace(/\(\)$/, "");
 
     for (const run of test.testRuns) {
@@ -72,13 +64,12 @@ export function summarize(tests: XcresultTest[]): SummaryRow[] {
   return rows;
 }
 
-/** xcresulttool prints an array of tests; tolerate a single object too. */
 export function parseMetrics(json: string): XcresultTest[] {
   const parsed: unknown = JSON.parse(json);
   return (Array.isArray(parsed) ? parsed : [parsed]) as XcresultTest[];
 }
 
-export function formatNumber(value: number): string {
+function formatNumber(value: number): string {
   if (!Number.isFinite(value)) {
     return "–";
   }

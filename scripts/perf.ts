@@ -1,21 +1,5 @@
 #!/usr/bin/env node
 
-// Measures the app against the large-account fixture: builds once, runs
-// PutioUITests/PerformanceUITests on one simulator, and prints the median and
-// spread of every metric the tests report.
-//
-// The build keeps DEBUG, which the mocked API needs, but compiles with release
-// optimization into its own DerivedData, so verify's cache is untouched.
-// Without --simulator it creates an ephemeral simulator and deletes it on exit.
-//
-// Usage:
-//   mise run perf
-//   mise run perf -- --iterations 5 --only testLaunchToFiles,testOpenLargePDF
-//   mise run perf -- --simulator <udid> --label before
-//   mise run perf -- --latency-ms 300
-//
-// Writes build/perf/<label>.xcresult and build/perf/<label>.json.
-
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -61,7 +45,6 @@ function parseOptions(): Options {
   if (!Number.isInteger(latencyMs) || latencyMs < 0) {
     fail(`--latency-ms must be a non-negative integer; got '${values["latency-ms"]}'`);
   }
-  // The label names files under build/perf, so keep it to one path segment.
   if (!/^[\w.-]+$/.test(values.label)) {
     fail(`--label must be letters, digits, '.', '_' or '-'; got '${values.label}'`);
   }
@@ -89,7 +72,6 @@ function main(): void {
       ephemeral = undefined;
     }
   };
-  // spawnSync blocks, so these run once the interrupted xcodebuild has exited.
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.on(signal, () => {
       cleanup();
@@ -138,8 +120,6 @@ function main(): void {
       {
         cwd: ROOT,
         stdio: "inherit",
-        // xcodebuild hands TEST_RUNNER_-prefixed variables to the test runner
-        // without the prefix.
         env: {
           ...process.env,
           TEST_RUNNER_PUTIO_PERF: "1",
@@ -182,8 +162,6 @@ function createSimulator(): string {
   return udid;
 }
 
-// What a number needs beside it to be compared later: the same commit, device,
-// runtime, toolchain, and settings.
 function describeRun(udid: string, options: Options): Record<string, string> {
   const sha = execFileSync("git", ["rev-parse", "--short=12", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
   const dirty = execFileSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" }).trim() !== "";
@@ -196,7 +174,6 @@ function describeRun(udid: string, options: Options): Record<string, string> {
   for (const [runtime, list] of Object.entries(devices.devices)) {
     const device = list.find((candidate) => candidate.udid === udid);
     if (device) {
-      // com.apple.CoreSimulator.SimRuntime.iOS-26-4 reads as iOS 26.4.
       const version = runtime.replace(/^.*\.SimRuntime\./, "").replace(/^(\w+?)-(\d+)-(\d+)$/, "$1 $2.$3");
       simulator = `${device.name} (${version}) ${udid}`;
     }
@@ -214,7 +191,6 @@ function describeRun(udid: string, options: Options): Record<string, string> {
 
 class PerfError extends Error {}
 
-// Throws rather than exiting, so main's finally still deletes the simulator.
 function fail(message: string): never {
   throw new PerfError(message);
 }

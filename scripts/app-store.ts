@@ -1,12 +1,3 @@
-// Store as code: reads Config/AppStore.json and metadata/, then drives the
-// pinned asc CLI to check, plan, apply, validate, and upload screenshots for
-// one App Store version. Every asc call runs with telemetry disabled.
-//
-//   node scripts/app-store.ts check [--version 3.0.0]
-//   node scripts/app-store.ts plan --version 3.0.0 [--export build/app-store]
-//   node scripts/app-store.ts apply --version 3.0.0 --confirm
-//   node scripts/app-store.ts validate --version 3.0.0 [--strict]
-//   node scripts/app-store.ts screenshots --version 3.0.0 (--dry-run | --confirm)
 import { execFile } from "node:child_process";
 import { appendFile, copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -14,11 +5,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-export type Platform = "IOS" | "MAC_OS" | "TV_OS" | "VISION_OS";
-export type ReleaseType = "MANUAL" | "AFTER_APPROVAL";
-export type AgeRatingValue = boolean | string;
+type Platform = "IOS" | "MAC_OS" | "TV_OS" | "VISION_OS";
+type ReleaseType = "MANUAL" | "AFTER_APPROVAL";
+type AgeRatingValue = boolean | string;
 
-export type ScreenshotSet = Readonly<{ deviceType: string; prefix: string }>;
+type ScreenshotSet = Readonly<{ deviceType: string; prefix: string }>;
 
 export type AppStoreConfig = Readonly<{
   appId: string;
@@ -30,11 +21,8 @@ export type AppStoreConfig = Readonly<{
   screenshots: Readonly<{ dir: string; sets: readonly ScreenshotSet[] }>;
 }>;
 
-// asc 7.9.0 accepts both Apple vocabularies for frequency answers.
 const LEVELS = ["NONE", "INFREQUENT_OR_MILD", "FREQUENT_OR_INTENSE", "INFREQUENT", "FREQUENT"] as const;
 
-// API attribute -> asc age-rating edit flag. asc names several flags
-// differently from the attribute they set.
 const AGE_RATING_FIELDS: Readonly<Record<string, Readonly<{ flag: string; values: "boolean" | readonly string[] }>>> = {
   advertising: { flag: "advertising", values: "boolean" },
   ageAssurance: { flag: "age-assurance", values: "boolean" },
@@ -64,8 +52,6 @@ const AGE_RATING_FIELDS: Readonly<Record<string, Readonly<{ flag: string; values
   violenceRealisticProlongedGraphicOrSadistic: { flag: "violence-realistic-graphic", values: LEVELS },
 };
 
-// asc 7.9.0's App Store localization catalog
-// (internal/cli/shared/app_store_localizations.go). Bump with the pin.
 const APP_STORE_LOCALES = [
   "ar-SA", "bn-BD", "ca", "cs", "da", "de-DE", "el", "en-AU", "en-CA", "en-GB", "en-US", "es-ES", "es-MX",
   "fi", "fr-CA", "fr-FR", "gu-IN", "he", "hi", "hr", "hu", "id", "it", "ja", "kn-IN", "ko", "ml-IN", "mr-IN",
@@ -73,7 +59,6 @@ const APP_STORE_LOCALES = [
   "te-IN", "th", "tr", "uk", "ur-PK", "vi", "zh-Hans", "zh-Hant",
 ];
 
-// Apple caps one locale and display type at ten screenshots.
 const SCREENSHOT_LIMIT = 10;
 const SCREENSHOT_EXTENSIONS = /\.(png|jpe?g)$/i;
 const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
@@ -101,7 +86,7 @@ const objectAt = (value: JsonObject, key: string, context: string): JsonObject =
   return field;
 };
 
-export const appStoreLocale = (locale: string, context: string): string => {
+const appStoreLocale = (locale: string, context: string): string => {
   if (!APP_STORE_LOCALES.includes(locale)) throw new Error(`${context}: ${locale} is not an App Store locale, such as en-US or pt-BR`);
   return locale;
 };
@@ -119,7 +104,6 @@ export const parseConfig = (raw: unknown): AppStoreConfig => {
   const version = objectAt(raw, "version", context);
   expectKeys(version, ["releaseType", "phasedRelease"], `${context}.version`);
   const releaseType = stringAt(version, "releaseType", `${context}.version`);
-  // SCHEDULED needs a date that belongs to one release, not to the config.
   if (releaseType !== "MANUAL" && releaseType !== "AFTER_APPROVAL") {
     throw new Error(`${context}.version.releaseType must be MANUAL or AFTER_APPROVAL`);
   }
@@ -162,7 +146,7 @@ export const parseConfig = (raw: unknown): AppStoreConfig => {
   };
 };
 
-export type AgeRatingChange = Readonly<{ field: string; desired: AgeRatingValue; remote: Json | undefined }>;
+type AgeRatingChange = Readonly<{ field: string; desired: AgeRatingValue; remote: Json | undefined }>;
 
 export const ageRatingChanges = (
   desired: Readonly<Record<string, AgeRatingValue>>,
@@ -186,7 +170,7 @@ export type RemoteVersion = Readonly<{
   phasedRelease: Readonly<{ id: string; state: string }> | undefined;
 }>;
 
-export type VersionAction =
+type VersionAction =
   | Readonly<{ kind: "create"; releaseType: ReleaseType }>
   | Readonly<{ kind: "set-release-type"; from: string | undefined; to: ReleaseType }>
   | Readonly<{ kind: "create-phased-release" }>
@@ -203,7 +187,6 @@ export const versionActions = (desired: AppStoreConfig["version"], remote: Remot
   }
   if (desired.phasedRelease && !remote.phasedRelease) actions.push({ kind: "create-phased-release" });
   if (!desired.phasedRelease && remote.phasedRelease) {
-    // Apple only deletes a phased release that has not started.
     if (remote.phasedRelease.state !== "INACTIVE") {
       throw new Error(`phased release is ${remote.phasedRelease.state}; turn it off in a later version instead`);
     }
@@ -212,18 +195,15 @@ export const versionActions = (desired: AppStoreConfig["version"], remote: Remot
   return actions;
 };
 
-// asc 7.9.0's editable version states
-// (internal/cli/shared/app_store_version_diagnostics.go). Apple rejects
-// metadata, screenshot, and age-rating edits on a version in any other state.
 const EDITABLE_STATES = ["PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"];
 
-export const requireEditable = (version: string, remote: RemoteVersion | undefined): void => {
+const requireEditable = (version: string, remote: RemoteVersion | undefined): void => {
   if (remote && !EDITABLE_STATES.includes(remote.state)) {
     throw new Error(`version ${version} is ${remote.state}; App Store Connect only edits a version in ${EDITABLE_STATES.join(", ")}`);
   }
 };
 
-export const describeVersionAction = (action: VersionAction): string => {
+const describeVersionAction = (action: VersionAction): string => {
   switch (action.kind) {
     case "create":
       return `create the version with release type ${action.releaseType}`;
@@ -236,8 +216,6 @@ export const describeVersionAction = (action: VersionAction): string => {
   }
 };
 
-// Assigns every image under one locale to exactly one configured set, and
-// every configured set at least one image.
 export const assignScreenshots = (
   sets: readonly ScreenshotSet[],
   files: readonly string[],
@@ -252,7 +230,6 @@ export const assignScreenshots = (
   }
   if (unassigned.length > 0) throw new Error(`screenshots match no configured set: ${unassigned.join(", ")}`);
   for (const [set, images] of assigned) {
-    // An empty set would never be replaced, leaving stale screenshots live.
     if (images.length === 0) throw new Error(`${set.deviceType} has no screenshots starting with ${set.prefix}`);
     if (images.length > SCREENSHOT_LIMIT) {
       throw new Error(`${set.deviceType} has ${images.length} screenshots; App Store Connect keeps ${SCREENSHOT_LIMIT}`);
@@ -281,9 +258,6 @@ export const parseRemoteVersion = (listing: unknown): RemoteVersion | undefined 
 
 const PHASED_RELEASE_STATES = ["INACTIVE", "ACTIVE", "PAUSED", "COMPLETE"];
 
-// Reads the phased release from the version's JSON:API linkage. Anything
-// short of an explicit null linkage or a well-formed included resource is
-// rejected, so a malformed response never reads as "no phased release".
 const parsePhasedRelease = (version: JsonObject, included: Json | undefined): RemoteVersion["phasedRelease"] => {
   const relationships = version.relationships;
   const relationship = isObject(relationships) ? relationships.appStoreVersionPhasedRelease : undefined;
@@ -373,13 +347,10 @@ const requireVersionListing = async (config: AppStoreConfig, version: string): P
   if (!isObject(localization)) throw new Error(`${relative} is not a JSON object`);
 };
 
-// Copies each set into its own directory, because asc validates and
-// uploads one device type per directory.
 const stageScreenshots = async (config: AppStoreConfig): Promise<{ dir: string; sets: { locale: string; set: ScreenshotSet; path: string; count: number }[] }> => {
   const source = resolve(root, config.screenshots.dir);
   const locales = (await readdir(source, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
   if (locales.length === 0) throw new Error(`${config.screenshots.dir} has no locale directories`);
-  // Validate everything before creating the staging directory, so a rejection leaves nothing behind.
   const plan: { locale: string; assigned: Map<ScreenshotSet, string[]> }[] = [];
   for (const locale of locales) {
     appStoreLocale(locale, `${config.screenshots.dir}/${locale}`);
@@ -435,9 +406,6 @@ const fetchRemoteVersion = async (config: AppStoreConfig, version: string): Prom
     ]),
   );
 
-// --app resolves only while one app info is current or being prepared, so it
-// fails once a version is in review, rejected, or pending release. The
-// version's own declaration has no such ambiguity.
 const ageRatingTarget = (config: AppStoreConfig, remote: RemoteVersion | undefined): string[] =>
   remote ? ["--version-id", remote.id] : ["--app", config.appId];
 
@@ -457,14 +425,11 @@ const metadataArgs = (config: AppStoreConfig, version: string): string[] => [
 const formatValue = (value: Json | undefined): string => (value === undefined ? "unset" : JSON.stringify(value));
 
 const plan = async (config: AppStoreConfig, version: string, exportDir: string | undefined): Promise<void> => {
-  // Before any read, so a marker left by an earlier export can't vouch for
-  // one that fails partway.
   if (exportDir) await rm(join(resolve(root, exportDir), "age-rating.json"), { force: true });
   const lines = [`## App Store plan for ${version}`, "", ...(await check(config, version)), ""];
   const remote = await fetchRemoteVersion(config, version);
   lines.push(remote ? `Version ${version} is \`${remote.state}\`.` : `Version ${version} does not exist yet.`, "");
   const ageRating = await fetchAgeRating(config, remote);
-  // Exported first, so a locked version still yields App Store Connect's listing.
   if (exportDir) await exportListing(config, version, remote, ageRating, exportDir);
   requireEditable(version, remote);
 
@@ -496,11 +461,9 @@ const exportListing = async (config: AppStoreConfig, version: string, remote: Re
   if (remote) {
     await asc(["metadata", "pull", "--app", config.appId, "--version", version, "--platform", config.platform, "--dir", join(target, "metadata"), "--force", "--output", "json"]);
   }
-  // Last, so its presence means the export is complete.
   await writeFile(join(target, "age-rating.json"), `${JSON.stringify(ageRating, null, 2)}\n`);
 };
 
-// App Review's sign-in comes from the release Environment, never the repo.
 const REVIEW_ACCOUNT = ["APP_REVIEW_DEMO_ACCOUNT_NAME", "APP_REVIEW_DEMO_ACCOUNT_PASSWORD"] as const;
 
 const requireReviewAccount = (): void => {
@@ -533,13 +496,9 @@ const apply = async (config: AppStoreConfig, version: string): Promise<void> => 
     lines.push(`- Version: ${describeVersionAction(action)}`);
   }
 
-  // --confirm lets asc apply an explicit null, which clears a managed field.
   await asc([...metadataArgs(config, version), "--confirm", "--output", "json"]);
   lines.push(`- Metadata: applied \`${config.metadataDir}/\` for ${version}`);
 
-  // Updating keeps the review contact App Store Connect already holds; a
-  // version with none fails here until its contact is set there. @env: keeps
-  // the password out of argv, and asc redacts it from its output.
   await asc([
     "review", "details-create", "--version-id", requireVersion(remote).id, "--demo-account-required",
     "--demo-account-name", `@env:${REVIEW_ACCOUNT[0]}`, "--demo-account-password", `@env:${REVIEW_ACCOUNT[1]}`,

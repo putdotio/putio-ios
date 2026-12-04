@@ -4,8 +4,6 @@ set -eu
 
 workspace="Putio.xcworkspace"
 scheme="Putio"
-configuration="Debug"
-minimum_os="26.0"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -17,14 +15,6 @@ while [ "$#" -gt 0 ]; do
       scheme="$2"
       shift 2
       ;;
-    --configuration)
-      configuration="$2"
-      shift 2
-      ;;
-    --minimum-os)
-      minimum_os="$2"
-      shift 2
-      ;;
     *)
       echo "Unknown argument: $1" >&2
       exit 2
@@ -32,11 +22,11 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-device_id="$(./scripts/simctl-iphone-device-id.sh --minimum-os "$minimum_os")"
+device_id="$(./scripts/simctl-iphone-device-id.sh)"
 destination="platform=iOS Simulator,id=$device_id"
 
 build_settings="$(
-  xcodebuild -showBuildSettings -workspace "$workspace" -scheme "$scheme" -configuration "$configuration" -destination "$destination" 2>/dev/null
+  xcodebuild -showBuildSettings -workspace "$workspace" -scheme "$scheme" -configuration Debug -destination "$destination" 2>/dev/null
 )"
 
 target_build_dir="$(printf '%s\n' "$build_settings" | awk -F ' = ' '/^[[:space:]]*TARGET_BUILD_DIR = / { print $2; exit }')"
@@ -51,7 +41,7 @@ fi
 app_path="$target_build_dir/$full_product_name"
 
 echo "Building $scheme for $destination"
-xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration "$configuration" -destination "$destination" build >/dev/null
+xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Debug -destination "$destination" build >/dev/null
 
 echo "Booting simulator: $device_id"
 xcrun simctl boot "$device_id" >/dev/null 2>&1 || true

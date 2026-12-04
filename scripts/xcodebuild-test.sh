@@ -1,22 +1,8 @@
 #!/bin/sh
-# Builds one test scheme and runs it against an iPhone simulator.
-#
-# Usage:
-#   scripts/xcodebuild-test.sh --scheme Putio --result-bundle build/verify.xcresult --label verify
-#
-# --parallel-workers N runs test classes on N clones of the simulator.
-# --only-testing and --skip-testing take one xcodebuild test identifier each
-# and repeat.
-#
-# A test that runs past its allowance fails instead of hanging the run.
-#
-# The simulator is ephemeral and deleted on exit, so parallel worktrees never
-# collide. PUTIO_SIMULATOR_ID targets a specific device instead, and that one is
-# never deleted.
 
 set -eu
 
-# shellcheck disable=SC1007  # CDPATH= is a prefix assignment for cd, not an empty var
+# shellcheck disable=SC1007
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 
@@ -69,10 +55,14 @@ while [ $# -gt 0 ]; do
             shift 2
             ;;
         -h|--help)
-            # Print the comment header and stop at the first line that is not
-            # one, rather than a fixed range that trimming the header turns into
-            # a dump of the script's shell setup.
-            awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"
+            cat <<'USAGE'
+Builds one test scheme and runs it on an ephemeral iPhone simulator.
+
+  scripts/xcodebuild-test.sh --scheme <scheme> --result-bundle <path.xcresult> --label <label>
+      [--parallel-workers N] [--only-testing <id>]... [--skip-testing <id>]...
+
+PUTIO_SIMULATOR_ID targets an existing device, which is never deleted.
+USAGE
             exit 0
             ;;
         *)
@@ -90,8 +80,6 @@ case "$workers" in
     *[!0-9]*|0) fatal "--parallel-workers must be a positive integer; got '$workers'" ;;
 esac
 
-# The Makefile hardcoded this path; a flag can be mistyped, and the run starts by
-# rm -rf'ing whatever it names. Only accept a relative .xcresult path.
 case "$bundle" in
     *.xcresult) ;;
     *) fatal "--result-bundle must name a .xcresult path; got '$bundle'" ;;

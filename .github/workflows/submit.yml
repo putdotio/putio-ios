@@ -1,7 +1,5 @@
 name: Submit
 
-# Submits an uploaded build for App Store review. Dispatching it is the
-# approval; the job uses the release Environment's App Store Connect key.
 on:
   workflow_dispatch:
     inputs:
@@ -22,22 +20,15 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Before any asc command: asc sends command telemetry unless this is set.
   ASC_TELEMETRY_DISABLED: "1"
   ASC_SKILLS_AUTO_CHECK: "0"
   MISE_AUTO_INSTALL: "false"
 
-# Explicit bash runs with -o pipefail, so asc failing in front of tee fails
-# the step; GitHub's default shell does not.
 defaults:
   run:
     shell: bash
 
 jobs:
-  # Secretless. Submit ships the commit Release tagged, not main's head, so
-  # merges after Release don't block it; that commit must still be on
-  # protected main. A beta and a release build share the version string, so
-  # only the tag's Build-Number tells them apart.
   validate-tag:
     name: Validate the release tag
     runs-on: ubuntu-latest
@@ -130,8 +121,6 @@ jobs:
       - name: Check the committed listing
         run: mise exec -- node scripts/app-store.ts check --version "$VERSION"
 
-      # Attach first, so strict validation checks the build being submitted
-      # rather than whichever one a later Release run attached.
       - name: Attach the requested build
         env:
           ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}

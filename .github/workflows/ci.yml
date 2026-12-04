@@ -1,9 +1,5 @@
 name: CI
 
-# No paths-ignore: the workflow always triggers and each job decides for itself
-# whether the diff can affect it. Filtering at the `on:` level would stop the
-# workflow entirely, so no check would ever report — harmless while nothing is
-# required, and a silent hole the day something is.
 on:
   pull_request:
   push:
@@ -18,7 +14,6 @@ permissions:
   contents: read
   pull-requests: read
 
-# Each job installs the tools it needs by name; mise run must not fetch the rest.
 env:
   MISE_AUTO_INSTALL: "false"
 
@@ -37,10 +32,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # The file list comes from the API rather than git, so this needs no
-      # history: a pull request compares against its own base, and a push to
-      # main compares the range it pushed. A branch with no previous commit has
-      # no usable range, so every lane runs.
       - name: Classify changed paths
         id: classify
         env:
@@ -51,11 +42,6 @@ jobs:
           AFTER: ${{ github.sha }}
         run: |
           set -euo pipefail
-          # One line per changed file, carrying previous_filename beside
-          # filename: a rename reports only where the file landed, so moving an
-          # app file into an ignored path would otherwise read as a docs-only
-          # diff while deleting app code. Keeping the pair on one line means the
-          # cap below counts files rather than emitted paths.
           if [ "$EVENT" = "pull_request" ]; then
             gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
               --jq '.[] | [.filename, (.previous_filename // empty)] | @tsv' > files.tsv
@@ -63,8 +49,6 @@ jobs:
             gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER" \
               --jq '.files[] | [.filename, (.previous_filename // empty)] | @tsv' > files.tsv
 
-            # The compare endpoint returns at most 300 files and does not
-            # paginate past them, so a larger push arrives silently truncated.
             if [ "$(wc -l < files.tsv)" -ge 300 ]; then
               echo "the compare response is at its 300-file cap and may be truncated; running every lane" >&2
               printf 'app=true\ntooling=true\n' >> "$GITHUB_OUTPUT"
@@ -85,9 +69,6 @@ jobs:
   verify-app:
     name: Verify iOS app
     needs: changes
-    # Fails closed. A classifier that errored publishes no outputs, and a job
-    # skipped for that reason still reports a green check — so anything other
-    # than a clean classification runs the lane.
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
     runs-on: xcode-27
     timeout-minutes: 45
@@ -124,10 +105,6 @@ jobs:
       - name: Install Swift packages and SwiftLint
         run: mise run bootstrap-ci
 
-      # Visual baselines are recorded with the brand faces bundled, so verify
-      # needs them too or every snapshot assertion fails on typography. The
-      # fonts come from static.put.io and need no credentials, so this works
-      # identically for forks and Dependabot.
       - name: Sync licensed brand fonts
         run: |
           mise run fonts-setup
@@ -165,16 +142,13 @@ jobs:
           path: build/verify.xcresult
           if-no-files-found: ignore
 
-  # Linux, because nothing here needs Xcode and macOS minutes bill at 10x.
   verify-tooling:
     name: Verify repo tooling
     needs: changes
-    # Fails closed for the same reason as verify-app above.
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.tooling == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # Before any asc command: asc sends command telemetry unless this is set.
       ASC_TELEMETRY_DISABLED: "1"
       ASC_SKILLS_AUTO_CHECK: "0"
 
@@ -207,7 +181,6 @@ jobs:
           ASC_INSTALL_DIR="$RUNNER_TEMP/asc/bin" ./scripts/install-asc.sh
           echo "$RUNNER_TEMP/asc/bin" >> "$GITHUB_PATH"
 
-      # Fails if telemetry were off for any reason but the variable.
       - name: Prove asc telemetry is off
         run: |
           asc telemetry status --output json | jq -e '.enabled == false and .reason == "ASC_TELEMETRY_DISABLED"'
@@ -218,14 +191,9 @@ jobs:
           PUTIO_REQUIRE_ASC: "1"
         run: mise run verify-scripts-tests
 
-      # Offline: metadata limits, What's New, and screenshot sizes, as asc
-      # would reject them at upload.
       - name: Check the App Store listing
         run: mise exec -- node scripts/app-store.ts check
 
-      # No browser: this hashes the committed baselines and configs rather than
-      # re-rendering, so a stale marketing image fails by name here instead of
-      # reaching the App Store.
       - name: Check the marketing images against their inputs
         run: mise run verify-store-images
 

@@ -1,8 +1,5 @@
 name: Signing Check
 
-# Dispatch-only: proves the release Environment's distribution identity and the
-# App Store profile App Store Connect serves for it sign the app, without
-# building, uploading, or creating anything.
 on:
   workflow_dispatch:
     inputs:
@@ -72,8 +69,6 @@ jobs:
           asc telemetry status --output json | jq -e '.enabled == false' > /dev/null
           mise exec node -- ./scripts/install-signing.sh
 
-      # No keychain argument: codesign finds the identity through the search
-      # list, so that is where this looks too.
       - name: Find the identity as a valid code-signing identity
         run: |
           identities="$(security find-identity -v -p codesigning | tee -a "$GITHUB_STEP_SUMMARY")"

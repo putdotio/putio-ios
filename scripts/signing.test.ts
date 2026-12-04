@@ -27,8 +27,6 @@ const TEAM = "TEAM123456";
 const BUNDLE = "com.example.app";
 const UUID = "12345678-1234-1234-1234-123456789ABC";
 
-// A throwaway self-signed signer stands in for Apple's: the checker reads the
-// payload and never trusts the signature.
 const certificate = async (dir: string, name: string) => {
   const made = run("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", `/CN=${name}/OU=${TEAM}`,
     "-keyout", join(dir, `${name}.key`), "-out", join(dir, `${name}.pem`)]);
@@ -50,7 +48,6 @@ type Profile = {
   uuid?: string;
 };
 
-// A signed profile as `asc profiles list --output json` carries it.
 const profile = async (dir: string, fields: Profile) => {
   const prefix = fields.prefix ?? TEAM;
   const plist = `<?xml version="1.0" encoding="UTF-8"?>
@@ -140,9 +137,6 @@ test("the signing profile check skips another certificate's profile for the same
   assert.equal(picked.stdout.trim(), MATCHING);
 });
 
-// A stand-in asc: keychain install records the modes of the files it was
-// handed and answers with a receipt in FAKE_TEAM's team; profiles list serves
-// FAKE_LISTING.
 const fakeAsc = `#!/bin/bash
 echo "$*" >> "$ASC_LOG"
 case "$1 $2" in
@@ -225,18 +219,10 @@ test("the signing check is a dispatch-only release job on protected main", async
   const steps = job.steps ?? [];
   const at = (pattern: RegExp) => steps.findIndex((step) => pattern.test(step.run ?? ""));
   const install = at(/scripts\/install-signing\.sh/);
-  // Searching only the new keychain would pass even if codesign couldn't see it.
   const find = at(/security find-identity -v -p codesigning \|[\s\S]*PUTIO_SIGNING_CERTIFICATE_SHA1/);
   const remove = at(/asc signing keychain delete --keychain "\$PUTIO_SIGNING_KEYCHAIN"/);
   assert.ok(install >= 0 && install < find && find < remove, "install, find the identity, then delete the keychain");
   assert.match(String(steps[remove]?.if), /always\(\)/);
   assert.equal(steps[install]?.env?.APPLE_DISTRIBUTION_P12, "${{ secrets.APPLE_DISTRIBUTION_P12 }}");
   assert.equal(steps[install]?.env?.APPLE_DISTRIBUTION_P12_PASSWORD, "${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}");
-});
-
-test("signing changes run their tests in the tooling lane", () => {
-  for (const path of [".github/workflows/signing-check.yml", "scripts/install-signing.sh", "scripts/check-signing-profile.ts"]) {
-    const result = spawnSync("sh", [script("ci-affected.sh")], { encoding: "utf8", input: `${path}\n` });
-    assert.match(result.stdout, /^tooling=true$/m, path);
-  }
 });

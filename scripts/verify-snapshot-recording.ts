@@ -12,7 +12,7 @@ type TestNode = {
   children?: TestNode[] | null;
 };
 
-export type Verdict = { ok: true } | { ok: false; messages: string[] };
+type Verdict = { ok: true } | { ok: false; messages: string[] };
 
 function walk(
   nodes: TestNode[],

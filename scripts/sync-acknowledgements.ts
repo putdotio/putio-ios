@@ -7,7 +7,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-export type Entry = readonly [title: string, license: string];
+type Entry = readonly [title: string, license: string];
 
 type Pin = Readonly<{ identity: string; location: string; state: Readonly<{ revision: string }> }>;
 type Artifact = Readonly<{ path: string; source?: Readonly<{ url?: string }> }>;
@@ -57,7 +57,7 @@ function required<T>(value: T | undefined | null, key: string): T {
   return value;
 }
 
-export function normalize(text: string): string {
+function normalize(text: string): string {
   return text
     .replaceAll("\r\n", "\n")
     .replace(/[ \t]+(?=\n|$)/g, "")
@@ -69,7 +69,7 @@ function escape(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-export function render(entries: readonly Entry[]): string {
+function render(entries: readonly Entry[]): string {
   const items = entries
     .map(
       ([title, license]) =>
@@ -89,7 +89,7 @@ export function render(entries: readonly Entry[]): string {
   );
 }
 
-export function sortEntries(entries: readonly Entry[]): Entry[] {
+function sortEntries(entries: readonly Entry[]): Entry[] {
   return [...entries].sort(([a], [b]) => Buffer.compare(Buffer.from(a.toLowerCase()), Buffer.from(b.toLowerCase())));
 }
 
@@ -187,7 +187,7 @@ function castEntries(pin: Pin): Entry[] {
   return [CAST_TERMS, ...embedded];
 }
 
-export function main(argv: readonly string[]): void {
+function main(argv: readonly string[]): void {
   const checkOnly = argv.includes("--check");
   const entries = sortEntries([...packageEntries(), ...localEntries()]);
   const plist = render(entries);

@@ -1,24 +1,11 @@
 #!/bin/sh
 
-# Preflight environment checks with copy-pasteable fixes. Runs before
-# bootstrap and on demand via `mise run doctor`. Exits non-zero when the
-# environment cannot run bootstrap/verify targets.
-
 set -eu
 
-# Run in the repo rather than wherever doctor was invoked from. Both halves of
-# every check have to agree on which checkout they mean: pnpm resolves its version
-# against the nearest package.json, so reading the pin here while probing the
-# version there would compare this repo's expectation to another directory's
-# toolchain.
 cd -- "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 
 status=0
 
-# Reads one pin out of mise.toml's [tools] table, scoped to that table so a task
-# or setting sharing a tool's name cannot answer in its place.
-#
-# Accepts either TOML quote style and any spacing around the `=`.
 mise_tool_version() {
   awk -v tool="$1" -v q="\"'" '
     /^[[:space:]]*\[/ { in_tools = ($0 ~ /^[[:space:]]*\[tools\][[:space:]]*(#.*)?$/); next }
@@ -59,10 +46,6 @@ check_tool() {
 
 check_tool node "$(node -e 'process.stdout.write(process.versions.node)' 2>/dev/null || echo "missing")"
 
-# package.json's packageManager field is pnpm's single pin rather than mise.toml —
-# two pins would have to be bumped together. Checked all the same, because
-# pnpm switches to that version only while manage-package-manager-versions is
-# on; otherwise the pnpm on PATH resolves differently from the lockfile.
 expected_pnpm="$(sed -n 's/.*"packageManager"[[:space:]]*:[[:space:]]*"pnpm@\([^"]*\)".*/\1/p' package.json)"
 actual_pnpm="$(pnpm --version 2>/dev/null || echo "missing")"
 
