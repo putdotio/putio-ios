@@ -46,8 +46,8 @@ jobs:
           path: |
             ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
             ~/Library/Developer/Xcode/DerivedData/Putio-*/SourcePackages
-          key: verify-app-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
-          restore-keys: verify-app-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+          key: verify-app-xcode27-${{ github.sha }}
+          restore-keys: verify-app-xcode27-
 
       - name: Install mise
         uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7

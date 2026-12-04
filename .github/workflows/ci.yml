@@ -91,6 +91,9 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
     runs-on: xcode-27
     timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: write
 
     steps:
       - name: Check out repository
@@ -104,13 +107,13 @@ jobs:
           xcode-version: "27"
 
       - name: Restore Swift packages and compilation cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
             ~/Library/Developer/Xcode/DerivedData/Putio-*/SourcePackages
-          key: verify-app-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
-          restore-keys: verify-app-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+          key: verify-app-xcode27-${{ github.sha }}
+          restore-keys: verify-app-xcode27-
 
       - name: Install mise
         uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
@@ -132,6 +135,27 @@ jobs:
 
       - name: Verify repository
         run: mise run verify
+
+      - name: Save Swift packages and compilation cache
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+            ~/Library/Developer/Xcode/DerivedData/Putio-*/SourcePackages
+          key: verify-app-xcode27-${{ github.sha }}
+
+      - name: Delete older compilation caches
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: verify-app-xcode27-${{ github.sha }}
+        run: |
+          # shellcheck disable=SC2016
+          gh cache list --repo "$GITHUB_REPOSITORY" --key verify-app-xcode27- --limit 100 --json id,key,createdAt \
+            --jq '(map(select(.key == env.KEEP)) | first | .createdAt) as $saved
+              | .[] | select($saved != null and .createdAt < $saved) | .id' |
+            xargs -n1 gh cache delete --repo "$GITHUB_REPOSITORY"
 
       - name: Upload test result bundle
         if: failure()
