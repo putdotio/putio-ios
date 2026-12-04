@@ -182,7 +182,6 @@ class TrashViewController: UIViewController, StatefulViewController {
         editingToolbar?.items?.forEach { $0.isEnabled = isEnabled }
     }
 
-    // MARK: Actions
     @objc func refresh() {
         viewModel.refetchFiles()
     }
@@ -262,7 +261,6 @@ class TrashViewController: UIViewController, StatefulViewController {
         }
     }
 
-    // MARK: Editing
     @objc func toggleEditing() {
         if tableView.isEditing {
             tableView.setEditing(false, animated: false)
@@ -277,7 +275,6 @@ class TrashViewController: UIViewController, StatefulViewController {
         }
     }
 
-    // MARK: Selection
     func file(at indexPath: IndexPath) -> PutioTrashFile? {
         guard viewModel.files.indices.contains(indexPath.row) else { return nil }
         return viewModel.files[indexPath.row]
@@ -292,7 +289,7 @@ class TrashViewController: UIViewController, StatefulViewController {
         let selectedFiles = getSelectedFiles()
         let allSelected = selectedFiles.count == viewModel.files.count
 
-        if selectedFiles.count > 0 {
+        if !selectedFiles.isEmpty {
             updateNavigationBarTitle(
                 selectedFiles.count == 1
                     ? NSLocalizedString("1 Item", comment: "")
@@ -327,7 +324,6 @@ class TrashViewController: UIViewController, StatefulViewController {
         updateSelectionState()
     }
 
-    // MARK: Swipe Actions
     func contextualDeleteAction(for file: PutioTrashFile) -> UIContextualAction {
         let action = UIContextualAction(style: .destructive, title: NSLocalizedString("Delete", comment: "")) { (_, _, handler) in
             self.viewModel.deleteFile(fileID: file.id) { result in

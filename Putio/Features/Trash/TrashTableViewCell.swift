@@ -4,7 +4,6 @@ import PutioSDK
 class TrashTableViewCell: UITableViewCell {
     func configure(with trashFile: PutioTrashFile) {
         imageView?.contentMode = .scaleAspectFit
-        // Code-built: awakeFromNib never runs on these labels.
         configureGlobalAppearance()
         imageView?.tintColor = UIColor.Putio.Neutral.textSecondary
 

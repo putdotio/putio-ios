@@ -32,7 +32,7 @@ class TrashViewModel {
 
     var files: [PutioTrashFile] = [] {
         didSet {
-            if files.count == 0 {
+            if files.isEmpty {
                 self.state = .empty
             } else {
                 self.state = .loaded
