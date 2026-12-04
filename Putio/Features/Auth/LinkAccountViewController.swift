@@ -47,7 +47,7 @@ class LinkAccountViewController: UIViewController, UITextFieldDelegate {
     }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-        guard !((textField.text?.isEmpty)!) else {
+        guard textField.text?.isEmpty == false else {
             return false
         }
 

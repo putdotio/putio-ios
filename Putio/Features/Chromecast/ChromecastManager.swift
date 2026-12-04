@@ -101,8 +101,6 @@ class ChromecastManager: NSObject {
 
         castViews.iconTintColor = UIColor.Putio.Neutral.text
 
-        // The expanded controller renders over media artwork: fixed colors
-        // by token policy (over-media exception).
         let expandedController = castViews.mediaControl.expandedController
         expandedController.backgroundColor = .black
         expandedController.headingTextColor = .white
@@ -254,7 +252,6 @@ class ChromecastManager: NSObject {
         var receiver = sessionReceiver(currentCastSession)
         let session = AccountNoticeStore.shared.session
         var castFile: PutioFile?
-        // The put.io request behind a failure, which says more than its CastErrorReason.
         var requestError: PutioSDKError?
         let completion: (Bool, CastError?) -> Void = { success, error in
             if let error {
@@ -290,7 +287,7 @@ class ChromecastManager: NSObject {
                 let mediaLoadOptions = self.createGCKMediaLoadOptions(for: file)
 
                 self.createGCKMediaInformation(for: file, receiver: receiver, metadata: metadata, mediaLoadOptions: mediaLoadOptions) { (mediaInformation, error) in
-                    guard let mediaInformation = mediaInformation else {
+                    guard let mediaInformation else {
                         requestError = error as? PutioSDKError
                         return completion(false, CastError(reason: .missingMetadata))
                     }
@@ -480,7 +477,7 @@ extension ChromecastManager: GCKSessionManagerListener {
     func sessionManager(_ sessionManager: GCKSessionManager, didEnd session: GCKSession, withError error: Error?) {
         if timer != nil { timer?.invalidate() }
         playbackTracker.sessionEnded()
-        if let error = error { logError(error: error) }
+        if let error { logError(error: error) }
     }
 
     func sessionManager(_ sessionManager: GCKSessionManager, didEnd session: GCKCastSession, withError error: Error?) {
@@ -489,7 +486,7 @@ extension ChromecastManager: GCKSessionManagerListener {
         detachReceiverChannel(from: session)
         flushPendingReceiverFailure()
         playbackTracker.sessionEnded()
-        if let error = error { logError(error: error) }
+        if let error { logError(error: error) }
     }
 
     func sessionManager(_ sessionManager: GCKSessionManager, didFailToStart session: GCKSession, withError error: Error) {
@@ -518,7 +515,6 @@ extension ChromecastManager: GCKRequestDelegate {
         receiverLoadFailed(request)
     }
 
-    /// Replaced or dropped, so neither a start nor a failure.
     func request(_ request: GCKRequest, didAbortWith abortReason: GCKRequestAbortReason) {
         playbackTracker.loadAborted(request)
     }

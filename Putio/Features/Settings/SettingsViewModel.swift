@@ -9,15 +9,8 @@ class SettingsViewModel {
     typealias SaveAccountSettingsRequest = (PutioAccountSettingsUpdate, @escaping (Result<Void, PutioSDKError>) -> Void) -> Void
     typealias FetchAccountInfoRequest = (@escaping (Result<PutioAccount, PutioSDKError>) -> Void) -> Void
 
-    /// Counts the saves put.io has confirmed from Account and the product
-    /// analytics prompt. An account read that started before the latest one
-    /// carries older settings, so none of them apply: a Diagnostics opt-out
-    /// must not switch Sentry back on, nor an Allow switch PostHog off.
     static var confirmedSaves = 0
 
-    /// Counts the foreground refreshes. Only the latest one answers, and an
-    /// Account read that started before it carries older consent, so the
-    /// refresh decides product analytics instead.
     static var accountRefreshes = 0
 
     let saveAccountSettingsRequest: SaveAccountSettingsRequest
@@ -35,8 +28,6 @@ class SettingsViewModel {
     weak var tableViewController: SettingsTableViewController?
     weak var privacyControlsViewController: PrivacyControlsViewController?
 
-    /// Alerts go to the Privacy controls page while it is on screen, since
-    /// Account sits under it in the navigation stack.
     var presenter: UIViewController? {
         if let page = privacyControlsViewController, page.viewIfLoaded?.window != nil {
             return page
@@ -134,7 +125,6 @@ class SettingsViewModel {
                 AccountNoticeStore.shared.update(with: account, startedIn: noticeSession)
                 guard self.holdsLiveSession, savesBeforeRead == Self.confirmedSaves else { return }
                 self.applyDiagnostics(account.settings.diagnosticsEnabled)
-                // Signing out moves the session on, and a signed-out app sends nothing.
                 if noticeSession == AccountNoticeStore.shared.session, refreshesBeforeRead == Self.accountRefreshes {
                     self.applyProductAnalytics(account.id, account.settings.productAnalyticsEnabled)
                 }

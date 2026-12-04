@@ -619,7 +619,6 @@ enum BackgroundDownloadSessionEvents {
         legacySession?.getAllTasks { $0.forEach { $0.cancel() } }
     }
 
-    /// 2.58.0's sessions, renamed since. Their downloads land where nothing reads them.
     static func cancelShipped258Sessions(completion: @escaping () -> Void) {
         let audio = URLSession(configuration: .background(withIdentifier: "com.putio.tvOS.background.url"))
         let video: [URLSession] = ["com.putio.tvOS.background.av", "com.putio.tvOS.background"].map {

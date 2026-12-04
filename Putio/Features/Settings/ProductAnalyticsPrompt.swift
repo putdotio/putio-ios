@@ -21,15 +21,10 @@ enum ProductAnalyticsChoice {
         api.markProductAnalyticsPromptAnswered { completion($0.map { _ in }) }
     }
 
-    /// Unset reads as off, so an account is asked until it turns analytics on
-    /// or this app stores an answer. A launch that opens links skips the ask:
-    /// DeeplinkManager dismisses whatever is presented, which could close the
-    /// sheet mid-animation and lose the link, and the next launch asks anyway.
     static func shouldAsk(productAnalyticsEnabled: Bool, promptAnswered: Bool, opensLaunchLinks: Bool) -> Bool {
         !productAnalyticsEnabled && !promptAnswered && !opensLaunchLinks
     }
 
-    /// The setting, then the prompt's answer, the order web writes them: a failed setting records no answer, and a save that lands after a sign-out applies to nobody.
     static func save(
         _ enabled: Bool,
         saveSetting: SaveSettingRequest,
@@ -48,15 +43,12 @@ enum ProductAnalyticsChoice {
         }
     }
 
-    /// put.io now holds `enabled`. Both writers pass through here, so capture follows it and an older account read can't undo it.
     static func settingDidSave(enabled: Bool) {
         SettingsViewModel.confirmedSaves += 1
         ProductAnalytics.settingDidSave(enabled: enabled)
     }
 }
 
-/// Asks once whether the account allows product analytics. Closing it without
-/// answering writes nothing, so the next launch asks again.
 final class ProductAnalyticsPromptViewController: UIViewController {
     typealias StoreLocally = (Bool) -> Void
 
@@ -100,7 +92,6 @@ final class ProductAnalyticsPromptViewController: UIViewController {
         fatalError("init(coder:) is not supported")
     }
 
-    /// Settings observes this row, so an open Account tab follows the answer.
     static func storeInRealm(_ enabled: Bool) {
         guard let realm = PutioRealm.open(context: "ProductAnalyticsPrompt.storeInRealm"),
               let settings = realm.objects(User.self).first?.settings else { return }
@@ -113,8 +104,6 @@ final class ProductAnalyticsPromptViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = UIColor.Putio.Neutral.bgSecondary
         view.accessibilityIdentifier = "putio-product-analytics-prompt"
-        // As AccountNoticeView: past this size the title and intro fill the
-        // sheet and the choice scrolls out of reach.
         view.maximumContentSizeCategory = .accessibilityMedium
         buildLayout()
     }
@@ -155,13 +144,9 @@ final class ProductAnalyticsPromptViewController: UIViewController {
             case .success:
                 self.storeLocally(enabled)
                 self.setSaving(false, enabled: enabled)
-                // Through the presenter, so a privacy policy opened during the
-                // save closes with the sheet instead of in its place.
                 self.presentingViewController?.dismiss(animated: true)
 
             case .failure(.answer(let error)):
-                // put.io holds the setting, so the local copy follows it; a
-                // retry sends both again.
                 self.storeLocally(enabled)
                 self.setSaving(false, enabled: enabled)
                 self.showError(error)
@@ -203,8 +188,6 @@ final class ProductAnalyticsPromptViewController: UIViewController {
         errorLabel.isHidden = false
         UIAccessibility.post(notification: .layoutChanged, argument: errorLabel)
     }
-
-    // MARK: - Layout
 
     private func buildLayout() {
         scrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -310,14 +293,10 @@ final class ProductAnalyticsPromptViewController: UIViewController {
         label.font = .preferredFont(forTextStyle: fallback)
         label.adjustsFontForContentSizeCategory = true
         label.applyBrandStyle(role)
-        // The label role draws uppercase, which VoiceOver would read that way.
         label.accessibilityLabel = text
         return label
     }
 
-    /// Running text in the brand face at the subheadline size, on the face's
-    /// own line height: the brand roles' `lineHeightMultiple` stacks on GT
-    /// America's tall line box and sets wrapped lines far apart.
     private func makeTextLabel(_ text: String, color: UIColor) -> UILabel {
         let label = UILabel()
         label.text = text
@@ -328,8 +307,6 @@ final class ProductAnalyticsPromptViewController: UIViewController {
         return label
     }
 
-    /// Pass `traits` where nothing rescales the font later, so it honours the
-    /// sheet's content size cap rather than the app's.
     private static func subheadlineFont(weight: UIFont.Weight, traits: UITraitCollection? = nil) -> UIFont {
         let size = UIFont.preferredFont(
             forTextStyle: .subheadline,
@@ -389,8 +366,6 @@ final class ProductAnalyticsPromptViewController: UIViewController {
         button.addTarget(self, action: action, for: .touchUpInside)
     }
 
-    // MARK: - Actions
-
     @objc private func denyTapped() {
         answer(false)
     }
@@ -420,8 +395,6 @@ final class ProductAnalyticsPromptViewController: UIViewController {
     }
 }
 
-/// An item with its icon centred on the first line, so a wrapped item keeps
-/// the icon beside where it starts.
 private final class PromptListRow: UIView {
     static let iconSize: CGFloat = 18
 
@@ -457,8 +430,6 @@ private final class PromptListRow: UIView {
     }
 
     override func layoutSubviews() {
-        // Half the cap height above the baseline is the optical middle of
-        // the line; it follows the font through Dynamic Type.
         iconCenter.constant = -label.font.capHeight / 2
         super.layoutSubviews()
     }

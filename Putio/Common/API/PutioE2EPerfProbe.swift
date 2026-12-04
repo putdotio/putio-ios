@@ -2,9 +2,6 @@
 import UIKit
 import os
 
-// The /files/list requests the mock served, for PutioUITests to read. Installed
-// with the mocked API, as a 1pt accessibility element whose value is read fresh
-// on every query.
 enum PutioE2EPerfProbe {
     static let accessibilityIdentifier = "putio-perf-probe"
 

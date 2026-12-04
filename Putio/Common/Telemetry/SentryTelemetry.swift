@@ -5,9 +5,6 @@ import os
 import PutioSDK
 @_spi(Private) import Sentry
 
-/// The app's only Sentry entry point. `scripts/verify-fast.sh` rejects
-/// `import Sentry` anywhere else, so only the SDK fills the contexts and user
-/// that `allowlisted` keeps. It runs only while the account allows diagnostics.
 enum SentryTelemetry {
     enum Failure: String {
         case diagnosticsCheck = "diagnostics_check"
@@ -143,9 +140,6 @@ enum SentryTelemetry {
         (1...80).contains(value.count) && value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "_") }
     }
 
-    /// The put.io "Playback failure reports" event, schema 2. This app has no
-    /// rescue path and no `media_info`, so every report is a terminal failure
-    /// and every media fact is `unknown`.
     struct PlaybackFailure {
         static let event = "playback_failure"
         static let schemaVersion = "2"
@@ -301,7 +295,6 @@ enum SentryTelemetry {
             }
         }
 
-        /// Video downloads are HLS packages; audio downloads and streams are the original file.
         var streamingMethod: StreamingMethod {
             switch playback.streamMethod {
             case .hls: return .hls
@@ -310,13 +303,10 @@ enum SentryTelemetry {
             }
         }
 
-        /// Cast plays an original only after `ChromecastManager` finds it needs
-        /// no conversion or is H.264; no other source runs a device check.
         var deviceCheck: DeviceCheck {
             playback.player == .chromecast && playback.streamMethod == .progressive ? .pass : .skipped
         }
 
-        /// AVFoundation's unknown error wraps the CoreMedia or OSStatus error that names the fault.
         static func engineError(_ error: Error?) -> NSError? {
             guard let error = error.map({ $0 as NSError }) else { return nil }
             guard error.domain == AVFoundationErrorDomain, error.code == AVError.Code.unknown.rawValue,
@@ -380,13 +370,10 @@ enum SentryTelemetry {
         }
     }
 
-    /// put.io's tunnel to Sentry ingest. Some networks reset connections to
-    /// Sentry's own host, and the tunnel forwards only allowlisted project ids.
     private static let relayHost = "relay.put.io"
 
     private static let capturing = OSAllocatedUnfairLock(initialState: false)
 
-    /// Also read by the SDK's callbacks, so a report racing a switch-off is dropped.
     static var isCapturing: Bool {
         get { capturing.withLock { $0 } }
         set { capturing.withLock { $0 = newValue } }
@@ -394,9 +381,6 @@ enum SentryTelemetry {
 
     static let cacheDirectory = URL.cachesDirectory.appending(path: "io.put.diagnostics")
 
-    /// Deletes where 2.58.0's Sentry 7.9.0 kept envelopes and crash reports,
-    /// unredacted, and its installation id. Sentry 9 keeps its own id under
-    /// `cacheDirectory`. False when any of them is still there.
     @discardableResult
     static func deleteLegacyCache(in cachesDirectory: URL = .cachesDirectory) -> Bool {
         var deleted = true
@@ -404,7 +388,6 @@ enum SentryTelemetry {
             do {
                 try FileManager.default.removeItem(at: cachesDirectory.appending(path: name))
             } catch let error as CocoaError where error.code == .fileNoSuchFile {
-                // Nothing to delete on an install that never ran 2.58.0.
             } catch {
                 deleted = false
                 InternalFailurePresenter.logLocally("SentryTelemetry: legacy cache not deleted: \(error.localizedDescription)")
@@ -421,9 +404,6 @@ enum SentryTelemetry {
 
     private static let transportSession = URLSession(configuration: transportConfiguration())
 
-    /// The account's last known `diagnostics_enabled`, kept so a cold launch
-    /// honours an opt-out before the account loads. Missing, as when signed out,
-    /// is on.
     private static let consentKey = "io.put.diagnostics-enabled"
 
     private static let consentedSinceKey = "io.put.diagnostics-enabled-since"
@@ -438,8 +418,6 @@ enum SentryTelemetry {
         apply(dsn: dsn, defaults: defaults)
     }
 
-    /// Keeps the account's answer, even in a build without a DSN, and applies it.
-    /// `nil` is signed out.
     static func update(diagnosticsEnabled enabled: Bool?, dsn: String? = SENTRY_DSN, defaults: UserDefaults = .standard) {
         let wasEnabled = lastKnownDiagnosticsEnabled(defaults: defaults)
         defaults.set(enabled, forKey: consentKey)
@@ -449,9 +427,6 @@ enum SentryTelemetry {
         apply(dsn: dsn, defaults: defaults)
     }
 
-    /// `SentrySDK.close()` uploads cached envelopes and a final session without
-    /// `beforeSend`. The transport gate cancels those uploads and the cache is
-    /// deleted, so nothing recorded before a switch-off leaves later either.
     private static func apply(dsn: String?, defaults: UserDefaults) {
         let since = defaults.object(forKey: consentedSinceKey) as? Date
         consentedSince.withLock { $0 = since }
@@ -465,7 +440,6 @@ enum SentryTelemetry {
             do {
                 try FileManager.default.removeItem(at: cacheDirectory)
             } catch let error as CocoaError where error.code == .fileNoSuchFile {
-                // Deleted by an earlier switch-off; every launch while off lands here.
             } catch {
                 InternalFailurePresenter.logLocally("SentryTelemetry: cache not deleted: \(error.localizedDescription)")
             }
@@ -499,8 +473,6 @@ enum SentryTelemetry {
         return options
     }
 
-    /// Rewrites `https://<key>@<host>/<projectId>` to post through the relay.
-    /// Anything else, including an unexpanded `$(PUTIO_SENTRY_DSN)`, is nil.
     static func relayDSN(_ dsn: String) -> String? {
         guard let components = URLComponents(string: dsn),
               components.scheme == "https",
@@ -557,10 +529,6 @@ enum SentryTelemetry {
         }
     }
 
-    /// Lets a tester prove a TestFlight install's Sentry path on demand, beta or
-    /// release lane. TestFlight names the receipt `sandboxReceipt`, the test
-    /// Sentry uses for build type `test`; the App Store and the simulator name it
-    /// `receipt`, whether or not it exists.
     @discardableResult
     static func captureDiagnosticsCheck(receiptURL: URL? = Bundle.main.appStoreReceiptURL) -> Bool {
         guard receiptURL?.lastPathComponent == "sandboxReceipt" else { return false }
@@ -575,8 +543,6 @@ enum SentryTelemetry {
         return (event.timestamp ?? .distantPast) < since
     }
 
-    /// Copies listed fields into a new event, so unlisted ones, including any a
-    /// Sentry upgrade adds to the event, stay on the device.
     static func allowlisted(_ event: Event) -> Event {
         let tags = event.tags ?? [:]
         if tags[PlaybackFailure.Tag.telemetryEvent.rawValue] == PlaybackFailure.event {
@@ -607,7 +573,6 @@ enum SentryTelemetry {
         return sent
     }
 
-    /// Anonymous: no user, and the message and fingerprint are rebuilt from the kept tags.
     private static func allowlistedPlaybackFailure(_ event: Event, tags: [String: String]) -> Event {
         let sentTags = tags.filter { key, value in PlaybackFailure.Tag(rawValue: key)?.allows(value) == true }
         let sent = allowlistedBase(event, level: .error)

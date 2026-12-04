@@ -22,7 +22,7 @@ class PDFViewController: UIViewController {
         configureAppearance()
         loadPlaceholderPDF()
 
-        if let file = file {
+        if let file {
             title = file.name
             openSignpost = PerfSignpost.begin("PDFOpen")
             downloadAndShowPDF()
@@ -55,7 +55,7 @@ class PDFViewController: UIViewController {
     }
 
     func downloadAndShowPDF() {
-        guard let file = file else {
+        guard let file else {
             finishLoading()
             return presentErrorMessage(message: NSLocalizedString("An error occurred while fetching the PDF", comment: ""))
         }
@@ -75,7 +75,7 @@ class PDFViewController: UIViewController {
                     otherwise: NSLocalizedString("An error occurred while fetching the PDF", comment: "")
                 )
                 return DispatchQueue.main.async { [weak self] in
-                    guard let self = self, self.request != nil else { return }
+                    guard let self, self.request != nil else { return }
                     self.finishLoading()
                     self.presentErrorMessage(message: message)
                     self.endOpenSignpost()
@@ -86,7 +86,7 @@ class PDFViewController: UIViewController {
 
             guard let pdfDocument = PDFDocument(data: data) else {
                 return DispatchQueue.main.async { [weak self] in
-                    guard let self = self, self.request != nil else { return }
+                    guard let self, self.request != nil else { return }
                     self.finishLoading()
                     self.presentErrorMessage(message: NSLocalizedString("An error occurred while displaying the PDF", comment: ""))
                     self.endOpenSignpost()
@@ -94,12 +94,11 @@ class PDFViewController: UIViewController {
             }
 
             DispatchQueue.main.async { [weak self] in
-                guard let self = self, self.request != nil else { return }
+                guard let self, self.request != nil else { return }
                 self.finishLoading()
                 self.pdfView.isUserInteractionEnabled = true
                 self.pdfView.document = pdfDocument
                 self.pdfView.accessibilityIdentifier = "putio-preview-content"
-                // After the commit, which lays out the document's pages.
                 self.endOpenSignpost()
             }
         }

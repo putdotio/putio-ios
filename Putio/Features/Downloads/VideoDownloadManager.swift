@@ -41,7 +41,7 @@ class VideoDownloadManager: NSObject, DownloadQueueManaging {
     }
 
     private func restore() {
-        guard let assetDownloadURLSession = assetDownloadURLSession else { return }
+        guard let assetDownloadURLSession else { return }
         assetDownloadURLSession.getAllTasks { (tasks) in
             log.verbose("VDM: restore - task count: \(tasks.count)")
             var restoredIDs = Set<Int>()

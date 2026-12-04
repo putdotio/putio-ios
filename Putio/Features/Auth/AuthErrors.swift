@@ -3,30 +3,16 @@ import PutioSDK
 
 struct AuthErrors {
     static func localizeTwoFactorAuthError(error: PutioSDKError) -> PutioLocalizedError {
-        let invalidCodeErrorMessage = NSLocalizedString("The code you entered is invalid", comment: "")
-        let invalidCodeErrorRecoverySuggestion: PutioLocalizedErrorRecoverySuggestion = .instruction(description: NSLocalizedString("Please check your code and try again.", comment: ""))
+        let invalidCode = PutioLocalizedError(
+            message: NSLocalizedString("The code you entered is invalid", comment: ""),
+            recoverySuggestion: .instruction(description: NSLocalizedString("Please check your code and try again.", comment: ""))
+        )
 
-        return api.localizeError(error: error, localizers: [
-            APIErrorLocalizer(matcher: .errorType("invalid_code"), localize: { _ in
-                return PutioLocalizedError(
-                    message: invalidCodeErrorMessage,
-                    recoverySuggestion: invalidCodeErrorRecoverySuggestion
-                )
-            }),
-
-            APIErrorLocalizer(matcher: .errorType("INVALID_VALUE"), localize: { _ in
-                return PutioLocalizedError(
-                    message: invalidCodeErrorMessage,
-                    recoverySuggestion: invalidCodeErrorRecoverySuggestion
-                )
-            }),
-
-            APIErrorLocalizer(matcher: .errorType("code_not_found"), localize: { _ in
-                return PutioLocalizedError(
-                    message: invalidCodeErrorMessage,
-                    recoverySuggestion: invalidCodeErrorRecoverySuggestion
-                )
-            })
-        ])
+        return api.localizeError(
+            error: error,
+            localizers: ["invalid_code", "INVALID_VALUE", "code_not_found"].map { errorType in
+                APIErrorLocalizer(matcher: .errorType(errorType), localize: { _ in invalidCode })
+            }
+        )
     }
 }

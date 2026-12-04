@@ -1,8 +1,5 @@
 import UIKit
 
-/// The inactive-account banner above the signed-in tabs. It only informs, so
-/// nothing in it is tappable, and VoiceOver reads it as one element. It
-/// reaches under the status bar and keeps its text inside the safe area.
 final class AccountNoticeView: UIView {
     private let iconView = UIImageView()
     private let titleLabel = UILabel()
@@ -41,9 +38,6 @@ final class AccountNoticeView: UIView {
         iconView.image = PutioIcon.warningCircle.image(pointSize: 20)
         iconView.tintColor = UIColor.Putio.Yellow.textSecondary
 
-        // Text stops growing at the first accessibility size, so a persistent
-        // banner never crowds out the screen under it. VoiceOver and the
-        // playback alert still carry the full notice.
         maximumContentSizeCategory = .accessibilityMedium
 
         titleLabel.font = BrandTypography.fontIfAvailable(.body) ?? .preferredFont(forTextStyle: .body)

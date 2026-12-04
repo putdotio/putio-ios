@@ -56,8 +56,6 @@ class RootContainerViewController: UIViewController, GCKUIMiniMediaControlsViewC
         installViewController(mainTabBarController, inContainerView: mainTabBarContainerView)
     }
 
-    // Hidden for an account in good standing, which keeps the tabs pinned to
-    // the top; shown, it pushes them down.
     func createAccountNoticeView() {
         accountNoticeView = AccountNoticeView()
         accountNoticeView.translatesAutoresizingMaskIntoConstraints = false

@@ -4,9 +4,6 @@ import KeychainAccess
 class PutioKeychain {
     static let sharedInstance = PutioKeychain()
 
-    /// 2.58.0's literal service. `APP_KEYCHAIN_SERVICE` falls back to `io.put.dev`
-    /// in every build, since Info.plist carries no `PUTIO_APP_IDENTIFIER`, so
-    /// without this an upgrade from 2.58.0 signs everyone out.
     static let shipped258ServiceKey = "com.putio.tvOS"
 
     let tokenKey: String = "access_token"
@@ -26,9 +23,6 @@ class PutioKeychain {
         self.signedOutAccountQueue = signedOutAccountQueue
     }
 
-    /// Moves 2.58.0's token over only when `adoptsShipped258Token`. Elsewhere it
-    /// is one a 3.x sign-out left behind, since 3.x cleared only its own service,
-    /// so it is deleted unused.
     func getToken(adoptsShipped258Token: Bool = false) -> String? {
         if let token = keychain[tokenKey] {
             return token
@@ -40,7 +34,6 @@ class PutioKeychain {
             return nil
         }
         keychain[tokenKey] = token
-        // Moved only once the copy reads back, so a failed write keeps the session.
         if keychain[tokenKey] == token {
             legacyKeychain[tokenKey] = nil
         }

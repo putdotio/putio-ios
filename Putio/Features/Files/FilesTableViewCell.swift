@@ -14,8 +14,6 @@ class FilesTableViewCell: UITableViewCell {
     private var subtitleWithoutExport: String?
     private var accessibilityValueWithoutExport: String?
 
-    /// The row height at the default text size; it grows with the text so the
-    /// subtitle never clips and the padding keeps its proportion.
     static let minimumHeight: CGFloat = 55
 
     private var iconSizes: TextScaledSizes?
@@ -30,8 +28,6 @@ class FilesTableViewCell: UITableViewCell {
 
     override func awakeFromNib() {
         super.awakeFromNib()
-        // Below required, so it yields to the table's own height constraint
-        // while a row resizes.
         let minimumHeight = contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.minimumHeight)
         minimumHeight.priority = .required - 1
         minimumHeight.isActive = true
@@ -132,7 +128,7 @@ class FilesTableViewCell: UITableViewCell {
             icon.image = PutioIcon.file.image
         }
 
-        if let download = download {
+        if let download {
             subtitleIcon.isHidden = false
             subtitleIcon.image = download.state == .completed
                 ? PutioIcon.downloadSimpleFill.image

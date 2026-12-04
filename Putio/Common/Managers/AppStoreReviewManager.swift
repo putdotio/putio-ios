@@ -1,7 +1,6 @@
 import UIKit
 import Foundation
 
-// https://developer.apple.com/documentation/storekit/skstorereviewcontroller/requesting_app_store_reviews
 class AppStoreReviewManager {
     static let sharedInstance = AppStoreReviewManager()
 

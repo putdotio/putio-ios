@@ -32,7 +32,7 @@ class TrashViewModel {
 
     var files: [PutioTrashFile] = [] {
         didSet {
-            if files.count == 0 {
+            if files.isEmpty {
                 self.state = .empty
             } else {
                 self.state = .loaded
@@ -60,7 +60,7 @@ class TrashViewModel {
             switch result {
             case .success(let data):
                 self.files = data.files
-                self.trashSize = data.trash_size
+                self.trashSize = data.trashSize
 
             case .failure(let error):
                 self.state = .failure(error: error)

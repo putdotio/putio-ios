@@ -19,7 +19,7 @@ class ImageViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        if let file = file {
+        if let file {
             title = file.name
             openSignpost = PerfSignpost.begin("ImageOpen")
             loadImage()
@@ -35,7 +35,7 @@ class ImageViewController: UIViewController {
     }
 
     func loadImage() {
-        guard let file = file else {
+        guard let file else {
             finishLoading()
             return presentErrorMessage(message: NSLocalizedString("An error occurred while fetching the image", comment: ""))
         }
@@ -45,7 +45,6 @@ class ImageViewController: UIViewController {
             finishLoading()
             return presentErrorMessage(message: NSLocalizedString("An error occurred while fetching the image", comment: ""))
         }
-        // viewDidLoad runs before this view joins a window.
         let maxPixelSize = ImagePreviewDecoder.maxPixelSize(on: navigationController?.view.window ?? view.window)
 
         request = previewSession.dataTask(with: preview) { [weak self] data, response, error in
@@ -57,7 +56,7 @@ class ImageViewController: UIViewController {
                     otherwise: NSLocalizedString("An error occurred while fetching the image", comment: "")
                 )
                 return DispatchQueue.main.async { [weak self] in
-                    guard let self = self, self.request != nil else { return }
+                    guard let self, self.request != nil else { return }
                     self.finishLoading()
                     self.presentErrorMessage(message: message)
                     self.endOpenSignpost()
@@ -70,11 +69,10 @@ class ImageViewController: UIViewController {
                 let image = ImagePreviewDecoder.decode(data, maxPixelSize: maxPixelSize)
 
                 DispatchQueue.main.async { [weak self] in
-                    // Back navigation clears the request, possibly while this decoded.
-                    guard let self = self, self.request != nil else { return }
+                    guard let self, self.request != nil else { return }
                     self.finishLoading()
 
-                    guard let image = image else {
+                    guard let image else {
                         self.presentErrorMessage(message: NSLocalizedString("An error occurred while displaying the image", comment: ""))
                         return self.endOpenSignpost()
                     }
@@ -127,12 +125,7 @@ class ImageViewController: UIViewController {
     }
 }
 
-/// Decodes a preview into a bitmap no larger than the screen can show. Left to
-/// `UIImage(data:)`, a 48 MP photo decodes at full size, about 190 MB, on main
-/// at the first commit that displays it.
 enum ImagePreviewDecoder {
-    /// The screen's longest side in pixels, which bounds an aspect-fit preview
-    /// in either orientation. Nil, with no window, decodes at full size.
     static func maxPixelSize(on window: UIWindow?) -> Int? {
         guard let bounds = window?.windowScene?.screen.nativeBounds else { return nil }
         return Int(max(bounds.width, bounds.height))
@@ -144,14 +137,11 @@ enum ImagePreviewDecoder {
         }
 
         var options: [CFString: Any] = [
-            // Never the embedded EXIF thumbnail, which is far smaller.
             kCGImageSourceCreateThumbnailFromImageAlways: true,
-            // Applies the EXIF orientation, as UIImage(data:) does.
             kCGImageSourceCreateThumbnailWithTransform: true,
-            // Decodes here rather than at the first commit.
             kCGImageSourceShouldCacheImmediately: true
         ]
-        if let maxPixelSize = maxPixelSize {
+        if let maxPixelSize {
             options[kCGImageSourceThumbnailMaxPixelSize] = maxPixelSize
         }
 

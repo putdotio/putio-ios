@@ -179,10 +179,8 @@ private enum PutioE2EMockAPI {
 
     private static let failRoutes = routeSet("PUTIO_E2E_FAIL_ROUTES")
     private static let missingRoutes = routeSet("PUTIO_E2E_MISSING_ROUTES")
-    // Fail with a transport error, the way a request does with no connection.
     private static let offlineRoutes = routeSet("PUTIO_E2E_OFFLINE_ROUTES")
 
-    // "METHOD /path", comma-separated.
     private static func routeSet(_ key: String) -> Set<String> {
         guard let raw = ProcessInfo.processInfo.environment[key] else {
             return []
@@ -191,8 +189,6 @@ private enum PutioE2EMockAPI {
         return Set(raw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
     }
 
-    // PUTIO_E2E_LATENCY_MS delays every response, so the serial round trips a
-    // real network adds show up in launch measurements. Unset answers at once.
     static let latency: DispatchTimeInterval? = {
         guard let milliseconds = ProcessInfo.processInfo.environment["PUTIO_E2E_LATENCY_MS"].flatMap(Int.init),
               milliseconds > 0 else { return nil }
@@ -213,7 +209,6 @@ private enum PutioE2EMockAPI {
     static let streamChunkSize = 128 * 1_024
     static let streamChunkInterval: DispatchTimeInterval = .milliseconds(200)
 
-    // "inactive" answers /account/info as a deactivated account; unset is active.
     private static let accountScenario = ProcessInfo.processInfo.environment["PUTIO_E2E_ACCOUNT"]
 
     private static let ok = #"{"status":"OK"}"#
@@ -284,8 +279,6 @@ private enum PutioE2EMockAPI {
     }
     """
 
-    // Without the flag the account has already answered, so no other test meets
-    // the prompt.
     private static let isProductAnalyticsPromptUnanswered =
         ProcessInfo.processInfo.environment["PUTIO_E2E_PRODUCT_ANALYTICS_UNANSWERED"] == "1"
 
@@ -351,8 +344,6 @@ private enum PutioE2EMockAPI {
     }
     """
 
-    // expiration_date renders as an absolute "Expires on <month day>", so these
-    // are fixed: a relative date would change the rendered text daily.
     private static let trashList = """
     {
       "status": "OK",
@@ -378,8 +369,6 @@ private enum PutioE2EMockAPI {
     }
     """
 
-    // The privacy switches as last saved, so a read after a save answers the
-    // way put.io does. Every launch starts from the fixture's answers.
     private struct PrivacySettings {
         var diagnosticsEnabled = true
         var productAnalyticsEnabled = false
@@ -400,7 +389,6 @@ private enum PutioE2EMockAPI {
         }
     }
 
-    // URLProtocol hands a body set with httpBody back as a stream.
     private static func requestBody(_ request: URLRequest) -> Data? {
         if let body = request.httpBody {
             return body
@@ -425,10 +413,6 @@ private enum PutioE2EMockAPI {
             "files_will_be_deleted_at": "",
     """) }
 
-    // The API's shape for a lapsed plan: account_active is null rather than
-    // false, and the deletion date is a naive UTC datetime. Fourteen days out
-    // in the device's calendar, which the notice counts in too, so the
-    // countdown reads 14 at any hour of the run.
     private static var inactiveAccountInfo: String {
         let deletionDate = Calendar.current.date(byAdding: .day, value: 14, to: Date()) ?? Date()
         let formatter = ISO8601DateFormatter()
@@ -518,7 +502,6 @@ private enum PutioE2EMockAPI {
     }
     """
 
-    // One array so `total` is counted rather than tallied by hand.
     private static let rootFiles: [String] =
         [
             folder(id: 101, name: "Downloads", size: 3_221_225_472),
@@ -535,12 +518,6 @@ private enum PutioE2EMockAPI {
         needConvert: ProcessInfo.processInfo.environment["PUTIO_E2E_VIDEO_NEEDS_CONVERSION"] == "1"
     )
 
-    // Padding past the eight rows the walk interacts with, so the list fills a
-    // 13-inch iPad — the App Store set is cropped from it. Appended rather than
-    // interleaved so ids 42 and 43 keep positions 7 and 8.
-    //
-    // Blender Studio open movies: these titles reach the App Store listing, so
-    // they must be free content rather than a catalogue put.io does not have.
     private static let libraryTitles = [
         "Agent 327 - Operation Barbershop",
         "Caminandes - Gran Dillama",
@@ -560,8 +537,6 @@ private enum PutioE2EMockAPI {
     private static let libraryFiles: [String] = libraryTitles
         .enumerated()
         .map { index, title in
-            // Varied so the subtitle column does not repeat, index-derived so a
-            // compared baseline sees the same pixels every run.
             libraryFile(id: 200 + index, name: "\(title).mp4", size: 314_572_800 + index * 41_943_040)
         }
 
@@ -601,9 +576,6 @@ private enum PutioE2EMockAPI {
       """
     }
 
-
-    // Streams point at the HLS playlist fixture so AVPlayer reaches a ready
-    // state without real media bytes.
     private static let audioFile = """
     {
       "id": 43,
@@ -633,8 +605,6 @@ private enum PutioE2EMockAPI {
     }
     """
 
-    // Two hours back renders "2 hours ago" in every calendar; day-scale offsets
-    // can straddle a month bucket.
     private static let fixtureFileDate: String = {
         ISO8601DateFormatter().string(from: Date().addingTimeInterval(-60 * 60 * 2))
     }()
@@ -722,8 +692,6 @@ private enum PutioE2EMockAPI {
     #EXT-X-ENDLIST
     """
 
-    // Dates are computed at first access so the fixture events always land in the
-    // Today / Yesterday / Ancient Times buckets regardless of when tests run.
     private static let historyEvents: String = {
         let formatter = ISO8601DateFormatter()
         let now = Date()

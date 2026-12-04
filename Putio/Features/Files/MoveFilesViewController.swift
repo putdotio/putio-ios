@@ -103,7 +103,7 @@ class MoveFilesViewController: UIViewController, StatefulViewController, FolderC
 
                 self.stateMachine.transitionToState(.none)
 
-                if self.files.count == 0 {
+                if self.files.isEmpty {
                     let emptyView = EmptyStateView.instantiateFromInterfaceBuilder()
                     emptyView.configure(
                         heading: NSLocalizedString("No folders whatsoever", comment: ""),

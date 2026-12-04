@@ -1,11 +1,6 @@
 import os
 import QuartzCore
 
-/// `io.put.perf` Points of Interest intervals that Instruments and
-/// `PutioUITests/PerformanceUITests.swift` measure. Debug builds only, which
-/// `mise run perf` optimizes: in Release every signpost compiles to nothing, so
-/// shipping builds emit none and never flush Core Animation early.
-/// Metadata is row counts only, never ids, names, or URLs.
 enum PerfSignpost {
     struct Interval {
         #if DEBUG
@@ -53,10 +48,6 @@ enum PerfSignpost {
         }
     }
 
-    /// Ends the interval once Core Animation has committed the pending UI work,
-    /// so it covers the layout, drawing, and image decoding UIKit defers to the
-    /// next commit. Points of Interest is enabled even with no recorder attached,
-    /// so Debug builds pull the commit forward on every call.
     static func endAfterCommit(_ interval: Interval, outcome: SentryTelemetry.Outcome = .succeeded) {
         #if DEBUG
         if signposter.isEnabled {
@@ -73,7 +64,6 @@ enum PerfSignpost {
         #endif
     }
 
-    /// Called after every successful root listing; only the first ends the interval.
     static func endLaunchToFilesIfNeeded() {
         #if DEBUG
         guard let state = launchToFiles.withLock({ state in

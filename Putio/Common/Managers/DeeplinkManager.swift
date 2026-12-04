@@ -90,9 +90,6 @@ class DeeplinkManager {
         return handleStaticURL(path: path)
     }
 
-    // putio://files/1 parses "files" as the host, so the custom scheme reads
-    // host and path together. putio:///files/1, putio://put.io/files/1 and
-    // https://put.io/files/1 have the route in the path alone.
     static func routePath(of url: URL) -> String {
         guard url.scheme?.lowercased() == "putio", let host = url.host?.lowercased(), !host.isEmpty,
               host != "put.io", !host.hasSuffix(".put.io") else { return url.path }

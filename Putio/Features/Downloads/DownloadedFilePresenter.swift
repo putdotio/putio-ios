@@ -64,7 +64,7 @@ extension DownloadedFilePresenter where Self: UIViewController {
             return InternalFailurePresenter.log("Unable to load Realm while marking download as not reachable", context: "DownloadedFilePresenter.updateDownloadStateAsNotReachable")
         }
 
-        _ = PutioRealm.write(realm, context: "DownloadedFilePresenter.updateDownloadStateAsNotReachable.write") {
+        PutioRealm.write(realm, context: "DownloadedFilePresenter.updateDownloadStateAsNotReachable.write") {
             download.state = .failed
             download.message = NSLocalizedString("File not reachable", comment: "")
         }

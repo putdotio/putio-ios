@@ -248,8 +248,6 @@ enum DownloadProgressPresentation {
     }
 }
 
-// MARK: - Download State Button
-
 class DownloadStateButton: UIControl {
     enum DisplayState: Equatable {
         case idle
@@ -313,7 +311,6 @@ class DownloadStateButton: UIControl {
         update(from: nil)
     }
 
-    // CALayer colors don't track appearance changes; re-resolve on trait change.
     private func resolveLayerColors() {
         trackLayer.strokeColor = UIColor.Putio.Neutral.line.resolvedColor(with: traitCollection).cgColor
         progressLayer.strokeColor = UIColor.Putio.Yellow.solid.resolvedColor(with: traitCollection).cgColor

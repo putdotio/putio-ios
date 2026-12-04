@@ -23,14 +23,14 @@ extension FilePresenter where Self: UIViewController {
                 return presentVideoConversionView(for: file, intention: .play)
             }
 
-            toVideo(file: file)
+            play(file)
 
         case .audio:
             if presentAccountNoticeInsteadOfPlayback() {
                 return
             }
 
-            toAudio(file: file)
+            play(file)
 
         case .image:
             toImage(file: file)
@@ -49,8 +49,6 @@ extension FilePresenter where Self: UIViewController {
         }
     }
 
-    /// Shows the account notice in place of streaming, casting, or a VLC
-    /// handoff, and returns true when it did. Downloads still play offline.
     func presentAccountNoticeInsteadOfPlayback() -> Bool {
         guard let notice = AccountNoticeStore.shared.notice else { return false }
 
@@ -78,14 +76,6 @@ extension FilePresenter where Self: UIViewController {
         navigationController?.pushViewController(filesVC, animated: true)
     }
 
-    private func toVideo(file: PutioFile) {
-        play(file)
-    }
-
-    private func toAudio(file: PutioFile) {
-        play(file)
-    }
-
     private func play(_ file: PutioFile) {
         guard let item = MediaPlayerItem(file: file) else { return presentMediaTokenUnavailable() }
         MediaPlaybackManager.sharedInstance.play(item, sourceViewController: self)
@@ -105,7 +95,7 @@ extension FilePresenter where Self: UIViewController {
 
     private func toChromecast(file: PutioFile) {
         return ChromecastManager.sharedInstance.castVideo(fileID: file.id, completion: { (_, error) in
-            if let error = error {
+            if let error {
                 return self.handleChromecastError(for: file, error: error)
             }
         })

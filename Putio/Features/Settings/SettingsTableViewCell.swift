@@ -5,8 +5,6 @@ class SettingsTableViewCell: UITableViewCell {
 
     var item: SettingsModel.SectionItem?
 
-    /// A code-built cell in the subtitle style, for rows whose description
-    /// sits under the title. The storyboard prototype is right-detail only.
     static func dequeueSubtitleCell(from tableView: UITableView) -> SettingsTableViewCell {
         if let cell = tableView.dequeueReusableCell(withIdentifier: subtitleReuseIdentifier) as? SettingsTableViewCell {
             return cell
@@ -64,8 +62,6 @@ class SettingsTableViewCell: UITableViewCell {
                 let switchView = UISwitch(frame: .zero)
                 switchView.isOn = value
                 switchView.addTarget(self, action: #selector(switchChanged), for: .valueChanged)
-                // The description belongs to the control, not only to the
-                // text beside it, so VoiceOver reads it on the switch.
                 switchView.accessibilityLabel = item.title
                 switchView.accessibilityHint = item.subtitle
                 self.accessoryView = switchView
@@ -77,7 +73,6 @@ class SettingsTableViewCell: UITableViewCell {
         }
 
         if reuseIdentifier == Self.subtitleReuseIdentifier {
-            // An empty second line would still push the title off centre.
             if detailTextLabel?.text?.isEmpty == true {
                 detailTextLabel?.text = nil
             }

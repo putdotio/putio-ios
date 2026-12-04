@@ -8,12 +8,12 @@ class NetworkReachability {
 
     private let monitor = NWPathMonitor()
     private let queue = DispatchQueue(label: "io.put.network-reachability")
-    private var isReachable = false
+    private(set) var isReachable = false
     private var lastReportedReachability: Bool?
 
     func setup() {
         monitor.pathUpdateHandler = { [weak self] path in
-            guard let self = self else { return }
+            guard let self else { return }
 
             let isReachable = path.status == .satisfied
             let status = path.status
@@ -27,9 +27,5 @@ class NetworkReachability {
         }
 
         monitor.start(queue: queue)
-    }
-
-    func getIsReachable() -> Bool {
-        return isReachable
     }
 }

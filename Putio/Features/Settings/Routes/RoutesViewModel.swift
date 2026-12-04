@@ -74,7 +74,7 @@ class RoutesViewModel {
             case .success:
                 ProductAnalytics.capture(.settingsChanged(.tunnelRoute, .changed), startedIn: session)
                 if let realm = self.userSettings.realm ?? PutioRealm.open(context: "RoutesViewModel.setRoute") {
-                    _ = PutioRealm.write(realm, context: "RoutesViewModel.setRoute.write") {
+                    PutioRealm.write(realm, context: "RoutesViewModel.setRoute.write") {
                         self.userSettings.routeName = route.name
                     }
                 } else {

@@ -168,13 +168,8 @@ private enum PutioE2EPlaybackAsset {
             return nil
         }
 
-        // AVFoundation's networking escapes the mock URLProtocol, so playback
-        // is only hermetic against a local asset.
         switch file.type {
         case PutioFileType.video:
-            // A still frame held for 9:50, bundled only when
-            // PUTIO_BUNDLE_E2E_MEDIA is YES. Gives the player a real decoded
-            // frame, which the App Store screenshot in slot 2 depends on.
             return Bundle.main.url(forResource: "big-buck-bunny", withExtension: "mp4")
                 ?? Bundle.main.url(forResource: "downloadsTutorial", withExtension: "mov")
         case PutioFileType.audio:
@@ -188,14 +183,18 @@ private enum PutioE2EPlaybackAsset {
     }
 
     #if DEBUG
-    // Ten minutes, so the duration label is a stable "10:00" and the slider
-    // thumb barely moves across the walk's capture window.
     private static let silentAudioURL: URL? = {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("putio-e2e-audio-fixture.wav")
 
         let sampleRate: UInt32 = 8000
-        let dataSize = sampleRate * 600 * 2 // ten minutes, mono, 16-bit PCM
+        let durationSeconds: UInt32 = 600
+        let pcmFormat: UInt16 = 1
+        let channels: UInt16 = 1
+        let bitsPerSample: UInt16 = 16
+        let blockAlign = channels * bitsPerSample / 8
+        let byteRate = sampleRate * UInt32(blockAlign)
+        let dataSize = byteRate * durationSeconds
 
         var wav = Data()
         func append(_ ascii: String) { wav.append(contentsOf: ascii.utf8) }
@@ -204,12 +203,12 @@ private enum PutioE2EPlaybackAsset {
 
         append("RIFF"); append32(36 + dataSize); append("WAVE")
         append("fmt "); append32(16)
-        append16(1)              // PCM
-        append16(1)              // mono
+        append16(pcmFormat)
+        append16(channels)
         append32(sampleRate)
-        append32(sampleRate * 2) // byte rate
-        append16(2)              // block align
-        append16(16)             // bits per sample
+        append32(byteRate)
+        append16(blockAlign)
+        append16(bitsPerSample)
         append("data"); append32(dataSize)
         wav.append(Data(count: Int(dataSize)))
 

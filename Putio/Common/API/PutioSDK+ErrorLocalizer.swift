@@ -70,7 +70,7 @@ extension PutioSDK {
                 }
             }
 
-            if let byStatusCode = byStatusCode {
+            if let byStatusCode {
                 return byStatusCode.localize(error)
             }
 
@@ -84,7 +84,7 @@ extension PutioSDK {
                 }
             }
 
-            if let byErrorType = byErrorType {
+            if let byErrorType {
                 return byErrorType.localize(error)
             }
 

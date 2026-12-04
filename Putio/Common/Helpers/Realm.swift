@@ -37,9 +37,6 @@ class PutioRealm {
 
     private static let upgradingFromShipped258Key = "PutioRealm.upgradingFromShipped258"
 
-    /// Set when setup replaces 2.58.0's file and kept until the next sign-in, so
-    /// it outlives a background launch. Until then the session restored at launch
-    /// is the one 2.58.0 left: its token moves over and its downloads come back.
     static func isUpgradingFromShipped258(defaults: UserDefaults = .standard) -> Bool {
         defaults.bool(forKey: upgradingFromShipped258Key)
     }
@@ -133,18 +130,13 @@ class PutioRealm {
         }
     }
 
-    // 2.58.0 (Realm 3.19.1) wrote file format 9, which Realm 20 rejects as
-    // unsupported (16). None of these can be read, so none can be migrated.
     private static let unreadableFileCodes: Set<Realm.Error.Code> = [.fileFormatUpgradeRequired, .unsupportedFileFormatVersion, .invalidDatabase]
 
-    // An in-memory Realm keeps its rows only while an instance is open.
     // periphery:ignore - held, never read
     private static var fallbackRealm: Realm?
 
-    // What a setup while the device was locked could not open.
     private static var lockedConfiguration: Realm.Configuration?
 
-    /// Returns the failure, if any, for the caller to report once telemetry runs.
     @discardableResult
     static func setup(
         configuration: Realm.Configuration = configuration(),
@@ -156,11 +148,9 @@ class PutioRealm {
         var failure = openingError(configuration)
 
         if let error = failure as? Realm.Error, unreadableFileCodes.contains(error.code) {
-            // Download file references survive in UserDefaults.
             log.warning("[PutioRealm] Unreadable Realm file (\(error.code.rawValue)), deleting old database")
             deleteFiles(of: configuration)
             setNeedsDownloadRecovery(true, defaults: defaults)
-            // An older format is 2.58.0's file; a corrupt 3.x one is not.
             if error.code == .unsupportedFileFormatVersion {
                 setUpgradingFromShipped258(true, defaults: defaults)
             }
@@ -169,10 +159,6 @@ class PutioRealm {
 
         guard let failure else { return nil }
         logFailure("setup", error: failure)
-        // Without a default Realm every sign-in lands back on Login, so this
-        // launch keeps its rows in memory and the next one tries the file again.
-        // Not while the device is locked, as in a background launch before first
-        // unlock: later opens retry the file, and so does setupIfLocked().
         guard isProtectedDataAvailable else {
             lockedConfiguration = configuration
             return failure
@@ -184,8 +170,6 @@ class PutioRealm {
         return failure
     }
 
-    /// Runs again a setup the locked device stopped, so 2.58.0's file is still
-    /// found and replaced before anything reads the session.
     @discardableResult
     static func setupIfLocked(defaults: UserDefaults = .standard, isProtectedDataAvailable: Bool = true) -> Error? {
         guard let configuration = lockedConfiguration else { return nil }
@@ -208,9 +192,6 @@ class PutioRealm {
             try? FileManager.default.removeItem(at: url)
         }
 
-        // Before it rejects an old file, Realm copies it to `default.v9.backup.realm`,
-        // keeps it for good, and never restores a format it can't read. 2.58.0's copy
-        // holds the account email and, in audio download URLs, the OAuth token.
         let directory = realmURL.deletingLastPathComponent()
         let backupPrefix = realmURL.deletingPathExtension().lastPathComponent + ".v"
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
@@ -284,10 +265,6 @@ class PutioRealm {
             migrateDownloadRawColumns(migration)
         }
 
-        // Not updateUserSettings: it relinks the user to whichever settings row
-        // it visits last, and every replaceUserSession leaves the previous
-        // session's row behind. Diagnostics starts from the answer Sentry
-        // already follows, so a cached shell shows the switch Sentry obeys.
         if oldSchemaVersion < 13 {
             let diagnosticsEnabled = SentryTelemetry.lastKnownDiagnosticsEnabled(defaults: defaults)
             migration.enumerateObjects(ofType: UserSettings.className()) { _, newAppUserSettings in
@@ -354,10 +331,6 @@ class PutioRealm {
         }
     }
 
-    /// Rebuild Download records from file references left in UserDefaults.
-    /// Video downloads are stored as bookmark Data, audio as relative path Strings.
-    /// Also scans the Documents directory for audio files whose UserDefaults entries were lost.
-    /// Fetches real file names from the put.io API.
     static func recoverDownloadsIfNeeded(
         defaults: UserDefaults = .standard,
         documentsURL: URL = documentsURL,
@@ -372,7 +345,6 @@ class PutioRealm {
 
         var recovered: [Download] = []
         var recoveredFileIds = Set<Int>()
-        // A row that is already there is the real one; recovery only fills gaps.
         func isMissing(_ fileId: Int) -> Bool {
             !recoveredFileIds.contains(fileId) && realm.object(ofType: Download.self, forPrimaryKey: fileId) == nil
         }
@@ -405,15 +377,10 @@ class PutioRealm {
             }
         }
 
-        // One transaction, since this runs on the main thread at launch. A
-        // failed write keeps the flag, so Restore can try again.
         if !recovered.isEmpty, !write(realm, context: "recoverDownloadsIfNeeded", updates: { realm.add(recovered, update: .all) }) {
             return
         }
 
-        // Cleared here, not after enrichment: enrichment is fire-and-forget and
-        // must not hold the flag open. Rows in the in-memory fallback end with
-        // this launch, so there it stays set for the next one.
         setNeedsDownloadRecovery(realm.configuration.inMemoryIdentifier != nil, defaults: defaults)
 
         log.info("[PutioRealm] Recovered \(recovered.count) download record(s)")
