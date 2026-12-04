@@ -61,8 +61,6 @@ class ClearDataViewModel {
         options.updateValue(!option, forKey: key)
     }
 
-    // Sends the request only after `confirm` answers true, with the selection
-    // the confirmation named.
     func cleanUp(confirm: Confirm, completion: @escaping ActionCompletion) {
         guard canClear else { return }
 

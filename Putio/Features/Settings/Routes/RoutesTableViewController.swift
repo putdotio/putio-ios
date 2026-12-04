@@ -17,11 +17,8 @@ class RoutesTableViewController: UITableViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
-        switch viewModel.state {
-        case .idle:
+        if case .idle = viewModel.state {
             viewModel.fetchRoutes()
-        default:
-            break
         }
     }
 
@@ -69,13 +66,8 @@ class RoutesTableViewController: UITableViewController {
 
 extension RoutesTableViewController: RoutesViewModelDelegate {
     func stateChanged() {
-        switch viewModel.state {
-        case .success:
-            tableView.refreshControl?.endRefreshing()
-            tableView.reloadData()
-
-        default:
-            break
-        }
+        guard case .success = viewModel.state else { return }
+        tableView.refreshControl?.endRefreshing()
+        tableView.reloadData()
     }
 }

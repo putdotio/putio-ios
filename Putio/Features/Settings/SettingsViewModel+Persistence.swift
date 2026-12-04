@@ -141,8 +141,6 @@ extension SettingsViewModel {
         performRemoteMutation(
             mutation: { completion in
                 self.saveAccountSettingsRequest(.patch(PutioAccountSettingsPatch(diagnosticsEnabled: isEnabled))) { result in
-                    // Ahead of the Realm write, so Sentry follows put.io even
-                    // when the local copy can't be saved.
                     if case .success = result {
                         self.applyDiagnostics(isEnabled)
                     }
@@ -172,7 +170,6 @@ extension SettingsViewModel {
                         case .failure(.setting(let error)):
                             completion(.failure(error))
                         case .failure(.answer(let error)):
-                            // The setting holds; without the answer the prompt asks once more.
                             InternalFailurePresenter.log(
                                 "Product analytics saved, but not as the prompt's answer: \(error.localizerType)",
                                 context: "SettingsViewModel.saveProductAnalyticsEnabled.answer",

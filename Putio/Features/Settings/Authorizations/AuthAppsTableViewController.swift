@@ -6,11 +6,7 @@ class AuthAppsTableViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        configureApperance()
         fetchData()
-    }
-
-    func configureApperance() {
     }
 
     func presentAuthAppsError(_ error: PutioErrorLocalizableInput) {
@@ -37,7 +33,6 @@ class AuthAppsTableViewController: UITableViewController {
         }
     }
 
-    // MARK: Swipe Actions
     func contextualDeleteAction(forGrantID grantID: Int) -> UIContextualAction {
         let action = UIContextualAction(
             style: .destructive,

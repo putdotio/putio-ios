@@ -19,7 +19,6 @@ class SettingsTableViewController: UITableViewController, TwoFactorAuthPresenter
     func configureAppearance() {
         tableView.backgroundColor = UIColor.Putio.Surface.appBg
         tableView.contentInsetAdjustmentBehavior = .automatic
-
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -59,7 +58,6 @@ class SettingsTableViewController: UITableViewController, TwoFactorAuthPresenter
     private func styleHeaderFooter(_ view: UIView) {
         guard let headerFooterView = view as? UITableViewHeaderFooterView else { return }
         headerFooterView.textLabel?.textColor = UIColor.Putio.Neutral.textSecondary
-        // UIKit-created, so the nib font hook never reaches them.
         if let brandFont = BrandTypography.fontIfAvailable(.small) {
             headerFooterView.textLabel?.font = brandFont
             headerFooterView.textLabel?.adjustsFontForContentSizeCategory = true
@@ -90,7 +88,6 @@ class SettingsTableViewController: UITableViewController, TwoFactorAuthPresenter
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         let item = viewModel.sections[indexPath.section].items.filter { $0.visible }[indexPath.row]
-        guard let itemAction = item.action else { return }
-        itemAction()
+        item.action?()
     }
 }

@@ -3,7 +3,6 @@ import WebKit
 
 class PrivacyControlsViewController: UITableViewController {
     static let privacyPolicyURL = ProductAnalyticsPromptViewController.privacyPolicyURL
-    // Linked from the privacy policy as the list of services put.io uses.
     static let servicesWeUseURL = URL(string: "https://put.io/services-we-use?webview")!
 
     let viewModel: SettingsViewModel
@@ -91,7 +90,6 @@ class PrivacyControlsViewController: UITableViewController {
 }
 
 extension SettingsViewModel {
-    // The descriptions and the group footer are contract copy, word for word.
     func privacyControlsSections() -> [SettingsModel.Section] {
         [
             SettingsModel.Section(

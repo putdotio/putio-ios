@@ -64,7 +64,6 @@ class ClearDataTableViewController: UITableViewController {
         })
     }
 
-    // MARK: - Table view data source
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         return viewModel.options.count
     }
@@ -77,7 +76,6 @@ class ClearDataTableViewController: UITableViewController {
         )
         content.textProperties.color = UIColor.Putio.Neutral.textSecondary
         content.directionalLayoutMargins.leading = tableView.separatorInset.left
-        // UIKit-created, so the nib font hook never reaches it.
         if let brandFont = BrandTypography.fontIfAvailable(.small) {
             content.textProperties.font = brandFont
             content.textProperties.adjustsFontForContentSizeCategory = true
