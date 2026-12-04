@@ -37,9 +37,7 @@ class MediaPlaybackManager {
         }
         videoPlayerVC.player = AVPlayer(playerItem: playerItem)
 
-        if (sourceViewController as? AVPlayerViewControllerDelegate) != nil {
-            videoPlayerVC.delegate = sourceViewController as? AVPlayerViewControllerDelegate
-        }
+        videoPlayerVC.delegate = sourceViewController as? AVPlayerViewControllerDelegate
 
         sourceViewController.present(videoPlayerVC, animated: true)
     }

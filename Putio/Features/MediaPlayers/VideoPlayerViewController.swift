@@ -64,7 +64,7 @@ class VideoPlayerViewController: AVPlayerViewController {
         persistPlaybackPosition(.sessionEnd, shouldSyncRemoteInBackground: true)
 
         DispatchQueue.main.async { [weak self] in
-            guard let self = self, !self.isPlayingInPictureOnPictureMode else { return }
+            guard let self, !self.isPlayingInPictureOnPictureMode else { return }
             self.disposePlayerIfNeeded(shouldPersistPlaybackPosition: false, shouldSyncRemoteInBackground: false)
         }
     }
@@ -89,14 +89,14 @@ class VideoPlayerViewController: AVPlayerViewController {
         let localEntry = playbackPositionStore.entry(for: item.id)
 
         api.getStartFrom(fileID: item.id) { [weak self] result in
-            guard let self = self else { return }
+            guard let self else { return }
 
             switch result {
             case .success(let startFrom):
                 let observedAt = Date()
                 let resolvedStartFrom: Int
 
-                if let localEntry = localEntry, localEntry.hasPendingRemoteConfirmation, localEntry.position != startFrom {
+                if let localEntry, localEntry.hasPendingRemoteConfirmation, localEntry.position != startFrom {
                     resolvedStartFrom = localEntry.position
                 } else {
                     resolvedStartFrom = startFrom
@@ -175,7 +175,7 @@ class VideoPlayerViewController: AVPlayerViewController {
 
     private func refreshRemotePlaybackPosition(localEntry: VideoPlaybackPositionEntry) {
         api.getStartFrom(fileID: item.id) { [weak self] result in
-            guard let self = self else { return }
+            guard let self else { return }
 
             guard case .success(let remoteStartFrom) = result else { return }
 
@@ -256,13 +256,13 @@ class VideoPlayerViewController: AVPlayerViewController {
             forInterval: CMTime(seconds: 10.0, preferredTimescale: CMTimeScale(NSEC_PER_SEC)),
             queue: .main,
             using: { [weak self] _ in
-                guard let self = self, (self.player?.rate ?? 0) > 0 else { return }
+                guard let self, (self.player?.rate ?? 0) > 0 else { return }
                 self.persistPlaybackPosition(.progress, shouldSyncRemoteInBackground: false)
         })
     }
 
     private func unregisterPlayerTimeObserver() {
-        guard let playerTimeObserver = playerTimeObserver else { return }
+        guard let playerTimeObserver else { return }
         player?.removeTimeObserver(playerTimeObserver)
         self.playerTimeObserver = nil
     }

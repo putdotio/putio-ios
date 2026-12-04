@@ -54,14 +54,12 @@ class AudioPlayerViewController: UIViewController {
         return button
     }()
 
-    // MARK: Poster UI
     @IBOutlet weak var playerContentView: UIView!
     @IBOutlet weak var posterContainerView: UIView!
     @IBOutlet weak var posterImage: UIImageView!
     @IBOutlet weak var activityIndicator: UIActivityIndicatorView!
     @IBOutlet weak var trackTitleLabel: UILabel!
 
-    // MARK: Player Controls UI
     @IBOutlet weak var currentTimeLabel: UILabel!
     @IBOutlet weak var durationLabel: UILabel!
     @IBOutlet weak var timeSlider: UISlider!
@@ -70,7 +68,6 @@ class AudioPlayerViewController: UIViewController {
     @IBOutlet weak var controlFastForward: UIButton!
     @IBOutlet weak var playbackInfoStackView: UIStackView!
 
-    // MARK: Next Item UI
     @IBOutlet weak var nextItemContainerView: UIView!
     @IBOutlet weak var nextItemLoadingView: UIStackView!
     @IBOutlet weak var nextItemLabel: UILabel!
@@ -374,9 +371,9 @@ class AudioPlayerViewController: UIViewController {
             return api.setStartFrom(fileID: item.id, time: startFrom, completion: { _ in })
         }
 
-        if let realm = realm,
+        if let realm,
             let download = realm.object(ofType: Download.self, forPrimaryKey: item.id) {
-            _ = PutioRealm.write(realm, context: "AudioPlayerViewController.saveAudioTime") {
+            PutioRealm.write(realm, context: "AudioPlayerViewController.saveAudioTime") {
                 download.startFrom = startFrom
             }
         }
