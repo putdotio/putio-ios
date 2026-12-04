@@ -208,8 +208,6 @@ extension DownloadsViewController: DownloadsEmptyStateViewDelegate {
     }
 }
 
-// MARK: - Recovery View
-
 final class DownloadsRecoveryView: UIView {
     var onRestore: (() -> Void)?
 
