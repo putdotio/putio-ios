@@ -11,8 +11,8 @@ on:
       - main
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -34,6 +34,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # The file list comes from the API rather than git, so this needs no
       # history: a pull request compares against its own base, and a push to
@@ -93,9 +95,11 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Select Xcode 27
-        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
           xcode-version: "27"
 
@@ -146,13 +150,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # Before any asc command: asc 5.15.0 sends command telemetry unless this is set.
+      # Before any asc command: asc sends command telemetry unless this is set.
       ASC_TELEMETRY_DISABLED: "1"
       ASC_SKILLS_AUTO_CHECK: "0"
 
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install mise
         uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
@@ -198,3 +204,21 @@ jobs:
       # reaching the App Store.
       - name: Check the marketing images against their inputs
         run: mise run verify-store-images
+
+  hygiene:
+    name: Check links and workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: putdotio/.github/.github/actions/links@5f34c3a75a452ff6e72662483d657b50c3f8bc3a # v2.3.5
+
+      - if: ${{ !cancelled() }}
+        uses: putdotio/.github/.github/actions/scan@5f34c3a75a452ff6e72662483d657b50c3f8bc3a # v2.3.5

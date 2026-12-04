@@ -26,7 +26,7 @@ defaults:
 jobs:
   validate-ref:
     name: Validate protected main
-    uses: ./.github/workflows/delivery-ref.yml
+    uses: ./.github/workflows/delivery-ref.yml # zizmor: ignore[self-repository]
     with:
       expected_sha: ${{ inputs.expected_sha }}
 
@@ -76,8 +76,8 @@ jobs:
       # list, so that is where this looks too.
       - name: Find the identity as a valid code-signing identity
         run: |
-          security find-identity -v -p codesigning | tee -a "$GITHUB_STEP_SUMMARY" \
-            | grep -qi "$PUTIO_SIGNING_CERTIFICATE_SHA1"
+          identities="$(security find-identity -v -p codesigning | tee -a "$GITHUB_STEP_SUMMARY")"
+          grep -qi "$PUTIO_SIGNING_CERTIFICATE_SHA1" <<< "$identities"
 
       - name: Delete the signing keychain
         if: always() && env.PUTIO_SIGNING_KEYCHAIN != ''

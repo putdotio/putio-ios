@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Before any asc command: asc 5.15.0 sends command telemetry unless this is set.
+  # Before any asc command: asc sends command telemetry unless this is set.
   ASC_TELEMETRY_DISABLED: "1"
   ASC_SKILLS_AUTO_CHECK: "0"
   MISE_AUTO_INSTALL: "false"

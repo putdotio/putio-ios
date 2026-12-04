@@ -22,7 +22,7 @@ mise run fonts-setup
 
 ### Brand fonts
 
-`verify`, `e2e-simulator`, and `screenshots-record` require the local fonts
+`verify`, `screenshots-verify`, and `screenshots-record` require the local fonts
 downloaded by `mise run fonts-setup` (pinned in
 [`Config/BrandFonts.json`](Config/BrandFonts.json)). Never commit font files;
 bump a sha256 only alongside `mise run screenshots-record`.
@@ -66,23 +66,16 @@ mise run run-simulator       # signed build on a visible simulator
 
 ### Mocked e2e
 
-`PUTIO_E2E_MOCK_API=1` in a test's launch environment serves fixture-backed SDK
-responses. The other `PUTIO_E2E_*` switches are read in
+Fixture-backed launch switches (`PUTIO_E2E_*`) live in
 [`PutioE2EMockURLProtocol.swift`](Putio/Common/API/PutioE2EMockURLProtocol.swift),
 [`PutioE2EEnvironment.swift`](Putio/Common/API/PutioE2EEnvironment.swift),
 [`PutioE2ELargeFixture.swift`](Putio/Common/API/PutioE2ELargeFixture.swift),
-and [`AppDelegate.swift`](Putio/AppDelegate.swift). Mocked runs disable UIKit
-animations unless the test sets `PUTIO_E2E_ANIMATIONS=1`, as the screenshot
-walk does.
+and [`AppDelegate.swift`](Putio/AppDelegate.swift).
 
 ### Visual baselines
 
 - After an intentional visual change, run `mise run screenshots-record` on
-  the ephemeral simulator it creates, and commit the image diff.
-- Scope a run to one screen with xcodebuild's `-only-testing:` syntax:
-  `mise run screenshots-record -- --only PutioUITests/ScreenshotWalkUITests/testVideoPlayerScreenshotWalk`.
-- A scoped run skips the baseline-count tripwire. Run the full set before you
-  commit an added or removed snapshot test.
+  the ephemeral simulator it creates (see [`scripts/record-snapshots.sh`](scripts/record-snapshots.sh) for scoped `--only` runs), and commit the image diff.
 - Baselines ship in a public repository. Record them only from
   `PUTIO_E2E_MOCK_API` fixtures, never a real account: no real usernames, file
   names, content ids, tokens, or local IPs.
@@ -97,21 +90,7 @@ walk does.
 
 ## Icons
 
-Product glyphs are [Phosphor Icons](https://github.com/phosphor-icons/core),
-like the put.io design system, checked into `Putio/Assets.xcassets/Phosphor`.
-
-- Regular weight in neutral gray by default; fill weight for selected or active
-  states.
-- Scale icons with UIKit constraints.
-- The filled yellow folder stays the file-browser signature icon.
-- Save-to-put.io, download-to-device, and stream or play stay distinct metaphors.
-- Brand artwork, app icons, media artwork, and other non-glyph images stay
-  outside Phosphor.
-- The `AppIcon*` catalogs take their 1024×1024 marks from
-  `@putdotio/design/assets/*`, copied manually into
-  `Putio/Assets.xcassets/AppIcon*.appiconset`.
-
-To change glyphs, edit [`Config/PhosphorIcons.json`](Config/PhosphorIcons.json),
+To change Phosphor glyphs, edit [`Config/PhosphorIcons.json`](Config/PhosphorIcons.json),
 run `mise run icons-sync`, and commit the image sets with
 `Config/PhosphorIcons.lock.json`.
 
@@ -122,17 +101,9 @@ Instruments and an optimized build. Signposts in
 [`PerfSignpost.swift`](Putio/Common/Helpers/PerfSignpost.swift) log to Points
 of Interest with counts only.
 
-`mise run perf` gives early simulator feedback on a large mocked account:
-launch to files, and opening a large image and PDF.
-
-```bash
-mise run perf                                   # 3 iterations on an ephemeral simulator
-mise run perf -- --only testOpenLargePDF --iterations 5
-mise run perf -- --latency-ms 300               # delay every mocked response
-```
-
-Simulator numbers don't transfer to devices. After release, check Sentry or the
-Xcode Organizer.
+`mise run perf` gives early simulator feedback (see [`scripts/perf.ts`](scripts/perf.ts) for flags),
+but simulator numbers don't transfer to devices. After release, check Sentry or
+the Xcode Organizer.
 
 ## Configuration
 
