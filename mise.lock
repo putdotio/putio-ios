@@ -3,32 +3,32 @@
 lockfile_version = 4
 
 [[tools."github:rorkai/App-Store-Connect-CLI"]]
-version = "7.10.0"
+version = "7.11.0"
 backend = "github:rorkai/App-Store-Connect-CLI"
-specifiers = ["7.10.0"]
+specifiers = ["7.11.0"]
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.linux-arm64"]
-checksum = "sha256:5b476b73842c74ab0494fd3255740275d329ca25b100be752f909b2abaea2898"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.10.0/asc_7.10.0_linux_arm64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/815881667"
+checksum = "sha256:9e3dc50c05c42d97d94acc32af6e79fcb8eb499848af9f809d006d4b77979fdb"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.11.0/asc_7.11.0_linux_arm64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/823834418"
 provenance = "github-attestations"
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.linux-x64"]
-checksum = "sha256:04d5b3199317562a1ea8bc88d64421d95fbe9079cdf4d7fb9c809a5fa3120dfa"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.10.0/asc_7.10.0_linux_amd64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/815881454"
+checksum = "sha256:b38c1e670557004ed8f643a7ff1b4b241f0d299b4fad9fdc96e7fc843b27313d"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.11.0/asc_7.11.0_linux_amd64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/823833544"
 provenance = "github-attestations"
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.macos-arm64"]
-checksum = "sha256:8f32eb058577ec50f728a0d621e61718d74f37452a2944a8bf4740188173c385"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.10.0/asc_7.10.0_macOS_arm64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/815882086"
+checksum = "sha256:94cef97a3e9755ee51f3bddb7d9e91fe14c7f73d98fcdfa1096663ca422706df"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.11.0/asc_7.11.0_macOS_arm64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/823834937"
 provenance = "github-attestations"
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.macos-x64"]
-checksum = "sha256:15467feae6d77e36ff7f87c1b215a4f299d0b82524c2845a5b04f249b0385c39"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.10.0/asc_7.10.0_macOS_amd64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/815881870"
+checksum = "sha256:6547ed254d892c447059e84c69d51f1a0ffb2526be42f5b82554a3d994fa7069"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.11.0/asc_7.11.0_macOS_amd64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/823834653"
 provenance = "github-attestations"
 
 [[tools.java]]
@@ -95,32 +95,32 @@ url = "https://github.com/peripheryapp/periphery/releases/download/3.8.0/periphe
 url_api = "https://api.github.com/repos/peripheryapp/periphery/releases/assets/489291944"
 
 [[tools.pnpm]]
-version = "12.25.1"
+version = "12.26.0"
 backend = "aqua:pnpm/pnpm"
-specifiers = ["12.25.1"]
+specifiers = ["12.26.0"]
 
 [tools.pnpm."platforms.linux-arm64"]
-checksum = "sha256:808a65b1794fd9da3f573e250694fd643c5c756c3c4dd54df36dafb165c710a3"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.25.1/pnpm-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/810135311"
+checksum = "sha256:321767eb7939c3d09577fed77d1c0c1b0802b690000f301382ea0b9297e01c2e"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.26.0/pnpm-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/819897786"
 provenance = "github-attestations"
 
 [tools.pnpm."platforms.linux-x64"]
-checksum = "sha256:390495e98adbed7ff00d8c2828d68ee39ad0b5bd95490e1e1be745e5fdbb7723"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.25.1/pnpm-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/810135310"
+checksum = "sha256:1b27412c9d86763b5722a6e563c34f894e9ddcfa8f613d8778a476633b4e4402"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.26.0/pnpm-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/819897768"
 provenance = "github-attestations"
 
 [tools.pnpm."platforms.macos-arm64"]
-checksum = "sha256:4085aac529c6583d0e6805079a4826faec4f1dbf7c6b5bceb178badf7b58d489"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.25.1/pnpm-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/810135316"
+checksum = "sha256:3b71a8a0cf3f1bdb8d65c2d06bf54575201ee4a62b7ec568e874af5c31022760"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.26.0/pnpm-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/819897787"
 provenance = "github-attestations"
 
 [tools.pnpm."platforms.macos-x64"]
-checksum = "sha256:368bb745c246dd31c34b4173217f751a4b4f23aa1df5fbd8b8411e3fdf648c17"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.25.1/pnpm-darwin-x64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/810135315"
+checksum = "sha256:8d224eb669a321628a167a4dc0dcacbf25d3aea446b67683f8340aa7858e8805"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.26.0/pnpm-darwin-x64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/819897779"
 provenance = "github-attestations"
 
 [[tools.sentry-cli]]
