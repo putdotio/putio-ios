@@ -1,16 +1,5 @@
 #!/bin/sh
 
-# Create a uniquely named ephemeral simulator on the device and iOS major that
-# the baselines are recorded on, and print the new device id.
-# Callers own deletion (xcrun simctl delete <id>), so parallel worktrees and
-# agents never share a simulator.
-#
-# --device-type overrides the device while keeping the runtime, so the iPad
-# store-capture lane pins one runtime with everything else.
-#
-# --no-boot prints the id before booting, so a caller can build while
-# `--boot <id>` boots the device and pins its status bar.
-
 set -eu
 
 label="ephemeral"
@@ -63,8 +52,6 @@ device_type="com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max"
 ios_major="27"
 
 if [ -n "$device_type_override" ]; then
-  # simctl create accepts an unknown identifier only to fail with a bare "Invalid
-  # device type", so name the typo here instead.
   xcrun simctl list -j devicetypes | node -e '
     const target = process.argv[1];
     const types = JSON.parse(require("node:fs").readFileSync(0, "utf8")).devicetypes;
@@ -109,14 +96,8 @@ device_name="putio-$label-$(date +%Y%m%d%H%M%S)-$$"
 
 device_id="$(xcrun simctl create "$device_name" "$device_type" "$runtime")"
 
-# Callers can only clean up a device whose id they were given, so anything that
-# fails between here and the final echo has to delete it itself.
 trap 'status=$?; if [ "$status" -ne 0 ]; then xcrun simctl delete "$device_id" >/dev/null 2>&1 || true; fi; exit "$status"' EXIT
 
-# A new device inherits the host Mac's region, and the region decides how the
-# pinned clock renders: a 24-hour host shows "09:41" where a 12-hour host shows
-# "9:41". That is enough pixel drift to fail a baseline recorded on the other
-# machine, so pin the locale before first boot.
 data_path="$(xcrun simctl list -j devices | node -e '
   const target = process.argv[1];
   const device = Object.values(JSON.parse(require("node:fs").readFileSync(0, "utf8")).devices)
@@ -141,8 +122,6 @@ plutil -replace AppleLocale -string "en_US" "$global_preferences"
 plutil -replace AppleLanguages -json '["en-US"]' "$global_preferences"
 plutil -replace AppleICUForce24HourTime -bool false "$global_preferences"
 
-# Boot and pin the status bar so screenshots are deterministic for
-# snapshot baselines (fixed clock, full battery and signal).
 if [ "$boot" = 1 ]; then
   boot_and_pin "$device_id"
 fi

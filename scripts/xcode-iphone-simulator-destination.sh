@@ -16,10 +16,6 @@ while [ "$#" -gt 0 ]; do
       scheme="$2"
       shift 2
       ;;
-    --minimum-os)
-      minimum_os="$2"
-      shift 2
-      ;;
     *)
       echo "Unknown argument: $1" >&2
       exit 2
@@ -28,7 +24,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 if [ -z "$workspace" ] || [ -z "$scheme" ]; then
-  echo "Usage: $0 --workspace <workspace> --scheme <scheme> [--minimum-os <version>]" >&2
+  echo "Usage: $0 --workspace <workspace> --scheme <scheme>" >&2
   exit 2
 fi
 

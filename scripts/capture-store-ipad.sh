@@ -1,21 +1,8 @@
 #!/bin/sh
-# Captures the App Store screenshot set for iPad, which has no walk of its own.
-#
-# The iPhone set needs no capture: the regression walk is pinned to iPhone 17
-# Pro Max, whose output is already Apple's 6.9" size, so those store images are
-# a selection over baselines CI pixel-compares. iPad is not in that suite — a
-# second device tests the same code paths and would roughly double a 15-minute
-# job — so this lane records it on demand and commits the result.
-#
-# The captures land in PutioUITests/__Captures__/ipad-13/, deliberately not
-# __Snapshots__/: nothing asserts them. Their review gate is the image diff on
-# the marketing images `mise run store-images` renders from them.
-#
-#   mise run store-capture-ipad
 
 set -eu
 
-# shellcheck disable=SC1007  # CDPATH= is a prefix assignment for cd, not an empty var
+# shellcheck disable=SC1007
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 
@@ -27,8 +14,6 @@ DEVICE=ipad-13
 CAPTURES="PutioUITests/__Captures__/$DEVICE"
 DEVICE_TYPE=com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB
 
-# The two walks that between them reach every marketing screen. The first also
-# captures trash, which is not in the store set, so the prune below drops it.
 TESTS="PutioUITests/ScreenshotWalkUITests/testMainScreensScreenshotWalk
 PutioUITests/ScreenshotWalkUITests/testVideoPlayerScreenshotWalk"
 
@@ -37,8 +22,6 @@ fatal() {
     exit 1
 }
 
-# These are marketing assets, and nothing asserts them — a system-font capture
-# would reach the App Store rather than fail a test.
 node scripts/sync-brand-fonts.ts --check >/dev/null 2>&1 \
     || fatal "brand fonts are missing or do not match Config/BrandFonts.json. Run mise run fonts-setup first."
 
@@ -62,10 +45,6 @@ echo "== building $SCHEME for iPad"
 xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Debug \
     -xcconfig "$XCCONFIG" -destination "$destination" build-for-testing -quiet
 
-# Recording is expected to report failures: SnapshotTesting fails every image it
-# rewrites so a record run can never be mistaken for a passing one.
-# verify-snapshot-recording.ts is what separates that from a real failure, which
-# is why this exit status is deliberately not checked.
 echo "== capturing into $CAPTURES/"
 rm -rf "$BUNDLE" "$CAPTURES"
 mkdir -p "$CAPTURES"
@@ -80,13 +59,9 @@ TEST_RUNNER_PUTIO_SNAPSHOT_DIR="$ROOT/$CAPTURES" \
 xcrun xcresulttool get test-results tests --path "$BUNDLE" | node scripts/verify-snapshot-recording.ts \
     || fatal "the walk had failures beyond record-mode snapshot assertions. See $BUNDLE."
 
-# xcodebuild exits 0 for a -only-testing: identifier that matches nothing, so a
-# renamed test would otherwise capture nothing and still report success.
 [ -n "$(find "$CAPTURES" -name '*.png' 2>/dev/null | head -1)" ] \
     || fatal "no captures were written. Check the -only-testing: identifiers in this script."
 
-# Keep only what the store set declares: an unused 2064x2752 capture is a
-# megabyte of committed weight that no config references.
 node -e '
   const { readdirSync, readFileSync, unlinkSync } = require("node:fs");
   const { join } = require("node:path");
@@ -104,8 +79,6 @@ node -e '
   }
 ' "$CAPTURES" "$DEVICE"
 
-# Proves the size Apple will be sent, read from the images rather than from what
-# this script believes the device to be.
 node scripts/store-screenshots.ts --check
 
 echo

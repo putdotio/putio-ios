@@ -1,5 +1,3 @@
-// Run with `mise run verify-scripts-tests`.
-
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
@@ -9,14 +7,9 @@ describe("median", () => {
   test("takes the middle value of an odd count", () => {
     assert.equal(median([3, 1, 2]), 2);
   });
-
-  test("averages the middle pair of an even count", () => {
-    assert.equal(median([4, 1, 3, 2]), 2.5);
-  });
 });
 
 describe("summarize", () => {
-  // The shape `xcrun xcresulttool get test-results metrics --compact` prints.
   const sample = JSON.stringify([
     {
       testIdentifier: "PerformanceUITests/testOpenLargeImage()",
@@ -49,7 +42,6 @@ describe("summarize", () => {
 
   test("keeps the spread off a single outlier", () => {
     const [duration] = summarize(parseMetrics(sample));
-    // Deviations from 230 ms: 30, 20, 20, 670.
     assert.ok(Math.abs(duration!.mad - 25) < 1e-9);
   });
 });

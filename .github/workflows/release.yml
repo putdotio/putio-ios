@@ -1,7 +1,5 @@
 name: Release
 
-# Dispatch-only: builds the exact validated protected-main commit, and tags it
-# v<version> only after App Store Connect accepted the upload.
 on:
   workflow_dispatch:
     inputs:
@@ -21,15 +19,11 @@ concurrency:
   group: app-store-${{ inputs.version }}
   cancel-in-progress: false
 
-# Each job installs the tools it needs by name; mise run must not fetch the rest.
 env:
   MISE_AUTO_INSTALL: "false"
-  # Before any asc command: asc sends command telemetry unless this is set.
   ASC_TELEMETRY_DISABLED: "1"
   ASC_SKILLS_AUTO_CHECK: "0"
 
-# Explicit bash runs with -o pipefail, so asc failing in front of tee fails
-# the step; GitHub's default shell does not.
 defaults:
   run:
     shell: bash
@@ -102,12 +96,6 @@ jobs:
       - name: Install Swift packages and SwiftLint
         run: mise run bootstrap-ci
 
-      # Must precede `mise run verify`: baselines are recorded with the brand faces
-      # bundled (PUTIO_BUNDLE_BRAND_FONTS=YES in Verify.xcconfig), so a
-      # font-less verify fails every snapshot assertion. The archive step later
-      # bundles whatever this sync fetched. The fonts come from static.put.io
-      # and need no credentials; the sync fails loudly on a bad download or a
-      # checksum mismatch, so a system-font build can never ship silently.
       - name: Sync licensed brand fonts
         run: |
           mise run fonts-setup
@@ -187,8 +175,6 @@ jobs:
           mise install sentry-cli
           mise exec sentry-cli -- ./scripts/upload-dsyms.sh "$PUTIO_RELEASE_DSYM_PATH"
 
-      # Uploads, waits for processing, creates or finds the version and
-      # attaches the build. Never submits: that is the Submit workflow.
       - name: Upload and attach the build
         env:
           ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
@@ -214,8 +200,8 @@ jobs:
     continue-on-error: true
     permissions:
       contents: read
-      pull-requests: read # Claude reads the pull requests in the range
-      id-token: write # Anthropic workload identity federation
+      pull-requests: read
+      id-token: write
     outputs:
       notes: ${{ steps.notes.outputs.notes }}
 
@@ -299,9 +285,6 @@ jobs:
           ASC_BYPASS_KEYCHAIN: "1"
         run: mise exec -- node scripts/app-store.ts validate --version "$RELEASE_VERSION"
 
-  # The v* tag ruleset lets only the putio-ci App create tags. This job holds
-  # nothing but that App's key, mints a token for this repository with
-  # contents:write alone, and checks out nothing.
   tag:
     name: Tag the uploaded commit
     needs: [validate-ref, release]
@@ -320,8 +303,6 @@ jobs:
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
 
-      # Annotated, so the tag records which upload is the release build. Submit
-      # refuses a build number the tag does not name.
       - name: Create v${{ inputs.version }}
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}

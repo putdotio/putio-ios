@@ -1,9 +1,5 @@
 name: Screenshots
 
-# The product page without a build: the committed screenshots, metadata, and
-# version settings for one App Store version. Dispatch-only, and a dry run
-# unless told otherwise; the images and text were reviewed as diffs before
-# they landed, so this only moves them.
 on:
   workflow_dispatch:
     inputs:
@@ -29,13 +25,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Before any asc command: asc sends command telemetry unless this is set.
   ASC_TELEMETRY_DISABLED: "1"
   ASC_SKILLS_AUTO_CHECK: "0"
   MISE_AUTO_INSTALL: "false"
 
-# Explicit bash runs with -o pipefail, so asc failing in front of tee fails
-# the step; GitHub's default shell does not.
 defaults:
   run:
     shell: bash
@@ -47,22 +40,16 @@ jobs:
     with:
       expected_sha: ${{ inputs.expected_sha }}
 
-  # No Xcode, no signing: Linux, asc, and the App Store Connect
-  # key, nothing else from the release Environment.
   screenshots:
     name: Plan or apply the App Store listing
     needs: validate-ref
     runs-on: ubuntu-latest
     environment: release
-    # --replace deletes a set before uploading it, so a job killed mid-set
-    # leaves it empty. Generous, so asc fails on its own terms first.
     timeout-minutes: 60
     env:
       APP_VERSION: ${{ inputs.app_version }}
 
     steps:
-      # The concurrency key uses the raw input, so only the canonical form
-      # may reach App Store Connect.
       - name: Check the version
         shell: bash
         run: |
@@ -89,10 +76,6 @@ jobs:
           ASC_INSTALL_DIR="$RUNNER_TEMP/asc/bin" ./scripts/install-asc.sh
           echo "$RUNNER_TEMP/asc/bin" >> "$GITHUB_PATH"
 
-      # Read-only. The export holds App Store Connect's current metadata and
-      # age-rating answers, ready to commit for the fields not managed yet.
-      # Plan exports, then fails on a version App Store Connect won't edit.
-      # age-rating.json is written last, so it marks a complete export.
       - name: Plan
         id: plan
         env:

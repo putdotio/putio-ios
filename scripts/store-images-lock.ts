@@ -1,19 +1,5 @@
 #!/usr/bin/env node
 
-// Ties each committed marketing image to the inputs it was rendered from, so a
-// baseline cannot change underneath one silently. The drift is per-slot and
-// invisible unless someone renders and diffs.
-//
-// Deliberately not a byte comparison against a fresh render: that would need
-// Chromium on the runner and byte-stable output across its versions, so a
-// Playwright bump would fail every image for no visual reason. Hashing inputs
-// needs no browser, which is what lets this run in the Linux CI lane.
-//
-// Usage:
-//   node scripts/store-images-lock.ts verify   # fail naming any stale image
-//
-// `mise run store-images` writes the lock; nothing else should.
-
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -30,15 +16,8 @@ const DESIGN_TOKENS = join(ROOT, "node_modules/@putdotio/design/dist/css/tokens.
 export const LOCK_PATH = join(ROOT, "Config/StoreImages.lock.json");
 const OUTPUT_DIR = join(ROOT, "screenshots");
 
-/**
- * The only locale rendered today. A code constant, not derived from
- * StoreCaptions.json: a locale added there would otherwise produce lock entries
- * for images the renderer never writes, and both sides would agree on the same
- * phantom set. Rendering more locales is a code change.
- */
 export const LOCALE = "en-US";
 
-/** Hashes shared by every image: change one and the whole set is stale. */
 interface LockInputs {
   storeScreenshots: string;
   storeCaptions: string;
@@ -46,10 +25,9 @@ interface LockInputs {
   designTokens: string;
 }
 
-export interface Lock {
+interface Lock {
   $comment: string;
   inputs: LockInputs;
-  /** Rendered image path under screenshots -> the baseline behind it. */
   images: Record<string, { baseline: string; sha256: string }>;
 }
 
@@ -61,17 +39,11 @@ function sha256(data: Buffer | string): string {
   return createHash("sha256").update(data).digest("hex");
 }
 
-/**
- * Hashes a config's meaning rather than its bytes. `$`-prefixed keys are prose
- * for maintainers, and hashing them would mark every image stale each time
- * someone improves a note.
- */
 function semanticHash(source: string): string {
   const stripped = JSON.parse(source, (key, value) => (key.startsWith("$") ? undefined : value));
   return sha256(JSON.stringify(stripped));
 }
 
-/** Recomputes the lock from what is on disk right now. */
 export async function computeLock(): Promise<Lock> {
   const screenshotsSource = await readFile(SCREENSHOTS_CONFIG, "utf8");
   const captionsSource = await readFile(CAPTIONS_CONFIG, "utf8");
@@ -141,9 +113,6 @@ async function verify(): Promise<void> {
   }
 
   for (const [image, entry] of Object.entries(current.images)) {
-    // Existence, deliberately not content: nothing else here reads the
-    // rendered files, but hashing them would fail the whole set after a
-    // Playwright bump re-encoded identical-looking pixels.
     if (!existsSync(join(OUTPUT_DIR, image))) {
       problems.push(`${image} is missing from screenshots/`);
     }
@@ -180,8 +149,6 @@ async function verify(): Promise<void> {
   console.log(`verify-store-images: ${Object.keys(current.images).length} images match their inputs`);
 }
 
-// store-images.ts imports computeLock from here; without this guard its own
-// `--check` would arrive as argv[2] and be rejected as an unknown command.
 if (import.meta.main) {
   const command = process.argv[2];
 

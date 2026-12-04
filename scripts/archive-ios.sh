@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Archives the App Store build and exports a signed IPA for asc to upload.
-# CI-only: needs the identity and profile install-signing.sh installs, and the
-# PUTIO_* build settings the release Environment provides.
-#
-#   scripts/archive-ios.sh <marketing-version> <build-number> <ipa-path> <dsym-dir>
 set -euo pipefail
 
 if [ "$#" -ne 4 ]; then
@@ -22,8 +17,6 @@ profile="${PUTIO_PROVISIONING_PROFILE_UUID:?}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# Command-line build settings override the xcconfig defaults, which a plain
-# environment variable would not. Empty values are skipped.
 settings=(
   "MARKETING_VERSION=$version"
   "CURRENT_PROJECT_VERSION=$build_number"

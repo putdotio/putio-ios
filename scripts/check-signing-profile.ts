@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
 
-export class Unreadable extends Error {}
+class Unreadable extends Error {}
 
 const PKCS7_ERROR = "Could not parse the PKCS7: no start line (Expecting: PKCS7)";
 
@@ -168,8 +168,8 @@ export class RubyTime {
   }
 }
 
-export type PlistValue = string | boolean | bigint | Buffer | RubyTime | PlistValue[] | PlistDict;
-export type PlistDict = Map<string, PlistValue>;
+type PlistValue = string | boolean | bigint | Buffer | RubyTime | PlistValue[] | PlistDict;
+type PlistDict = Map<string, PlistValue>;
 
 type XmlText = { text: string };
 type XmlElement = { name: string; children: (XmlElement | XmlText)[] };
@@ -185,7 +185,7 @@ const unescape = (text: string) =>
     return ENTITIES[name] ?? whole;
   });
 
-export const parseXml = (source: string): XmlElement | undefined => {
+const parseXml = (source: string): XmlElement | undefined => {
   const xml = source.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
   const stack: XmlElement[] = [];
   let root: XmlElement | undefined;
@@ -257,7 +257,7 @@ export const rubyInteger = (text: string): bigint => {
   return sign === "-" ? -magnitude : magnitude;
 };
 
-export const plistValue = (node: XmlElement | undefined): PlistValue => {
+const plistValue = (node: XmlElement | undefined): PlistValue => {
   if (!node) throw new TypeError("undefined method 'name' for nil");
   switch (node.name) {
     case "dict": {
@@ -386,7 +386,7 @@ export const pkcs7Payload = (der: Buffer): Buffer => {
   return is(content, 0, OCTET_STRING) ? octets(der, content) : Buffer.alloc(0);
 };
 
-export const readProfile = (der: Buffer): PlistDict => {
+const readProfile = (der: Buffer): PlistDict => {
   const root = parseXml(new TextDecoder().decode(pkcs7Payload(der)));
   const first = root ? elementsOf(root)[0] : undefined;
   const profile = first?.name === "dict" ? plistValue(first) : undefined;
@@ -396,7 +396,7 @@ export const readProfile = (der: Buffer): PlistDict => {
 
 const inspectString = (text: string) => JSON.stringify(text);
 
-export const rubyToS = (value: unknown): string => {
+const rubyToS = (value: unknown): string => {
   if (value === undefined || value === null) return "";
   if (typeof value === "string") return value;
   if (typeof value === "bigint" || typeof value === "boolean") return String(value);
@@ -437,7 +437,7 @@ const lookup = (container: PlistValue, key: string): PlistValue | undefined => {
 
 const truthy = (value: unknown) => value !== undefined && value !== null && value !== false;
 
-export const refusal = (profile: PlistDict, certificateSha256: string, bundleId: string, teamId: string): string | undefined => {
+const refusal = (profile: PlistDict, certificateSha256: string, bundleId: string, teamId: string): string | undefined => {
   const declared = profile.get("Entitlements");
   const entitlements: PlistValue = truthy(declared) ? declared as PlistValue : new Map();
   const applications = rubyArray(profile.get("ApplicationIdentifierPrefix")).map((prefix) => `${rubyToS(prefix)}.${bundleId}`);

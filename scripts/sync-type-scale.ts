@@ -69,7 +69,7 @@ function renderCase(role: Role): string {
   );
 }
 
-export function renderSwift(roles: readonly Role[]): string {
+function renderSwift(roles: readonly Role[]): string {
   const cases = roles.map((role) => `        case ${String(fetch(role, "name"))}`).join("\n");
   const resolvers = roles.map(renderCase).join("\n");
 

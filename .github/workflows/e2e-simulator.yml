@@ -8,7 +8,6 @@ on:
         required: false
         default: ''
   schedule:
-    # Weekly run against main, Mondays 06:00 UTC.
     - cron: '0 6 * * 1'
 
 permissions:
@@ -18,7 +17,6 @@ concurrency:
   group: e2e-simulator-${{ inputs.ref || github.ref }}
   cancel-in-progress: true
 
-# Each job installs the tools it needs by name; mise run must not fetch the rest.
 env:
   MISE_AUTO_INSTALL: "false"
 

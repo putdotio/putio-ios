@@ -155,7 +155,7 @@ function tarString(block: Buffer, start: number, length: number): string {
   return field.subarray(0, end === -1 ? field.length : end).toString("utf8");
 }
 
-export function archiveEntries(archive: Buffer): Map<string, Buffer> {
+function archiveEntries(archive: Buffer): Map<string, Buffer> {
   const tar = gunzipSync(archive);
   const entries = new Map<string, Buffer>();
   let offset = 0;
@@ -179,7 +179,7 @@ export function archiveEntries(archive: Buffer): Map<string, Buffer> {
   return entries;
 }
 
-export function generatedSvg(source: Buffer): Buffer {
+function generatedSvg(source: Buffer): Buffer {
   const svg = source
     .toString("latin1")
     .replace("<svg ", '<svg width="16" height="16" ')

@@ -126,7 +126,6 @@ test("every screenshot lands in exactly one set within Apple's limit", () => {
   assert.throws(() => assignScreenshots(config.screenshots.sets, eleven), /11 screenshots/);
 });
 
-// A solid-colour RGB PNG; the colour keeps asc's duplicate-pixel check quiet.
 const png = (width: number, height: number, shade: number): Buffer => {
   const chunk = (type: string, data: Buffer): Buffer => {
     const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
@@ -156,7 +155,6 @@ const ascAvailable = await run(process.env.ASC_BIN ?? "asc", ["version"], { env:
   () => true,
   () => false,
 );
-// CI sets PUTIO_REQUIRE_ASC so a missing binary fails instead of skipping.
 const requireAsc = process.env.PUTIO_REQUIRE_ASC === "1";
 
 test("check runs the pinned asc against the listing offline", { skip: !ascAvailable && !requireAsc && "asc is not installed" }, async (t) => {
@@ -191,11 +189,6 @@ test("check runs the pinned asc against the listing offline", { skip: !ascAvaila
   await assert.rejects(check("3.0.0"), /asc screenshots validate exited/);
 });
 
-// A stand-in asc that records every invocation and answers with canned JSON,
-// so the tests can see exactly which App Store Connect calls each command makes.
-// FAKE_TELEMETRY and FAKE_VERSIONS override its telemetry status and version
-// listing; FAKE_PULL_FAILS and FAKE_AGE_RATING_FAILS fail metadata pull and
-// age-rating view; FAKE_VALIDATE_STATUS is the exit code of validate.
 const fakeAsc = `#!/bin/sh
 printf '%s\\n' "$*" >> "$ASC_LOG"
 case "$1 $2" in
@@ -392,11 +385,8 @@ test("validate puts asc's readiness report in the job summary and fails the step
 
 const CREATED_VERSION_MISSING = /version 3\.0\.0 is still missing after asc versions create/;
 
-// The fake accepts any flag, so the pinned binary's own help is what proves a flag exists.
 test("every asc flag the store tool passes exists in the pinned asc", { skip: !ascAvailable && !requireAsc && "asc is not installed" }, async (t) => {
   const made = new Set<string>();
-  // The fourth entry is the one error a scenario may stop with; any other
-  // failure would drop the commands after it from this check.
   const scenarios: [Record<string, string>, Record<string, unknown>, string[], RegExp?][] = [
     [{}, {}, ["check"]],
     [{}, {}, ["plan", "--export", "export"]],
@@ -405,7 +395,6 @@ test("every asc flag the store tool passes exists in the pinned asc", { skip: !a
     [{}, {}, ["screenshots", "--dry-run"]],
     [{}, {}, ["screenshots", "--confirm"]],
     [{ FAKE_VERSIONS: JSON.stringify({ data: [] }) }, {}, ["plan"]],
-    // Creating a version re-reads it, which the fake still reports missing.
     [{ FAKE_VERSIONS: JSON.stringify({ data: [] }) }, {}, ["apply", "--confirm"], CREATED_VERSION_MISSING],
     [{ FAKE_VERSIONS: listing("PREPARE_FOR_SUBMISSION", { type: "appStoreVersionPhasedReleases", id: "p1" }) }, { version: { releaseType: "MANUAL", phasedRelease: false } }, ["apply", "--confirm"]],
   ];

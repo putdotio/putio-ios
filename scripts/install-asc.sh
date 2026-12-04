@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Installs the pinned asc CLI (https://asccli.sh) into ASC_INSTALL_DIR
-# (default ~/.local/bin) after checking the release asset against the SHA-256
-# below. Bump the version and every checksum together from the release's
-# asc_<version>_checksums.txt.
 set -euo pipefail
 
 version="7.9.0"
@@ -32,7 +28,6 @@ echo "${sha256}  $download/asc" | shasum -a 256 --check --status || {
 mkdir -p "$install_dir"
 install -m 0755 "$download/asc" "$install_dir/asc"
 
-# asc version is exempt from telemetry; the variable keeps it that way if it changes.
 installed="$(ASC_TELEMETRY_DISABLED=1 "$install_dir/asc" version)"
 if [[ "$installed" != "$version "* ]]; then
   echo "installed asc reports $installed, expected $version" >&2

@@ -195,7 +195,6 @@ test("asc output piped to the summary still fails the step", async () => {
     const workflow = await loadYaml(`.github/workflows/${name}`);
     assert.deepEqual(recordAt(workflow, "defaults", name), { run: { shell: "bash" } }, `${name} runs bash with pipefail`);
   }
-  // GitHub runs `shell: bash` as `bash -eo pipefail`; its implicit shell drops pipefail.
   const pipe = (flags: string[]) => spawnSync("bash", [...flags, "-c", "false | tee /dev/null"]).status;
   assert.equal(pipe(["-e"]), 0);
   assert.equal(pipe(["-eo", "pipefail"]), 1);
@@ -212,7 +211,6 @@ test("workflows that change one App Store version queue behind each other", asyn
     assert.equal(concurrency["cancel-in-progress"], false, `${name} must not cancel a running delivery`);
   }
 
-  // A key built from "v3.0.0" would not queue behind one built from "3.0.0".
   const screenshots = await loadYaml(".github/workflows/screenshots.yml");
   const job = recordAt(recordAt(screenshots, "jobs", "screenshots.yml"), "screenshots", "screenshots.yml.jobs");
   const first = asRecord(arrayAt(job, "steps", "screenshots.yml.jobs.screenshots")[0], "screenshots first step");
@@ -374,10 +372,6 @@ test("release refuses a version without a listing, or with a committed whatsNew,
   assert.equal(await status({ whatsNew: "Faster folders." }), 1);
 });
 
-// A stand-in gh that serves the tag ref and tag object from FAKE_REF and
-// FAKE_TAG, main from FAKE_BRANCH and a comparison status from FAKE_COMPARE,
-// logs each call on one line (newlines escaped), and answers git/tags POSTs
-// with tag object t1.
 const fakeGh = `#!/bin/bash
 args="$*"
 printf '%s\\n' "\${args//$'\\n'/\\\\n}" >> "$GH_LOG"
@@ -475,25 +469,16 @@ test("submit takes the commit an annotated Release tag on protected main names f
   }
 });
 
-test("delivery workflow changes run their contract tests in the tooling lane", () => {
+test("delivery workflows and every script they run route to the tooling lane, where their tests run", async () => {
   const script = fileURLToPath(new URL("./ci-affected.sh", import.meta.url));
-  for (const name of ["beta.yml", "release.yml", "screenshots.yml", "submit.yml", "delivery-ref.yml"]) {
-    const result = spawnSync("sh", [script], { encoding: "utf8", input: `.github/workflows/${name}\n` });
-    assert.match(result.stdout, /^tooling=true$/m, name);
-  }
-  for (const path of ["scripts/archive-ios.sh", "scripts/upload-dsyms.sh"]) {
-    const result = spawnSync("sh", [script], { encoding: "utf8", input: `${path}\n` });
-    assert.match(result.stdout, /^tooling=true$/m, path);
-  }
-});
-
-test("every script a delivery job runs routes to the tooling lane, where its tests run", async () => {
-  const script = fileURLToPath(new URL("./ci-affected.sh", import.meta.url));
-  const callers = [".github/workflows/beta.yml", ".github/workflows/release.yml", ".github/workflows/submit.yml", "scripts/archive-ios.sh"];
+  const workflows = ["beta.yml", "release.yml", "screenshots.yml", "submit.yml", "delivery-ref.yml", "signing-check.yml"].map((name) => `.github/workflows/${name}`);
+  const callers = [...workflows, "scripts/archive-ios.sh", "scripts/install-signing.sh"];
   const sources = await Promise.all(callers.map((path) => readFile(new URL(`../${path}`, import.meta.url), "utf8")));
-  const scripts = new Set(sources.flatMap((source) => [...source.matchAll(/\.\/(scripts\/[\w.-]+\.sh)/g)].flatMap((match) => match[1] ?? [])));
-  assert.ok(scripts.has("scripts/build-number.sh") && scripts.has("scripts/check-embedded-frameworks.sh"), [...scripts].join(" "));
-  for (const path of scripts) {
+  const scripts = new Set(sources.flatMap((source) => [...source.matchAll(/(scripts\/[\w.-]+\.(?:sh|ts))/g)].flatMap((match) => match[1] ?? [])));
+  for (const expected of ["scripts/build-number.sh", "scripts/check-embedded-frameworks.sh", "scripts/upload-dsyms.sh", "scripts/install-signing.sh"]) {
+    assert.ok(scripts.has(expected), `${expected} among ${[...scripts].join(" ")}`);
+  }
+  for (const path of [...workflows, ...scripts, "scripts/check-signing-profile.ts"]) {
     const result = spawnSync("sh", [script], { encoding: "utf8", input: `${path}\n` });
     assert.match(result.stdout, /^tooling=true$/m, path);
   }
@@ -639,8 +624,6 @@ test("screenshots upload the listing after a failed Plan and leave submission re
 
 const validSentryDsn = "https://synthetickey@o0.ingest.example.invalid/5282170";
 
-// Runs the release preflight with every required secret set to a valid
-// synthetic value, then the overrides.
 const releasePreflight = async () => {
   const action = await loadYaml(".github/actions/load-ios-release-secrets/action.yml");
   const steps = arrayAt(recordAt(action, "runs", "action.yml"), "steps", "action.yml.runs");
