@@ -4,7 +4,7 @@
 
 ## Visual aid
 
-- Screenshot, recording, diagram, table, or code sample
+- Screenshot, recording (via `gh pr create --attach` or `gh pr comment --attach`, never committed), diagram, table, or code sample
 
 ## Validation
 

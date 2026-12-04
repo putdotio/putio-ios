@@ -15,10 +15,14 @@ its own AGENTS.md. PRs for the rewrite target `next`.
 - Open and write Realm through the `PutioRealm` helpers, with context strings
   for diagnostics.
 - Surface unexpected internal failures with `InternalFailurePresenter`.
-- Report failures only through `SentryTelemetry.capture(.category, error:)`.
-- Send product analytics only through `ProductAnalytics.capture(.event)`. Define
-  every event in `AnalyticsEvent` and register its keys and values in
-  `AnalyticsAllowlist` ([`AnalyticsEvent.swift`](Putio/Common/Analytics/AnalyticsEvent.swift)).
+- Define every product analytics event in `AnalyticsEvent` and register its keys
+  and values in `AnalyticsAllowlist` ([`AnalyticsEvent.swift`](Putio/Common/Analytics/AnalyticsEvent.swift)).
+- Product glyphs are [Phosphor Icons](https://github.com/phosphor-icons/core) in
+  `Putio/Assets.xcassets/Phosphor` (regular neutral gray by default, fill when
+  active; scale with UIKit constraints; the filled yellow folder stays the
+  file-browser signature; keep save-to-put.io, download-to-device, and stream or
+  play distinct). Brand artwork and `AppIcon*` stay outside Phosphor (1024×1024
+  marks copied manually from `@putdotio/design/assets/*`).
 - Swift copy goes in `Putio/en.lproj/Localizable.strings`; storyboard and xib
   copy goes in the matching `Putio/en.lproj/*.strings` file.
 - Add a dependency only when no platform or SDK option fits. Add it as a Swift
@@ -36,15 +40,14 @@ its own AGENTS.md. PRs for the rewrite target `next`.
 
 ## Verification
 
-| Change                                | Proof                                                                                                                                                                     |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Any behavior change                   | `mise run verify`                                                                                                                                                         |
-| Packages or build settings            | `mise run release-launch`; also before dispatching Beta or Release                                                                                                        |
-| SDK-backed app flow                   | `mise run e2e-simulator` before live-account checks; pull-request CI doesn't run it                                                                                       |
-| Auth, keychain, or signed-in state    | `mise run verify` and `mise run run-simulator`                                                                                                                            |
-| Screen layout or copy                 | `mise run screenshots-verify`; `e2e-simulator` skips the screenshot walk                                                                                                  |
-| Intentional visual change             | Re-record [visual baselines](CONTRIBUTING.md#visual-baselines); also refresh [App Store images](CONTRIBUTING.md#app-store-images) if a store slot changed                 |
-| File previews                         | Smoke-test in a simulator with real image and PDF files                                                                                                                   |
-| Performance-sensitive work            | Profile it as [Measure Performance](CONTRIBUTING.md#measure-performance) says; run `mise run verify` and `mise run e2e-simulator`                                         |
-| Node tooling, scripts, or workflows   | `mise run verify-scripts-types` and `mise run verify-scripts-tests`                                                                                                       |
-| App Store listing or marketing images | `mise run verify-store-images` and `node scripts/app-store.ts check`                                                                                                      |
+Default CI lanes (`verify`, script checks, store-image and App Store listing checks) live in [`ci.yml`](.github/workflows/ci.yml). Add the checks below when they apply:
+
+| Change                             | Proof                                                                                                                                                     |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Packages or build settings         | `mise run release-launch`; also before dispatching Beta or Release                                                                                        |
+| SDK-backed app flow                | `mise run e2e-simulator` before live-account checks; pull-request CI doesn't run it                                                                       |
+| Auth, keychain, or signed-in state | `mise run verify` and `mise run run-simulator`                                                                                                            |
+| Screen layout or copy              | `mise run screenshots-verify`; `e2e-simulator` skips the screenshot walk                                                                                  |
+| Intentional visual change          | Re-record [visual baselines](CONTRIBUTING.md#visual-baselines); also refresh [App Store images](CONTRIBUTING.md#app-store-images) if a store slot changed |
+| File previews                      | Smoke-test in a simulator with real image and PDF files                                                                                                   |
+| Performance-sensitive work         | Profile it as [Measure Performance](CONTRIBUTING.md#measure-performance) says; run `mise run verify` and `mise run e2e-simulator`                         |

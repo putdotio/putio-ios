@@ -24,7 +24,7 @@ concurrency:
 # Each job installs the tools it needs by name; mise run must not fetch the rest.
 env:
   MISE_AUTO_INSTALL: "false"
-  # Before any asc command: asc 5.15.0 sends command telemetry unless this is set.
+  # Before any asc command: asc sends command telemetry unless this is set.
   ASC_TELEMETRY_DISABLED: "1"
   ASC_SKILLS_AUTO_CHECK: "0"
 
@@ -37,7 +37,7 @@ defaults:
 jobs:
   validate-ref:
     name: Validate protected main
-    uses: ./.github/workflows/delivery-ref.yml
+    uses: ./.github/workflows/delivery-ref.yml # zizmor: ignore[self-repository]
     with:
       expected_sha: ${{ inputs.expected_sha }}
 
@@ -89,7 +89,7 @@ jobs:
           echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
 
       - name: Select Xcode 27
-        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
           xcode-version: "27"
 
@@ -121,7 +121,7 @@ jobs:
         run: |
           verified=false
           for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&status=success" --jq '.workflow_runs[].id'); do
-            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '.jobs[] | select(.name == "Verify iOS app" and .conclusion == "success") | .id' | grep -q .; then
+            if [ -n "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '.jobs[] | select(.name == "Verify iOS app" and .conclusion == "success") | .id')" ]; then
               verified=true
               echo "CI run $run already verified $SHA"
             fi
@@ -133,7 +133,7 @@ jobs:
         run: mise run verify
 
       - name: Load shared release secrets
-        uses: ./.github/actions/load-ios-release-secrets
+        uses: ./.github/actions/load-ios-release-secrets # zizmor: ignore[self-repository]
         env:
           APPSTORE_CONNECT_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           APPSTORE_CONNECT_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
@@ -238,7 +238,7 @@ jobs:
       - name: Write What's New
         id: notes
         if: steps.base.outputs.ref != ''
-        uses: putdotio/.github/.github/actions/beta-notes@e07dede03892f9b80fec82bf38afcd5f76b763b0 # v2.3.3
+        uses: putdotio/.github/.github/actions/beta-notes@5f34c3a75a452ff6e72662483d657b50c3f8bc3a # v2.3.5
         with:
           app: put.io for iPhone and iPad
           base: ${{ steps.base.outputs.ref }}
@@ -312,7 +312,7 @@ jobs:
     steps:
       - name: Mint a putio-ci token for tagging
         id: token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
