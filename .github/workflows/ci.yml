@@ -151,8 +151,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           KEEP: verify-app-xcode27-${{ github.sha }}
         run: |
-          gh cache list --repo "$GITHUB_REPOSITORY" --key verify-app-xcode27- --limit 100 --json id,key \
-            --jq '.[] | select(.key != env.KEEP) | .id' |
+          # shellcheck disable=SC2016
+          gh cache list --repo "$GITHUB_REPOSITORY" --key verify-app-xcode27- --limit 100 --json id,key,createdAt \
+            --jq '(map(select(.key == env.KEEP)) | first | .createdAt) as $saved
+              | .[] | select($saved != null and .createdAt < $saved) | .id' |
             xargs -n1 gh cache delete --repo "$GITHUB_REPOSITORY"
 
       - name: Upload test result bundle
