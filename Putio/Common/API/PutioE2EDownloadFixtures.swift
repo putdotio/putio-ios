@@ -62,7 +62,7 @@ enum PutioE2EDownloadFixtures {
             installLocalFile(for: seed)
         }
 
-        _ = PutioRealm.write(realm, context: "PutioE2EDownloadFixtures.install") {
+        PutioRealm.write(realm, context: "PutioE2EDownloadFixtures.install") {
             for (index, seed) in seeds.enumerated() {
                 let download = Download()
                 download.id = seed.id
@@ -88,7 +88,7 @@ enum PutioE2EDownloadFixtures {
         rows += (1...250).map { (id: 700_000_000 + $0, fileType: $0 % 5 == 0 ? .audio : .video) }
         let states: [Download.State] = [.active, .queued, .failed] + Array(repeating: .completed, count: 7)
 
-        _ = PutioRealm.write(realm, context: "PutioE2EDownloadFixtures.installLarge") {
+        PutioRealm.write(realm, context: "PutioE2EDownloadFixtures.installLarge") {
             for (index, row) in rows.enumerated() {
                 let download = Download()
                 download.id = row.id
