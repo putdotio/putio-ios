@@ -40,9 +40,6 @@ extension FilesViewController {
             let button = createNavigationBarFileActionsButton()
             fileActionsButton = button
 
-            // GCKUICastButton only shows itself once the Cast SDK finds a
-            // receiver, so leaving it in would make the nav bar depend on
-            // what is on the LAN — a maintainer's Mac finds one, CI does not.
             if PutioE2EEnvironment.isMockAPIEnabled == false {
                 let castButton = GCKUICastButton(frame: .zero)
                 castButton.tintColor = UIColor.Putio.Yellow.textSecondary

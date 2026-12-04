@@ -44,7 +44,7 @@ class FilesRootViewController: FilesViewController {
         searchController?.obscuresBackgroundDuringPresentation = false
         searchController?.hidesNavigationBarDuringPresentation = false
 
-        if let searchController = searchController {
+        if let searchController {
             Stylize.searchBar(searchController.searchBar)
         }
 
@@ -114,7 +114,7 @@ class FilesRootViewController: FilesViewController {
                 self.viewModel.files = data.files
                 self.tableView.reloadData()
 
-                if self.viewModel.files.count == 0 {
+                if self.viewModel.files.isEmpty {
                     return self.stateMachine.transitionToState(.view("emptySearchResults"))
                 }
 

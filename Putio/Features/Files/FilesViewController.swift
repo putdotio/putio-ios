@@ -128,8 +128,6 @@ class FilesViewController: UIViewController, StatefulViewController, FilePresent
         stateMachine.transitionToState(.view("loading"), animated: false, completion: nil)
     }
 
-    /// Fixed rows up to the default text size, as designed; above it rows
-    /// grow with their text instead of clipping the subtitle.
     private func applyRowHeight() {
         let grows = traitCollection.preferredContentSizeCategory > .large
         tableView.rowHeight = grows ? UITableView.automaticDimension : FilesTableViewCell.minimumHeight
