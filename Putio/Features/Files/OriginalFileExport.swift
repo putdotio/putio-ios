@@ -2,13 +2,6 @@ import UIKit
 import UniformTypeIdentifiers
 import PutioSDK
 
-/// Saves a file's original bytes, as put.io stores them, into a folder the
-/// person picks in Files. The folder comes first, then the download runs while
-/// they keep browsing, with progress on the file's row. This isn't an offline
-/// download: the copy never shows in Downloads, and the app keeps nothing.
-///
-/// Exports outlive the screen that started them, so they live in `active`,
-/// keyed by file ID, and announce changes through `didChange`.
 @MainActor
 final class OriginalFileExport: NSObject {
     enum Outcome {
@@ -22,17 +15,15 @@ final class OriginalFileExport: NSObject {
         let statusCode: Int
     }
 
-    /// Posted on the main queue with the export as its object whenever one
-    /// starts, makes progress, or ends.
     static let didChange = Notification.Name("PutioOriginalFileExportDidChange")
 
     private(set) static var active: [Int: OriginalFileExport] = [:]
 
-    let fileID: Int
-    /// Set once a folder is picked; until then the row shows nothing.
     private(set) var isDownloading = false
     private(set) var completedBytes: Int64 = 0
     private(set) var totalBytes: Int64
+
+    var fileID: Int { file.id }
 
     var fractionCompleted: Float {
         guard totalBytes > 0 else { return 0 }
@@ -42,36 +33,25 @@ final class OriginalFileExport: NSObject {
     private let file: PutioFile
     private let request: URLRequest
     private let fileName: String
-    private let stagingDirectory: URL
+    private let stagingDirectory = FileManager.default.temporaryDirectory
+        .appending(path: "OriginalExports")
+        .appending(path: UUID().uuidString)
     private weak var presenter: UIViewController?
 
-    private var folder: URL?
-    private var isAccessingFolder = false
+    private var accessedFolder: URL?
     private var task: URLSessionDownloadTask?
     private var progressObservation: NSKeyValueObservation?
     private var lastShownPermille = -1
     private var isFinished = false
 
-    init(
-        file: PutioFile,
-        request: URLRequest,
-        presenter: UIViewController,
-        stagingDirectory: URL = FileManager.default.temporaryDirectory
-            .appending(path: "OriginalExports")
-            .appending(path: UUID().uuidString)
-    ) {
-        self.fileID = file.id
+    init(file: PutioFile, request: URLRequest, presenter: UIViewController) {
         self.file = file
         self.request = request
         self.totalBytes = file.size
         self.fileName = Self.exportFileName(name: file.name, id: file.id)
-        self.stagingDirectory = stagingDirectory
         self.presenter = presenter
     }
 
-    // MARK: - Pure helpers
-
-    /// A name the file system accepts, keeping the original extension.
     nonisolated static func exportFileName(name: String, id: Int) -> String {
         let cleaned = name
             .replacingOccurrences(of: "/", with: "-")
@@ -87,15 +67,9 @@ final class OriginalFileExport: NSObject {
         return available >= size
     }
 
-    /// The first of `Movie.mkv`, `Movie 2.mkv`, `Movie 3.mkv`… not already in
-    /// `folder`, so saving never replaces something the person has.
-    nonisolated static func availableDestination(
-        for fileName: String,
-        in folder: URL,
-        fileManager: FileManager = .default
-    ) -> URL {
+    nonisolated static func availableDestination(for fileName: String, in folder: URL) -> URL {
         let candidate = folder.appending(path: fileName)
-        guard fileManager.fileExists(atPath: candidate.path) else { return candidate }
+        guard FileManager.default.fileExists(atPath: candidate.path) else { return candidate }
 
         let base = (fileName as NSString).deletingPathExtension
         let pathExtension = (fileName as NSString).pathExtension
@@ -103,20 +77,12 @@ final class OriginalFileExport: NSObject {
         while true {
             let name = pathExtension.isEmpty ? "\(base) \(number)" : "\(base) \(number).\(pathExtension)"
             let candidate = folder.appending(path: name)
-            if !fileManager.fileExists(atPath: candidate.path) { return candidate }
+            if !FileManager.default.fileExists(atPath: candidate.path) { return candidate }
             number += 1
         }
     }
 
-    /// Runs on URLSession's queue: the downloaded file is gone once the
-    /// completion handler returns, so it moves here before anything else.
-    nonisolated static func outcome(
-        location: URL?,
-        response: URLResponse?,
-        error: Error?,
-        destination: URL,
-        fileManager: FileManager = .default
-    ) -> Outcome {
+    nonisolated static func outcome(location: URL?, response: URLResponse?, error: Error?, destination: URL) -> Outcome {
         if let error {
             if (error as? URLError)?.code == .cancelled { return .cancelled }
             return .transferFailed(error)
@@ -127,16 +93,14 @@ final class OriginalFileExport: NSObject {
         guard let location else { return .transferFailed(URLError(.badServerResponse)) }
 
         do {
-            try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try fileManager.moveItem(at: location, to: destination)
+            try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: location, to: destination)
             return .downloaded(destination)
         } catch {
             return .saveFailed(error)
         }
     }
 
-    /// Moves the staged download into the picked folder under a free name,
-    /// coordinated so a file provider such as iCloud Drive sees the write.
     nonisolated static func moveIntoFolder(_ staged: URL, folder: URL, fileName: String) throws -> URL {
         let destination = availableDestination(for: fileName, in: folder)
         var coordinatorError: NSError?
@@ -152,9 +116,6 @@ final class OriginalFileExport: NSObject {
         return destination
     }
 
-    // MARK: - Flow
-
-    /// Asks for a folder; the download starts once one is picked.
     func begin() {
         guard let presenter else { return }
         Self.active[fileID] = self
@@ -168,23 +129,18 @@ final class OriginalFileExport: NSObject {
         task?.cancel()
     }
 
-    /// `MediaPreviewSession` rather than `URLSession.shared`, so mocked e2e
-    /// runs serve the original from fixtures like image and PDF previews do.
-    private func download(into folder: URL, session: URLSession = MediaPreviewSession.shared) {
-        self.folder = folder
-        isAccessingFolder = folder.startAccessingSecurityScopedResource()
+    private func download(into folder: URL) {
+        if folder.startAccessingSecurityScopedResource() { accessedFolder = folder }
         isDownloading = true
         announce()
 
         let staged = stagingDirectory.appending(path: fileName)
-        let task = session.downloadTask(with: request) { [weak self] location, response, error in
+        let task = MediaPreviewSession.shared.downloadTask(with: request) { [weak self] location, response, error in
             let outcome = Self.outcome(location: location, response: response, error: error, destination: staged)
-            DispatchQueue.main.async { self?.handle(outcome) }
+            DispatchQueue.main.async { self?.handle(outcome, folder: folder) }
         }
         self.task = task
 
-        // Byte counts, not `task.progress`: that reports a placeholder 5 of 100
-        // units until the response arrives, and stays there without a Content-Length.
         progressObservation = task.observe(\.countOfBytesReceived) { [weak self] task, _ in
             let completed = task.countOfBytesReceived
             let total = task.countOfBytesExpectedToReceive
@@ -198,20 +154,18 @@ final class OriginalFileExport: NSObject {
         guard !isFinished else { return }
         if total > 0 { totalBytes = total }
         completedBytes = completed
-        // Tenths of a percent keep the bar smooth without redrawing per packet.
         let permille = Int(fractionCompleted * 1000)
         guard permille != lastShownPermille else { return }
         lastShownPermille = permille
         announce()
     }
 
-    private func handle(_ outcome: Outcome) {
+    private func handle(_ outcome: Outcome, folder: URL) {
         progressObservation = nil
         task = nil
 
         switch outcome {
         case .downloaded(let staged):
-            guard let folder else { return finish() }
             let fileName = fileName
             Task.detached {
                 let result = Result { try Self.moveIntoFolder(staged, folder: folder, fileName: fileName) }
@@ -259,8 +213,6 @@ final class OriginalFileExport: NSObject {
         alertHost?.present(alert, animated: true)
     }
 
-    /// The screen that started the export may be gone by the time it fails, so
-    /// alerts go on whatever is frontmost in its navigation stack.
     private var alertHost: UIViewController? {
         var host = presenter?.navigationController ?? presenter
         while let presented = host?.presentedViewController, !presented.isBeingDismissed {
@@ -278,7 +230,7 @@ final class OriginalFileExport: NSObject {
         isFinished = true
         task?.cancel()
         progressObservation = nil
-        if isAccessingFolder { folder?.stopAccessingSecurityScopedResource() }
+        accessedFolder?.stopAccessingSecurityScopedResource()
         try? FileManager.default.removeItem(at: stagingDirectory)
         Self.active[fileID] = nil
         announce()
@@ -299,7 +251,6 @@ extension OriginalFileExport: UIDocumentPickerDelegate {
 extension FilesViewController {
     func saveOriginalToFiles(_ file: PutioFile) {
         if presentAccountNoticeInsteadOfPlayback() { return }
-        guard OriginalFileExport.active[file.id] == nil else { return }
 
         guard OriginalFileExport.hasRoom(for: file.size) else {
             let alert = UIAlertController(
@@ -328,7 +279,6 @@ extension FilesViewController {
                 )
             }
 
-            // A second tap may have started one while the token resolved.
             guard OriginalFileExport.active[file.id] == nil else { return }
             OriginalFileExport(file: file, request: request, presenter: self).begin()
         }

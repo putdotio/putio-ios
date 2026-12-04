@@ -10,7 +10,6 @@ class FilesTableViewCell: UITableViewCell {
     var prevIsHidden: Bool!
     private(set) var fileID: Int?
 
-    /// Sits beside the subtitle while the file's original saves to Files.
     private let exportProgress = UIProgressView(progressViewStyle: .default)
     private var subtitleWithoutExport: String?
     private var accessibilityValueWithoutExport: String?
@@ -146,8 +145,6 @@ class FilesTableViewCell: UITableViewCell {
         showExportProgress(export)
     }
 
-    /// Swaps the subtitle for the export's byte counts and shows its bar, or
-    /// puts the usual subtitle back once there's no export.
     func showExportProgress(_ export: OriginalFileExport?) {
         guard let export, export.isDownloading else {
             exportProgress.isHidden = true
@@ -161,7 +158,6 @@ class FilesTableViewCell: UITableViewCell {
             ByteCountFormatter.string(fromByteCount: export.completedBytes, countStyle: .file),
             ByteCountFormatter.string(fromByteCount: export.totalBytes, countStyle: .file)
         )
-        // Animates only along one export, not when a reused row first shows it.
         exportProgress.setProgress(export.fractionCompleted, animated: !exportProgress.isHidden)
         exportProgress.isHidden = false
         subtitleText.text = progress

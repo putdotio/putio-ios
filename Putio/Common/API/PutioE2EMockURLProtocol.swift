@@ -45,7 +45,6 @@ final class PutioE2EMockURLProtocol: URLProtocol {
         let fixture = PutioE2EMockAPI.fixture(for: request, url: url)
         var headerFields = ["Content-Type": fixture.contentType]
         if fixture.isStreamed {
-            // Lets the client report progress against the full length.
             headerFields["Content-Length"] = String(fixture.body.count)
         }
         let response = HTTPURLResponse(
@@ -63,8 +62,6 @@ final class PutioE2EMockURLProtocol: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    /// Hands the body over a chunk at a time, so download progress moves the
-    /// way it does on a real connection; stops as soon as the task cancels.
     private func stream(_ body: Data, from offset: Int) {
         guard !isStopped.withLock({ $0 }) else { return }
         guard offset < body.count else {
@@ -90,7 +87,6 @@ private enum PutioE2EMockAPI {
         let statusCode: Int
         let contentType: String
         let body: Data
-        /// Delivered in chunks over a few seconds instead of all at once.
         var isStreamed = false
 
         init(statusCode: Int = 200, contentType: String = "application/json", body: String) {
@@ -203,8 +199,6 @@ private enum PutioE2EMockAPI {
         return .milliseconds(milliseconds)
     }()
 
-    // Any file's original, as "Save Original to Files" fetches it. Large-fixture
-    // images and PDFs answer first with their own bodies.
     private static func originalDownload(for routeKey: String) -> Fixture? {
         let components = routeKey.split(separator: " ", maxSplits: 1)
         guard components.count == 2, components[0] == "GET" else { return nil }
@@ -215,8 +209,6 @@ private enum PutioE2EMockAPI {
         return Fixture(original: originalBody)
     }
 
-    // 8 MiB in 64 chunks, 200 ms apart: about 13 seconds, long enough to watch
-    // or capture the progress, short enough for a test to wait out.
     private static let originalBody = Data(count: 8 * 1_024 * 1_024)
     static let streamChunkSize = 128 * 1_024
     static let streamChunkInterval: DispatchTimeInterval = .milliseconds(200)
