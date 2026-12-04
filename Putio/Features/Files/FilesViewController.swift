@@ -76,6 +76,13 @@ class FilesViewController: UIViewController, StatefulViewController, FilePresent
             name: UIApplication.willEnterForegroundNotification,
             object: nil
         )
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(originalFileExportDidChange),
+            name: OriginalFileExport.didChange,
+            object: nil
+        )
     }
 
     deinit {

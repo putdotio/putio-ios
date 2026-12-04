@@ -28,6 +28,9 @@
 /* No comment provided by engineer. */
 "%@ couldn't be deleted. Retry, or remove the failed downloads from the list; files that couldn't be deleted may remain on this device." = "%@ couldn't be deleted. Retry, or remove the failed downloads from the list; files that couldn't be deleted may remain on this device.";
 
+/* Download progress, e.g. 1.2 GB of 4.5 GB. */
+"%@ of %@" = "%1$@ of %2$@";
+
 /* No comment provided by engineer. */
 "%@ of %@ used" = "%1$@ of %2$@ used";
 
@@ -112,6 +115,9 @@
 /* No comment provided by engineer. */
 "Authentication state did not match the current session." = "Authentication state did not match the current session.";
 
+/* Title when saving a file's original fails; the file name. */
+"Couldn't Save %@" = "Couldn't Save %@";
+
 /* No comment provided by engineer. */
 "Couldn't save setting" = "Couldn't save setting";
 
@@ -152,6 +158,9 @@
 "Needed for sign-in, security, transfers, downloads, playback, billing, and saving your choices." = "Needed for sign-in, security, transfers, downloads, playback, billing, and saving your choices.";
 
 /* No comment provided by engineer. */
+"Not Enough Space" = "Not Enough Space";
+
+/* No comment provided by engineer. */
 "Playback and billing events" = "Playback and billing events";
 
 /* No comment provided by engineer. */
@@ -167,6 +176,15 @@
 "Product analytics on" = "Product analytics on";
 
 /* No comment provided by engineer. */
+"Save Original to Files" = "Save Original to Files";
+
+/* No comment provided by engineer. */
+"Saving this file needs %@ free on this device." = "Saving this file needs %@ free on this device.";
+
+/* VoiceOver value while a file's original saves to Files; the byte progress. */
+"Saving original, %@" = "Saving original, %@";
+
+/* No comment provided by engineer. */
 "Services we use" = "Services we use";
 
 /* No comment provided by engineer. */
@@ -176,7 +194,16 @@
 "Strictly necessary" = "Strictly necessary";
 
 /* No comment provided by engineer. */
+"Stop Saving Original" = "Stop Saving Original";
+
+/* No comment provided by engineer. */
 "The authentication session did not return a callback URL." = "The authentication session did not return a callback URL.";
+
+/* No comment provided by engineer. */
+"The download didn't finish. Check your connection and try again." = "The download didn't finish. Check your connection and try again.";
+
+/* No comment provided by engineer. */
+"The file couldn't be written to that folder. Pick another folder and try again." = "The file couldn't be written to that folder. Pick another folder and try again.";
 
 /* No comment provided by engineer. */
 "Tokens" = "Tokens";
