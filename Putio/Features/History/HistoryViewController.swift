@@ -112,7 +112,6 @@ class HistoryViewController: UIViewController, FilePresenter, StatefulViewContro
         stateMachine.addView(errorView, forState: "error")
     }
 
-    // MARK: Actions
     @objc func refresh() {
         viewModel.refetchEvents()
     }
@@ -144,7 +143,6 @@ class HistoryViewController: UIViewController, FilePresenter, StatefulViewContro
         return events[indexPath.row]
     }
 
-    // MARK: Swipe Actions
     func contextualDeleteAction(for event: PutioHistoryEvent) -> UIContextualAction {
         let action = UIContextualAction(style: .destructive, title: NSLocalizedString("Delete", comment: "")) { (_, _, handler) in
             self.viewModel.removeEvent(event) { result in
@@ -218,7 +216,6 @@ extension HistoryViewController: UITableViewDataSource {
     func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
         guard let headerView = view as? UITableViewHeaderFooterView else { return }
         headerView.textLabel?.textColor = UIColor.Putio.Neutral.textSecondary
-        // UIKit-created, so the nib font hook never reaches them.
         if let brandFont = BrandTypography.fontIfAvailable(.small) {
             headerView.textLabel?.font = brandFont
             headerView.textLabel?.adjustsFontForContentSizeCategory = true

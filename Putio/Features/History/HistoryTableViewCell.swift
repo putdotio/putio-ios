@@ -137,11 +137,7 @@ struct HistoryEventPresentation {
     }
 }
 
-/// Its own icon and labels rather than the built-in subtitle style, which
-/// moves the detail line under the icon at larger text sizes.
 class HistoryTableViewCell: UITableViewCell {
-    // UIKit's subtitle-style metrics at the default text size, measured from
-    // its rendering, so that size draws as it did; all grow with the text.
     private static let iconSize: CGFloat = 20
     private static let minimumHeight: CGFloat = 60
     private static let labelSpacing: CGFloat = 3
@@ -165,7 +161,6 @@ class HistoryTableViewCell: UITableViewCell {
     }
 
     private func buildLayout() {
-        // The storyboard prototype keeps the built-in style's placeholders.
         textLabel?.text = nil
         detailTextLabel?.text = nil
         imageView?.image = nil
@@ -203,7 +198,6 @@ class HistoryTableViewCell: UITableViewCell {
             labels.centerYAnchor.constraint(equalTo: contentView.centerYAnchor, constant: Self.centerOffset)
         ])
         let minimumHeight = contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.minimumHeight)
-        // Below required, so it yields to the table's own height while a row resizes.
         minimumHeight.priority = .required - 1
         minimumHeight.isActive = true
         minimumHeightConstraint = minimumHeight
@@ -228,7 +222,6 @@ class HistoryTableViewCell: UITableViewCell {
         }
         titleLabel.text = presentation?.text ?? NSLocalizedString("No title", comment: "")
         detailLabel.text = presentation?.detailText ?? ""
-        // One VoiceOver stop per row, as the built-in subtitle style gave.
         accessibilityLabel = [titleLabel.text, detailLabel.text].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
         iconView.image = (presentation?.icon ?? .imageIcon).image
     }

@@ -137,8 +137,6 @@ class HistoryViewModel {
     func updateSections(now: Date = Date()) {
         let summaries = HistoryViewModel.summarizeSections(for: events, now: now)
 
-        // Rebuild sections before publishing the state change: the delegate reloads
-        // the table synchronously on .loaded, reading whatever sections holds.
         updateSections(using: summaries)
 
         if events.isEmpty {
