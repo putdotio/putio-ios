@@ -29,7 +29,7 @@ class EnableTwoFactorCodeViewController: UIViewController {
                 case .success:
                     if let realm = PutioRealm.open(context: "EnableTwoFactorCodeViewController.handleSubmit"),
                         let settings = realm.objects(User.self).first?.settings {
-                        _ = PutioRealm.write(realm, context: "EnableTwoFactorCodeViewController.handleSubmit") {
+                        PutioRealm.write(realm, context: "EnableTwoFactorCodeViewController.handleSubmit") {
                             settings.twoFactorEnabled = true
                         }
                     }
@@ -53,14 +53,14 @@ class EnableTwoFactorCodeViewController: UIViewController {
     }
 
     @IBAction func enableButtonTapped(_ sender: Any) {
-        guard !((textField.text?.isEmpty)!), let code = textField.text else { return }
+        guard let code = textField.text, !code.isEmpty else { return }
         handleSubmit(code: code)
     }
 }
 
 extension EnableTwoFactorCodeViewController: UITextFieldDelegate {
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-        guard !((textField.text?.isEmpty)!), let code = textField.text else { return false }
+        guard let code = textField.text, !code.isEmpty else { return false }
         handleSubmit(code: code)
         return true
     }

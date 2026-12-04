@@ -29,7 +29,7 @@ class DisableTwoFactorAuthViewController: UIViewController {
                 case .success:
                     if let realm = PutioRealm.open(context: "DisableTwoFactorAuthViewController.handleSubmit"),
                         let settings = realm.objects(User.self).first?.settings {
-                        _ = PutioRealm.write(realm, context: "DisableTwoFactorAuthViewController.handleSubmit") {
+                        PutioRealm.write(realm, context: "DisableTwoFactorAuthViewController.handleSubmit") {
                             settings.twoFactorEnabled = false
                         }
                     }
@@ -57,14 +57,14 @@ class DisableTwoFactorAuthViewController: UIViewController {
     }
 
     @IBAction func onDisable(_ sender: Any) {
-        guard !((textField.text?.isEmpty)!), let code = textField.text else { return }
+        guard let code = textField.text, !code.isEmpty else { return }
         handleSubmit(code: code)
     }
 }
 
 extension DisableTwoFactorAuthViewController: UITextFieldDelegate {
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-        guard !((textField.text?.isEmpty)!), let code = textField.text else { return false }
+        guard let code = textField.text, !code.isEmpty else { return false }
         handleSubmit(code: code)
         return true
     }

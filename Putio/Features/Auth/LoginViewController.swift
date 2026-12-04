@@ -45,9 +45,6 @@ class LoginViewController: UIViewController, UITextFieldDelegate {
         let failure = failure
         self.failure = nil
 
-        // Web auth cannot complete against the mocked API, and its system
-        // consent alert would sit above the whole simulator until dismissed,
-        // stranding any test that landed here. Tapping "Log in" still starts it.
         if webAuthAutoStart.claim(failure: failure, isMockAPIEnabled: PutioE2EEnvironment.isMockAPIEnabled) {
             return startWebAuthFlow()
         }
@@ -110,11 +107,11 @@ class LoginViewController: UIViewController, UITextFieldDelegate {
             return
         }
 
-        if let error = error {
+        if let error {
             return handleWebAuthCallbackFailure(error: error)
         }
 
-        guard let callbackURL = callbackURL else {
+        guard let callbackURL else {
             let error = NSError(
                 domain: "",
                 code: 0,
@@ -139,7 +136,6 @@ class LoginViewController: UIViewController, UITextFieldDelegate {
         present(alertController, animated: true, completion: nil)
     }
 
-    // Callback URL: putio://auth#access_token={TOKEN}
     func handleWebAuthCallbackSuccess(callbackURL: URL) {
         defer { currentOAuthState = nil }
 
