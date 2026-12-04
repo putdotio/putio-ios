@@ -1819,7 +1819,7 @@
 			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
 			requirement = {
 				kind = exactVersion;
-				version = 9.33.0;
+				version = 9.36.0;
 			};
 		};
 		5A0F00000000000000000102 /* XCRemoteSwiftPackageReference "intercom-ios-sp" */ = {
