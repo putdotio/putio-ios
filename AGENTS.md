@@ -18,11 +18,12 @@ its own AGENTS.md. PRs for the rewrite target `next`.
 - Define every product analytics event in `AnalyticsEvent` and register its keys
   and values in `AnalyticsAllowlist` ([`AnalyticsEvent.swift`](Putio/Common/Analytics/AnalyticsEvent.swift)).
 - Product glyphs are [Phosphor Icons](https://github.com/phosphor-icons/core) in
-  `Putio/Assets.xcassets/Phosphor` (regular neutral gray by default, fill when
-  active; scale with UIKit constraints; the filled yellow folder stays the
-  file-browser signature; keep save-to-put.io, download-to-device, and stream or
-  play distinct). Brand artwork and `AppIcon*` stay outside Phosphor (1024×1024
-  marks copied manually from `@putdotio/design/assets/*`).
+  `Putio/Assets.xcassets/Phosphor`: regular weight in neutral gray, fill when
+  active, scaled with UIKit constraints. The filled yellow folder stays the
+  file-browser signature. Save-to-put.io, download-to-device, and stream or
+  play each keep a distinct glyph.
+- Brand artwork and `AppIcon*` stay outside Phosphor: copy the 1024×1024 marks
+  by hand from `@putdotio/design/assets/*`.
 - Swift copy goes in `Putio/en.lproj/Localizable.strings`; storyboard and xib
   copy goes in the matching `Putio/en.lproj/*.strings` file.
 - Add a dependency only when no platform or SDK option fits. Add it as a Swift
@@ -40,7 +41,8 @@ its own AGENTS.md. PRs for the rewrite target `next`.
 
 ## Verification
 
-Default CI lanes (`verify`, script checks, store-image and App Store listing checks) live in [`ci.yml`](.github/workflows/ci.yml). Add the checks below when they apply:
+Pull-request CI runs [`ci.yml`](.github/workflows/ci.yml). Add these checks
+when they apply:
 
 | Change                             | Proof                                                                                                                                                     |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
