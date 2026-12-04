@@ -29,7 +29,7 @@ enum InternalFailurePresenter {
         title: String = NSLocalizedString("Oops", comment: ""),
         message: String = NSLocalizedString("Something unexpected happened. Please try again.", comment: "")
     ) {
-        guard let presenter = presenter else {
+        guard let presenter else {
             log("Unable to present alert: \(title) — \(message)", context: "InternalFailurePresenter.present")
             return
         }

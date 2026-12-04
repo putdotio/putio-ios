@@ -1,8 +1,6 @@
 #if DEBUG
 import UIKit
 
-// Image and PDF bytes for the large fixture's previews, generated on first
-// request and cached, so nothing binary is committed.
 extension PutioE2ELargeFixture {
     static func download(fileID id: Int) -> Response? {
         switch kind(of: id) {
@@ -19,8 +17,6 @@ extension PutioE2ELargeFixture {
         }
     }
 
-    // Busy enough that JPEG cannot compress it to nothing; decode cost follows
-    // pixel count either way.
     private static func jpeg(size: CGSize) -> Data {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

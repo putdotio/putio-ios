@@ -9,15 +9,11 @@ class Stylize {
         navigationBarAppearance.shadowColor = .clear
 
         var titleAttributes: [NSAttributedString.Key: Any] = [.foregroundColor: UIColor.Putio.Neutral.text]
-        // Sizes match the system's own nav-bar metrics, inline and large, and
-        // grow with Dynamic Type as the system titles do.
         if let brandTitleFont = BrandFont.sansIfAvailable(size: 17, weight: .bold) {
             titleAttributes[.font] = UIFontMetrics(forTextStyle: .headline).scaledFont(for: brandTitleFont)
         }
         if let brandLargeTitleFont = BrandFont.sansIfAvailable(size: 34, weight: .bold)
             .map({ UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: $0) }) {
-            // Assigning the dictionary replaces the configured defaults, so the
-            // shared title colour has to be repeated here.
             navigationBarAppearance.largeTitleTextAttributes = [
                 .font: brandLargeTitleFont,
                 .foregroundColor: UIColor.Putio.Neutral.text
@@ -37,8 +33,6 @@ class Stylize {
         return navigationBarAppearance
     }
 
-    /// Navigation-bar fonts and pre-rendered list icons are sized when they
-    /// are made, so a text-size change while the app runs rebuilds them.
     static func refreshForTextSize(in window: UIWindow) {
         let appearance = makeNavigationBarAppearance()
         let proxy = UINavigationBar.appearance()
@@ -79,7 +73,6 @@ class Stylize {
         UITabBar.appearance().tintColor = UIColor.Putio.Yellow.textSecondary
         UITabBar.appearance().unselectedItemTintColor = UIColor.Putio.Neutral.solid
 
-        // Tab bar labels are a fixed ~10pt, matching the system.
         if let tabBarItemFont = BrandFont.sansIfAvailable(size: 10, weight: .medium) {
             let attributes: [NSAttributedString.Key: Any] = [.font: tabBarItemFont]
             UITabBarItem.appearance().setTitleTextAttributes(attributes, for: .normal)
@@ -101,7 +94,6 @@ class Stylize {
 
         let toolbar = UIToolbar.appearance()
         toolbar.tintColor = UIColor.Putio.Yellow.textSecondary
-
     }
 
     static func searchBar(_ searchBar: UISearchBar) {
@@ -112,13 +104,7 @@ class Stylize {
     }
 }
 
-
-/// UIKit pads a grouped section header far faster than its title grows: 38pt
-/// at the default text size is over 100pt two steps above it. Up to
-/// the default UIKit's own height stands; above it the header grows with its
-/// title instead.
 enum GroupedSectionHeader {
-    /// UIKit's height for a one-line title at the default text size.
     static let defaultHeight: CGFloat = 38
 
     static func height(in tableView: UITableView) -> CGFloat {
@@ -130,8 +116,6 @@ enum GroupedSectionHeader {
     }
 }
 
-/// Fixed width and height constraints laid out for the default text size,
-/// grown with body text so an icon keeps its proportion to the text beside it.
 final class TextScaledSizes {
     private let sizes: [(constraint: NSLayoutConstraint, base: CGFloat)]
 

@@ -3,9 +3,6 @@ import Foundation
 import GoogleCast
 import PutioSDK
 
-/// The events from the Analytics event contract that this app has a hook for.
-/// Every value is a fixed vocabulary, so a call site can't send free text,
-/// except `app_opened`'s route, which the allowlist checks by shape.
 enum AnalyticsEvent: Equatable {
     enum Entry: String, CaseIterable {
         case direct, deeplink, resume
@@ -29,8 +26,6 @@ enum AnalyticsEvent: Equatable {
         }
     }
 
-    /// Account settings this app saves, minus the privacy controls: consent
-    /// state stays out of events.
     enum Setting: String, CaseIterable {
         case showOptimisticUsage = "show_optimistic_usage"
         case trashEnabled = "trash_enabled"
@@ -39,14 +34,10 @@ enum AnalyticsEvent: Equatable {
         case hideSubtitles = "hide_subtitles"
         case dontAutoSelectSubtitles = "dont_autoselect_subtitles"
         case tunnelRoute = "tunnel_route_name"
-        /// Saved as the app's `chromecast_playback_type` config; named as the web app names it.
         case chromecastVideoPlaybackType = "chromecast_video_playback_type"
         case downloadConcurrency = "download_concurrency"
     }
 
-    /// The saved value as the web app's `settings_changed` sends it: a switch's
-    /// state or a playback type, else `changed`, so a sort, route, or number
-    /// never leaves the device.
     enum SettingValue: String, CaseIterable {
         case on, off, hls, mp4, changed
 
@@ -70,7 +61,6 @@ enum AnalyticsEvent: Equatable {
         case hls, progressive, mp4, localFile = "local_file"
     }
 
-    /// The playback engine, as web and TV name theirs.
     enum Player: String, CaseIterable {
         case avplayer, chromecast
     }
@@ -94,12 +84,9 @@ enum AnalyticsEvent: Equatable {
         }
     }
 
-    /// The web app's playback errors: `source` is a deleted, unpaid,
-    /// throttled, or unreadable file, `unsupported` one the player can't play as it is.
     enum PlaybackError: String, CaseIterable {
         case network, media, source, unsupported, unknown
 
-        /// The error's kind only: its message and URL stay on the device.
         init(_ error: Error?) {
             if let error = error as? PutioSDKError {
                 switch error.type {
@@ -167,8 +154,6 @@ enum AnalyticsEvent: Equatable {
         }
     }
 
-    /// `route` is the account's tunnel route name, nil while settings aren't
-    /// loaded; empty is the API's null, the default route.
     case appOpened(Entry, route: String? = nil)
     case appBackgrounded(SessionDuration)
     case screenViewed(Screen)
@@ -241,10 +226,6 @@ private extension AnalyticsEvent.Playback {
     }
 }
 
-/// The contract's allowlist, written out apart from `AnalyticsEvent` so a new
-/// event, key, or value is dropped until it is listed here too. Everything the
-/// SDK adds, its device census included, is dropped unless `sdkProperties`
-/// keeps it.
 enum AnalyticsAllowlist {
     private static let playback: [String: Set<String>] = [
         "media": ["video", "audio"],
@@ -287,7 +268,6 @@ enum AnalyticsAllowlist {
         "release_channel": ["stable", "beta"]
     ]
 
-    /// Free-form short strings that only one event carries.
     static let eventPatternProperties: [String: [String: String]] = [
         "app_opened": ["route": "^[A-Za-z0-9_ .()-]{1,64}\\z"]
     ]
@@ -297,7 +277,6 @@ enum AnalyticsAllowlist {
         "runtime_version": "^[0-9]+(\\.[0-9]+){0,2}$"
     ]
 
-    /// The SDK's own keys that ingestion needs, each checked for its shape.
     static let sdkProperties: [String: (Any) -> Bool] = [
         "$lib": { $0 as? String == "posthog-ios" },
         "$lib_version": { ($0 as? String)?.range(of: "^[0-9]+(\\.[0-9]+){1,3}$", options: .regularExpression) != nil },
@@ -307,7 +286,6 @@ enum AnalyticsAllowlist {
         "$geoip_disable": { $0 as? Bool == true }
     ]
 
-    /// Nil drops the whole event.
     static func allowedProperties(event: String, properties: [String: Any]) -> [String: Any]? {
         guard let eventValues = eventProperties[event] else { return nil }
         return properties.filter { key, value in
@@ -320,13 +298,10 @@ enum AnalyticsAllowlist {
     }
 }
 
-/// Turns scene transitions into `app_opened` and `app_backgrounded`. Main
-/// thread only, as UIKit calls the scene delegate.
 final class AppSessionAnalytics {
     private let capture: (AnalyticsEvent) -> Void
     private let route: () -> String?
     private let now: () -> Date
-    /// A launch is an open, whether or not the scene reports entering the foreground.
     private var opensOnActive = true
     private var openedFromLink = false
     private var hasOpened = false
@@ -342,12 +317,10 @@ final class AppSessionAnalytics {
         opensOnActive = true
     }
 
-    /// A cold-launch link arrives before the scene enters the foreground.
     func didOpenLink() {
         openedFromLink = true
     }
 
-    /// Also called after a system alert or Control Center, which is no open.
     func didBecomeActive() {
         guard opensOnActive else { return }
         let entry: AnalyticsEvent.Entry = openedFromLink ? .deeplink : (hasOpened ? .resume : .direct)
@@ -366,9 +339,6 @@ final class AppSessionAnalytics {
     }
 }
 
-/// One player's playback events: started once, then ended or failed once.
-/// AVFoundation can report from any thread, so each event is captured under
-/// the lock, in the order it happened; `capture` must not call back in.
 final class PlaybackAnalytics {
     private let playback: AnalyticsEvent.Playback
     private let fileID: Int
@@ -384,8 +354,6 @@ final class PlaybackAnalytics {
     private var queueObservation: NSKeyValueObservation?
     private var playingObservations: [NSKeyValueObservation] = []
 
-    /// Made on the main thread by default, so a playback that outlives a
-    /// sign-out, as in Picture in Picture, sends nothing to the next account.
     init(
         _ playback: AnalyticsEvent.Playback,
         fileID: Int,
@@ -408,8 +376,6 @@ final class PlaybackAnalytics {
         }
     }
 
-    /// For a queue: failed when its current item fails, played to the end
-    /// when it runs out.
     func start(following player: AVPlayer?) {
         let observation = player?.observe(\.currentItem?.status, options: [.new]) { [weak self] player, _ in
             guard let item = player.currentItem else {
@@ -433,13 +399,10 @@ final class PlaybackAnalytics {
         }
     }
 
-    /// Names the file and source a queued item plays, so its failure reports them.
     func track(_ item: AVPlayerItem, playback: AnalyticsEvent.Playback, fileID: Int) {
         lock.withLock { itemSources.setObject(ItemSource(playback: playback, fileID: fileID), forKey: item) }
     }
 
-    /// Marks the playback, and the current item, as started while `player`
-    /// plays, including a queue that moves to its next item without pausing.
     func observePlaying(_ player: AVPlayer?) {
         guard let player else { return }
         let didChange: (AVPlayer) -> Void = { [weak self] player in
@@ -459,8 +422,6 @@ final class PlaybackAnalytics {
         }
     }
 
-    /// The media played to its end, whether or not the player stays open.
-    /// The only `playback_ended`, as on the web app.
     func didReachEnd() {
         lock.withLock {
             queueObservation = nil
@@ -471,8 +432,6 @@ final class PlaybackAnalytics {
         }
     }
 
-    /// The player closed. Sends nothing, and neither does a later call, such
-    /// as the `start()` of a player that closes while it looks up the position.
     func close() {
         lock.withLock {
             queueObservation = nil
@@ -485,7 +444,6 @@ final class PlaybackAnalytics {
         fail(error, item: nil)
     }
 
-    /// A queued `item` reports its own file, source and whether it played.
     func fail(_ error: Error?, item: AVPlayerItem?) {
         let failure = lock.withLock { () -> SentryTelemetry.PlaybackFailure? in
             guard !isFinished else { return nil }

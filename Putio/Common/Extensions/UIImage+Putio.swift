@@ -14,12 +14,7 @@ enum PutioIconPresentation {
         }
     }
 
-    var canvasPointSize: CGFloat {
-        switch self {
-        case .navigationBar, .navigationList, .tabBar:
-            return 24
-        }
-    }
+    var canvasPointSize: CGFloat { 24 }
 }
 
 enum PutioIcon: String, CaseIterable {
@@ -98,8 +93,6 @@ enum PutioIcon: String, CaseIterable {
         renderedImage(glyphPointSize: pointSize, canvasPointSize: pointSize)
     }
 
-    /// `pointSize` at the default text size, grown with body text for
-    /// `traits`, so a list icon keeps its proportion to the row's text.
     func image(pointSize: CGFloat, scaledFor traits: UITraitCollection) -> UIImage? {
         image(pointSize: UIFontMetrics(forTextStyle: .body).scaledValue(for: pointSize, compatibleWith: traits))
     }

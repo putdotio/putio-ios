@@ -2,11 +2,6 @@
 import Foundation
 import RealmSwift
 
-// Downloads are local Realm state, not an API resource, so this is the one
-// screen PutioE2EMockURLProtocol cannot reach; the rows are seeded directly.
-//
-// DEBUG-only, and installed only after PUTIO_E2E_RESET_STATE has cleared the
-// realm, so it can never touch a real user's downloads.
 enum PutioE2EDownloadFixtures {
     private struct Seed {
         let id: Int
@@ -14,8 +9,6 @@ enum PutioE2EDownloadFixtures {
         let size: Int64
         let fileType: Download.FileType
         let state: Download.State
-        // Hours back from launch. Keep at two or more: smaller offsets cross the
-        // minute boundary mid-run, day-scale ones straddle a month bucket.
         let completedHoursAgo: Int?
         let progress: String
         let isCorrupted: Bool
@@ -41,10 +34,6 @@ enum PutioE2EDownloadFixtures {
         }
     }
 
-    // Oldest first, matching the table's createdAt sort, so the active transfer
-    // lands at the bottom. Enough rows to fill the 2868pt capture device and
-    // prove the table scrolls; names are the Blender open-content set the API
-    // fixtures use, since they reach the App Store listing.
     private static let seeds: [Seed] = [
         Seed(id: 42, name: "Big Buck Bunny.mp4", size: 276_205_568, completedHoursAgo: 9),
         Seed(id: 71, name: "Sintel.mp4", size: 1_503_238_553, completedHoursAgo: 7, isCorrupted: true),
@@ -82,8 +71,6 @@ enum PutioE2EDownloadFixtures {
                 download.fileType = seed.fileType
                 download.state = seed.state
                 download.progress = seed.progress
-                // A minute apart to fix the sort order, and kept in the past so
-                // anything that later formats or prunes on createdAt behaves.
                 download.createdAt = now.addingTimeInterval(TimeInterval((index - seeds.count) * 60))
                 download.completedAt = seed.completedHoursAgo.map {
                     now.addingTimeInterval(TimeInterval(-3600 * $0))
@@ -93,9 +80,6 @@ enum PutioE2EDownloadFixtures {
         }
     }
 
-    // 500 rows for the per-cell download lookup to scan: half are root videos
-    // and audio, half ids no listing has. Rows only, no local files, since
-    // creating 500 at launch would land inside every launch measurement.
     private static func installLarge(into realm: Realm) {
         let now = Date()
         var rows: [(id: Int, fileType: Download.FileType)] = []

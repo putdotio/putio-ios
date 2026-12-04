@@ -16,11 +16,6 @@ enum PutioSDKFactory {
         if environment["PUTIO_E2E_MOCK_API"] == "1" {
             let sessionConfiguration = URLSessionConfiguration.ephemeral
             sessionConfiguration.protocolClasses = [PutioE2EMockURLProtocol.self]
-            // Only bounds stray requests to hosts the mock does not claim, since
-            // mocked responses return in-process. Generous on purpose: a loaded
-            // CI runner can blow a tight timeout even on an instant response,
-            // and a sign-in bootstrap that fails that way strands the suite on
-            // the login screen.
             sessionConfiguration.timeoutIntervalForRequest = 10
             sessionConfiguration.timeoutIntervalForResource = 10
             return PutioSDK(config: config, urlSession: URLSession(configuration: sessionConfiguration))
@@ -37,17 +32,10 @@ extension PutioMp4Conversion {
     typealias Status = PutioMp4ConversionStatus
 }
 
-extension PutioListTrashResponse {
-    var trash_size: Int64 { trashSize }
-}
-
-/// The app's keys in the account's `/config` document.
 struct AppConfig: Decodable {
     enum CodingKeys: String, CodingKey {
         case chromecastPlaybackType = "chromecast_playback_type"
         case autoRotateVideo = "auto_rotate_video"
-        // One flat key, dot included. put.io keeps it per OAuth app, so an
-        // answer given on the web doesn't reach this app.
         case productAnalyticsPromptAnswered = "dismissed.product_analytics_prompt"
         case usesPutioCastReceiver = "beta.putio_cast_receiver"
     }
@@ -67,8 +55,6 @@ struct AppConfig: Decodable {
         do {
             productAnalyticsPromptAnswered = try container.decodeIfPresent(Bool.self, forKey: .productAnalyticsPromptAnswered) ?? false
         } catch {
-            // Only a readable "not answered" asks, and an unreadable value must
-            // not fail /config, which would fail sign-in.
             productAnalyticsPromptAnswered = true
         }
     }

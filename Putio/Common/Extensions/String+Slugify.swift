@@ -8,7 +8,7 @@ extension String {
             let urlComponents = latin.components(separatedBy: String.slugSafeCharacters.inverted)
             let result = urlComponents.filter { $0 != "" }.joined(separator: "-")
 
-            if result.count > 0 {
+            if !result.isEmpty {
                 return result
             }
         }

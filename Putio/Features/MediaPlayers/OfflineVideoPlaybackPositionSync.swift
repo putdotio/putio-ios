@@ -24,7 +24,7 @@ final class OfflineVideoPlaybackPositionSynchronizer {
                 store: .shared
             )
         },
-        canAttemptSync: { NetworkReachability.sharedInstance.getIsReachable() },
+        canAttemptSync: { NetworkReachability.sharedInstance.isReachable },
         currentAccountID: {
             let cachedUserID = PutioRealm.open(context: "OfflineVideoPlaybackPositionSynchronizer.currentAccount")?
                 .objects(User.self).first?.id

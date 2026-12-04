@@ -72,15 +72,11 @@ class MainTabBarController: UITabBarController {
     }
 
     func getTabBarItem(for tab: Tab) -> UITabBarItem? {
-        return tabBar.items?.first(where: { (item) -> Bool in
-            return item.tag == tab.rawValue
-        })
+        tabBar.items?.first { $0.tag == tab.rawValue }
     }
 
     func getTabBarItemIndex(for tab: Tab) -> Int? {
-        return tabBar.items?.firstIndex(where: { (item) -> Bool in
-            return item.tag == tab.rawValue
-        })
+        tabBar.items?.firstIndex { $0.tag == tab.rawValue }
     }
 
     func addObservers() {
@@ -100,14 +96,10 @@ class MainTabBarController: UITabBarController {
 
         guard let userSettings else { return }
 
-        notificationToken = userSettings.observe({ [weak self] change in
-            switch change {
-            case .change:
-                self?.updateHistoryTabVisibility()
-            default:
-                break
-            }
-        })
+        notificationToken = userSettings.observe { [weak self] change in
+            guard case .change = change else { return }
+            self?.updateHistoryTabVisibility()
+        }
     }
 
     func configureNavigationControllers() {

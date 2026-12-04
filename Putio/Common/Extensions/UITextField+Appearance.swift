@@ -7,7 +7,7 @@ extension UITextField {
         autocorrectionType = .no
 
         attributedPlaceholder = NSAttributedString(
-            string: self.placeholder != nil ? self.placeholder! : "",
+            string: placeholder ?? "",
             attributes: [NSAttributedString.Key.foregroundColor: UIColor.Putio.Neutral.textSecondary]
         )
 
@@ -18,8 +18,6 @@ extension UITextField {
         }
     }
 
-    // The code face, for machine-readable input like 2FA and device-link codes.
-    // Font only: a text field carries no tracking or line height.
     func applyCodeFont() {
         guard let font = BrandTypography.fontIfAvailable(.code) else { return }
         self.font = font

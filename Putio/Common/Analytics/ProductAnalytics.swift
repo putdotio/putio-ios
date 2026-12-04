@@ -4,22 +4,13 @@ import PostHog
 import RealmSwift
 import UIKit
 
-/// The app's only PostHog entry point. `scripts/verify-fast.sh` rejects
-/// `import PostHog` anywhere else, so every event leaves through
-/// `AnalyticsAllowlist`. It runs only in the App Store app, for a signed-in
-/// account whose `product_analytics_enabled` is on.
 enum ProductAnalytics {
-    /// put.io's forward-only proxy to PostHog Cloud EU.
     static let host = "https://burrow.put.io"
 
-    /// The App Store and TestFlight bundle. A development, verify, or e2e build
-    /// would otherwise report into the production project.
     static let appStoreBundleIdentifier = "com.putio.tvOS"
 
     static let shared = ProductAnalyticsGate(environment: .live)
 
-    /// The cached account's route, nil until its settings load: a fresh
-    /// sign-in's cold launch has none yet.
     static let appSession = AppSessionAnalytics(capture: capture, route: { route() })
 
     static func route(accountID: Int? = nil) -> String? {
@@ -29,12 +20,10 @@ enum ProductAnalytics {
         return user.settings?.routeName
     }
 
-    /// `nil` is signed out; an unset answer is off.
     static func update(accountID: Int?, productAnalyticsEnabled: Bool?) {
         shared.update(accountID: accountID, productAnalyticsEnabled: productAnalyticsEnabled)
     }
 
-    /// put.io saved the switch or the prompt's answer for the signed-in account.
     static func settingDidSave(enabled: Bool) {
         shared.settingDidSave(enabled: enabled)
     }
@@ -43,12 +32,10 @@ enum ProductAnalytics {
         shared.signOut(after: failure)
     }
 
-    /// The foreground refresh is reading the account again.
     static func awaitAnswer() {
         shared.awaitAnswer()
     }
 
-    /// The refresh ended without an answer, so the last one stands.
     static func keepAnswer() {
         shared.keepAnswer()
     }
@@ -57,7 +44,6 @@ enum ProductAnalytics {
         shared.capture(event)
     }
 
-    /// For an event that waited on put.io, from `AccountNoticeStore.shared.session`.
     static func capture(_ event: AnalyticsEvent, startedIn session: Int) {
         shared.capture(event, startedIn: session)
     }
@@ -66,8 +52,6 @@ enum ProductAnalytics {
         shared.captureInCurrentSession()
     }
 
-    /// PostHog's public project token, which only names the project. Anything
-    /// else, including an unexpanded `$(PUTIO_POSTHOG_TOKEN)`, is nil.
     static func projectToken(_ value: String) -> String? {
         value.range(of: "^phc_[A-Za-z0-9]{20,64}$", options: .regularExpression) == nil ? nil : value
     }
@@ -77,10 +61,6 @@ enum ProductAnalytics {
     }
 }
 
-/// Starts PostHog only once the gate opens, so nothing, not even its device
-/// id, exists on the device before then. Never calls `reset()`, which sends a
-/// flags request and keeps the device id: stopping closes the SDK and deletes
-/// its storage instead.
 final class ProductAnalyticsGate {
     struct Environment {
         var token: String?
@@ -109,8 +89,6 @@ final class ProductAnalyticsGate {
         let sdk: PostHogSDK
         let accountID: Int
         let commonProperties: [String: String]
-        /// Without this foreground's open since consent, a background would
-        /// time a session that began before consent.
         var hasSentOpen = false
         var consentOpenedAt: Date?
         var backgroundedAt: Date?
@@ -118,8 +96,6 @@ final class ProductAnalyticsGate {
 
     private static let postHogSessionIdleTimeout: TimeInterval = 30 * 60
 
-    /// Events from before the first answer of this launch, such as the cold
-    /// launch's `app_opened`, or of a foreground. Dropped if that answer is off.
     private static let heldLimit = 16
 
     private let environment: Environment
@@ -131,7 +107,6 @@ final class ProductAnalyticsGate {
     private var foregroundEntry: AnalyticsEvent.Entry?
     private var running: Running?
 
-    /// Read by `beforeSend` on any SDK thread, so it has its own lock.
     private let capturing = OSAllocatedUnfairLock(initialState: false)
 
     init(environment: Environment) {
@@ -176,8 +151,6 @@ final class ProductAnalyticsGate {
         }
     }
 
-    /// Held until the refresh answers, so an opt-out made on another device
-    /// while the app was away applies before the foreground's first event.
     func awaitAnswer() {
         lock.withLock { hasAnswer = false }
     }
@@ -207,16 +180,11 @@ final class ProductAnalyticsGate {
         }
     }
 
-    /// Signing out moves the session on, so a save that lands after it was
-    /// the earlier account's and sends nothing.
     func capture(_ event: AnalyticsEvent, startedIn session: Int) {
         guard session == AccountNoticeStore.shared.session else { return }
         capture(event)
     }
 
-    /// Bound to the session it is made in, on the main thread. Its events can
-    /// come from any thread, so each moves to the main thread, where the
-    /// session is read, keeping the order they came in.
     func captureInCurrentSession() -> (AnalyticsEvent) -> Void {
         let session = AccountNoticeStore.shared.session
         return { [self] event in
@@ -224,7 +192,6 @@ final class ProductAnalyticsGate {
         }
     }
 
-    /// Storage the SDK keeps under its project token.
     func storageDirectory(token: String) -> URL {
         environment.storageDirectory.appending(path: token)
     }
@@ -234,7 +201,6 @@ final class ProductAnalyticsGate {
         let target = enabled == true ? accountID : nil
         if running == nil || running?.accountID != target {
             let heldPredatesConsent = heldPredatesConsent || running != nil
-            // A survivor could hand the next start the earlier identity or queue.
             guard stop(token: token), let target else {
                 held.removeAll()
                 return
@@ -261,9 +227,6 @@ final class ProductAnalyticsGate {
         pending.forEach { send($0.event, at: $0.at) }
     }
 
-    /// `apply()` stops first, so every start is a fresh install, even after a
-    /// killed launch: the bootstrap seeds the account id, and the SDK never
-    /// reconciles an older identity through `identify()`.
     private func start(token: String, accountID: Int) {
         capturing.withLock { $0 = true }
         let config = Self.config(
@@ -282,15 +245,11 @@ final class ProductAnalyticsGate {
         running = Running(sdk: PostHogSDK.with(config), accountID: accountID, commonProperties: Self.commonProperties())
     }
 
-    /// `close()` sends what is queued, so the queue goes first; close may
-    /// write again, so the folder goes after it too. False while the folder
-    /// survives; the next update tries again.
     private func stop(token: String) -> Bool {
         capturing.withLock { $0 = false }
         deleteStorage(token: token)
         running?.sdk.close()
         running = nil
-        // The last-seen app version the SDK writes when it starts.
         UserDefaults.standard.removeObject(forKey: "PHGVersionKey")
         UserDefaults.standard.removeObject(forKey: "PHGBuildKeyV2")
         return deleteStorage(token: token)
@@ -319,7 +278,6 @@ final class ProductAnalyticsGate {
         }
     }
 
-    /// A held event keeps the time it happened, not the time the answer came.
     private func send(_ event: AnalyticsEvent, at timestamp: Date) {
         guard var running else { return }
         var event = event
@@ -355,7 +313,6 @@ final class ProductAnalyticsGate {
         beforeSend: @escaping BeforeSendBlock
     ) -> PostHogConfig {
         let config = PostHogConfig(projectToken: token, host: ProductAnalytics.host)
-        // Identified before the first event, with no $identify and no flags request.
         config.bootstrap = PostHogBootstrapConfig(distinctId: String(accountID), isIdentifiedId: true)
         config.personProfiles = .identifiedOnly
         config.setDefaultPersonProperties = false
@@ -372,9 +329,7 @@ final class ProductAnalyticsGate {
         config.sessionReplay = false
         config.surveys = false
         config.errorTrackingConfig.autoCapture = false
-        // Also keeps every swizzle-based integration from installing.
         config.enableSwizzling = false
-        // A session has few events; each goes when captured instead of waiting for 20.
         config.flushAt = 1
         config.urlSessionConfiguration = urlSessionConfiguration
         config.compression = compression
@@ -385,7 +340,6 @@ final class ProductAnalyticsGate {
         return config
     }
 
-    /// Read once per start, on the main thread like every gate input.
     static func commonProperties(bundle: Bundle = .main, device: UIDevice = .current, processInfo: ProcessInfo = .processInfo) -> [String: String] {
         let deviceClass: String
         if processInfo.isiOSAppOnMac {
@@ -404,9 +358,7 @@ final class ProductAnalyticsGate {
             "runtime_version": device.systemVersion,
             "device_class": deviceClass,
             "auth_state": "signed_in",
-            // Only the App Store build sends, and it talks to production put.io.
             "environment": "production",
-            // TestFlight names its receipt `sandboxReceipt`; the App Store `receipt`.
             "release_channel": bundle.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" ? "beta" : "stable"
         ]
     }

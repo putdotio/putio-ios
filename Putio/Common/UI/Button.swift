@@ -27,9 +27,6 @@ class Button: UIButton {
     func applyVariantStyle() {
         layer.cornerRadius = 4
 
-        // UIKit builds the title label, so awakeFromNib never reaches it. The
-        // weight is named because a derived one reads regular off the system
-        // font's descriptor; medium is the design system's weight for controls.
         titleLabel?.applyBrandFontIfAvailable(weight: .medium)
 
         switch _variant {
