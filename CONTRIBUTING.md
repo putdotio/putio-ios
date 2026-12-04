@@ -6,9 +6,8 @@ Prerequisites:
 
 - Xcode `27.x` and the iOS `27.x` simulator runtime: `verify`, `e2e-simulator`,
   and the visual baselines run on iOS 27
-- [mise](https://mise.jdx.dev): it pins the toolchain and runs every task
-  (`mise tasks` lists them)
-- Toolchain binaries pinned in [`mise.toml`](mise.toml) via `mise install`
+- [mise](https://mise.jdx.dev): it installs the toolchain pinned in
+  [`mise.toml`](mise.toml) and runs every task (`mise tasks` lists them)
 - pnpm via its [installer](https://pnpm.io/installation) (avoid Corepack); pnpm
   switches to the `package.json` `packageManager` pin on first use
 
@@ -39,19 +38,18 @@ cp Config/Local.example.xcconfig Config/Local.xcconfig
 ```
 
 - `Config/Local.xcconfig` holds secrets and team settings, never a bundle id
-  override. Local builds use `io.put.dev`.
-- Keep `Config/Local.xcconfig` out of git and remove it before removing a
-  worktree.
+  override. Local builds use the `io.put.dev` bundle id.
+- Remove `Config/Local.xcconfig` before removing a worktree.
 
 ## Run and validate
 
 ```bash
 open Putio.xcworkspace
-mise run verify-fast         # generated assets, import and font guards, strings, workspace sanity
-mise run verify              # verify-fast, SwiftLint, unit and component snapshot tests, acknowledgements
-mise run e2e-simulator       # mocked XCUITests (skips screenshot walk and perf)
-mise run screenshots-verify  # screenshot walk against the screen baselines
-mise run run-simulator       # signed build on a visible simulator
+mise run verify-fast
+mise run verify
+mise run e2e-simulator
+mise run screenshots-verify
+mise run run-simulator
 ```
 
 - `verify` is the gate before handoff; [Verification](AGENTS.md#verification)
@@ -66,16 +64,15 @@ mise run run-simulator       # signed build on a visible simulator
 
 ### Mocked e2e
 
-Fixture-backed launch switches (`PUTIO_E2E_*`) live in
-[`PutioE2EMockURLProtocol.swift`](Putio/Common/API/PutioE2EMockURLProtocol.swift),
-[`PutioE2EEnvironment.swift`](Putio/Common/API/PutioE2EEnvironment.swift),
-[`PutioE2ELargeFixture.swift`](Putio/Common/API/PutioE2ELargeFixture.swift),
-and [`AppDelegate.swift`](Putio/AppDelegate.swift).
+`PUTIO_E2E_MOCK_API=1` switches the app to fixtures
+([`PutioE2EEnvironment.swift`](Putio/Common/API/PutioE2EEnvironment.swift)).
+`git grep '"PUTIO_E2E_' Putio` lists the other launch switches.
 
 ### Visual baselines
 
-- After an intentional visual change, run `mise run screenshots-record` on
-  the ephemeral simulator it creates (see [`scripts/record-snapshots.sh`](scripts/record-snapshots.sh) for scoped `--only` runs), and commit the image diff.
+- After an intentional visual change, run `mise run screenshots-record` and
+  commit the image diff. [`scripts/record-snapshots.sh`](scripts/record-snapshots.sh)
+  documents scoped `--only` runs.
 - Baselines ship in a public repository. Record them only from
   `PUTIO_E2E_MOCK_API` fixtures, never a real account: no real usernames, file
   names, content ids, tokens, or local IPs.
@@ -101,14 +98,14 @@ Instruments and an optimized build. Signposts in
 [`PerfSignpost.swift`](Putio/Common/Helpers/PerfSignpost.swift) log to Points
 of Interest with counts only.
 
-`mise run perf` gives early simulator feedback (see [`scripts/perf.ts`](scripts/perf.ts) for flags),
-but simulator numbers don't transfer to devices. After release, check Sentry or
-the Xcode Organizer.
+`mise run perf` gives early simulator feedback; [`scripts/perf.ts`](scripts/perf.ts)
+documents its flags. Simulator numbers don't transfer to devices. After
+release, check Sentry or the Xcode Organizer.
 
 ## Configuration
 
-- Runtime config flows from [`Config/`](Config) (`Shared`, `Debug`, `Release`,
-  `Verify`, and optional `Local.xcconfig`) into [`Putio/Info.plist`](Putio/Info.plist).
+- Runtime config flows from the [`Config/`](Config) xcconfig files into
+  [`Putio/Info.plist`](Putio/Info.plist).
   [`scripts/archive-ios.sh`](scripts/archive-ios.sh) overrides the archive
   `PUTIO_*` build settings in CI.
 - Keep tokens, signing keys, API key files, and private release metadata out of
