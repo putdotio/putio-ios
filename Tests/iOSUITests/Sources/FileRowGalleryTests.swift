@@ -16,12 +16,12 @@ final class FileRowGalleryTests: XCTestCase {
     app.launch()
 
     let cases: [(label: String, episode: String, reported: String)] = [
-      ("Pause download", "02", "pause"),
-      ("Pause download", "05", "pause"),
-      ("Resume download", "03", "resume"),
-      ("Pause download", "06", "pause"),
-      ("Pause download", "08", "pause"),
-      ("Cancel download", "07", "cancel"),
+      ("Pause download", "2", "pause"),
+      ("Pause download", "5", "pause"),
+      ("Resume download", "3", "resume"),
+      ("Pause download", "6", "pause"),
+      ("Pause download", "8", "pause"),
+      ("Cancel download", "7", "cancel"),
       ("Download again", "10", "download-again"),
       ("Retry download", "11", "retry"),
     ]

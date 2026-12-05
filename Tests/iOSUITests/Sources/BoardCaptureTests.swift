@@ -5311,11 +5311,11 @@ final class BoardCaptureTests: XCTestCase {
 
   func testIPadTrashSizeFollowsEveryMutation() throws {
     openIPadTrash("board")
-    let elephantsDream = element("trash.item.4302").firstMatch
-    XCTAssertTrue(elephantsDream.appears(within: 10), "Trash never loaded")
+    let glassOrchard = element("trash.item.4302").firstMatch
+    XCTAssertTrue(glassOrchard.appears(within: 10), "Trash never loaded")
     assertTrashSize(10_400_000_000, "loading Trash")
 
-    elephantsDream.press(forDuration: 1.0)
+    glassOrchard.press(forDuration: 1.0)
     let restore = trashMenuItem("Restore")
     XCTAssertTrue(restore.appears(within: 5), "the long-press menu has no Restore")
     restore.tap()

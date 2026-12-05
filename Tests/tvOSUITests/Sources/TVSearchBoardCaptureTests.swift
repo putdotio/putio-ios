@@ -14,12 +14,13 @@ final class TVSearchBoardCaptureTests: XCTestCase {
     XCTAssertTrue(element("search.start").waitForExistence(timeout: 10))
     pause(1)
     capture("rd-tvos-srch-01-start")
-    field.typeText("elephants dream 4k")
+    let missing = "glass orchard 4k"
+    field.typeText(missing)
     XCTAssertTrue(element("search.empty").waitForExistence(timeout: 10))
     pause(1)
     capture("rd-tvos-srch-07-none")
     field.typeText(
-      String(repeating: XCUIKeyboardKey.delete.rawValue, count: 14)
+      String(repeating: XCUIKeyboardKey.delete.rawValue, count: missing.count)
         + "Paper Satellites The Complete Directors Commentary Edition")
     XCTAssertTrue(label(containing: "Paper Satellites The").waitForExistence(timeout: 10))
     pause(1)

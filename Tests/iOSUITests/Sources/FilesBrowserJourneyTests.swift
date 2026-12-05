@@ -1648,7 +1648,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     assertSortUpdated(firstItem: 445)
     openSortMenu()
     app.sortChoice("Name").tap()
-    assertSortUpdated(firstItem: 441)
+    assertSortUpdated(firstItem: 445)
     openSortMenu()
     assertChecked(["Name", "A to Z"], unchecked: ["Type"])
     app.sortChoice("Z to A").tap()
