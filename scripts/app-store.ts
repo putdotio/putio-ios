@@ -69,7 +69,6 @@ const APP_STORE_LOCALES = [
 const SCREENSHOT_LIMIT = 10;
 const SCREENSHOT_EXTENSIONS = /\.(png|jpe?g)$/i;
 const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
-const BUILD_NUMBER_PATTERN = /^\d{6}\.(0|[1-9]\d{0,3})$/;
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type JsonObject = { [key: string]: Json };
@@ -313,9 +312,9 @@ const parsePhasedRelease = (version: JsonObject, included: Json | undefined): Re
   return { id: linkage.id, state: phasedState };
 };
 
-export const requireBuild = (listing: unknown, buildNumber: string, context: string): string => {
+export const requireBuild = (listing: unknown, context: string): string => {
   if (!isObject(listing) || !Array.isArray(listing.data)) throw new Error("asc builds list returned no data array");
-  const build = listing.data.filter(isObject).find((candidate) => isObject(candidate.attributes) && candidate.attributes.version === buildNumber);
+  const build = listing.data.find(isObject);
   const attributes = build && isObject(build.attributes) ? build.attributes : undefined;
   if (!build || !attributes || typeof build.id !== "string") throw new Error(`${context} is not in App Store Connect; Beta uploads it`);
   if (attributes.processingState !== "VALID") {
@@ -323,6 +322,15 @@ export const requireBuild = (listing: unknown, buildNumber: string, context: str
   }
   if (attributes.expired === true) throw new Error(`${context} expired; upload a new one with Beta`);
   return build.id;
+};
+
+export const blockersBesidesBuild = (validation: unknown): string[] => {
+  if (!isObject(validation) || !Array.isArray(validation.checks)) throw new Error("asc validate returned no checks array");
+  return validation.checks.flatMap((check) => {
+    if (!isObject(check) || typeof check.id !== "string" || typeof check.message !== "string") throw new Error("asc validate returned a malformed check");
+    const blocking = check.severity === "error" || check.severity === "warning";
+    return blocking && !check.id.startsWith("build.") ? [`${check.id}: ${check.message}`] : [];
+  });
 };
 
 export const submissionIds = (listing: unknown): string[] => {
@@ -598,8 +606,12 @@ const requireVersion = (remote: RemoteVersion | undefined): RemoteVersion => {
   return remote;
 };
 
+const validateArgs = (config: AppStoreConfig, version: string): string[] => [
+  "validate", "--app", config.appId, "--version", version, "--platform", config.platform,
+];
+
 const validate = async (config: AppStoreConfig, version: string, strict: boolean): Promise<number> => {
-  const args = ["validate", "--app", config.appId, "--version", version, "--platform", config.platform, "--output", "markdown"];
+  const args = [...validateArgs(config, version), "--output", "markdown"];
   const result = await runAsc(strict ? [...args, "--strict"] : args);
   await report([`## asc validate ${version}`, "", result.stdout.trim() || result.stderr.trim()].join("\n"));
   return result.code;
@@ -614,6 +626,21 @@ const requireNoRejection = async (config: AppStoreConfig): Promise<void> => {
   }
 };
 
+const validateWithoutBuild = async (config: AppStoreConfig, version: string, buildNumber: string): Promise<void> => {
+  const result = await runAsc([...validateArgs(config, version), "--strict", "--output", "json"]);
+  if (result.stdout.trim() === "") throw new Error(`asc validate exited ${result.code}\n${result.stderr.trim()}`);
+  const blockers = blockersBesidesBuild(JSON.parse(result.stdout));
+  await report([
+    `## asc validate ${version} without build ${buildNumber}`,
+    "",
+    ...(blockers.length > 0 ? blockers.map((blocker) => `- ${blocker}`) : ["- No blocker outside the build checks"]),
+    "",
+    "A dry run attaches no build and submits nothing. It cannot prove that the attach succeeds, " +
+      "that strict validation passes with the build attached, or that App Review accepts the submission.",
+  ].join("\n"));
+  if (blockers.length > 0) throw new Error(`asc validate --strict blocks ${version} on ${config.platform} outside the build checks`);
+};
+
 const attach = async (config: AppStoreConfig, version: string, buildNumber: string, dryRun: boolean): Promise<void> => {
   const lines = [`## Build ${buildNumber} for ${version} on ${config.platform}${dryRun ? " (dry run)" : ""}`, "", ...(await check(config, version))];
   await requireNoRejection(config);
@@ -626,26 +653,18 @@ const attach = async (config: AppStoreConfig, version: string, buildNumber: stri
       "builds", "list", "--app", config.appId, "--platform", config.platform, "--version", version,
       "--build-number", buildNumber, "--processing-state", "all",
     ]),
-    buildNumber,
     `${config.platform} build ${buildNumber} for ${version}`,
   );
   lines.push(`- Build ${buildNumber} is processed and VALID`);
   if (dryRun) {
-    lines.push("- Attached nothing: dry run");
-  } else {
-    await asc(["versions", "attach-build", "--version-id", remote.id, "--build-id", build, "--output", "json"]);
-    lines.push(`- Attached build ${buildNumber} to ${version}`);
-  }
-  await report(lines.join("\n"));
-
-  const code = await validate(config, version, true);
-  if (dryRun) {
-    await report(
-      `\nA dry run attaches no build and submits nothing, so \`asc validate\` checked ${version} without build ${buildNumber} and any blocker about the build is expected. ` +
-        "It cannot prove that the attach succeeds, that strict validation passes with the build attached, or that App Review accepts the submission.",
-    );
+    await report(lines.join("\n"));
+    await validateWithoutBuild(config, version, buildNumber);
     return;
   }
+  await asc(["versions", "attach-build", "--version-id", remote.id, "--build-id", build, "--output", "json"]);
+  lines.push(`- Attached build ${buildNumber} to ${version}`);
+  await report(lines.join("\n"));
+  const code = await validate(config, version, true);
   if (code !== 0) throw new Error(`asc validate --strict blocks ${version} on ${config.platform}, so Submit stops before submitting`);
 };
 
@@ -699,11 +718,8 @@ const main = async (): Promise<number> => {
     if (!version) throw new Error(`${command} needs --version`);
     return version;
   };
-  const buildNumber = values["build-number"];
-  if (buildNumber !== undefined && !BUILD_NUMBER_PATTERN.test(buildNumber)) {
-    throw new Error(`--build-number must look like 261205.2112, as Beta numbers builds, got ${buildNumber}`);
-  }
   const requiredBuildNumber = (): string => {
+    const buildNumber = values["build-number"];
     if (!buildNumber) throw new Error(`${command} needs --build-number`);
     return buildNumber;
   };

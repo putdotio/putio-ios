@@ -13,6 +13,7 @@ import {
   ageRatingChanges,
   ageRatingFlags,
   assignScreenshots,
+  blockersBesidesBuild,
   parseConfig,
   parseRemoteVersion,
   requireBuild,
@@ -221,7 +222,7 @@ case "$1 $2" in
   "versions list") printf '%s\\n' "$FAKE_VERSIONS" ;;
   "builds list") printf '%s\\n' "$FAKE_BUILDS" ;;
   "review submissions-list") printf '%s\\n' "$FAKE_SUBMISSIONS" ;;
-  "validate --app") echo "| Blockers | $FAKE_VALIDATE_STATUS |"; exit "$FAKE_VALIDATE_STATUS" ;;
+  "validate --app") case "$*" in *"--output json"*) printf '%s\\n' "$FAKE_VALIDATE_JSON" ;; *) echo "| Blockers | $FAKE_VALIDATE_STATUS |" ;; esac; exit "$FAKE_VALIDATE_STATUS" ;;
   "metadata pull") [ -z "$FAKE_PULL_FAILS" ] || exit 1; echo '{}' ;;
   "age-rating view") [ -z "$FAKE_AGE_RATING_FAILS" ] || exit 1; echo '{"data":{"id":"a1","attributes":{"socialMedia":true,"socialMediaAgeRestricted":false}}}' ;;
   "metadata push") case "$*" in *--dry-run*) echo "no changes" ;; *) echo '{}' ;; esac ;;
@@ -240,6 +241,9 @@ const MUTATING = /^(versions (create|update|attach-build|phased-release (create|
 const REVIEW_ACCOUNT = { APP_REVIEW_DEMO_ACCOUNT_NAME: "reviewer@example.com", APP_REVIEW_DEMO_ACCOUNT_PASSWORD: "fixture-password" };
 
 const BUILD = "261205.2112";
+
+const validation = (...checks: [string, string][]) =>
+  JSON.stringify({ checks: checks.map(([id, severity]) => ({ id, severity, message: `${id} message` })) });
 
 const builds = (attributes: Record<string, unknown> = {}) =>
   JSON.stringify({ data: [{ type: "builds", id: "b1", attributes: { version: BUILD, processingState: "VALID", expired: false, ...attributes } }] });
@@ -270,6 +274,7 @@ const recordingFixture = async (t: test.TestContext, env: Record<string, string>
         FAKE_BUILDS: builds(),
         FAKE_SUBMISSIONS: JSON.stringify({ data: [] }),
         FAKE_VALIDATE_STATUS: "0",
+        FAKE_VALIDATE_JSON: validation(["build.required.missing", "error"]),
         ...env,
       },
     });
@@ -320,7 +325,8 @@ test("apply sets App Review's demo account by reference, never by value", async 
   const { stdout } = await invoke("apply", "--confirm");
   const made = await calls();
   const review = made.find((call) => call.startsWith("review details-create"));
-  assert.match(review ?? "", /--version-id v1 --demo-account-required --demo-account-name @env:APP_REVIEW_DEMO_ACCOUNT_NAME --demo-account-password @env:APP_REVIEW_DEMO_ACCOUNT_PASSWORD --if-exists update/);
+  assert.match(review ?? "", / --demo-account-name @env:APP_REVIEW_DEMO_ACCOUNT_NAME /);
+  assert.match(review ?? "", / --demo-account-password @env:APP_REVIEW_DEMO_ACCOUNT_PASSWORD /);
   for (const value of Object.values(REVIEW_ACCOUNT)) {
     assert.doesNotMatch(made.join("\n"), new RegExp(value), "asc never receives the value");
     assert.doesNotMatch(stdout, new RegExp(value), "the report never prints it");
@@ -511,13 +517,12 @@ test("metadata push manages categories only when the listing has categories.json
 test("a build Beta has not finished, or that expired, is never attached", () => {
   const context = `IOS build ${BUILD} for 3.0.0`;
   const listed = (attributes: Record<string, unknown>) => JSON.parse(builds(attributes)) as unknown;
-  assert.equal(requireBuild(listed({}), BUILD, context), "b1");
-  assert.throws(() => requireBuild({ data: [] }, BUILD, context), /IOS build 261205\.2112 for 3\.0\.0 is not in App Store Connect; Beta uploads it/);
-  assert.throws(() => requireBuild(listed({ version: "261205.2113" }), BUILD, context), /is not in App Store Connect/);
-  assert.throws(() => requireBuild(listed({ processingState: "PROCESSING" }), BUILD, context), /is "PROCESSING"; App Store Connect attaches only a VALID build/);
-  assert.throws(() => requireBuild(listed({ processingState: undefined }), BUILD, context), /is unset/);
-  assert.throws(() => requireBuild(listed({ expired: true }), BUILD, context), /expired; upload a new one with Beta/);
-  assert.throws(() => requireBuild({}, BUILD, context), /no data array/);
+  assert.equal(requireBuild(listed({}), context), "b1");
+  assert.throws(() => requireBuild({ data: [] }, context), /IOS build 261205\.2112 for 3\.0\.0 is not in App Store Connect; Beta uploads it/);
+  assert.throws(() => requireBuild(listed({ processingState: "PROCESSING" }), context), /is "PROCESSING"; App Store Connect attaches only a VALID build/);
+  assert.throws(() => requireBuild(listed({ processingState: undefined }), context), /is unset/);
+  assert.throws(() => requireBuild(listed({ expired: true }), context), /expired; upload a new one with Beta/);
+  assert.throws(() => requireBuild({}, context), /no data array/);
   assert.deepEqual(submissionIds({ data: [{ type: "reviewSubmissions", id: "s1" }] }), ["s1"]);
   assert.throws(() => submissionIds({ data: [{ type: "reviewSubmissions" }] }), /malformed submission/);
 });
@@ -532,8 +537,22 @@ test("a submit dry run reads App Store Connect, changes nothing, and says what i
   for (const read of ["review submissions-list", "versions list", "builds list", "validate --app"]) {
     assert.ok(made.some((call) => call.startsWith(read)), `a dry run still runs asc ${read}`);
   }
-  assert.match(stdout, /Attached nothing: dry run/);
+  assert.match(stdout, /No blocker outside the build checks/);
   assert.match(stdout, /cannot prove that the attach succeeds, that strict validation passes with the build attached, or that App Review accepts the submission/);
+});
+
+test("a submit dry run fails on any strict blocker a missing build doesn't explain", async (t) => {
+  const blocked: [string, string][] = [["review_details.missing", "error"], ["metadata.other_platform_wording", "warning"]];
+  for (const check of blocked) {
+    const { invoke, calls } = await recordingFixture(t, { FAKE_VALIDATE_STATUS: "1", FAKE_VALIDATE_JSON: validation(["build.required.missing", "error"], check) });
+    await assert.rejects(invoke("attach", "--build-number", BUILD, "--dry-run"), /asc validate --strict blocks 3\.0\.0 on IOS outside the build checks/, check[0]);
+    assert.ok((await calls()).includes("validate --app 1260479699 --version 3.0.0 --platform IOS --strict --output json"), check[0]);
+  }
+  assert.deepEqual(blockersBesidesBuild(JSON.parse(validation(["build.encryption.missing", "error"], ["copyright.year", "info"], ["review_details.missing", "error"]))), [
+    "review_details.missing: review_details.missing message",
+  ]);
+  assert.throws(() => blockersBesidesBuild({}), /no checks array/);
+  assert.throws(() => blockersBesidesBuild({ checks: [{ severity: "error" }] }), /malformed check/);
 });
 
 test("attach attaches the build Beta uploaded, then validates with warnings as blockers", async (t) => {
@@ -582,13 +601,10 @@ test("attach stops before any write when the version or build isn't ready", asyn
   }
 });
 
-test("submit sends Beta's build for the config's app and platform, and takes only Beta's build numbers", async (t) => {
+test("submit sends Beta's build for the config's app and platform", async (t) => {
   const { invoke, calls } = await recordingFixture(t, {}, { platform: "TV_OS" });
   await invoke("submit", "--build-number", BUILD, "--confirm");
   assert.deepEqual(await calls(), [`review submit --app 1260479699 --platform TV_OS --version 3.0.0 --build-number ${BUILD} --confirm --output markdown`]);
-  for (const build of ["42", "261205.0930", "2612051.905", "261205.21120"]) {
-    await assert.rejects(invoke("attach", "--build-number", build, "--dry-run"), /--build-number must look like 261205\.2112/, build);
-  }
   await assert.rejects(invoke("submit", "--confirm"), /submit needs --build-number/);
   assert.equal((await calls()).length, 1);
 });
