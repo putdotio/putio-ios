@@ -1818,7 +1818,8 @@ import Foundation
           (
             806,
             event(
-              806, "transfer_error", daysAgo: 1, fields: #""transfer_name":"Glass Orchard Soundtrack.zip""#)
+              806, "transfer_error", daysAgo: 1,
+              fields: #""transfer_name":"Glass Orchard Soundtrack.zip""#)
           ),
           (
             805,
