@@ -29,6 +29,12 @@
           "capture": "rd-ios-hist-01-list.png",
           "id": "history",
           "captionKey": "history"
+        },
+        {
+          "slot": 5,
+          "capture": "rd-ios-dl-01-list.png",
+          "id": "downloads",
+          "captionKey": "downloads"
         }
       ]
     },
@@ -74,6 +80,53 @@
         {
           "slot": 5,
           "capture": "rd-ios-hist-12-ipad.png",
+          "id": "history",
+          "captionKey": "history"
+        }
+      ]
+    },
+    "appletv": {
+      "platform": "tvos",
+      "width": 3840,
+      "height": 2160,
+      "source": "Tests/StoreCaptures/appletv",
+      "layout": {
+        "captionSize": 0.05,
+        "captionBlock": 0.17,
+        "captionPaddingBlock": 0.05,
+        "deviceWidth": 0.8,
+        "deviceBezel": 0.009,
+        "screenRadius": 0.012,
+        "deviceRadius": 0.02
+      },
+      "screenshots": [
+        {
+          "slot": 1,
+          "capture": "rd-tvos-home-02-card.png",
+          "id": "home",
+          "captionKey": "home"
+        },
+        {
+          "slot": 2,
+          "capture": "rd-tvos-files-02-folder.png",
+          "id": "files",
+          "captionKey": "files"
+        },
+        {
+          "slot": 3,
+          "capture": "rd-tvos-files-03-panel-focus.png",
+          "id": "player",
+          "captionKey": "player"
+        },
+        {
+          "slot": 4,
+          "capture": "rd-tvos-srch-05-results.png",
+          "id": "search",
+          "captionKey": "search"
+        },
+        {
+          "slot": 5,
+          "capture": "rd-tvos-hist-01-list.png",
           "id": "history",
           "captionKey": "history"
         }
