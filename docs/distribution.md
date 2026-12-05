@@ -105,6 +105,7 @@ manages is edited in App Store Connect:
 | What                                                              | Source                                                                                                           |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Name, description, keywords, URLs, What's New                     | `metadata/` in asc's canonical format; `metadata/version/<version>/en-US.json` carries that version's `whatsNew` |
+| Categories                                                        | `metadata/categories.json`                                                                                       |
 | Release type, phased release, age-rating answers, screenshot sets | `Config/AppStore.json`                                                                                           |
 | Screenshots                                                       | `screenshots/<locale>/`, rendered by the image pipeline                                                          |
 
@@ -122,10 +123,16 @@ node scripts/app-store.ts screenshots --version 3.0.0 --dry-run
 `plan` and `screenshots` stop with the version's state when App Store Connect
 won't edit it, such as while it waits for or is in review.
 
-The listing, `Config/AppStore.json`, and the workflows that run the tool live on
-the line that ships, protected `main`, whose `release` Environment holds the
-App Store Connect key. `next` carries the tool and its tests until the rewrite
-ships.
+The shipping listing and the workflows that run the tool live on protected
+`main`, whose `release` Environment holds the App Store Connect key.
+
+`next` keeps the put.io next listing (app 6843272669) for both platforms on one
+record: [`Config/AppStore.json`](../Config/AppStore.json) with `metadata/ios/`
+for iOS, which also owns the app-level name, subtitle, privacy URL, categories,
+and age rating, and [`Config/AppStore.tvOS.json`](../Config/AppStore.tvOS.json)
+with `metadata/tvos/` for tvOS. Pass `--config Config/AppStore.tvOS.json` to
+drive tvOS. `initialVersion` marks the first release, which takes no What's New
+and no phased release. A config without `screenshots` manages none.
 
 ### asc pin and telemetry
 
