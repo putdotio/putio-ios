@@ -7,7 +7,7 @@ let package = Package(
   dependencies: [
     .package(path: "../Packages/GoogleCastSDK"),
     .package(path: "../Packages/SentrySDK"),
-    .package(url: "https://github.com/intercom/intercom-ios-sp", exact: "19.13.0"),
+    .package(url: "https://github.com/intercom/intercom-ios-sp", exact: "19.14.0"),
     .package(url: "https://github.com/superuser404notfound/AetherEngine", exact: "7.78.0"),
     .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.7"),
   ]
