@@ -75,9 +75,12 @@ PUTIO_BETA_UNSIGNED=1 PUTIO_DEVELOPMENT_TEAM=<team> PUTIO_SENTRY_DSN=<dsn> \
 from [App Store as code](#app-store-as-code) to one App Store version, iOS and
 then tvOS, behind the same [Delivery ref](../.github/workflows/delivery-ref.yml)
 gate as Beta. `dry_run` defaults to `true`: it plans and previews the screenshot
-replacement and changes nothing in App Store Connect. A live run applies metadata
-and version settings, creating the version if needed, then replaces the
-screenshots. Runs queue one at a time, because both platforms share one record.
+replacement and changes nothing in App Store Connect. A live run applies metadata,
+version settings, copyright, and App Review details, creating the version if
+needed, then replaces the screenshots. Runs queue one at a time, because both
+platforms share one record. asc creates no review details without a contact, so
+set App Review's contact once by hand in App Store Connect before the first live
+run.
 
 ```bash
 sha="$(gh api repos/putdotio/putio-ios/branches/next --jq .commit.sha)"
@@ -85,34 +88,21 @@ gh workflow run screenshots.yml --repo putdotio/putio-ios --ref next -f expected
 gh workflow run screenshots.yml --repo putdotio/putio-ios --ref next -f expected_sha="$sha" -f version=<x.y.z> -f dry_run=false
 ```
 
-A live run also sets the version's `copyright` from the config and the App Review
-demo account from the Environment's `APP_REVIEW_DEMO_ACCOUNT_NAME` and
-`APP_REVIEW_DEMO_ACCOUNT_PASSWORD`; `apply` changes nothing while either is
-missing or empty. asc creates no review details without a contact, so set App
-Review's contact once by hand in App Store Connect before the first live run.
-
 ## Submit from next
 
 [Submit](../.github/workflows/submit.yml) sends one TestFlight build to App
-Review on iPhone, iPad, and Apple TV, and builds nothing. For each platform it
-checks the committed listing, attaches Beta's `build_number` to that platform's
-`version`, and validates with warnings as blockers. Neither platform submits
-until both validate. Submit and Store listing queue on one lock.
+Review on iPhone, iPad, and Apple TV, and builds nothing. Neither platform
+submits until both pass strict validation with the build attached.
 
 ```bash
 gh workflow run submit.yml --repo putdotio/putio-ios --ref next -f version=<x.y.z> -f build_number=<build>
 gh workflow run submit.yml --repo putdotio/putio-ios --ref next -f version=<x.y.z> -f build_number=<build> -f dry_run=false
 ```
 
-The run fails unless it runs from `next`, `version` looks like `1.0.0`, and
-`build_number` looks like `261205.2112`, as Beta numbers builds. `dry_run`
-defaults to `true`: it checks the listing, looks for a rejected submission,
-requires the build to be processed, and runs `asc validate` without attaching
-the build. It can't prove that the attach succeeds, that strict validation
-passes with the build attached, or that App Review accepts the submission.
-
-A rejected submission (`UNRESOLVED_ISSUES`) stops Submit with its ID. Answer App
-Review in App Store Connect, then run Submit again.
+`dry_run` defaults to `true` and attaches nothing, so it can't prove the checks
+that need the build attached. After a rejection, answer App Review in App Store
+Connect, then rerun. When one platform submits and the other fails, use **Re-run
+failed jobs** on that run: a new dispatch stops at the version already in review.
 
 ## Releases from main
 
