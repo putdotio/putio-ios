@@ -69,8 +69,9 @@ test("each platform builds its production identity with its own OAuth client", (
   assert.deepEqual(tvos.slice(0, 4), ["-scheme", "PutioTV", "-destination", "generic/platform=tvOS"]);
   assert.ok(tvos.includes("PUTIO_TVOS_BUNDLE_ID=io.put.putio"));
   assert.ok(tvos.includes("PUTIO_OAUTH_CLIENT_ID=2951"));
+  assert.ok(tvos.includes("PUTIO_PRIMARY_APP_ICON=App Icon & Top Shelf Image Nightly"));
   assert.deepEqual(
-    tvos.filter((setting) => /INTERCOM|CHROMECAST|APP_STORE_ID|PUTIO_IOS|WATCH|APP_ICON/.test(setting)),
+    tvos.filter((setting) => /INTERCOM|CHROMECAST|APP_STORE_ID|PUTIO_IOS|WATCH/.test(setting)),
     [],
     "tvOS takes no iOS-only value",
   );
@@ -231,8 +232,8 @@ const television: AppSnapshot = {
     ...telemetry,
     CFBundleIdentifier: "io.put.putio",
     DTPlatformName: "appletvos",
-    CFBundleIcons: { CFBundlePrimaryIcon: "App Icon" },
-    TVTopShelfImage: { TVTopShelfPrimaryImageWide: "Top Shelf Image Wide" },
+    CFBundleIcons: { CFBundlePrimaryIcon: "App Icon Nightly" },
+    TVTopShelfImage: { TVTopShelfPrimaryImageWide: "Top Shelf Image Nightly Wide" },
     PUTIO_OAUTH_CLIENT_ID: "2951",
   },
   files: bundled,
@@ -268,7 +269,7 @@ test("an archive that would not ship is refused, one finding per defect", () => 
     ["no icon keys", withInfo(phone, { CFBundleIcons: undefined }), /CFBundleIconName is missing/],
     ["no asset catalog", { ...phone, catalogIcons: undefined }, /Assets\.car is missing/],
     ["an icon the catalog lacks", { ...phone, catalogIcons: ["Other"] }, /Assets\.car holds no icon named "AppIconNightly"/],
-    ["the production icon", withInfo(phone, { CFBundleIcons: { CFBundlePrimaryIcon: { CFBundleIconName: "AppIcon" } } }), /CFBundleIconName is "AppIcon"; expected AppIconNightly/],
+    ["the production icon", withInfo(phone, { CFBundleIcons: { CFBundlePrimaryIcon: { CFBundleIconName: "AppIcon" } } }), /the primary icon is "AppIcon"; expected AppIconNightly/],
     ["a Debug build", withInfo(phone, { PUTIO_SENTRY_ENVIRONMENT: "development" }), /PUTIO_SENTRY_ENVIRONMENT does not carry its release value/],
     ["the open-source OAuth client", withInfo(phone, { PUTIO_OAUTH_CLIENT_ID: "" }), /PUTIO_OAUTH_CLIENT_ID does not carry/],
     ["another DSN", withInfo(phone, { PUTIO_SENTRY_DSN: "" }), /PUTIO_SENTRY_DSN does not carry/],
@@ -294,6 +295,10 @@ test("an archive that would not ship is refused, one finding per defect", () => 
 
   assert.match(check(televisionApp, withInfo(television, { TVTopShelfImage: undefined }), "tvos").join(), /TVTopShelfImage/);
   assert.match(check(televisionApp, withInfo(television, { CFBundleIcons: undefined }), "tvos").join(), /names no app icon/);
+  assert.match(
+    check(televisionApp, withInfo(television, { CFBundleIcons: { CFBundlePrimaryIcon: "App Icon" } }), "tvos").join(),
+    /the primary icon is "App Icon"; expected App Icon Nightly/,
+  );
   assert.match(check(televisionApp, withInfo(television, { PUTIO_OAUTH_CLIENT_ID: "3001" }), "tvos").join(), /PUTIO_OAUTH_CLIENT_ID/);
   assert.deepEqual(check(phoneApp, { ...phone, info: [] }, "ios"), ["Info.plist is not a dictionary"]);
 });
