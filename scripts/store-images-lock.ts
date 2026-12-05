@@ -11,6 +11,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SCREENSHOTS_CONFIG = join(ROOT, "Config/StoreScreenshots.json");
 const CAPTIONS_CONFIG = join(ROOT, "Config/StoreCaptions.json");
 const TEMPLATE = join(ROOT, "scripts/store-images/template.html");
+const RENDERER = join(ROOT, "scripts/store-images.ts");
 const DESIGN_TOKENS = join(ROOT, "node_modules/@putdotio/design/dist/css/tokens.css");
 
 export const LOCK_PATH = join(ROOT, "Config/StoreImages.lock.json");
@@ -88,6 +89,7 @@ export async function computeLock(): Promise<Lock> {
       storeScreenshots: semanticHash(screenshotsSource),
       storeCaptions: semanticHash(captionsSource),
       template: sha256(await readFile(TEMPLATE)),
+      renderer: sha256(await readFile(RENDERER)),
       designTokens: sha256(await readFile(DESIGN_TOKENS)),
     },
     images,

@@ -91,6 +91,14 @@ async function main(): Promise<void> {
     );
   }
 
+  if (checkOnly) {
+    for (const item of plan) {
+      console.log(`${item.deviceId} slot ${item.slot}: "${item.caption}" over ${item.rawName}`);
+    }
+    console.log(`checked ${plan.length} store images`);
+    return;
+  }
+
   const css = await designTokens();
   const fontFaces = await brandFontFaces();
   assertBrowserInstalled();
@@ -100,14 +108,6 @@ async function main(): Promise<void> {
       `the render template is missing at ${TEMPLATE}.`,
       "Restore scripts/store-images/template.html — without it every render fails at page.goto.",
     );
-  }
-
-  if (checkOnly) {
-    for (const item of plan) {
-      console.log(`${item.deviceId} slot ${item.slot}: "${item.caption}" over ${item.rawName}`);
-    }
-    console.log(`checked ${plan.length} store images`);
-    return;
   }
 
   const lock = `${JSON.stringify(await computeLock(), null, 2)}\n`;
