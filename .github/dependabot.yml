@@ -19,6 +19,9 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
+    ignore:
+      - dependency-name: github.com/google/gtm-session-fetcher
+        update-types: ["version-update:semver-major"]
     groups:
       swift-patch-minor:
         update-types: ["patch", "minor"]
