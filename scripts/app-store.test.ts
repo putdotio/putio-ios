@@ -15,6 +15,8 @@ import {
   assignScreenshots,
   parseConfig,
   parseRemoteVersion,
+  requireBuild,
+  submissionIds,
   versionActions,
 } from "./app-store.ts";
 
@@ -217,6 +219,9 @@ const fakeAsc = `#!/bin/sh
 printf '%s\\n' "$*" >> "$ASC_LOG"
 case "$1 $2" in
   "versions list") printf '%s\\n' "$FAKE_VERSIONS" ;;
+  "builds list") printf '%s\\n' "$FAKE_BUILDS" ;;
+  "review submissions-list") printf '%s\\n' "$FAKE_SUBMISSIONS" ;;
+  "validate --app") echo "| Blockers | $FAKE_VALIDATE_STATUS |"; exit "$FAKE_VALIDATE_STATUS" ;;
   "metadata pull") [ -z "$FAKE_PULL_FAILS" ] || exit 1; echo '{}' ;;
   "age-rating view") [ -z "$FAKE_AGE_RATING_FAILS" ] || exit 1; echo '{"data":{"id":"a1","attributes":{"socialMedia":true,"socialMediaAgeRestricted":false}}}' ;;
   "metadata push") case "$*" in *--dry-run*) echo "no changes" ;; *) echo '{}' ;; esac ;;
@@ -230,10 +235,14 @@ const listing = (state: string, phasedRelease: unknown = null) =>
     ...(phasedRelease ? { included: [{ type: "appStoreVersionPhasedReleases", id: "p1", attributes: { phasedReleaseState: "INACTIVE" } }] } : {}),
   });
 
-const MUTATING = /^(versions (create|update|phased-release (create|delete))|age-rating edit|screenshots upload|review (submit|details-create)|publish )/;
+const MUTATING = /^(versions (create|update|attach-build|phased-release (create|delete))|age-rating edit|screenshots upload|review (submit|details-create)|publish )/;
 
 const REVIEW_ACCOUNT = { APP_REVIEW_DEMO_ACCOUNT_NAME: "reviewer@example.com", APP_REVIEW_DEMO_ACCOUNT_PASSWORD: "fixture-password" };
 
+const BUILD = "261205.2112";
+
+const builds = (attributes: Record<string, unknown> = {}) =>
+  JSON.stringify({ data: [{ type: "builds", id: "b1", attributes: { version: BUILD, processingState: "VALID", expired: false, ...attributes } }] });
 
 const recordingFixture = async (t: test.TestContext, env: Record<string, string> = {}, configOverrides: Record<string, unknown> = {}) => {
   const dir = await mkdtemp(join(tmpdir(), "putio-app-store-fake-"));
@@ -258,6 +267,9 @@ const recordingFixture = async (t: test.TestContext, env: Record<string, string>
         ASC_LOG: log,
         GITHUB_STEP_SUMMARY: "",
         FAKE_VERSIONS: listing("PREPARE_FOR_SUBMISSION"),
+        FAKE_BUILDS: builds(),
+        FAKE_SUBMISSIONS: JSON.stringify({ data: [] }),
+        FAKE_VALIDATE_STATUS: "0",
         ...env,
       },
     });
@@ -427,6 +439,9 @@ test("every asc flag the store tool passes exists in the pinned asc", { skip: !a
       { version: { releaseType: "MANUAL", phasedRelease: false, copyright: "2026 put.io" } },
       ["apply", "--confirm"],
     ],
+    [{}, {}, ["attach", "--build-number", BUILD, "--dry-run"]],
+    [{}, {}, ["attach", "--build-number", BUILD, "--confirm"]],
+    [{}, {}, ["submit", "--build-number", BUILD, "--confirm"]],
   ];
   for (const [env, configOverrides, args, expectedError] of scenarios) {
     const { dir, invoke, calls } = await recordingFixture(t, env, configOverrides);
@@ -447,6 +462,7 @@ test("every asc flag the store tool passes exists in the pinned asc", { skip: !a
   for (const expected of [
     "age-rating view", "age-rating edit", "versions create", "versions update", "versions phased-release create",
     "versions phased-release delete", "screenshots upload", "metadata pull", "metadata push", "review details-create", "validate",
+    "review submissions-list", "builds list", "versions attach-build", "review submit",
   ]) {
     assert.ok(flagsByCommand.has(expected), `the scenarios reach asc ${expected}`);
   }
@@ -490,4 +506,89 @@ test("metadata push manages categories only when the listing has categories.json
   const pushes = (await calls()).filter((call) => call.startsWith("metadata push"));
   assert.match(pushes[0] ?? "", /--include localizations( |$)/);
   assert.match(pushes[1] ?? "", /--include localizations,categories( |$)/);
+});
+
+test("a build Beta has not finished, or that expired, is never attached", () => {
+  const context = `IOS build ${BUILD} for 3.0.0`;
+  const listed = (attributes: Record<string, unknown>) => JSON.parse(builds(attributes)) as unknown;
+  assert.equal(requireBuild(listed({}), BUILD, context), "b1");
+  assert.throws(() => requireBuild({ data: [] }, BUILD, context), /IOS build 261205\.2112 for 3\.0\.0 is not in App Store Connect; Beta uploads it/);
+  assert.throws(() => requireBuild(listed({ version: "261205.2113" }), BUILD, context), /is not in App Store Connect/);
+  assert.throws(() => requireBuild(listed({ processingState: "PROCESSING" }), BUILD, context), /is "PROCESSING"; App Store Connect attaches only a VALID build/);
+  assert.throws(() => requireBuild(listed({ processingState: undefined }), BUILD, context), /is unset/);
+  assert.throws(() => requireBuild(listed({ expired: true }), BUILD, context), /expired; upload a new one with Beta/);
+  assert.throws(() => requireBuild({}, BUILD, context), /no data array/);
+  assert.deepEqual(submissionIds({ data: [{ type: "reviewSubmissions", id: "s1" }] }), ["s1"]);
+  assert.throws(() => submissionIds({ data: [{ type: "reviewSubmissions" }] }), /malformed submission/);
+});
+
+test("a submit dry run reads App Store Connect, changes nothing, and says what it can't prove", async (t) => {
+  const { invoke, calls } = await recordingFixture(t, { FAKE_VALIDATE_STATUS: "1" });
+  const { stdout } = await invoke("attach", "--build-number", BUILD, "--dry-run");
+  await assert.rejects(invoke("submit", "--build-number", BUILD, "--dry-run"), /pass --confirm without --dry-run/);
+  await assert.rejects(invoke("submit", "--build-number", BUILD), /pass --confirm/);
+  const made = await calls();
+  assert.deepEqual(made.filter((call) => MUTATING.test(call)), []);
+  for (const read of ["review submissions-list", "versions list", "builds list", "validate --app"]) {
+    assert.ok(made.some((call) => call.startsWith(read)), `a dry run still runs asc ${read}`);
+  }
+  assert.match(stdout, /Attached nothing: dry run/);
+  assert.match(stdout, /cannot prove that the attach succeeds, that strict validation passes with the build attached, or that App Review accepts the submission/);
+});
+
+test("attach attaches the build Beta uploaded, then validates with warnings as blockers", async (t) => {
+  const { invoke, calls } = await recordingFixture(t);
+  await invoke("attach", "--build-number", BUILD, "--confirm");
+  const made = await calls();
+  assert.ok(made.includes(`builds list --app 1260479699 --platform IOS --version 3.0.0 --build-number ${BUILD} --processing-state all --output json`));
+  assert.deepEqual(made.filter((call) => MUTATING.test(call)), ["versions attach-build --version-id v1 --build-id b1 --output json"]);
+  const attached = made.findIndex((call) => call.startsWith("versions attach-build"));
+  const validated = made.findIndex((call) => call.startsWith("validate --app"));
+  assert.ok(validated > attached, "validation sees the attached build");
+  assert.match(made[validated] ?? "", / --strict$/);
+});
+
+test("a failed strict validation fails attach, so Submit submits nothing", async (t) => {
+  const { invoke, calls } = await recordingFixture(t, { FAKE_VALIDATE_STATUS: "1" });
+  await assert.rejects(invoke("attach", "--build-number", BUILD, "--confirm"), /asc validate --strict blocks 3\.0\.0 on IOS, so Submit stops before submitting/);
+  assert.equal((await calls()).some((call) => call.startsWith("review submit")), false);
+});
+
+test("a rejected version stops Submit with its submission ID before any write", async (t) => {
+  const rejected = JSON.stringify({ data: [{ type: "reviewSubmissions", id: "s1", attributes: { platform: "IOS", state: "UNRESOLVED_ISSUES" } }] });
+  const { invoke, calls } = await recordingFixture(t, { FAKE_SUBMISSIONS: rejected });
+  for (const mode of ["--dry-run", "--confirm"]) {
+    await assert.rejects(
+      invoke("attach", "--build-number", BUILD, mode),
+      /IOS review submission s1 is UNRESOLVED_ISSUES: answer App Review in App Store Connect, then run Submit again/,
+      mode,
+    );
+  }
+  const made = await calls();
+  assert.ok(made.includes("review submissions-list --app 1260479699 --platform IOS --state UNRESOLVED_ISSUES --output json"));
+  assert.deepEqual(made.filter((call) => MUTATING.test(call)), []);
+});
+
+test("attach stops before any write when the version or build isn't ready", async (t) => {
+  const cases: [Record<string, string>, RegExp][] = [
+    [{ FAKE_VERSIONS: JSON.stringify({ data: [] }) }, /version 3\.0\.0 does not exist on IOS; Store listing creates it/],
+    [{ FAKE_VERSIONS: listing("WAITING_FOR_REVIEW") }, /version 3\.0\.0 is WAITING_FOR_REVIEW/],
+    [{ FAKE_BUILDS: builds({ processingState: "PROCESSING" }) }, /is "PROCESSING"/],
+  ];
+  for (const [env, error] of cases) {
+    const { invoke, calls } = await recordingFixture(t, env);
+    await assert.rejects(invoke("attach", "--build-number", BUILD, "--confirm"), error);
+    assert.deepEqual((await calls()).filter((call) => MUTATING.test(call) || call.startsWith("validate")), [], String(error));
+  }
+});
+
+test("submit sends Beta's build for the config's app and platform, and takes only Beta's build numbers", async (t) => {
+  const { invoke, calls } = await recordingFixture(t, {}, { platform: "TV_OS" });
+  await invoke("submit", "--build-number", BUILD, "--confirm");
+  assert.deepEqual(await calls(), [`review submit --app 1260479699 --platform TV_OS --version 3.0.0 --build-number ${BUILD} --confirm --output markdown`]);
+  for (const build of ["42", "261205.0930", "2612051.905", "261205.21120"]) {
+    await assert.rejects(invoke("attach", "--build-number", build, "--dry-run"), /--build-number must look like 261205\.2112/, build);
+  }
+  await assert.rejects(invoke("submit", "--confirm"), /submit needs --build-number/);
+  assert.equal((await calls()).length, 1);
 });

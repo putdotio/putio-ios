@@ -1,0 +1,156 @@
+name: Submit
+run-name: Next submit ${{ inputs.version }} build ${{ inputs.build_number }}${{ inputs.dry_run && ' (dry run)' || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: App Store version to submit on iPhone, iPad, and Apple TV, such as 4.0.0
+        required: true
+        type: string
+      build_number:
+        description: Build number Beta uploaded for both platforms, such as 261205.2112
+        required: true
+        type: string
+      dry_run:
+        description: Check the listing and the build without attaching or submitting anything
+        required: false
+        default: true
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: store-next
+  cancel-in-progress: false
+
+env:
+  ASC_TELEMETRY_DISABLED: "1"
+  ASC_SKILLS_AUTO_CHECK: "0"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  inputs:
+    name: Validate inputs
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Require next, a version, and a Beta build number
+        env:
+          RUN_REF: ${{ github.ref }}
+          VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          if [ "$RUN_REF" != "refs/heads/next" ]; then
+            echo "Submit runs only from next, not $RUN_REF" >&2
+            exit 1
+          fi
+
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "version must look like 4.0.0" >&2
+            exit 1
+          fi
+
+          if ! [[ "$BUILD_NUMBER" =~ ^[0-9]{6}\.(0|[1-9][0-9]{0,3})$ ]]; then
+            echo "build_number must look like 261205.2112, as Beta numbers builds" >&2
+            exit 1
+          fi
+
+  attach:
+    name: ${{ matrix.name }} attach and validate
+    needs: inputs
+    runs-on: ubuntu-26.04
+    environment: release
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - name: iOS
+            config: Config/AppStore.json
+          - name: tvOS
+            config: Config/AppStore.tvOS.json
+    env:
+      STORE_CONFIG: ${{ matrix.config }}
+      STORE_VERSION: ${{ inputs.version }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
+      ASC_BYPASS_KEYCHAIN: "1"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js and asc
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: "2026.12.1"
+          cache_save: false
+          install_args: node github:rorkai/App-Store-Connect-CLI
+
+      - name: Check the listing and the build
+        if: inputs.dry_run
+        env:
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+        run: node scripts/app-store.ts attach --config "$STORE_CONFIG" --version "$STORE_VERSION" --build-number "$BUILD_NUMBER" --dry-run
+
+      - name: Attach the build and validate with warnings as blockers
+        if: ${{ !inputs.dry_run }}
+        env:
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+        run: node scripts/app-store.ts attach --config "$STORE_CONFIG" --version "$STORE_VERSION" --build-number "$BUILD_NUMBER" --confirm
+
+  submit:
+    name: ${{ matrix.name }} submit for App Review
+    needs: attach
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-26.04
+    environment: release
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - name: iOS
+            config: Config/AppStore.json
+          - name: tvOS
+            config: Config/AppStore.tvOS.json
+    env:
+      STORE_CONFIG: ${{ matrix.config }}
+      STORE_VERSION: ${{ inputs.version }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
+      ASC_BYPASS_KEYCHAIN: "1"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js and asc
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: "2026.12.1"
+          cache_save: false
+          install_args: node github:rorkai/App-Store-Connect-CLI
+
+      - name: Submit for App Review
+        env:
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+        run: node scripts/app-store.ts submit --config "$STORE_CONFIG" --version "$STORE_VERSION" --build-number "$BUILD_NUMBER" --confirm

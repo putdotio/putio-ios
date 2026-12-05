@@ -2,8 +2,9 @@
 
 The native SwiftUI rewrite lives on `next`.
 [Next CI](../.github/workflows/ci-next.yml) verifies it without signing or publishing,
-its [Beta lane](#beta-from-next) signs it and uploads it to TestFlight, and its
-[Store listing lane](#store-listing-from-next) applies its App Store listing.
+its [Beta lane](#beta-from-next) signs it and uploads it to TestFlight, its
+[Store listing lane](#store-listing-from-next) applies its App Store listing, and
+its [Submit lane](#submit-from-next) sends a TestFlight build to App Review.
 The App Store app lives on protected `main`, whose workflows own its signing,
 versioning, and App Store Connect record. Both lines share the GitHub `release`
 Environment.
@@ -90,6 +91,29 @@ demo account from the Environment's `APP_REVIEW_DEMO_ACCOUNT_NAME` and
 missing or empty. asc creates no review details without a contact, so set App
 Review's contact once by hand in App Store Connect before the first live run.
 
+## Submit from next
+
+[Submit](../.github/workflows/submit.yml) sends one TestFlight build to App
+Review on iPhone, iPad, and Apple TV, and builds nothing. For each platform it
+checks the committed listing, attaches Beta's `build_number` to that platform's
+`version`, and validates with warnings as blockers. Neither platform submits
+until both validate. Submit and Store listing queue on one lock.
+
+```bash
+gh workflow run submit.yml --repo putdotio/putio-ios --ref next -f version=<x.y.z> -f build_number=<build>
+gh workflow run submit.yml --repo putdotio/putio-ios --ref next -f version=<x.y.z> -f build_number=<build> -f dry_run=false
+```
+
+The run fails unless it runs from `next`, `version` looks like `1.0.0`, and
+`build_number` looks like `261205.2112`, as Beta numbers builds. `dry_run`
+defaults to `true`: it checks the listing, looks for a rejected submission,
+requires the build to be processed, and runs `asc validate` without attaching
+the build. It can't prove that the attach succeeds, that strict validation
+passes with the build attached, or that App Review accepts the submission.
+
+A rejected submission (`UNRESOLVED_ISSUES`) stops Submit with its ID. Answer App
+Review in App Store Connect, then run Submit again.
+
 ## Releases from main
 
 `main` is the repository's default branch, so GitHub dispatches its own Beta,
@@ -144,6 +168,8 @@ node scripts/app-store.ts plan --version 3.0.0         # read-only diff against 
 node scripts/app-store.ts apply --version 3.0.0 --confirm
 node scripts/app-store.ts validate --version 3.0.0     # asc validate, blockers fail
 node scripts/app-store.ts screenshots --version 3.0.0 --dry-run
+node scripts/app-store.ts attach --version 3.0.0 --build-number 261205.2112 --dry-run
+node scripts/app-store.ts submit --version 3.0.0 --build-number 261205.2112 --confirm
 ```
 
 `plan` and `screenshots` stop with the version's state when App Store Connect

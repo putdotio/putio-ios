@@ -1,12 +1,3 @@
-// Store as code: reads Config/AppStore.json and metadata/, then drives the
-// pinned asc CLI to check, plan, apply, validate, and upload screenshots for
-// one App Store version. Every asc call runs with telemetry disabled.
-//
-//   node scripts/app-store.ts check [--version 3.0.0]
-//   node scripts/app-store.ts plan --version 3.0.0 [--export build/app-store]
-//   node scripts/app-store.ts apply --version 3.0.0 --confirm
-//   node scripts/app-store.ts validate --version 3.0.0 [--strict]
-//   node scripts/app-store.ts screenshots --version 3.0.0 (--dry-run | --confirm)
 import { execFile } from "node:child_process";
 import { appendFile, copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -78,6 +69,7 @@ const APP_STORE_LOCALES = [
 const SCREENSHOT_LIMIT = 10;
 const SCREENSHOT_EXTENSIONS = /\.(png|jpe?g)$/i;
 const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+const BUILD_NUMBER_PATTERN = /^\d{6}\.(0|[1-9]\d{0,3})$/;
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type JsonObject = { [key: string]: Json };
@@ -319,6 +311,26 @@ const parsePhasedRelease = (version: JsonObject, included: Json | undefined): Re
     throw new Error(`asc versions list returned phased release ${linkage.id} without a known state`);
   }
   return { id: linkage.id, state: phasedState };
+};
+
+export const requireBuild = (listing: unknown, buildNumber: string, context: string): string => {
+  if (!isObject(listing) || !Array.isArray(listing.data)) throw new Error("asc builds list returned no data array");
+  const build = listing.data.filter(isObject).find((candidate) => isObject(candidate.attributes) && candidate.attributes.version === buildNumber);
+  const attributes = build && isObject(build.attributes) ? build.attributes : undefined;
+  if (!build || !attributes || typeof build.id !== "string") throw new Error(`${context} is not in App Store Connect; Beta uploads it`);
+  if (attributes.processingState !== "VALID") {
+    throw new Error(`${context} is ${formatValue(attributes.processingState)}; App Store Connect attaches only a VALID build`);
+  }
+  if (attributes.expired === true) throw new Error(`${context} expired; upload a new one with Beta`);
+  return build.id;
+};
+
+export const submissionIds = (listing: unknown): string[] => {
+  if (!isObject(listing) || !Array.isArray(listing.data)) throw new Error("asc review submissions-list returned no data array");
+  return listing.data.map((submission) => {
+    if (!isObject(submission) || typeof submission.id !== "string") throw new Error("asc review submissions-list returned a malformed submission");
+    return submission.id;
+  });
 };
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -593,6 +605,58 @@ const validate = async (config: AppStoreConfig, version: string, strict: boolean
   return result.code;
 };
 
+const requireNoRejection = async (config: AppStoreConfig): Promise<void> => {
+  const rejected = submissionIds(
+    await ascJson(["review", "submissions-list", "--app", config.appId, "--platform", config.platform, "--state", "UNRESOLVED_ISSUES"]),
+  );
+  if (rejected.length > 0) {
+    throw new Error(`${config.platform} review submission ${rejected.join(", ")} is UNRESOLVED_ISSUES: answer App Review in App Store Connect, then run Submit again`);
+  }
+};
+
+const attach = async (config: AppStoreConfig, version: string, buildNumber: string, dryRun: boolean): Promise<void> => {
+  const lines = [`## Build ${buildNumber} for ${version} on ${config.platform}${dryRun ? " (dry run)" : ""}`, "", ...(await check(config, version))];
+  await requireNoRejection(config);
+  lines.push("- No review submission waits on an answer to App Review");
+  const remote = await fetchRemoteVersion(config, version);
+  if (!remote) throw new Error(`version ${version} does not exist on ${config.platform}; Store listing creates it`);
+  requireEditable(version, remote);
+  const build = requireBuild(
+    await ascJson([
+      "builds", "list", "--app", config.appId, "--platform", config.platform, "--version", version,
+      "--build-number", buildNumber, "--processing-state", "all",
+    ]),
+    buildNumber,
+    `${config.platform} build ${buildNumber} for ${version}`,
+  );
+  lines.push(`- Build ${buildNumber} is processed and VALID`);
+  if (dryRun) {
+    lines.push("- Attached nothing: dry run");
+  } else {
+    await asc(["versions", "attach-build", "--version-id", remote.id, "--build-id", build, "--output", "json"]);
+    lines.push(`- Attached build ${buildNumber} to ${version}`);
+  }
+  await report(lines.join("\n"));
+
+  const code = await validate(config, version, true);
+  if (dryRun) {
+    await report(
+      `\nA dry run attaches no build and submits nothing, so \`asc validate\` checked ${version} without build ${buildNumber} and any blocker about the build is expected. ` +
+        "It cannot prove that the attach succeeds, that strict validation passes with the build attached, or that App Review accepts the submission.",
+    );
+    return;
+  }
+  if (code !== 0) throw new Error(`asc validate --strict blocks ${version} on ${config.platform}, so Submit stops before submitting`);
+};
+
+const submit = async (config: AppStoreConfig, version: string, buildNumber: string): Promise<void> => {
+  const receipt = await asc([
+    "review", "submit", "--app", config.appId, "--platform", config.platform, "--version", version,
+    "--build-number", buildNumber, "--confirm", "--output", "markdown",
+  ]);
+  await report([`## Submitted ${version} build ${buildNumber} on ${config.platform} for App Review`, "", receipt.trim()].join("\n"));
+};
+
 const screenshots = async (config: AppStoreConfig, version: string, dryRun: boolean): Promise<void> => {
   requireScreenshots(config);
   await check(config, version);
@@ -620,6 +684,7 @@ const main = async (): Promise<number> => {
     options: {
       config: { type: "string", default: "Config/AppStore.json" },
       version: { type: "string" },
+      "build-number": { type: "string" },
       export: { type: "string" },
       confirm: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
@@ -633,6 +698,14 @@ const main = async (): Promise<number> => {
   const requiredVersion = (): string => {
     if (!version) throw new Error(`${command} needs --version`);
     return version;
+  };
+  const buildNumber = values["build-number"];
+  if (buildNumber !== undefined && !BUILD_NUMBER_PATTERN.test(buildNumber)) {
+    throw new Error(`--build-number must look like 261205.2112, as Beta numbers builds, got ${buildNumber}`);
+  }
+  const requiredBuildNumber = (): string => {
+    if (!buildNumber) throw new Error(`${command} needs --build-number`);
+    return buildNumber;
   };
 
   switch (command) {
@@ -652,8 +725,16 @@ const main = async (): Promise<number> => {
       if (values["dry-run"] === values.confirm) throw new Error("screenshots needs exactly one of --dry-run or --confirm");
       await screenshots(config, requiredVersion(), values["dry-run"]);
       return 0;
+    case "attach":
+      if (values["dry-run"] === values.confirm) throw new Error("attach needs exactly one of --dry-run or --confirm");
+      await attach(config, requiredVersion(), requiredBuildNumber(), values["dry-run"]);
+      return 0;
+    case "submit":
+      if (!values.confirm || values["dry-run"]) throw new Error("submit sends the version to App Review; pass --confirm without --dry-run, or use attach --dry-run");
+      await submit(config, requiredVersion(), requiredBuildNumber());
+      return 0;
     default:
-      throw new Error("usage: node scripts/app-store.ts <check|plan|apply|validate|screenshots> [--version X.Y.Z]");
+      throw new Error("usage: node scripts/app-store.ts <check|plan|apply|validate|screenshots|attach|submit> [--version X.Y.Z] [--build-number 261205.2112]");
   }
 };
 
