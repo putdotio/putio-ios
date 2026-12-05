@@ -17,7 +17,7 @@ final class ExclusiveLinkJourneyTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Exclusive access"].exists, "the sheet has no title")
     XCTAssertTrue(
       element("files.exclusive-link.body").label.hasPrefix(
-        "Anyone with a link can open Sprite Fright – Episode 2.mkv."),
+        "Anyone with a link can open Low Tide – Episode 2.mkv."),
       "the body does not name the file")
     app.buttons["files.exclusive-link.create"].tap()
     XCTAssertTrue(created.appears(within: 10), "the link was never created")
@@ -54,7 +54,7 @@ final class ExclusiveLinkJourneyTests: XCTestCase {
     openSheet(for: "files.item.440")
     XCTAssertTrue(
       element("files.exclusive-link.body").label.hasPrefix(
-        "Anyone with a link can open Sprite Fright."),
+        "Anyone with a link can open Low Tide."),
       "the body does not name the folder")
     app.buttons["files.exclusive-link.create"].tap()
     XCTAssertTrue(created.appears(within: 10), "the folder link was never created")

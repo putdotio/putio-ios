@@ -138,7 +138,7 @@ final class DownloadsJourneyTests: XCTestCase {
     XCTAssertTrue(confirmation.appears(within: 5), "removal asked for no confirmation")
     XCTAssertTrue(
       confirmation.staticTexts[
-        "“Tears of Steel (2012).mkv” stays in your put.io files. Only the copy on this iPhone is removed."
+        "“Quiet Hours (2022).mkv” stays in your put.io files. Only the copy on this iPhone is removed."
       ].exists, "the confirmation does not keep the file in the account")
     screenshot("runtime-downloads-remove")
     app.buttons["downloads.remove-confirm"].firstMatch.tap()
@@ -734,7 +734,7 @@ final class DownloadsJourneyTests: XCTestCase {
   }
 
   private func episode(_ number: Int) -> String {
-    "Sprite Fright – Episode \(number).mkv"
+    "Low Tide – Episode \(number).mkv"
   }
 
   private func openAudioChip() {

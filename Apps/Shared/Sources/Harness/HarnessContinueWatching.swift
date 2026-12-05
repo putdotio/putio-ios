@@ -40,10 +40,10 @@ import PutioCore
           fileID: PutioFileID(rawValue: 411), parentID: PutioFileID(rawValue: 410),
           name: "Nested Movie.mkv", positionSeconds: 90, durationSeconds: 5_000, watchedAt: now),
         PutioContinueWatchingEntry(
-          fileID: PutioFileID(rawValue: 412), parentID: .root, name: "Tears of Steel (2012).mkv",
+          fileID: PutioFileID(rawValue: 412), parentID: .root, name: "Quiet Hours (2022).mkv",
           positionSeconds: 520, durationSeconds: 903, watchedAt: now.addingTimeInterval(-60)),
         PutioContinueWatchingEntry(
-          fileID: PutioFileID(rawValue: 414), parentID: .root, name: "Tears of Steel (2012) 2.mkv",
+          fileID: PutioFileID(rawValue: 414), parentID: .root, name: "Quiet Hours (2022) 2.mkv",
           positionSeconds: 37, durationSeconds: 205, watchedAt: now.addingTimeInterval(-120)),
       ]
     }
@@ -53,14 +53,14 @@ import PutioCore
       return [
         PutioContinueWatchingEntry(
           fileID: PutioFileID(rawValue: 442), parentID: PutioFileID(rawValue: 440),
-          name: "Sprite Fright – Episode 2.mkv", positionSeconds: 1_260,
+          name: "Low Tide – Episode 2.mkv", positionSeconds: 1_260,
           durationSeconds: 3_127, watchedAt: now),
         PutioContinueWatchingEntry(
           fileID: PutioFileID(rawValue: 411), parentID: PutioFileID(rawValue: 410),
           name: "Nested Movie.mkv", positionSeconds: 90, durationSeconds: 872,
           watchedAt: now.addingTimeInterval(-60)),
         PutioContinueWatchingEntry(
-          fileID: PutioFileID(rawValue: 414), parentID: .root, name: "Tears of Steel (2012) 2.mkv",
+          fileID: PutioFileID(rawValue: 414), parentID: .root, name: "Quiet Hours (2022) 2.mkv",
           positionSeconds: 37, durationSeconds: 1_500, watchedAt: now.addingTimeInterval(-120)),
       ]
     }

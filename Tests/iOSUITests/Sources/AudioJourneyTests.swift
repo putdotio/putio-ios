@@ -21,7 +21,7 @@ final class AudioJourneyTests: XCTestCase {
     XCTAssertTrue(state.appears(within: 10))
     XCTAssertTrue(waitForValue(state, "id=408;state=playing"))
     assertOneSaveAfterTenSeconds()
-    XCTAssertEqual(element("audio.title").label, "Spring – Main Theme.m4a")
+    XCTAssertEqual(element("audio.title").label, "Static Bloom – Main Theme.m4a")
     XCTAssertTrue(waitForLabel(element("audio.folder"), "Your Files"))
     XCTAssertFalse(app.buttons["audio.previous"].isEnabled, "the first file has no previous")
     XCTAssertTrue(app.buttons["audio.next"].isEnabled)
@@ -44,7 +44,7 @@ final class AudioJourneyTests: XCTestCase {
     XCTAssertEqual(miniToggle.label, "Play")
     let pausedValue = miniPlayer.value as? String ?? ""
     XCTAssertTrue(
-      pausedValue.hasPrefix("Spring – Main Theme.m4a, ") && pausedValue.contains(" of "),
+      pausedValue.hasPrefix("Static Bloom – Main Theme.m4a, ") && pausedValue.contains(" of "),
       "the mini player reads \(pausedValue)")
     miniToggle.tap()
     XCTAssertEqual(miniToggle.label, "Pause")

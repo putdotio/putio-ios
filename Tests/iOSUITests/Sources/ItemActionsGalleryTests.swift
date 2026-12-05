@@ -38,7 +38,7 @@ final class ItemActionsGalleryTests: XCTestCase {
 
     app.buttons["Rename"].firstMatch.tap()
     XCTAssertTrue(
-      reported(equals: "Last action: Rename Sprite Fright – Episode 2.mkv"),
+      reported(equals: "Last action: Rename Low Tide – Episode 2.mkv"),
       "the swipe More menu did not run its item's action")
   }
 
@@ -48,12 +48,12 @@ final class ItemActionsGalleryTests: XCTestCase {
     XCTAssertTrue(alert.appears(within: 10), "rename alert never appeared")
     let field = alert.textFields.firstMatch
     let submit = alert.buttons["Rename"]
-    XCTAssertEqual(field.value as? String, "Sprite Fright – Episode 1.en.srt")
+    XCTAssertEqual(field.value as? String, "Low Tide – Episode 1.en.srt")
     XCTAssertFalse(submit.isEnabled, "submit is enabled for an unchanged name")
     XCTAssertTrue(app.keyboards.firstMatch.appears(within: 5), "the name field never took focus")
 
-    app.typeText("Sprite Fright – Episode 1.de")
-    let renamed = "Sprite Fright – Episode 1.de.srt"
+    app.typeText("Low Tide – Episode 1.de")
+    let renamed = "Low Tide – Episode 1.de.srt"
     XCTAssertEqual(field.value as? String, renamed, "typing did not replace the selected stem")
     XCTAssertTrue(submit.isEnabled, "submit stayed disabled for a new name")
 

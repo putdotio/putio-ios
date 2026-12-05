@@ -84,7 +84,7 @@ final class ChromecastJourneyTests: XCTestCase {
     app.closeVideo()
     let bar = element("cast.bar")
     XCTAssertTrue(bar.appears(within: 5))
-    XCTAssertEqual(element("cast.bar.title").label, "Tears of Steel (2012).mkv")
+    XCTAssertEqual(element("cast.bar.title").label, "Quiet Hours (2022).mkv")
     XCTAssertTrue(element("cast.bar.status").label.hasPrefix("Playing on Living Room TV"))
     XCTAssertTrue(
       waitForValue(element("cast.receiver-state"), "connected=true;loaded=true", timeout: 5))

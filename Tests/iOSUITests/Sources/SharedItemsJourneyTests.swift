@@ -2,7 +2,7 @@ import XCTest
 
 final class SharedItemsJourneyTests: XCTestCase {
   private var app: XCUIApplication!
-  private let video = "Tears of Steel (2012).mkv"
+  private let video = "Quiet Hours (2022).mkv"
 
   override func setUpWithError() throws {
     try super.setUpWithError()

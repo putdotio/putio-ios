@@ -219,7 +219,7 @@ import Foundation
     nonisolated(unsafe) private static var searchHistory =
       searchHistoryMode == nil ? [] : boardSearches
     nonisolated(unsafe) private static var searchHistoryWriteFailed = false
-    private static let boardSearches = ["sprite fright", "sintel", "mp3", "tree rings"]
+    private static let boardSearches = ["low tide", "northbound", "mp3", "tree rings"]
 
     private static var searchHistoryMode: String? {
       let arguments = ProcessInfo.processInfo.arguments
@@ -1667,7 +1667,7 @@ import Foundation
           503,
           fixtureError(
             statusCode: 503, type: "HARNESS_SEASON_CONTINUATION",
-            message: "The Sprite Fright next page fails for the failed-page state")
+            message: "The Low Tide next page fails for the failed-page state")
         )
       }
       if usesFolderStates, let cursor, let page = pagingContinuation(cursor) {
@@ -1808,7 +1808,7 @@ import Foundation
               event(
                 811, "upload",
                 fields:
-                  #""file_name":"Sintel Poster.png","file_size":1856,"file_id":\#(imageFileID)"#)
+                  #""file_name":"Northbound Poster.png","file_size":1856,"file_id":\#(imageFileID)"#)
             ), at: 0)
         }
       } else {
@@ -1891,8 +1891,8 @@ import Foundation
         return (200, #"{"total":0,"files":[]}"#)
       }
       let query = items.first { $0.name == "query" }?.value?.lowercased()
-      if query == "sprite", seasonFolderSeeded {
-        return (200, spriteSearch(types: type.map { Set($0.split(separator: ",").map(String.init)) }))
+      if query == "tide", seasonFolderSeeded {
+        return (200, tideSearch(types: type.map { Set($0.split(separator: ",").map(String.init)) }))
       }
       if query == "no-matching-file" {
         let shouldFail = fileActionsLock.withLock {
@@ -1931,8 +1931,8 @@ import Foundation
           200,
           """
           {"total":2,"files":[
-            \(previewObject(id: imageFileID, name: "Sintel Poster.png", type: "IMAGE", size: 1856)),
-            \(previewObject(id: archiveFileID, name: "Cosmos Laundromat Extras.zip", type: "ARCHIVE", size: 4096))
+            \(previewObject(id: imageFileID, name: "Northbound Poster.png", type: "IMAGE", size: 1856)),
+            \(previewObject(id: archiveFileID, name: "Paper Satellites Extras.zip", type: "ARCHIVE", size: 4096))
           ]}
           """
         )
@@ -1956,7 +1956,7 @@ import Foundation
       )
     }
 
-    private static func spriteSearch(types: Set<String>?) -> String {
+    private static func tideSearch(types: Set<String>?) -> String {
       let episodes = seasonEpisodes.prefix(2).map { episode in
         """
         {"id":\(episode.id),"name":\(jsonString(episode.name)),"file_type":"VIDEO",
@@ -1974,7 +1974,7 @@ import Foundation
         [("FOLDER", seasonFolderObject(sortBy: nil))] + episodes.map { ("VIDEO", $0) }
         + (subtitle.map { [("TEXT", $0)] } ?? [])
       let kept = rows.filter { types?.contains($0.type) ?? true }.map(\.json)
-      let cursor = failsSearchContinuation ? #","cursor":"search-sprite-page-2""# : ""
+      let cursor = failsSearchContinuation ? #","cursor":"search-tide-page-2""# : ""
       return "{\"total\":\(kept.count)\(cursor),\"files\":[\(kept.joined(separator: ","))]}"
     }
 
@@ -1990,12 +1990,12 @@ import Foundation
 
     private static func continueSearch(request: URLRequest) -> (Int, String) {
       let cursor = requestPayload(request)?["cursor"] as? String
-      if cursor == "search-sprite-page-2" {
+      if cursor == "search-tide-page-2" {
         return (
           503,
           fixtureError(
             statusCode: 503, type: "HARNESS_SEARCH_MORE_FAILS",
-            message: "The sprite search's next page fails for the failed-page state")
+            message: "The tide search's next page fails for the failed-page state")
         )
       }
       guard cursor == "search-harness-page-2" else {
@@ -2279,7 +2279,7 @@ import Foundation
           200,
           """
           {"default":"en","subtitles":[
-            {"key":"en","language":"English","language_code":"eng","name":"Big Buck Bunny.en.srt","source":"folder","format":"srt","url":"https://api.put.io/v2/files/412/subtitles/en"},
+            {"key":"en","language":"English","language_code":"eng","name":"Quiet Hours.en.srt","source":"folder","format":"srt","url":"https://api.put.io/v2/files/412/subtitles/en"},
             {"key":"en-mkv","language":"English","language_code":"eng","name":"English","source":"mkv","format":"srt","url":"https://api.put.io/v2/files/412/subtitles/en-mkv"}
           ]}
           """
@@ -2507,21 +2507,21 @@ import Foundation
           200,
           playbackFile(
             id: 412,
-            name: "Tears of Steel (2012).mkv",
+            name: "Quiet Hours (2022).mkv",
             startFrom: playbackPosition(fileID: 412)
           )
         )
       case "GET /v2/files/412/next-file":
         return (
           200,
-          #"{"next_file":{"id":414,"name":"Tears of Steel (2012) 2.mkv","parent_id":0}}"#
+          #"{"next_file":{"id":414,"name":"Quiet Hours (2022) 2.mkv","parent_id":0}}"#
         )
       case "GET /v2/files/414":
         return (
           200,
           playbackFile(
             id: 414,
-            name: "Tears of Steel (2012) 2.mkv",
+            name: "Quiet Hours (2022) 2.mkv",
             startFrom: playbackPosition(fileID: 414)
           )
         )
@@ -2529,7 +2529,7 @@ import Foundation
         return (200, #"{"next_file":null}"#)
       case "GET /v2/files/\(imageFileID)":
         return (
-          200, previewFile(id: imageFileID, name: "Sintel Poster.png", type: "IMAGE", size: 1856)
+          200, previewFile(id: imageFileID, name: "Northbound Poster.png", type: "IMAGE", size: 1856)
         )
       case "GET /v2/files/\(longPreviewFileID)" where usesPreviews:
         let lookup = fileActionsLock.withLock {
@@ -2555,7 +2555,7 @@ import Foundation
         return (
           200,
           previewFile(
-            id: seasonSubtitleFileID, name: "Sprite Fright – Episode 1.en.srt", type: "TEXT",
+            id: seasonSubtitleFileID, name: "Low Tide – Episode 1.en.srt", type: "TEXT",
             size: 41_000)
         )
       case "GET /v2/files/\(longTextFileID)" where usesPreviews:
@@ -2573,12 +2573,12 @@ import Foundation
       case "GET /v2/files/\(archiveFileID)":
         return (
           200,
-          previewFile(id: archiveFileID, name: "Cosmos Laundromat Extras.zip", type: "ARCHIVE", size: 4096)
+          previewFile(id: archiveFileID, name: "Paper Satellites Extras.zip", type: "ARCHIVE", size: 4096)
         )
       case "GET /v2/files/\(audioTrackFileID)":
-        return (200, audioFile(id: audioTrackFileID, name: "Spring – Main Theme.m4a"))
+        return (200, audioFile(id: audioTrackFileID, name: "Static Bloom – Main Theme.m4a"))
       case "GET /v2/files/\(audioSuccessorFileID)":
-        return (200, audioFile(id: audioSuccessorFileID, name: "Spring – Reprise.m4a"))
+        return (200, audioFile(id: audioSuccessorFileID, name: "Static Bloom – Reprise.m4a"))
       case "POST /v2/files/\(audioTrackFileID)/start-from/set":
         return setPlaybackPosition(request: request, fileID: audioTrackFileID)
       case "POST /v2/files/\(audioSuccessorFileID)/start-from/set":
@@ -2694,19 +2694,19 @@ import Foundation
 
     private static let seasonEpisodes: [(id: Int, name: String, size: Int64, day: Int)] =
       [
-        (441, "Sprite Fright – Episode 1.mkv", 3_200_000_000, 13),
-        (442, "Sprite Fright – Episode 2.mkv", 3_300_000_000, 13),
-        (443, "Sprite Fright – Episode 3.mkv", 3_100_000_000, 20),
-        (444, "Sprite Fright – Episode 4.mkv", 3_400_000_000, 20),
+        (441, "Low Tide – Episode 1.mkv", 3_200_000_000, 13),
+        (442, "Low Tide – Episode 2.mkv", 3_300_000_000, 13),
+        (443, "Low Tide – Episode 3.mkv", 3_100_000_000, 20),
+        (444, "Low Tide – Episode 4.mkv", 3_400_000_000, 20),
       ] + (downloadsFixture == "file-states" ? fileStatesEpisodes : [])
 
     private static let fileStatesEpisodes: [(id: Int, name: String, size: Int64, day: Int)] = [
-      (447, "Sprite Fright – Episode 5.mkv", 3_300_000_000, 20),
-      (448, "Sprite Fright – Episode 6.mkv", 3_400_000_000, 20),
+      (447, "Low Tide – Episode 5.mkv", 3_300_000_000, 20),
+      (448, "Low Tide – Episode 6.mkv", 3_400_000_000, 20),
     ]
 
     static func publicLinkFile(id: Int) -> (name: String, fileType: String) {
-      if id == seasonFolderID { return ("Sprite Fright", "FOLDER") }
+      if id == seasonFolderID { return ("Low Tide", "FOLDER") }
       if let episode = seasonEpisodes.first(where: { $0.id == id }) {
         return (episode.name, "VIDEO")
       }
@@ -2788,8 +2788,8 @@ import Foundation
     }
 
     private static let seasonSubtitles: [Int: (name: String, size: Int64)] = [
-      seasonSubtitleFileID: ("Sprite Fright – Episode 1.en.srt", 41_000),
-      446: ("Sprite Fright – Episode 2.en.srt", 39_000),
+      seasonSubtitleFileID: ("Low Tide – Episode 1.en.srt", 41_000),
+      446: ("Low Tide – Episode 2.en.srt", 39_000),
     ]
 
     private static func subtitleRow(id: Int, name: String, size: Int64, parentID: Int) -> String {
@@ -2863,7 +2863,7 @@ import Foundation
       let removed = fileActionsLock.withLock { removedSeasonFileIDs }
       let size = seasonFolderSize - removed.compactMap(seasonFileSize).reduce(0, +)
       return """
-        {"id":\(seasonFolderID),"name":"Sprite Fright","file_type":"FOLDER","parent_id":410,
+        {"id":\(seasonFolderID),"name":"Low Tide","file_type":"FOLDER","parent_id":410,
         "size":\(size),"created_at":"2026-10-20T10:00:00Z",
         "updated_at":"2026-10-20T10:00:00Z","sort_by":\(sortBy.map { jsonString($0) } ?? "null")}
         """
@@ -2879,13 +2879,13 @@ import Foundation
     static let diskImageName = "ubuntu-24.04.3-desktop-amd64.iso"
     static let oversizedImageFileID = 430
     static let corruptDocumentFileID = 431
-    static let corruptDocumentName = "Sintel Script.pdf"
+    static let corruptDocumentName = "Northbound Script.pdf"
     static let longTextFileID = 432
-    static let longTextName = "Sprite Fright – Complete Season.en.srt"
+    static let longTextName = "Low Tide – Complete Season.en.srt"
     static let binaryTextFileID = 433
     static let binaryTextName = "Production Notes.txt"
     static let shortTextFileID = 434
-    static let shortTextName = "Spring.en.srt"
+    static let shortTextName = "Low Tide.en.srt"
     static let seasonSubtitleFileID = 445
     static let audioTrackFileID = 408
     static let audioSuccessorFileID = 409
@@ -2954,7 +2954,7 @@ import Foundation
 
     private static var galleryFiles: String {
       let total = galleryEntries(galleryFirstPage + gallerySecondPage).count + 1
-      let album = folderObject(id: albumFolderID, name: "Spring Stills", parentID: galleryFolderID)
+      let album = folderObject(id: albumFolderID, name: "Glass Orchard Stills", parentID: galleryFolderID)
       let rows = [album, galleryRows(galleryFirstPage)].filter { !$0.isEmpty }
       return """
         {"cursor":\(jsonString(galleryContinuationCursor)),
@@ -2967,7 +2967,7 @@ import Foundation
     private static var albumListing: String {
       let rows = galleryEntries(allGalleryFiles, inFolder: albumFolderID)
       return """
-        {"parent":\(folderObject(id: albumFolderID, name: "Spring Stills", parentID: galleryFolderID)),
+        {"parent":\(folderObject(id: albumFolderID, name: "Glass Orchard Stills", parentID: galleryFolderID)),
         "files":[\(galleryRows(allGalleryFiles, inFolder: albumFolderID))],
         "total":\(rows.count)}
         """
@@ -3383,7 +3383,7 @@ import Foundation
         }
         if fileID == seasonSubtitleFileID, parentID == 410 {
           errors.append(
-            #"{"error_type":"NAME_ALREADY_EXIST","id":\#(fileID),"name":"Sprite Fright – Episode 1.en.srt","status_code":400}"#
+            #"{"error_type":"NAME_ALREADY_EXIST","id":\#(fileID),"name":"Low Tide – Episode 1.en.srt","status_code":400}"#
           )
           continue
         }
@@ -3987,7 +3987,7 @@ import Foundation
           """
           {
             "id": 412,
-            "name": "Tears of Steel (2012).mkv",
+            "name": "Quiet Hours (2022).mkv",
             "file_type": "VIDEO",
             "parent_id": 0,
             "size": 734003200,
@@ -3996,10 +3996,10 @@ import Foundation
             "start_from": \(playbackPosition(fileID: 412))
           }
           """,
-          previewObject(id: imageFileID, name: "Sintel Poster.png", type: "IMAGE", size: 1856),
-          previewObject(id: archiveFileID, name: "Cosmos Laundromat Extras.zip", type: "ARCHIVE", size: 4096),
-          audioObject(id: audioTrackFileID, name: "Spring – Main Theme.m4a"),
-          audioObject(id: audioSuccessorFileID, name: "Spring – Reprise.m4a"),
+          previewObject(id: imageFileID, name: "Northbound Poster.png", type: "IMAGE", size: 1856),
+          previewObject(id: archiveFileID, name: "Paper Satellites Extras.zip", type: "ARCHIVE", size: 4096),
+          audioObject(id: audioTrackFileID, name: "Static Bloom – Main Theme.m4a"),
+          audioObject(id: audioSuccessorFileID, name: "Static Bloom – Reprise.m4a"),
           """
           {
             "id": 413,
@@ -4032,7 +4032,7 @@ import Foundation
             previewObject(
               id: diskImageFileID, name: diskImageName, type: "OTHER", size: 6_291_456_000),
             previewObject(
-              id: oversizedImageFileID, name: "Spring Panorama.png", type: "IMAGE",
+              id: oversizedImageFileID, name: "Northbound Panorama.png", type: "IMAGE",
               size: 83_886_080),
             previewObject(
               id: corruptDocumentFileID, name: corruptDocumentName, type: "PDF", size: 1856),

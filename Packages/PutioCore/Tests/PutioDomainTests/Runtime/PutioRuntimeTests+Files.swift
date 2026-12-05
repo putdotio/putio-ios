@@ -36,7 +36,7 @@ extension PutioRuntimeTests {
     fixtures.setNetworkFailure(true, for: Self.searchRoute)
     fixtures.setNetworkFailure(true, for: Self.searchContinueRoute)
     do {
-      _ = try await runtime.searchFiles(query: "sintel")
+      _ = try await runtime.searchFiles(query: "northbound")
       XCTFail("expected offline")
     } catch {
       XCTAssertEqual(error as? PutioFolderLoadError, .offline)
@@ -328,12 +328,12 @@ extension PutioRuntimeTests {
       (.images, "IMAGE"), (.documents, "PDF,TEXT"), (.subtitles, nil),
     ]
     for (filter, type) in expected {
-      _ = try await runtime.searchFiles(query: "sprite", filter: filter)
+      _ = try await runtime.searchFiles(query: "tide", filter: filter)
       let request = try XCTUnwrap(fixtures.capturedRequests().last)
       let items = URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?
         .queryItems
       XCTAssertEqual(items?.first { $0.name == "type" }?.value, type, "\(filter)")
-      XCTAssertEqual(items?.first { $0.name == "query" }?.value, "sprite")
+      XCTAssertEqual(items?.first { $0.name == "query" }?.value, "tide")
     }
   }
 
@@ -711,7 +711,7 @@ extension PutioRuntimeTests {
           {
             "error_type": "NAME_ALREADY_EXIST",
             "id": 91,
-            "name": "Sprite Fright – Episode 1.en.srt",
+            "name": "Low Tide – Episode 1.en.srt",
             "status_code": 400
           }
         ]
@@ -720,7 +720,7 @@ extension PutioRuntimeTests {
       for: Self.moveFilesRoute
     )
     let action = PutioFileAction.move(
-      fileID: PutioFileID(rawValue: 91), name: "Sprite Fright – Episode 1.en.srt",
+      fileID: PutioFileID(rawValue: 91), name: "Low Tide – Episode 1.en.srt",
       sourceParentID: PutioFileID(rawValue: 3), destinationID: PutioFileID(rawValue: 7),
       destinationName: "Series")
 

@@ -12,13 +12,13 @@ final class PublicLinksJourneyTests: XCTestCase {
 
   func testRowsCopyShareAndRevokeByMenuAndSwipe() throws {
     openPublicLinks(mode: "journey")
-    let spriteFright = link(901)
-    let sintel = link(902)
+    let lowTide = link(901)
+    let northbound = link(902)
     let photo = link(903)
     let undated = link(905)
     let later = link(906)
-    XCTAssertTrue(spriteFright.appears(within: 10), "the links never loaded")
-    XCTAssertTrue(sintel.exists)
+    XCTAssertTrue(lowTide.appears(within: 10), "the links never loaded")
+    XCTAssertTrue(northbound.exists)
     XCTAssertTrue(photo.exists)
     XCTAssertTrue(undated.exists)
     XCTAssertFalse(link(904).exists, "an expired link is listed")
@@ -26,7 +26,7 @@ final class PublicLinksJourneyTests: XCTestCase {
     XCTAssertTrue(
       app.staticTexts["Anyone with a link can open the file for 72 hours"].exists,
       "the 72 hour rule is missing")
-    XCTAssertTrue(app.staticTexts["Expires in 38 hours"].exists, "Sintel shows no expiry")
+    XCTAssertTrue(app.staticTexts["Expires in 38 hours"].exists, "Northbound shows no expiry")
     XCTAssertTrue(app.staticTexts["Expires within 72 hours"].exists, "no fallback expiry")
     attach("runtime-public-links")
 
@@ -36,7 +36,7 @@ final class PublicLinksJourneyTests: XCTestCase {
       thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
     XCTAssertTrue(later.appears(within: 10), "pull to refresh never reloaded the list")
 
-    openMenu(sintel)
+    openMenu(northbound)
     XCTAssertTrue(menuItem("Share").exists, "the menu has no Share")
     XCTAssertTrue(menuItem("Revoke").exists, "the menu has no Revoke")
     menuItem("Copy link").tap()
@@ -51,7 +51,7 @@ final class PublicLinksJourneyTests: XCTestCase {
       "the copied link carries the account token")
     XCTAssertTrue(app.staticTexts["Copied to clipboard"].appears(within: 5), "no copied toast")
 
-    openMenu(sintel)
+    openMenu(northbound)
     menuItem("Share").tap()
     let sheet = app.otherElements["ActivityListView"]
     XCTAssertTrue(sheet.appears(within: 10), "Share opened no share sheet")
@@ -64,38 +64,38 @@ final class PublicLinksJourneyTests: XCTestCase {
     if !sheet.disappears(within: 3) { sheet.swipeDown(velocity: .fast) }
     XCTAssertTrue(sheet.disappears(within: 5), "the share sheet stayed open")
 
-    askToRevoke(sintel)
+    askToRevoke(northbound)
     XCTAssertTrue(
-      app.staticTexts["Anyone who has the link to “Sintel (2010).mkv” loses access."].exists,
+      app.staticTexts["Anyone who has the link to “Northbound (2019).mkv” loses access."].exists,
       "the revoke alert does not name the file")
     app.buttons["putio-alert.cancel"].tap()
     XCTAssertTrue(app.putioAlert("Revoke this link?").disappears(within: 5))
-    XCTAssertTrue(sintel.exists, "Cancel removed the link")
+    XCTAssertTrue(northbound.exists, "Cancel removed the link")
 
-    askToRevoke(sintel)
+    askToRevoke(northbound)
     confirmRevoke()
     XCTAssertTrue(
       app.staticTexts["Couldn’t revoke the link. Check your connection and try again."]
         .appears(within: 10), "a failed revoke said nothing")
-    XCTAssertTrue(sintel.exists, "a failed revoke removed the row")
+    XCTAssertTrue(northbound.exists, "a failed revoke removed the row")
     attach("runtime-public-link-revoke-failed")
 
-    askToRevoke(sintel)
+    askToRevoke(northbound)
     confirmRevoke()
-    XCTAssertTrue(sintel.disappears(within: 10), "the revoked link stayed")
+    XCTAssertTrue(northbound.disappears(within: 10), "the revoked link stayed")
 
-    spriteFright.press(forDuration: 1.2)
+    lowTide.press(forDuration: 1.2)
     XCTAssertTrue(menuItem("Copy link").appears(within: 5), "long press opened no menu")
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
     XCTAssertTrue(menuItem("Copy link").disappears(within: 5), "the menu stayed open")
 
-    spriteFright.swipeLeft()
+    lowTide.swipeLeft()
     let swipeRevoke = app.buttons["public-links.swipe-revoke"]
     XCTAssertTrue(swipeRevoke.appears(within: 5), "swipe left shows no Revoke")
     swipeRevoke.tap()
     XCTAssertTrue(app.putioAlert("Revoke this link?").appears(within: 5), "swipe asked nothing")
     confirmRevoke()
-    XCTAssertTrue(spriteFright.disappears(within: 10), "the swiped link stayed")
+    XCTAssertTrue(lowTide.disappears(within: 10), "the swiped link stayed")
 
     for remaining in [photo, undated, later] {
       askToRevoke(remaining)

@@ -28,7 +28,7 @@ final class TVRowFocusRenderingTests: XCTestCase {
       view: TVHomeCardChrome(isFocused: true) {
         TVContinueWatchingCard(
           entry: PutioContinueWatchingEntry(
-            fileID: PutioFileID(rawValue: 1), parentID: .root, name: "Big Buck Bunny",
+            fileID: PutioFileID(rawValue: 1), parentID: .root, name: "The Glass Orchard",
             positionSeconds: 1_260, durationSeconds: 3_127, watchedAt: .distantPast))
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)

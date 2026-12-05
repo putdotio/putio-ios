@@ -80,7 +80,7 @@ import Foundation
           size: 52_000_000, duration: 3_482)
       case "/v2/files/\(transferFileID)":
         return file(
-          transferFileID, name: "Sprite Fright – Episode 4.mkv", type: "VIDEO",
+          transferFileID, name: "Low Tide – Episode 4.mkv", type: "VIDEO",
           size: 3_100_000_000, duration: 3_524)
       default:
         return nil
@@ -142,7 +142,7 @@ import Foundation
         event(
           906, "transfer_completed", daysAgo: 0, hour: 14, minute: 2,
           fields:
-            #""transfer_name":"Sprite Fright – Episode 4.mkv","transfer_size":3100000000,"file_id":\#(transferFileID)"#
+            #""transfer_name":"Low Tide – Episode 4.mkv","transfer_size":3100000000,"file_id":\#(transferFileID)"#
         ),
         event(
           905, "upload", daysAgo: 1, hour: 20, minute: 36,
@@ -158,7 +158,7 @@ import Foundation
           fields: #""file_name":"IMG_4392.HEIC","file_size":2048,"file_id":0"#),
         event(
           901, "file_from_rss_deleted_for_space", daysAgo: 2, hour: 3, minute: 10,
-          fields: #""file_name":"Big Buck Bunny (2008).mkv","file_size":1024"#),
+          fields: #""file_name":"The Glass Orchard (2021).mkv","file_size":1024"#),
       ]
       let kept = events.filter { !deletedIDs.contains($0.0) }.map(\.1)
       let hasMore = mode == .moreHeld || mode == .moreFails

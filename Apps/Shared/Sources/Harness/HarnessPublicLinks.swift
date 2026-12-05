@@ -81,10 +81,10 @@ import Foundation
     private static let boardLinks = [
       Link(
         id: 901, token: "hX7kQ2pLm9", fileID: 4101,
-        name: "Sprite Fright – Episode 1 (Extended).mkv", fileType: "VIDEO",
+        name: "Low Tide – Episode 1 (Extended).mkv", fileType: "VIDEO",
         expiresInHours: 71.5),
       Link(
-        id: 902, token: "Rt4vW8nZq1", fileID: 4102, name: "Sintel (2010).mkv",
+        id: 902, token: "Rt4vW8nZq1", fileID: 4102, name: "Northbound (2019).mkv",
         fileType: "VIDEO", expiresInHours: 38.5),
       Link(
         id: 903, token: "Jc2sY6bTe5", fileID: 4103, name: "IMG_4392.HEIC", fileType: "IMAGE",
@@ -95,11 +95,11 @@ import Foundation
     ]
 
     private static let undatedLink = Link(
-      id: 905, token: "Mb5hR1cVo3", fileID: 4105, name: "Cosmos Laundromat (2015).mkv",
+      id: 905, token: "Mb5hR1cVo3", fileID: 4105, name: "Paper Satellites (2024).mkv",
       fileType: "VIDEO", expiresInHours: nil)
 
     private static let laterLink = Link(
-      id: 906, token: "Pq9wE4xLs2", fileID: 4106, name: "Big Buck Bunny (2008).mkv",
+      id: 906, token: "Pq9wE4xLs2", fileID: 4106, name: "The Glass Orchard (2021).mkv",
       fileType: "VIDEO", expiresInHours: 71.9)
 
     static func response(method: String, path: String) -> (Int, String) {

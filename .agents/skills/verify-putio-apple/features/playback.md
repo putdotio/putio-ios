@@ -97,7 +97,7 @@ offline playback.
 Preconditions:
 
 - Seeded `files-browser` fixtures and the harness's loopback media server.
-  `Tears of Steel (2012).mkv` (412) starts with an invalid stream; its saved position is
+  `Quiet Hours (2022).mkv` (412) starts with an invalid stream; its saved position is
   in [`HarnessSeededAPI`](../../../../Apps/Shared/Sources/Harness/HarnessSeededAPI.swift).
 
 - **Walk.** Run `--only walk`. Screenshots:
@@ -124,7 +124,7 @@ Preconditions:
   `rd-ios-pb-26-buffering-long`, `rd-ios-pb-27-stalled`.
 - **Conversion gate.** Run `--only conversion-gate,conversion-completed,conversion-failed,conversion-unavailable,conversion-status`.
   `--putio-harness-episode-conversion queued|converting|failed|offline|unavailable|completes|completes-late`
-  makes the first Sprite Fright episode need conversion and seeds its status
+  makes the first Low Tide episode need conversion and seeds its status
   reads; `completes-late` finishes several reads after `completes`.
   `video.conversion-reads` counts them. Boards:
   `rd-ios-pb-28-conversion-queued`, `rd-ios-pb-15-converting`,
@@ -162,7 +162,7 @@ Preconditions:
   fixture.
 - **Up next.** The walk, `resume-persistence` and `playback-preferences` cover
   autoplay, Cancel and the chip. `--putio-harness-next-episode` chains the
-  Sprite Fright episodes, `--putio-harness-next-file-fails <n>` fails the first n
+  Low Tide episodes, `--putio-harness-next-file-fails <n>` fails the first n
   next-file lookups and `--putio-harness-up-next-held` holds the countdown.
   Boards: `rd-ios-pb-21-up-next`, `rd-ios-pb-35-next-episode`, and
   `video-next-not-found` with no board.
@@ -183,7 +183,7 @@ Preconditions:
   `rd-ios-pb-07-speed`.
 - **Direct play fallback.** Run `--only direct-play-fallback,direct-play-cant-play`.
   Screenshots: `runtime-direct-play-fallback`, `runtime-direct-play-cant-play`.
-  `--putio-harness-original-fails converted|none` puts the first Sprite Fright
+  `--putio-harness-original-fails converted|none` puts the first Low Tide
   episode on Direct play at 120 seconds, streams it as the unopenable
   `runtime-proof-undecodable.mkv`, and gives it a converted version or none.
   Board: `rd-ios-pb-17-cant-play`.

@@ -16,9 +16,9 @@ final class PutioItemActionsTests: XCTestCase {
 
   func testTextAlertSelectsTheNameWithoutItsExtension() {
     XCTAssertEqual(
-      PutioTextAlert.selectedLength(of: "Sprite Fright – Episode 1.en.srt"),
-      "Sprite Fright – Episode 1.en".utf16.count)
-    XCTAssertEqual(PutioTextAlert.selectedLength(of: "Sprite Fright"), "Sprite Fright".utf16.count)
+      PutioTextAlert.selectedLength(of: "Low Tide – Episode 1.en.srt"),
+      "Low Tide – Episode 1.en".utf16.count)
+    XCTAssertEqual(PutioTextAlert.selectedLength(of: "Low Tide"), "Low Tide".utf16.count)
     XCTAssertEqual(PutioTextAlert.selectedLength(of: ".hidden"), ".hidden".utf16.count)
     XCTAssertEqual(PutioTextAlert.selectedLength(of: "Séries 🎬.mkv"), "Séries 🎬".utf16.count)
   }

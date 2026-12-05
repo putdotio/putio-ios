@@ -29,7 +29,7 @@ final class FileRowGalleryTests: XCTestCase {
     XCTAssertTrue(reported.appears(within: 10), "gallery Files page never appeared")
 
     for entry in cases {
-      let name = "Sprite Fright – Episode \(entry.episode).mkv"
+      let name = "Low Tide – Episode \(entry.episode).mkv"
       let control = revealedButton("\(entry.label), \(name)")
       XCTAssertTrue(
         control.appears(within: 5) && control.becomesHittable(within: 5),

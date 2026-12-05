@@ -44,9 +44,9 @@ final class FilesSearchTotalTests: XCTestCase {
 
   func testSubtitlesCountOnlyOnceEveryPageLoaded() {
     let items = [
-      BrowserTestFixtures.item(id: 1, name: "Sintel.srt", kind: .text),
-      BrowserTestFixtures.item(id: 2, name: "Sintel.mkv"),
-      BrowserTestFixtures.item(id: 3, name: "Sintel.vtt", kind: .text),
+      BrowserTestFixtures.item(id: 1, name: "Northbound.srt", kind: .text),
+      BrowserTestFixtures.item(id: 2, name: "Northbound.mkv"),
+      BrowserTestFixtures.item(id: 3, name: "Northbound.vtt", kind: .text),
     ]
     let partial = PutioFileSearchPage(items: items, nextCursor: "next", totalCount: 40)
     XCTAssertNil(PutioFileSearchTotal(page: partial, filter: .subtitles))

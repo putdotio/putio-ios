@@ -50,10 +50,10 @@ final class FileShareTests: XCTestCase {
       PutioSharedFile(local: URL(fileURLWithPath: "/tmp/0-1.movpkg", isDirectory: true)))
     XCTAssertTrue(package.isPackage)
     XCTAssertEqual(
-      PutioSharedFile.exportName("Sprite Fright – Episode 2.mkv", pathExtension: "mp4"),
-      "Sprite Fright – Episode 2.mp4")
+      PutioSharedFile.exportName("Low Tide – Episode 2.mkv", pathExtension: "mp4"),
+      "Low Tide – Episode 2.mp4")
     XCTAssertEqual(
-      PutioSharedFile.exportName("Spring – Main Theme.m4a", pathExtension: "m4a"), "Spring – Main Theme.m4a")
+      PutioSharedFile.exportName("Static Bloom – Main Theme.m4a", pathExtension: "m4a"), "Static Bloom – Main Theme.m4a")
     XCTAssertEqual(PutioSharedFile.exportName("AC/DC", pathExtension: "m4a"), "AC:DC.m4a")
   }
 

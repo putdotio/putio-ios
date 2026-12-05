@@ -32,7 +32,7 @@ final class DownloadRowTextTests: XCTestCase {
     _ = SnapshotEnvironment.registersBrandFonts
     let row = PutioFileRow(
       PutioFileRowModel(
-        name: "Sintel.2010.1080p.mkv", kind: .video, sizeText: "1.1 GB", dateText: "yesterday",
+        name: "Northbound.2019.1080p.mkv", kind: .video, sizeText: "1.1 GB", dateText: "yesterday",
         playbackState: .played, showsDisclosure: false))
     for width in stride(from: CGFloat(200), through: 300, by: 20) {
       let lines = try await read(row, width: width, label: "details", size: .xxLarge)

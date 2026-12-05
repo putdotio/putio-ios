@@ -159,7 +159,7 @@ Preconditions:
   `--putio-harness-public-links <ready|journey|slow|failing|empty>` seeds the
   list; without it the list is empty. `journey` adds a link without an expiry,
   adds one more after the first load for pull to refresh, and fails the first
-  revoke of Sintel. Screenshots: `runtime-public-links`,
+  revoke of Northbound. Screenshots: `runtime-public-links`,
   `runtime-public-link-revoke-failed`, `runtime-public-links-empty`,
   `runtime-public-links-loading`, `runtime-public-links-failed`. Boards:
   `rd-ios-acc-11-links-empty`, `rd-ios-acc-12-links`,

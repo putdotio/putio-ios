@@ -43,7 +43,7 @@ final class TVMoveSheetTests: XCTestCase {
       try await level(Self.documentaries, folders: Self.documentaryFolders),
       try await level(nature, folders: []),
     ]
-    let item = Self.file(id: 34, parentID: 31, name: "Big Buck Bunny.mp4", kind: .video)
+    let item = Self.file(id: 34, parentID: 31, name: "The Glass Orchard.mp4", kind: .video)
     let rendered = try assertRenderingSnapshot(
       name: "tv-files-move-here-now-empty", view: sheet(levels, item: item), size: viewport)
     let message = try XCTUnwrap(rendered.cgImage?.cropping(to: Self.emptyMessageLine))
@@ -67,7 +67,7 @@ final class TVMoveSheetTests: XCTestCase {
 
   func testLongNamesCutInTheMiddleAndThePathPerSegmentMatchesBaseline() async throws {
     let series = PutioFolderRoute(
-      id: PutioFileID(rawValue: 60), title: "Sprite Fright Complete Series Collection")
+      id: PutioFileID(rawValue: 60), title: "Low Tide Complete Series Collection")
     let season = PutioFolderRoute(id: PutioFileID(rawValue: 61), title: "Season 04 (2026)")
     let levels = [
       try await level(.root, folders: [(60, series.title)]),
@@ -75,13 +75,13 @@ final class TVMoveSheetTests: XCTestCase {
       try await level(
         season,
         folders: [
-          (62, "Sprite Fright – Complete Season"),
-          (63, "Sprite Fright S04 Extras and Behind the Scenes"), (64, "Subs"),
+          (62, "Low Tide – Complete Season"),
+          (63, "Low Tide Season 4 Extras and Behind the Scenes"), (64, "Subs"),
           (65, "Season 05 (2027) 2160p WEB-DL DDP5.1 Atmos HDR"),
         ]),
     ]
     let item = Self.file(
-      id: 66, parentID: 62, name: "Sprite Fright – Episode 1.mkv", kind: .video)
+      id: 66, parentID: 62, name: "Low Tide – Episode 1.mkv", kind: .video)
     let rendered = try assertRenderingSnapshot(
       name: "tv-files-move-long", view: sheet(levels, item: item), size: viewport)
     let path = try XCTUnwrap(
@@ -135,11 +135,11 @@ final class TVMoveSheetTests: XCTestCase {
   private static let documentaries = PutioFolderRoute(
     id: PutioFileID(rawValue: 30), title: "Documentaries")
   private static let rootFolders = [
-    (10, "Big Buck Bunny"), (20, "Sprite Fright S04"), (30, "Documentaries"), (40, "Movies"),
+    (10, "The Glass Orchard"), (20, "Low Tide Season 4"), (30, "Documentaries"), (40, "Movies"),
     (50, "Music"),
   ]
   private static let documentaryFolders = [(31, "Nature"), (32, "Space"), (33, "True crime")]
-  fileprivate static let item = file(id: 11, parentID: 10, name: "Big Buck Bunny.mp4", kind: .video)
+  fileprivate static let item = file(id: 11, parentID: 10, name: "The Glass Orchard.mp4", kind: .video)
 
   private static func file(
     id: Int, parentID: Int, name: String, kind: PutioFileKind

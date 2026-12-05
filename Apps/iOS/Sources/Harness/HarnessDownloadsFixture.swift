@@ -107,7 +107,7 @@
           Self.episode(3, .queued, created: today),
           Self.connectionLostFourthEpisode(created: today),
           Self.finishedFirstEpisode(created: today),
-          Self.sintel(created: yesterday),
+          Self.northbound(created: yesterday),
           Self.treeRings(created: october24),
         ]
       case .selection:
@@ -116,7 +116,7 @@
           Self.episode(3, .paused(progress: 0.42), created: today),
           Self.connectionLostFourthEpisode(created: today),
           Self.finishedFirstEpisode(created: today),
-          Self.sintel(created: yesterday),
+          Self.northbound(created: yesterday),
           Self.treeRings(created: october24),
         ]
       case .downloadingStates:
@@ -131,7 +131,7 @@
           Self.episode(4, .waitingForStorage, created: today, bytes: Self.fourthEpisodeBytes),
           Self.episode(7, .queued, created: today),
           removing,
-          Self.sintel(created: yesterday),
+          Self.northbound(created: yesterday),
         ]
       case .attentionStates:
         var missing = Self.finishedFirstEpisode(created: today)
@@ -143,7 +143,7 @@
           Self.episode(5, .failed(.storage), created: today),
           Self.episode(6, .failed(.download), created: today),
           missing,
-          Self.sintel(created: yesterday),
+          Self.northbound(created: yesterday),
           Self.treeRings(created: october24),
         ]
       case .fileStates:
@@ -189,7 +189,7 @@
     ) -> PutioOfflineItem {
       item(
         id: episodeIDs[number] ?? 0, parentID: seasonFolderID,
-        name: "Sprite Fright – Episode \(number).mkv", kind: .video, stage: stage,
+        name: "Low Tide – Episode \(number).mkv", kind: .video, stage: stage,
         created: created, estimatedBytes: bytes)
     }
 
@@ -203,7 +203,7 @@
     private static func finishedFirstEpisode(created: Date) -> PutioOfflineItem {
       var item = item(
         id: 441, parentID: seasonFolderID,
-        name: "Sprite Fright – Episode 1.mkv", kind: .video, stage: .completed,
+        name: "Low Tide – Episode 1.mkv", kind: .video, stage: .completed,
         created: created, estimatedBytes: 3_200_000_000)
       item.localPath = mediaPrefix + "multi-audio/runtime-proof-multi.m3u8"
       item.storedBytes = 3_240_000_000
@@ -213,9 +213,9 @@
       return item
     }
 
-    private static func sintel(created: Date) -> PutioOfflineItem {
+    private static func northbound(created: Date) -> PutioOfflineItem {
       var item = item(
-        id: 9_001, parentID: .root, name: "Sintel (2010).mkv", kind: .video,
+        id: 9_001, parentID: .root, name: "Northbound (2019).mkv", kind: .video,
         stage: .completed, created: created, estimatedBytes: 1_090_000_000)
       item.localPath = mediaPrefix + "multi-audio/runtime-proof-multi.m3u8"
       item.storedBytes = 1_090_000_000

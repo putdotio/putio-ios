@@ -408,7 +408,7 @@ private struct ButtonsPage: View {
         }
         .listStyle(.plain)
         .putioContentBackground()
-        .navigationTitle(Text(verbatim: "Sprite Fright"))
+        .navigationTitle(Text(verbatim: "Low Tide"))
         .navigationBarTitleDisplayMode(.inline)
       } detail: { name in
         GalleryPlaceholderDetail(name: name)
@@ -891,7 +891,7 @@ private struct GalleryMoveSheet: View {
 private struct GalleryDetailSheet: View {
   var body: some View {
     PutioSheetScaffold(
-      title: "Cosmos Laundromat …dition).mkv",
+      title: "Paper Satellites –…Edition.mkv",
       dismissButton: nil
     ) {
       Grid(
@@ -1122,9 +1122,9 @@ private struct FormsGallery: View {
 
 enum GalleryFixtures {
   static let fileRows = [
-    PutioFileRowModel(name: "Sprite Fright", kind: .folder, sizeText: "13.1 GB", dateText: "Oct 20"),
+    PutioFileRowModel(name: "Low Tide", kind: .folder, sizeText: "13.1 GB", dateText: "Oct 20"),
     PutioFileRowModel(
-      name: "Sprite Fright – Episode 1.mkv",
+      name: "Low Tide – Episode 1.mkv",
       kind: .video,
       sizeText: "3.2 GB",
       dateText: "Oct 13",
@@ -1132,14 +1132,14 @@ enum GalleryFixtures {
       playbackState: .played
     ),
     PutioFileRowModel(
-      name: "Sprite Fright – Episode 2.mkv",
+      name: "Low Tide – Episode 2.mkv",
       kind: .video,
       sizeText: "3.3 GB",
       dateText: "Oct 13",
       playbackState: .started(position: 1_260)
     ),
     PutioFileRowModel(
-      name: "Spring – Main Theme.flac",
+      name: "Static Bloom – Main Theme.flac",
       kind: .audio,
       sizeText: "48.2 MB",
       dateText: "Oct 20",
@@ -1147,7 +1147,7 @@ enum GalleryFixtures {
     ),
     PutioFileRowModel(name: "IMG_2041.HEIC", kind: .image, sizeText: "3.1 MB", dateText: "Oct 20"),
     PutioFileRowModel(
-      name: "Sprite Fright – Episode 1.en.srt", kind: .text, sizeText: "41 kB", dateText: "Oct 13"),
+      name: "Low Tide – Episode 1.en.srt", kind: .text, sizeText: "41 kB", dateText: "Oct 13"),
     PutioFileRowModel(
       name: "document-scan-march-2026.pdf", kind: .pdf, sizeText: "1.1 MB", dateText: "Mar 18"),
     PutioFileRowModel(
@@ -1173,7 +1173,7 @@ enum GalleryFixtures {
 
   static let downloadRows: [PutioFileRowModel] = downloadStates.map { entry in
     PutioFileRowModel(
-      name: "Sprite Fright – Episode \(entry.episode).mkv",
+      name: "Low Tide – Episode \(entry.episode).mkv",
       kind: .video,
       sizeText: "3.3 GB",
       dateText: "Oct 13",
@@ -1204,17 +1204,17 @@ enum GalleryFixtures {
 
     static let loadedRows = [
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 1.mkv",
+        name: "Low Tide – Episode 1.mkv",
         kind: .video,
         sizeText: "3.2 GB"
       ),
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 2.mkv",
+        name: "Low Tide – Episode 2.mkv",
         kind: .video,
         sizeText: "3.3 GB",
         playbackState: .played
       ),
-      PutioFileRowModel(name: "Sprite Fright – Episode 1.en.srt", kind: .text, sizeText: "41 kB"),
+      PutioFileRowModel(name: "Low Tide – Episode 1.en.srt", kind: .text, sizeText: "41 kB"),
     ]
   #endif
 
@@ -1263,54 +1263,54 @@ enum GalleryFixtures {
   #if os(iOS)
     static let actionRows = [
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 1.mkv",
+        name: "Low Tide – Episode 1.mkv",
         kind: .video,
         sizeText: "3.2 GB",
         dateText: "Oct 13",
         isOnDevice: true
       ),
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 2.mkv",
+        name: "Low Tide – Episode 2.mkv",
         kind: .video,
         sizeText: "3.3 GB",
         dateText: "Oct 13",
         playbackState: .played
       ),
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 3.mkv",
+        name: "Low Tide – Episode 3.mkv",
         kind: .video,
         sizeText: "3.1 GB",
         dateText: "Oct 20"
       ),
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 4.mkv",
+        name: "Low Tide – Episode 4.mkv",
         kind: .video,
         sizeText: "3.4 GB",
         dateText: "Oct 20"
       ),
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 1.en.srt", kind: .text, sizeText: "41 kB", dateText: "Oct 13"),
+        name: "Low Tide – Episode 1.en.srt", kind: .text, sizeText: "41 kB", dateText: "Oct 13"),
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 2.en.srt", kind: .text, sizeText: "39 kB", dateText: "Oct 13"),
+        name: "Low Tide – Episode 2.en.srt", kind: .text, sizeText: "39 kB", dateText: "Oct 13"),
     ]
 
     static let listDetailRows: [PutioFileRowModel] = [
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 1.mkv", kind: .video, sizeText: "3.2 GB",
+        name: "Low Tide – Episode 1.mkv", kind: .video, sizeText: "3.2 GB",
         dateText: "Oct 13", isOnDevice: true),
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 2.mkv", kind: .video, sizeText: "3.3 GB",
+        name: "Low Tide – Episode 2.mkv", kind: .video, sizeText: "3.3 GB",
         dateText: "Oct 13", playbackState: .played),
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 3.mkv", kind: .video, sizeText: "3.1 GB",
+        name: "Low Tide – Episode 3.mkv", kind: .video, sizeText: "3.1 GB",
         dateText: "Oct 20"),
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 4.mkv", kind: .video, sizeText: "3.4 GB",
+        name: "Low Tide – Episode 4.mkv", kind: .video, sizeText: "3.4 GB",
         dateText: "Oct 20"),
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 1.en.srt", kind: .text, sizeText: "41 kB", dateText: "Oct 13"),
+        name: "Low Tide – Episode 1.en.srt", kind: .text, sizeText: "41 kB", dateText: "Oct 13"),
       PutioFileRowModel(
-        name: "Sprite Fright – Episode 2.en.srt", kind: .text, sizeText: "39 kB", dateText: "Oct 13"),
+        name: "Low Tide – Episode 2.en.srt", kind: .text, sizeText: "39 kB", dateText: "Oct 13"),
     ]
 
     private static func action(
@@ -1386,7 +1386,7 @@ enum GalleryFixtures {
     static func renameAlert(log: GalleryActionLog) -> PutioTextAlert {
       PutioTextAlert(
         title: "Rename",
-        initialText: "Sprite Fright – Episode 1.en.srt",
+        initialText: "Low Tide – Episode 1.en.srt",
         submitTitle: "Rename",
         failureText: "Couldn’t rename."
       ) { [log] name in
@@ -1430,7 +1430,7 @@ enum GalleryFixtures {
         playbackState: .played
       ),
       PutioFileRowModel(
-        name: "Sintel (2010).mkv", kind: .video, sizeText: "1.1 GB", dateText: "Sep 9",
+        name: "Northbound (2019).mkv", kind: .video, sizeText: "1.1 GB", dateText: "Sep 9",
         downloadState: .downloading(receivedBytes: 400_000_000, totalBytes: 1_100_000_000)),
       PutioFileRowModel(
         name: "FFTT Tree Rings October 23, 2026.mp3", kind: .audio, sizeText: "48 MB",
@@ -1458,7 +1458,7 @@ enum GalleryFixtures {
       ("Added", "Oct 13, 2026"),
       ("Length", "49:49"),
       ("Subtitles", "English, English SDH"),
-      ("Folder", "Series / Sprite Fright"),
+      ("Folder", "Series / Low Tide"),
     ]
 
     static let storageStates: [(label: String, storage: PutioAccountSnapshot.Storage)] = [

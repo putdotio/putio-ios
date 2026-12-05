@@ -72,7 +72,7 @@ final class PreviewJourneyTests: XCTestCase {
     let requests = element("vlc.requests")
     openInVLC(fileID: 412)
     XCTAssertTrue(
-      app.staticTexts["Couldn’t prepare “Tears of Steel (2012).mkv” for VLC. Sign in again."]
+      app.staticTexts["Couldn’t prepare “Quiet Hours (2022).mkv” for VLC. Sign in again."]
         .appears(within: 10), "a missing download token showed no toast")
     screenshot("runtime-preview-vlc-failed")
     XCTAssertEqual(app.putioAlerts.count, 0)
@@ -87,7 +87,7 @@ final class PreviewJourneyTests: XCTestCase {
     XCTAssertTrue(element("files.screen.0").appears(within: 10))
     openInVLC(fileID: 412)
     XCTAssertTrue(
-      app.staticTexts["Install VLC to open “Tears of Steel (2012).mkv”."].appears(within: 10),
+      app.staticTexts["Install VLC to open “Quiet Hours (2022).mkv”."].appears(within: 10),
       "a refused handoff showed no toast")
     XCTAssertEqual(app.putioAlerts.count, 0)
     openInVLC(fileID: 412)
@@ -103,7 +103,7 @@ final class PreviewJourneyTests: XCTestCase {
   private func assertVLCFailureThenHandoff() {
     openInVLC(fileID: 412)
     let failure = app.staticTexts[
-      "Couldn’t prepare “Tears of Steel (2012).mkv” for VLC. Check your connection and try again."]
+      "Couldn’t prepare “Quiet Hours (2022).mkv” for VLC. Check your connection and try again."]
     XCTAssertTrue(failure.appears(within: 10), "the failed handoff showed no toast")
     XCTAssertEqual(app.putioAlerts.count, 0)
     let requests = element("vlc.requests")
@@ -156,11 +156,11 @@ final class PreviewJourneyTests: XCTestCase {
     XCTAssertEqual(image.value as? String, "Image")
     image.tap()
     XCTAssertTrue(element("preview.image").appears(within: 10))
-    let poster = app.images["Sintel Poster.png"]
+    let poster = app.images["Northbound Poster.png"]
     XCTAssertTrue(poster.exists)
     assertImageGestures(poster)
-    assertShares("Sintel Poster.png", from: app.buttons["preview.share"], capture: "image")
-    assertSavesToPhotos("Sintel Poster.png", from: app.buttons["preview.share"])
+    assertShares("Northbound Poster.png", from: app.buttons["preview.share"], capture: "image")
+    assertSavesToPhotos("Northbound Poster.png", from: app.buttons["preview.share"])
     app.buttons["preview.back"].tap()
     XCTAssertTrue(element("preview.screen.406").disappears(within: 5))
 
@@ -180,13 +180,13 @@ final class PreviewJourneyTests: XCTestCase {
     XCTAssertTrue(element("preview.screen.413").disappears(within: 5))
 
     let loadedRequests = requests.value as? String
-    assertCannotShow(rowID: 407, title: "Cosmos Laundromat Extras.zip", rowValue: "Unsupported file")
+    assertCannotShow(rowID: 407, title: "Paper Satellites Extras.zip", rowValue: "Unsupported file")
     assertCannotShow(
       rowID: 429, title: "ubuntu-24.04.3-desktop-amd64.iso", rowValue: "Unsupported file",
       screenshot: "runtime-preview-cannot-show")
-    assertCannotShow(rowID: 430, title: "Spring Panorama.png", rowValue: "Image")
+    assertCannotShow(rowID: 430, title: "Northbound Panorama.png", rowValue: "Image")
     XCTAssertEqual(requests.value as? String, loadedRequests)
-    assertCannotShow(rowID: 431, title: "Sintel Script.pdf", rowValue: "Document")
+    assertCannotShow(rowID: 431, title: "Northbound Script.pdf", rowValue: "Document")
     XCTAssertEqual(requests.value as? String, (loadedRequests ?? "") + ",431:loaded")
     assertTextPreviews()
     signOut()
@@ -378,7 +378,7 @@ final class PreviewJourneyTests: XCTestCase {
     short.tap()
     let text = element("preview.text")
     XCTAssertTrue(text.appears(within: 10), "the short text never loaded")
-    XCTAssertEqual(element("preview.title").label, "Spring.en.srt")
+    XCTAssertEqual(element("preview.title").label, "Low Tide.en.srt")
     assertTitleCentred()
     XCTAssertTrue((text.value as? String ?? "").hasPrefix("1\n00:00:02,000 --> 00:00:05,000"))
     XCTAssertFalse(element("preview.text.truncated").exists, "a short file shows the end line")
@@ -388,7 +388,7 @@ final class PreviewJourneyTests: XCTestCase {
     XCTAssertTrue(element("preview.screen.434").disappears(within: 5))
     let pasteboard = element("harness.pasteboard")
     XCTAssertTrue(
-      waitForValue(pasteboard, matching: #"Previously on Sprite Fright\.\n?"#),
+      waitForValue(pasteboard, matching: #"Previously on Low Tide\.\n?"#),
       "the copied line is not on the pasteboard: \(pasteboard.value ?? "")")
 
     let long = app.revealed("files.item.432")
@@ -408,8 +408,8 @@ final class PreviewJourneyTests: XCTestCase {
     XCTAssertTrue(row.isOnScreen, "the Share row is off screen: \(row.frame)")
     XCTAssertGreaterThan(row.frame.minY, notice.frame.maxY)
     screenshot("runtime-preview-text-truncated")
-    assertShares("Sprite Fright – Complete Season.en.srt", from: row, capture: "text")
-    assertShares("Sprite Fright – Complete Season.en.srt", from: app.buttons["preview.share"])
+    assertShares("Low Tide – Complete Season.en.srt", from: row, capture: "text")
+    assertShares("Low Tide – Complete Season.en.srt", from: app.buttons["preview.share"])
     app.buttons["preview.back"].tap()
     XCTAssertTrue(element("preview.screen.432").disappears(within: 5))
   }
@@ -830,7 +830,7 @@ final class PreviewJourneyTests: XCTestCase {
     signIn()
     let requests = element("preview.requests")
 
-    shareFromMenu(rowID: 406, sharing: "Sintel Poster.png", capture: "image")
+    shareFromMenu(rowID: 406, sharing: "Northbound Poster.png", capture: "image")
     XCTAssertTrue(waitForValue(requests, "406:shared"), "\(requests.value ?? "")")
     shareFromMenu(rowID: 413, sharing: "Document.pdf", capture: "document")
     XCTAssertTrue(waitForValue(requests, "406:shared,413:shared"), "\(requests.value ?? "")")
@@ -871,7 +871,7 @@ final class PreviewJourneyTests: XCTestCase {
       waitForValue(downloaded, "completed", timeout: 60), "the track never finished downloading")
     app.buttons["Files"].firstMatch.tap()
     let shared = requests.value as? String
-    shareFromMenu(rowID: 408, sharing: "Spring – Main Theme.m4a", capture: "downloaded")
+    shareFromMenu(rowID: 408, sharing: "Static Bloom – Main Theme.m4a", capture: "downloaded")
     XCTAssertEqual(requests.value as? String, shared, "a downloaded file was fetched again")
   }
 

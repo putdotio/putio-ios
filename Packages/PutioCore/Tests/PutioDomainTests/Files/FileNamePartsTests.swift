@@ -43,6 +43,6 @@ final class FileNamePartsTests: XCTestCase {
 
   func testNamesWithoutAnEpisodeAreNotSplit() {
     XCTAssertNil(PutioFileNameParts("FFTT Tree Rings Oct 23, 2026.mp3"))
-    XCTAssertNil(PutioFileNameParts("Sintel.2010.1080p.mkv"))
+    XCTAssertNil(PutioFileNameParts("Northbound.2019.1080p.mkv"))
   }
 }
