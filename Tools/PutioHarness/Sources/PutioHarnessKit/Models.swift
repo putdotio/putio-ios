@@ -515,6 +515,8 @@ public enum BoardDevice: String, CaseIterable, Codable, Sendable {
     }
   }
 
+  var isStoreSized: Bool { self == .storeIphone || self == .storeIpad }
+
   var layoutName: String {
     switch self {
     case .storeIphone: BoardDevice.iphone.rawValue
@@ -581,7 +583,7 @@ struct BoardCapture: Equatable, Sendable {
   var testEnvironment: [String: String] {
     var posture = ["PUTIO_BOARD_ID": id, "PUTIO_BOARD_DEVICE": device.layoutName]
     posture["PUTIO_BOARD_ORIENTATION"] = orientation?.rawValue
-    if device == .storeIphone || device == .storeIpad { posture["PUTIO_BOARD_CAPTURE_ONLY"] = "1" }
+    if device.isStoreSized { posture["PUTIO_BOARD_CAPTURE_ONLY"] = "1" }
     return environment.merging(posture) { declared, _ in declared }
   }
 
@@ -1227,6 +1229,7 @@ enum TVBoardCaptureContract {
     test("TVSessionBoardCaptureTests/testOfflineBoard", ["rd-tvos-ses-06-offline"]),
     test("TVSessionBoardCaptureTests/testWaitingBoard", ["rd-tvos-ses-02-waiting"]),
     test("TVSessionBoardCaptureTests/testCodeExpiredBoard", ["rd-tvos-ses-04-code-expired"]),
+    test("TVPlaybackBoardCaptureTests/testPlayerBoard", ["rd-tvos-pb-01-player"]),
     test("TVPlaybackBoardCaptureTests/testConvertingBoard", ["rd-tvos-pb-11-converting"]),
     test("TVPlaybackBoardCaptureTests/testPlaybackErrorBoard", ["rd-tvos-pb-17-error"]),
     test(

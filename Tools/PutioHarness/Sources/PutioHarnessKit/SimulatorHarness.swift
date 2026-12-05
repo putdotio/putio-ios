@@ -1812,6 +1812,7 @@ public struct SimulatorHarness {
       try withSession(platform: platform, runID: runID, device: device) {
         session in
         runtimeName = session.runtime.name
+        if device.isStoreSized { try overrideStoreStatusBar(session: session) }
         try buildJourneyTests(platform: platform, session: session)
         let mediaServer = try HarnessMediaServer(
           mediaDirectory: appURL(for: platform).appending(path: "HarnessMedia"))
@@ -2035,6 +2036,18 @@ public struct SimulatorHarness {
       path: artifact.path,
       sha256: artifact.sha256
     )
+  }
+
+  private func overrideStoreStatusBar(session: SimulatorSession) throws {
+    _ = try runner.checked(
+      "xcrun",
+      [
+        "simctl", "status_bar", session.deviceIdentifier, "override", "--time", "9:41",
+        "--dataNetwork", "wifi", "--wifiMode", "active", "--wifiBars", "3",
+        "--cellularMode", "active", "--cellularBars", "4", "--batteryState", "charged",
+        "--batteryLevel", "100",
+      ],
+      context: "pin the store Simulator status bar")
   }
 
   private func withContentSize(

@@ -14,7 +14,7 @@
         },
         {
           "slot": 2,
-          "capture": "rd-ios-pb-04-now-playing.png",
+          "capture": "rd-ios-pb-43-portrait-video.png",
           "id": "player",
           "captionKey": "player"
         },
@@ -61,7 +61,7 @@
         },
         {
           "slot": 2,
-          "capture": "rd-ios-pb-40-ipad-now-playing.png",
+          "capture": "rd-ios-pb-13-ipad-video.png",
           "id": "player",
           "captionKey": "player"
         },
@@ -108,13 +108,13 @@
         },
         {
           "slot": 2,
-          "capture": "rd-tvos-files-02-folder.png",
+          "capture": "rd-tvos-files-01-root.png",
           "id": "files",
           "captionKey": "files"
         },
         {
           "slot": 3,
-          "capture": "rd-tvos-files-03-panel-focus.png",
+          "capture": "rd-tvos-pb-01-player.png",
           "id": "player",
           "captionKey": "player"
         },

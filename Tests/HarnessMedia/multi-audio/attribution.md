@@ -1,14 +1,15 @@
 # Runtime-proof multi-audio HLS media
 
-A synthetic 20-second HLS asset with one 320×180 H.264 video rendition and
+A synthetic 20-second HLS asset with one 320×180 H.264 video rendition of the
+generated [video poster](../previews/runtime-proof-poster.jpg) and
 two AAC audio renditions tagged `eng` (440 Hz sine) and `tur` (660 Hz sine).
 It contains no third-party content and was generated with FFmpeg:
 
 ```sh
-ffmpeg -f lavfi -i "color=c=0x1a1a1e:s=320x180:r=1:d=20" \
+ffmpeg -loop 1 -framerate 1 -t 20 -i ../previews/runtime-proof-poster.jpg \
   -f lavfi -i "sine=frequency=440:sample_rate=44100:duration=20" \
   -f lavfi -i "sine=frequency=660:sample_rate=44100:duration=20" \
-  -map 0:v -map 1:a -map 2:a -c:v libx264 -preset veryfast -tune stillimage \
+  -map 0:v -map 1:a -map 2:a -vf "scale=320:180,format=yuv420p" -r 1 -c:v libx264 -preset veryfast -tune stillimage \
   -g 20 -pix_fmt yuv420p -b:v 48k -c:a aac -b:a 32k \
   -metadata:s:a:0 language=eng -metadata:s:a:1 language=tur \
   -f hls -hls_time 10 -hls_list_size 0 -hls_playlist_type vod \
