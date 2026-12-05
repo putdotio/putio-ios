@@ -10,9 +10,9 @@
     "node": ">=24.19.0"
   },
   "devDependencies": {
-    "@putdotio/design": "^5.3.3",
-    "@types/node": "^26.6.6",
-    "playwright": "^1.65.0",
+    "@putdotio/design": "^5.4.1",
+    "@types/node": "^26.6.11",
+    "playwright": "^1.65.1",
     "typescript": "^7.0.2",
     "yaml": "2.9.1"
   }
