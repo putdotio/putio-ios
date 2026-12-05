@@ -95,7 +95,8 @@ jobs:
               - '!scripts/{dead-code,xcode-skills,beta-archive,install-signing,upload-dsyms}.sh'
               - '!scripts/{app-store,string-catalog,generate-design-tokens,formal-session,beta,check-signing-profile}*.ts'
               - '!scripts/*.test.ts'
-              - '!Config/AndroidStrings.json'
+              - '!Config/{AndroidStrings,AppStore,AppStore.tvOS}.json'
+              - '!metadata/**'
             checks:
               - *apple
               - '!scripts/build.sh'
@@ -120,7 +121,7 @@ jobs:
             # One pattern: predicate-quantifier every would require a file to
             # match every entry in a list.
             store:
-              - '{scripts/app-store*.ts,mise.toml,mise.lock,.github/workflows/ci-next.yml}'
+              - '{scripts/app-store*.ts,Config/AppStore*.json,metadata/**,mise.toml,mise.lock,.github/workflows/ci-next.yml}'
             linux:
               - '{Packages/PutioCore/**,.github/workflows/ci-next.yml}'
             # PutioNightly compiles Putio's sources with Putio's flags; only its
@@ -235,6 +236,8 @@ jobs:
           PUTIO_REQUIRE_ASC: "1"
         run: |
           node --test scripts/app-store.test.ts
+          node scripts/app-store.ts check
+          node scripts/app-store.ts check --config Config/AppStore.tvOS.json
           if [ -s "$HOME/.asc/telemetry-spool.jsonl" ]; then
             echo "asc queued telemetry events" >&2
             exit 1

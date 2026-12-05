@@ -35,6 +35,10 @@ const validConfig = {
 };
 
 const config = parseConfig(validConfig);
+const screenshotSets = (() => {
+  assert.ok(config.screenshots);
+  return config.screenshots.sets;
+})();
 
 test("config rejects what App Store Connect would not accept", () => {
   assert.throws(() => parseConfig({ ...validConfig, appId: "com.putio.tvOS" }), /numeric/);
@@ -49,6 +53,15 @@ test("config rejects what App Store Connect would not accept", () => {
     () => parseConfig({ ...validConfig, screenshots: { dir: "s", sets: [{ deviceType: "A", prefix: "ip" }, { deviceType: "B", prefix: "ipad-" }] } }),
     /prefix ip also matches ipad-/,
   );
+});
+
+test("a first release has no phased release and may manage no screenshots", () => {
+  const { screenshots: _, ...unscreened } = validConfig;
+  const first = parseConfig({ ...unscreened, initialVersion: "4.0.0", version: { releaseType: "AFTER_APPROVAL", phasedRelease: false } });
+  assert.equal(first.initialVersion, "4.0.0");
+  assert.equal(first.screenshots, undefined);
+  assert.throws(() => parseConfig({ ...validConfig, initialVersion: "4.0.0" }), /phases only updates/);
+  assert.throws(() => parseConfig({ ...validConfig, initialVersion: "v4", version: { releaseType: "MANUAL", phasedRelease: false } }), /initialVersion must look like/);
 });
 
 test("only drifted age-rating answers become asc flags, under asc's flag names", () => {
@@ -118,12 +131,12 @@ test("a malformed phased-release response is rejected, never read as absent", ()
 });
 
 test("every screenshot lands in exactly one set within Apple's limit", () => {
-  const assigned = assignScreenshots(config.screenshots.sets, ["ipad-13-01.jpg", "iphone-6.9-02.jpg", "iphone-6.9-01.jpg", ".DS_Store"]);
+  const assigned = assignScreenshots(screenshotSets, ["ipad-13-01.jpg", "iphone-6.9-02.jpg", "iphone-6.9-01.jpg", ".DS_Store"]);
   assert.deepEqual([...assigned.values()], [["iphone-6.9-01.jpg", "iphone-6.9-02.jpg"], ["ipad-13-01.jpg"]]);
-  assert.throws(() => assignScreenshots(config.screenshots.sets, ["watch-01.png"]), /match no configured set: watch-01.png/);
-  assert.throws(() => assignScreenshots(config.screenshots.sets, ["iphone-6.9-01.jpg"]), /IPAD_PRO_3GEN_129 has no screenshots/);
+  assert.throws(() => assignScreenshots(screenshotSets, ["watch-01.png"]), /match no configured set: watch-01.png/);
+  assert.throws(() => assignScreenshots(screenshotSets, ["iphone-6.9-01.jpg"]), /IPAD_PRO_3GEN_129 has no screenshots/);
   const eleven = ["iphone-6.9-01.jpg", ...Array.from({ length: 11 }, (_, index) => `ipad-13-${String(index).padStart(2, "0")}.png`)];
-  assert.throws(() => assignScreenshots(config.screenshots.sets, eleven), /11 screenshots/);
+  assert.throws(() => assignScreenshots(screenshotSets, eleven), /11 screenshots/);
 });
 
 // A solid-colour RGB PNG; the colour keeps asc's duplicate-pixel check quiet.
@@ -403,4 +416,30 @@ test("every asc flag the store tool passes exists in the pinned asc", { skip: !a
     assert.ok(known.size > 0, `asc ${command} --help lists flags`);
     for (const flag of flags) assert.ok(known.has(flag), `asc ${command} has no ${flag}`);
   }
+});
+
+test("a first release without screenshots checks no What's New and uploads nothing", async (t) => {
+  const { dir, invoke, calls } = await recordingFixture(t);
+  const { screenshots: _, ...unscreened } = validConfig;
+  await writeFile(
+    join(dir, "AppStore.json"),
+    JSON.stringify({ ...unscreened, metadataDir: join(dir, "metadata"), initialVersion: "3.0.0", version: { releaseType: "AFTER_APPROVAL", phasedRelease: false } }),
+  );
+  await assert.rejects(invoke("check"), /has whatsNew; App Store Connect takes none for the first release/);
+  await writeFile(join(dir, "metadata/version/3.0.0/en-US.json"), JSON.stringify({ description: "Your put.io files." }));
+  const { stdout } = await invoke("check");
+  assert.match(stdout, /3\.0\.0 is the first release, so it has no What's New/);
+  assert.match(stdout, /Screenshots are not managed/);
+  await assert.rejects(invoke("screenshots", "--dry-run"), /manages no screenshots/);
+  assert.equal((await calls()).some((call) => call.startsWith("screenshots")), false);
+});
+
+test("metadata push manages categories only when the listing has categories.json", async (t) => {
+  const { dir, invoke, calls } = await recordingFixture(t);
+  await invoke("plan");
+  await writeFile(join(dir, "metadata/categories.json"), JSON.stringify({ primaryCategory: "ENTERTAINMENT" }));
+  await invoke("plan");
+  const pushes = (await calls()).filter((call) => call.startsWith("metadata push"));
+  assert.match(pushes[0] ?? "", /--include localizations( |$)/);
+  assert.match(pushes[1] ?? "", /--include localizations,categories( |$)/);
 });
