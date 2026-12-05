@@ -26,15 +26,18 @@ The lane refuses any ref but the head of protected `next`, and waits for that
 commit's Next CI push run to pass. [The beta tool](../scripts/beta.ts) owns the
 rest: the identities, the release values each app takes, and the archive checks.
 
-| App     | Bundle ID           | OAuth client | App record variable                   |
-| ------- | ------------------- | ------------ | ------------------------------------- |
-| Putio   | `io.put.putio.ios`  | 3001         | `PUTIO_IOS_APP_STORE_CONNECT_APP_ID`  |
-| PutioTV | `io.put.putio.tvos` | 2951         | `PUTIO_TVOS_APP_STORE_CONNECT_APP_ID` |
+Both apps share the bundle ID `io.put.putio` and one App Store Connect record,
+so a TestFlight build installs as one app across iPhone and Apple TV.
 
-Each variable holds the Apple ID of that app's App Store Connect record and
-lives on the `release` Environment. A leg stops at its first step while its
-variable is unset. The iOS value also becomes `PUTIO_APP_STORE_ID`, the listing
-behind the rating link.
+| App     | OAuth client | Profile type     |
+| ------- | ------------ | ---------------- |
+| Putio   | 3001         | `IOS_APP_STORE`  |
+| PutioTV | 2951         | `TVOS_APP_STORE` |
+
+The `release` Environment variable `PUTIO_APP_STORE_CONNECT_APP_ID` holds the
+record's Apple ID. Both legs stop at their first step while it is unset. The
+iOS leg also writes it to `PUTIO_APP_STORE_ID`, the listing behind the rating
+link.
 
 The Environment's `PUTIO_SENTRY_DSN`, `PUTIO_DEVELOPMENT_TEAM`,
 `PUTIO_INTERCOM_API_KEY`, `PUTIO_INTERCOM_APP_ID`, and
@@ -148,12 +151,12 @@ identity's certificate. The lane creates and revokes nothing in App Store
 Connect, so a new bundle ID needs its App ID and profile first:
 
 ```bash
-asc bundle-ids create --identifier io.put.putio.ios --name "put.io iOS" --platform IOS
+asc bundle-ids create --identifier io.put.putio --name "putio" --platform IOS
 asc certificates list --certificate-type DISTRIBUTION
-asc profiles create --name "put.io iOS App Store" --profile-type IOS_APP_STORE --bundle <bundle-id-resource> --certificate <certificate-id>
+asc profiles create --name "putio iOS AppStore" --profile-type IOS_APP_STORE --bundle <bundle-id-resource> --certificate <certificate-id>
 ```
 
-Putio's profile is `IOS_APP_STORE`; PutioTV's is `TVOS_APP_STORE`.
+PutioTV's profile is the same command with `TVOS_APP_STORE`.
 
 ### App Privacy and App Compliance
 

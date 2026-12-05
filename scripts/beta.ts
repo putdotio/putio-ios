@@ -75,7 +75,7 @@ const telemetry = (values: ReadonlyMap<string, string>, oauthClientId: string): 
   PUTIO_SENTRY_ENVIRONMENT: "production",
 });
 
-const iosBundleId = "io.put.putio.ios";
+const bundleId = "io.put.putio";
 
 export const lanes: Readonly<Record<Platform, Lane>> = {
   ios: {
@@ -94,7 +94,7 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
     apps: [
       {
         path: "Putio.app",
-        bundleId: iosBundleId,
+        bundleId,
         profileType: "IOS_APP_STORE",
         profileSetting: "PUTIO_IOS_PROVISIONING_PROFILE",
         sdk: "iphoneos",
@@ -121,7 +121,7 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
     apps: [
       {
         path: "PutioTV.app",
-        bundleId: "io.put.putio.tvos",
+        bundleId,
         profileType: "TVOS_APP_STORE",
         profileSetting: "PUTIO_TVOS_PROVISIONING_PROFILE",
         sdk: "appletvos",
