@@ -60,3 +60,11 @@ run = "./scripts/verify.sh"
 description = "Upload an archive's dSYMs to Sentry with the pinned sentry-cli"
 tools = { sentry-cli = "3.8.2" }
 run = "./scripts/upload-dsyms.sh"
+
+[store-images]
+description = "Frame the store captures into finished marketing images"
+run = ["pnpm exec playwright install chromium", "node scripts/store-images.ts"]
+
+[verify-store-images]
+description = "Check the committed marketing images against the inputs they came from"
+run = "node scripts/store-images-lock.ts verify"
