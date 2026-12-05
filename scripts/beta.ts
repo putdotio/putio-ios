@@ -13,7 +13,7 @@ type Dictionary = Readonly<Record<string, unknown>>;
 
 type ReleaseValue = Readonly<{
   env: string;
-  setting?: string;
+  setting: string;
   shape: (value: string) => boolean;
 }>;
 
@@ -197,7 +197,7 @@ export const xcodebuildArguments = (platform: string, version: string, build: st
     `PUTIO_OAUTH_CLIENT_ID=${lane.oauthClientId}`,
     ...lane.settings,
     ...lane.apps.map((app) => `PUTIO_PRIMARY_APP_ICON=${app.iconSet}`),
-    ...lane.values.flatMap(({ env: name, setting }) => (setting ? [`${setting}=${required(release.values, name)}`] : [])),
+    ...lane.values.map(({ env: name, setting }) => `${setting}=${required(release.values, name)}`),
     ...(unsigned(env)
       ? ["CODE_SIGNING_ALLOWED=NO"]
       : [
