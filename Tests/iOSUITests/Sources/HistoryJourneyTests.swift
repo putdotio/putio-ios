@@ -24,7 +24,7 @@ final class HistoryJourneyTests: XCTestCase {
     XCTAssertTrue(folderEvent.appears(within: 10))
     XCTAssertTrue(app.staticTexts["Today"].exists)
     XCTAssertTrue(missingEvent.label.contains("Shared with you"), "a share does not say so")
-    XCTAssertFalse(missingEvent.label.contains("Fixture Friend"), "a share still names its sender")
+    XCTAssertFalse(missingEvent.label.contains("Mira"), "a share still names its sender")
     XCTAssertFalse(
       app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " ago")).firstMatch.exists,
       "event times must read as times of day")

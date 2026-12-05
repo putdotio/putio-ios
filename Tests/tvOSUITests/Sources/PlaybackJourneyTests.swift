@@ -30,7 +30,7 @@ final class PlaybackJourneyTests: XCTestCase {
 
     let resume = element("video.resume.continue")
     XCTAssertTrue(resume.waitForExistence(timeout: 30))
-    XCTAssertEqual(element("video.resume.file-name").label, "Root Movie.mkv")
+    XCTAssertEqual(element("video.resume.file-name").label, "Quiet Hours (2022).mkv")
     XCTAssertEqual(resume.label, "Resume from 8 minutes, 40 seconds")
     XCTAssertTrue(
       waitUntil(timeout: 5) { self.hasFocus("video.resume.continue") },
@@ -53,7 +53,7 @@ final class PlaybackJourneyTests: XCTestCase {
     XCTAssertTrue(probe("video.ended").waitForExistence(timeout: 100))
     let nextTitle = element("video.next-title")
     XCTAssertTrue(nextTitle.waitForExistence(timeout: 30))
-    XCTAssertEqual(nextTitle.label, "Up next, Root Movie 2.mkv")
+    XCTAssertEqual(nextTitle.label, "Up next, Quiet Hours (2022) 2.mkv")
     XCTAssertTrue(element("video.cancel-next").exists)
     XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.play-next") })
     let endReport = probeValue("video.position-reported") ?? ""
@@ -64,7 +64,7 @@ final class PlaybackJourneyTests: XCTestCase {
     XCTAssertTrue(element("video.screen.414").waitForExistence(timeout: 30))
     let successorResume = element("video.resume.continue")
     XCTAssertTrue(successorResume.waitForExistence(timeout: 30))
-    XCTAssertEqual(element("video.resume.file-name").label, "Root Movie 2.mkv")
+    XCTAssertEqual(element("video.resume.file-name").label, "Quiet Hours (2022) 2.mkv")
     XCTAssertEqual(successorResume.label, "Resume from 37 seconds")
     attach("runtime-tv-playback-successor-resume")
     remote.press(.down)
@@ -114,7 +114,7 @@ final class PlaybackJourneyTests: XCTestCase {
     XCTAssertTrue(waitUntil(timeout: 10) { self.probeValue("video.rate") == "1" })
     XCTAssertTrue(waitUntil(timeout: 10) { self.probeValue("video.subtitle") == "en" })
     XCTAssertTrue(
-      label(containing: "Previously on Blue Lights.").waitForExistence(timeout: 10),
+      label(containing: "Previously on Low Tide.").waitForExistence(timeout: 10),
       "the put.io subtitle renders its first cue")
 
     XCTAssertTrue(
@@ -175,7 +175,7 @@ final class PlaybackJourneyTests: XCTestCase {
     XCTAssertTrue(probe("video.ended").waitForExistence(timeout: 80))
     let nextTitle = element("video.next-title")
     XCTAssertTrue(nextTitle.waitForExistence(timeout: 30))
-    XCTAssertEqual(nextTitle.label, "Up next, Root Movie 2.mkv")
+    XCTAssertEqual(nextTitle.label, "Up next, Quiet Hours (2022) 2.mkv")
     XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.play-next") })
     attach("runtime-tv-playback-direct-up-next")
     remote.press(.down)

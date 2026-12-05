@@ -55,7 +55,7 @@ final class DirectPlayFallbackJourneyTests: XCTestCase {
         "This \(device) can’t play the original file, and it has no converted version."
       ].exists, "the message does not name this \(device)")
     XCTAssertEqual(
-      element("video.title").label, "Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv")
+      element("video.title").label, "Low Tide – Episode 1.mkv")
     XCTAssertTrue(app.videoClose.exists, "the state offers no Close")
     XCTAssertFalse(app.buttons["Try again"].exists, "the state offers Try again")
     XCTAssertFalse(element("video.conversion-progress").exists, "the state started a conversion")

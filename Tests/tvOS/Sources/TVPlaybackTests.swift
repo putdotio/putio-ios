@@ -44,12 +44,12 @@ final class TVPlaybackTests: XCTestCase {
   /// item's metadata; the shipped app shows the file name there.
   func testThePlayerItemCarriesTheFileNameAsItsTitle() async throws {
     let item = TVVideoPlaybackView.playerItem(
-      asset: AVURLAsset(url: URL(fileURLWithPath: "/dev/null")), title: "Root Movie.mkv")
+      asset: AVURLAsset(url: URL(fileURLWithPath: "/dev/null")), title: "Quiet Hours (2022).mkv")
     let title = AVMetadataItem.metadataItems(
       from: item.externalMetadata, filteredByIdentifier: .commonIdentifierTitle
     ).first
     let value = try await XCTUnwrap(title).load(.stringValue)
-    XCTAssertEqual(value, "Root Movie.mkv")
+    XCTAssertEqual(value, "Quiet Hours (2022).mkv")
   }
 
   func testDefaultSubtitleFollowsEachServerShapeWithoutMovingTheAudio() async throws {
@@ -296,7 +296,7 @@ final class TVPlaybackTests: XCTestCase {
     let requests = PutioFolderRefreshRequests()
     let registration = PutioFolderRefreshRegistration(folderID: .root, requests: requests)
     registration.activate()
-    let route = PutioVideoRoute(id: Self.fileID, parentID: .root, title: "Root Movie.mkv")
+    let route = PutioVideoRoute(id: Self.fileID, parentID: .root, title: "Quiet Hours (2022).mkv")
     var reportLanded = false
     let coordinator = TVVideoPlayerCoordinator(speedStore: speedStore())
     let controller = AVPlayerViewController()
@@ -337,7 +337,7 @@ final class TVPlaybackTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-resume",
       view: TVResumePromptView(
-        fileName: "The.Wire.S03E04.Back.Burners.1080p.BluRay.x264-DEMAND.mkv",
+        fileName: "Quiet Hours.mkv",
         positionSeconds: prompt.positionSeconds, prompt: prompt
       ) { _ in },
       size: viewport)
@@ -352,7 +352,7 @@ final class TVPlaybackTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-resume-start-over",
       view: TVResumePromptView(
-        fileName: "The.Wire.S03E04.Back.Burners.1080p.BluRay.x264-DEMAND.mkv",
+        fileName: "Quiet Hours.mkv",
         positionSeconds: prompt.positionSeconds, prompt: prompt, initialChoice: .startOver
       ) { _ in },
       size: viewport)
@@ -361,7 +361,7 @@ final class TVPlaybackTests: XCTestCase {
   func testLoadingMatchesBaseline() throws {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-loading",
-      view: TVPlaybackLoadingView(title: "Big Buck Bunny.mp4"),
+      view: TVPlaybackLoadingView(title: "The Glass Orchard.mp4"),
       size: viewport)
   }
 
@@ -369,7 +369,7 @@ final class TVPlaybackTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-switching",
       view: TVPlaybackLoadingView(
-        title: "Sintel.2010.1080p.mkv",
+        title: "Northbound (2019).mkv",
         status: String(localized: "Switching to streaming…", bundle: .putioCore)),
       size: viewport)
   }
@@ -419,7 +419,7 @@ final class TVPlaybackTests: XCTestCase {
         menu: .subtitles, highlighted: "external",
         rows: [
           row("off", "Off"),
-          row("external", "English - Sintel.2010.1080p", checked: true),
+          row("external", "English - Northbound (2019)", checked: true),
           row("embedded-en", "English (embedded)"),
           row("embedded-tr", "Turkish (embedded)"),
           TVDirectMenuRow(
@@ -552,7 +552,7 @@ final class TVPlaybackTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-converting",
       view: TVPlaybackConvertingScreen(
-        state: .converting(progress: 0.42), fileName: "Big Buck Bunny.mp4", back: {}, cancel: {}
+        state: .converting(progress: 0.42), fileName: "The Glass Orchard.mp4", back: {}, cancel: {}
       )
       .environment(\.locale, Locale(identifier: "en_US")),
       size: viewport)
@@ -562,7 +562,7 @@ final class TVPlaybackTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-conversion-completed",
       view: TVPlaybackConvertingScreen(
-        state: .conversionCompleted, fileName: "Big Buck Bunny.mp4", back: {}, cancel: {}
+        state: .conversionCompleted, fileName: "The Glass Orchard.mp4", back: {}, cancel: {}
       )
       .environment(\.locale, Locale(identifier: "en_US")),
       size: viewport)
@@ -572,7 +572,7 @@ final class TVPlaybackTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-up-next",
       view: TVUpNextCard(
-        next: Self.nextVideo, folderName: "Big Buck Bunny", secondsLeft: 8, play: {}, close: {}
+        next: Self.nextVideo, folderName: "The Glass Orchard", secondsLeft: 8, play: {}, close: {}
       )
       .background(Color.gray),
       size: viewport)
@@ -582,7 +582,7 @@ final class TVPlaybackTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-up-next-off",
       view: TVUpNextCard(
-        next: Self.nextVideo, folderName: "Big Buck Bunny", secondsLeft: nil, play: {}, close: {}
+        next: Self.nextVideo, folderName: "The Glass Orchard", secondsLeft: nil, play: {}, close: {}
       )
       .background(Color.gray),
       size: viewport)
@@ -594,7 +594,7 @@ final class TVPlaybackTests: XCTestCase {
   private static let background = Notification.Name("TVPlaybackTests.background")
   private static let nextVideo = PutioNextVideo(
     id: PutioFileID(rawValue: 414), parentID: PutioFileID(rawValue: 40),
-    name: "Big Buck Bunny.part2.mp4")
+    name: "The Glass Orchard.part2.mp4")
 
   private func speedStore() -> PutioAudioSpeedStore {
     let suite = "io.put.tests.tv-playback-speed"
@@ -659,7 +659,7 @@ private struct TVDirectControlsBoard: View {
 
   var body: some View {
     TVDirectControls(
-      title: "Sintel.2010.1080p.mkv",
+      title: "Northbound (2019).mkv",
       timeline: PutioVideoTimeline(elapsedSeconds: elapsed, durationSeconds: duration),
       dimmed: menu != nil,
       menu: {

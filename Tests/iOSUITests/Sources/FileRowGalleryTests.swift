@@ -16,12 +16,12 @@ final class FileRowGalleryTests: XCTestCase {
     app.launch()
 
     let cases: [(label: String, episode: String, reported: String)] = [
-      ("Pause download", "02", "pause"),
-      ("Pause download", "05", "pause"),
-      ("Resume download", "03", "resume"),
-      ("Pause download", "06", "pause"),
-      ("Pause download", "08", "pause"),
-      ("Cancel download", "07", "cancel"),
+      ("Pause download", "2", "pause"),
+      ("Pause download", "5", "pause"),
+      ("Resume download", "3", "resume"),
+      ("Pause download", "6", "pause"),
+      ("Pause download", "8", "pause"),
+      ("Cancel download", "7", "cancel"),
       ("Download again", "10", "download-again"),
       ("Retry download", "11", "retry"),
     ]
@@ -29,7 +29,7 @@ final class FileRowGalleryTests: XCTestCase {
     XCTAssertTrue(reported.appears(within: 10), "gallery Files page never appeared")
 
     for entry in cases {
-      let name = "Blue.Lights.S04E\(entry.episode).1080p.HDTV.H264-ORGANiC.mkv"
+      let name = "Low Tide – Episode \(entry.episode).mkv"
       let control = revealedButton("\(entry.label), \(name)")
       XCTAssertTrue(
         control.appears(within: 5) && control.becomesHittable(within: 5),

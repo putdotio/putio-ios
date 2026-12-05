@@ -107,7 +107,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     XCTAssertTrue(panelAction("files.panel.trash", on: "files.item.412"))
     XCTAssertTrue(label(containing: "Moved to Trash").waitForExistence(timeout: 10))
     XCTAssertTrue(waitUntil(timeout: 10) { !movie.exists })
-    // Under the reversed sort the row after the movie is Harness Folder.
+    // Under the reversed sort the row after the movie is Videos.
     XCTAssertTrue(
       waitUntil(timeout: 5) { self.hasFocus("files.item.410") },
       "focus moves to the next row, not back to the top")
@@ -132,7 +132,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     attach("runtime-tv-folder")
     remote.press(.menu)
     XCTAssertTrue(element("files.item.410").waitForExistence(timeout: 10))
-    // The fixture adds a root row while Harness Folder is open.
+    // The fixture adds a root row while Videos is open.
     XCTAssertTrue(
       focus("files.item.427", moving: .up, limit: 14), "returning did not refetch the root")
 
@@ -238,7 +238,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     XCTAssertTrue(focusMenuItem(remove))
     remote.press(.select)
     XCTAssertTrue(waitUntil(timeout: 10) { !self.element("search.recent.mp3").exists })
-    XCTAssertTrue(element("search.recent.sintel").exists)
+    XCTAssertTrue(element("search.recent.northbound").exists)
     XCTAssertTrue(
       waitUntil(timeout: 5) { self.hasFocus("search.recent.tree rings") },
       "focus left the recent searches")
@@ -315,7 +315,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5))
     let recorded = element("search.recent.retry")
     XCTAssertTrue(recorded.waitForExistence(timeout: 10), "the search was not recorded")
-    XCTAssertTrue(isAbove("search.recent.retry", "search.recent.sintel"))
+    XCTAssertTrue(isAbove("search.recent.retry", "search.recent.northbound"))
     attach("runtime-tv-search-recent")
     XCTAssertTrue(focus("search.recent-clear", moving: .down, limit: 4))
     remote.press(.select)
@@ -332,8 +332,8 @@ final class FilesSearchJourneyTests: XCTestCase {
     XCTAssertTrue(TVTabBar(app).open("Search"))
     XCTAssertTrue(field.waitForExistence(timeout: 10))
     showSearchKeyboard()
-    XCTAssertTrue(element("search.recent.sintel").waitForExistence(timeout: 10))
-    field.typeText("sintel")
+    XCTAssertTrue(element("search.recent.northbound").waitForExistence(timeout: 10))
+    field.typeText("northbound")
     XCTAssertTrue(label(containing: "Can't connect to put.io").waitForExistence(timeout: 10))
     XCTAssertTrue(element("search.retry").exists)
     attach("runtime-tv-search-offline")

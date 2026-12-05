@@ -46,7 +46,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       "root video tap did not select route 412"
     )
     XCTAssertTrue(done.appears(within: 5), "root video screen never appeared")
-    XCTAssertEqual(element(identifier: "video.title").label, "Root Movie.mkv")
+    XCTAssertEqual(element(identifier: "video.title").label, "Quiet Hours (2022).mkv")
     let playbackError = element(identifier: "video.error")
     XCTAssertTrue(
       playbackError.appears(within: 5),
@@ -69,7 +69,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       "root browser remained interactive while the next-video player was presented"
     )
     let nextVideoAttachment = screenshotAttachment(named: "runtime-playback")
-    XCTAssertEqual(nextTitle.label, "Root Movie 2.mkv")
+    XCTAssertEqual(nextTitle.label, "Quiet Hours (2022) 2.mkv")
     let countdown = element(identifier: "video.next-countdown").label
     XCTAssertTrue(countdown.hasPrefix("Up next in "), "the Up next card read \(countdown)")
     XCTAssertFalse(
@@ -361,33 +361,33 @@ final class FilesBrowserJourneyTests: XCTestCase {
     openContextMenu(for: subtitle, actionLabel: "Move").tap()
     XCTAssertTrue(element(identifier: "files.move-screen.0").appears(within: 5))
     XCTAssertTrue(app.navigationBars["Move 1 item"].exists, "the sheet does not count its items")
-    openMoveLevel(410, path: "Files / Harness Folder")
-    let moveToHarness = app.buttons["Move to Harness Folder"]
+    openMoveLevel(410, path: "Files / Videos")
+    let moveToHarness = app.buttons["Move to Videos"]
     XCTAssertTrue(
-      waitUntilHittable(moveToHarness, timeout: 5), "Move to Harness Folder is disabled")
+      waitUntilHittable(moveToHarness, timeout: 5), "Move to Videos is disabled")
     moveToHarness.tap()
     let moveError = element(identifier: "sheet.failure")
     XCTAssertTrue(moveError.appears(within: 10), "a taken name showed no error")
     XCTAssertEqual(
       moveError.label,
-      "A file or folder named “Blue.Lights.S04E01.en.srt” already exists there. Choose another folder."
+      "A file or folder named “Low Tide – Episode 1.en.srt” already exists there. Choose another folder."
     )
     XCTAssertTrue(element(identifier: "files.move-picker").exists, "a taken name closed the sheet")
     addScreenshot(named: "runtime-move-name-taken")
 
-    openMoveLevel(440, path: "Files / Harness Folder / Blue Lights")
+    openMoveLevel(440, path: "Files / Videos / Low Tide")
     XCTAssertTrue(element(identifier: "files.move-empty.440").appears(within: 5))
-    XCTAssertFalse(app.buttons["Move to Blue Lights"].isEnabled, "the current folder is a target")
+    XCTAssertFalse(app.buttons["Move to Low Tide"].isEnabled, "the current folder is a target")
     XCTAssertFalse(moveError.exists, "the taken name followed the sheet to another folder")
 
     let newFolder = app.buttons["files.move-new-folder"]
     XCTAssertTrue(waitUntilHittable(newFolder, timeout: 5))
     newFolder.tap()
     let alert = nameAlert("New folder")
-    XCTAssertTrue(alert.staticTexts["In Blue Lights"].exists, "New folder does not name its level")
+    XCTAssertTrue(alert.staticTexts["In Low Tide"].exists, "New folder does not name its level")
     submitName("Extras", in: alert, as: "Create")
     XCTAssertTrue(element(identifier: "files.move-folder.415").appears(within: 5))
-    openMoveLevel(415, path: "Files / Harness Folder / Blue Lights / Extras")
+    openMoveLevel(415, path: "Files / Videos / Low Tide / Extras")
     let moveToExtras = app.buttons["Move to Extras"]
     XCTAssertTrue(waitUntilHittable(moveToExtras, timeout: 5), "Move to Extras is disabled")
     moveToExtras.tap()
@@ -401,9 +401,9 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(waitUntilHittable(extras, timeout: 10), "the folder made in the sheet is missing")
     openContextMenu(for: extras, actionLabel: "Move").tap()
     XCTAssertTrue(element(identifier: "files.move-screen.0").appears(within: 5))
-    openMoveLevel(410, path: "Files / Harness Folder")
-    openMoveLevel(440, path: "Files / Harness Folder / Blue Lights")
-    openMoveLevel(415, path: "Files / Harness Folder / Blue Lights / Extras")
+    openMoveLevel(410, path: "Files / Videos")
+    openMoveLevel(440, path: "Files / Videos / Low Tide")
+    openMoveLevel(415, path: "Files / Videos / Low Tide / Extras")
     XCTAssertTrue(moveError.appears(within: 5), "moving a folder into itself showed no error")
     XCTAssertEqual(moveError.label, "A folder can’t be moved into itself or a folder inside it.")
     XCTAssertFalse(app.buttons["Move to Extras"].isEnabled, "a folder can move into itself")
@@ -428,7 +428,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     launch(pins: "three")
     reachRoot()
     assertPins([440, 410, 412])
-    XCTAssertTrue(app.staticTexts["in Harness Folder"].exists, "a pin does not name its folder")
+    XCTAssertTrue(app.staticTexts["in Videos"].exists, "a pin does not name its folder")
     XCTAssertFalse(element(identifier: "files.pinned.see-all").exists, "three pins offered See all")
     addScreenshot(named: "runtime-pinned")
 
@@ -1396,15 +1396,15 @@ final class FilesBrowserJourneyTests: XCTestCase {
 
   func testTrashRestoreRefusalsKeepTheRow() {
     openSeededTrash("restore-rejected")
-    restoreBlueVelvet()
+    restoreGlassOrchard()
     XCTAssertTrue(app.staticTexts["Restore could not start"].appears(within: 10))
-    assertBlueVelvetStays()
+    assertGlassOrchardStays()
     leaveTrashAndSignOut()
 
     app.terminate()
     app.launchArguments = ["--putio-harness-scenario", "files-browser"]
     openSeededTrash("still-moving")
-    restoreBlueVelvet()
+    restoreGlassOrchard()
     let alert = app.putioAlert("Restore could not start")
     XCTAssertTrue(alert.appears(within: 10), "TRASH_INCOMPLETE_TRASH showed no alert")
     XCTAssertTrue(
@@ -1417,11 +1417,11 @@ final class FilesBrowserJourneyTests: XCTestCase {
     alert.buttons["trash.still-moving.ok"].tap()
     XCTAssertTrue(alert.disappears(within: 5))
     XCTAssertFalse(app.staticTexts["Restore could not start"].exists, "the alert also toasted")
-    assertBlueVelvetStays()
+    assertGlassOrchardStays()
     leaveTrashAndSignOut()
   }
 
-  private func restoreBlueVelvet() {
+  private func restoreGlassOrchard() {
     let row = element(identifier: "trash.item.4302").firstMatch
     XCTAssertTrue(waitUntilHittable(row, timeout: 10), "Trash never loaded")
     openLeadingSwipe(on: row)
@@ -1431,7 +1431,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(row.disappears(within: 2), "the restored row waited for the reply")
   }
 
-  private func assertBlueVelvetStays() {
+  private func assertGlassOrchardStays() {
     let row = element(identifier: "trash.item.4302").firstMatch
     XCTAssertTrue(row.appears(within: 5), "a refused restore lost the row")
     let header = element(identifier: "trash.header")
@@ -1648,7 +1648,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     assertSortUpdated(firstItem: 445)
     openSortMenu()
     app.sortChoice("Name").tap()
-    assertSortUpdated(firstItem: 441)
+    assertSortUpdated(firstItem: 445)
     openSortMenu()
     assertChecked(["Name", "A to Z"], unchecked: ["Type"])
     app.sortChoice("Z to A").tap()
@@ -1897,7 +1897,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     for reason in reasons {
       XCTAssertTrue(app.staticTexts[reason].appears(within: 10), "never said: \(reason)")
       XCTAssertTrue(app.staticTexts["Couldn’t load this"].exists, "the failure has no title")
-      XCTAssertTrue(app.navigationBars["Blue Lights"].exists, "the failure lost its folder")
+      XCTAssertTrue(app.navigationBars["Low Tide"].exists, "the failure lost its folder")
       if reason == reasons[0] { addScreenshot(named: "runtime-folder-forbidden") }
       XCTAssertTrue(waitUntilHittable(retry, timeout: 5), "the failure offers no Try again")
       retry.tap()
@@ -2019,30 +2019,30 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let searchField = app.searchFields.firstMatch
     XCTAssertTrue(waitUntilHittable(searchField, timeout: 5))
     searchField.tap()
-    searchField.typeText("blue")
+    searchField.typeText("tide")
     let folder = element(identifier: "files.search-item.440")
     let episode = element(identifier: "files.search-item.441")
     let subtitle = element(identifier: "files.search-item.445")
     XCTAssertTrue(folder.appears(within: 10), "the folder result never appeared")
     XCTAssertTrue(subtitle.exists, "the subtitle result is missing")
     let requests = element(identifier: "search.requests")
-    XCTAssertEqual(requests.value as? String, "blue|", "typing sent more than one search")
+    XCTAssertEqual(requests.value as? String, "tide|", "typing sent more than one search")
     XCTAssertEqual(
       element(identifier: "files.search-total").label, "4 results",
       "the search lacks put.io's match total")
     XCTAssertEqual(element(identifier: "files.search-group.folders").label, "Folders")
     XCTAssertEqual(element(identifier: "files.search-group.files").label, "Files")
-    XCTAssertTrue(app.staticTexts["in Blue Lights"].firstMatch.appears(within: 10))
+    XCTAssertTrue(app.staticTexts["in Low Tide"].firstMatch.appears(within: 10))
     addScreenshot(named: "runtime-search-grouped")
 
     element(identifier: "files.search-filter.videos").tap()
     XCTAssertTrue(folder.disappears(within: 10), "Videos kept the folder")
     XCTAssertTrue(episode.appears(within: 10), "Videos lost the episode")
     XCTAssertFalse(subtitle.exists, "Videos kept the subtitle")
-    XCTAssertEqual(requests.value as? String, "blue|;blue|VIDEO", "Videos sent the wrong type")
+    XCTAssertEqual(requests.value as? String, "tide|;tide|VIDEO", "Videos sent the wrong type")
     element(identifier: "files.search-filter.all").tap()
     XCTAssertTrue(folder.appears(within: 10), "All never brought the folder back")
-    XCTAssertEqual(requests.value as? String, "blue|;blue|VIDEO;blue|")
+    XCTAssertEqual(requests.value as? String, "tide|;tide|VIDEO;tide|")
 
     _ = openContextMenu(for: episode, actionLabel: "Move")
     XCTAssertTrue(app.buttons["Play"].exists, "the result menu lacks Play")
@@ -2081,10 +2081,10 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(element(identifier: "files.search-filters").exists, "no filters on no results")
     addScreenshot(named: "runtime-search-none")
 
-    let long = "blue lights season four episode one organic 1080p hdtv"
+    let long = "paper satellites the complete directors commentary edition"
     replaceSearchQuery(long, in: searchField)
     let shown =
-      "No files or folders named blue lights season four episode one organic 1080p…. "
+      "No files or folders named paper satellites the complete directors commentary…. "
       + "Try fewer words."
     XCTAssertTrue(app.staticTexts[shown].appears(within: 10), "the long query was not cut")
     XCTAssertTrue(element(identifier: "files.search-filters").exists)
@@ -2117,7 +2117,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     app.buttons["Search"].tap()
     XCTAssertTrue(waitUntilHittable(searchField, timeout: 5))
     searchField.tap()
-    searchField.typeText("blue\n")
+    searchField.typeText("tide\n")
     XCTAssertTrue(
       app.staticTexts["Couldn’t search"].appears(within: 10), "offline search never failed")
     XCTAssertTrue(element(identifier: "files.search-filters").exists)
@@ -2167,24 +2167,24 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(
       app.staticTexts["Find your files"].appears(within: 5), "history off showed searches")
     field.tap()
-    field.typeText("blue\n")
+    field.typeText("tide\n")
     XCTAssertTrue(element(identifier: "files.search-item.440").appears(within: 10))
     clearSearchQuery(in: field)
     XCTAssertTrue(
-      app.staticTexts["Find your files"].appears(within: 5), "history off recorded blue")
+      app.staticTexts["Find your files"].appears(within: 5), "history off recorded tide")
 
     app.launchArguments[app.launchArguments.count - 1] = "fail-write"
     relaunchSignedIn()
     app.buttons["Search"].tap()
-    assertRecentSearches(["blue lights", "sintel", "mp3", "tree rings"])
+    assertRecentSearches(["low tide", "northbound", "mp3", "tree rings"])
     app.buttons["files.search-recent-remove.mp3"].tap()
     XCTAssertTrue(
       app.staticTexts["Couldn’t update recent searches"].appears(within: 10),
       "no write failure toast")
-    assertRecentSearches(["blue lights", "sintel", "mp3", "tree rings"])
+    assertRecentSearches(["low tide", "northbound", "mp3", "tree rings"])
     addScreenshot(named: "runtime-search-recent-failed")
     app.buttons["files.search-recent-remove.mp3"].tap()
-    assertRecentSearches(["blue lights", "sintel", "tree rings"])
+    assertRecentSearches(["low tide", "northbound", "tree rings"])
 
     signOutFromAccount()
   }
@@ -2384,7 +2384,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     app.closeVideo()
 
     XCTAssertTrue(nested.appears(within: 5), "reopened video did not return to folder")
-    let navigationBar = app.navigationBars["Harness Folder"]
+    let navigationBar = app.navigationBars["Videos"]
     let backButton = navigationBar.buttons["Files"]
     XCTAssertTrue(backButton.isHittable, "native Files back button is not tappable")
     backButton.tap()
@@ -2566,14 +2566,14 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let harnessDestination = element(identifier: "files.move-folder.410")
     XCTAssertTrue(
       waitUntilHittable(harnessDestination, timeout: 5),
-      "Harness Folder is not available as a move destination"
+      "Videos is not available as a move destination"
     )
     harnessDestination.tap()
     XCTAssertTrue(
       element(identifier: "files.move-screen.410").appears(within: 5),
-      "move picker did not enter Harness Folder"
+      "move picker did not enter Videos"
     )
-    let moveHere = app.buttons["Move to Harness Folder"]
+    let moveHere = app.buttons["Move to Videos"]
     XCTAssertTrue(waitUntilHittable(moveHere, timeout: 5), "Move is not tappable")
     moveHere.tap()
 
@@ -2591,7 +2591,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     harnessFolder.tap()
     XCTAssertTrue(
       element(identifier: "files.screen.410").appears(within: 5),
-      "Harness Folder did not open after the move"
+      "Videos did not open after the move"
     )
     let movedFolder = element(identifier: "files.item.415")
     XCTAssertTrue(
@@ -2616,7 +2616,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       "move back to Files did not settle"
     )
 
-    let backToFiles = app.navigationBars["Harness Folder"].buttons["Files"]
+    let backToFiles = app.navigationBars["Videos"].buttons["Files"]
     XCTAssertTrue(waitUntilHittable(backToFiles, timeout: 5), "Files back button is unavailable")
     backToFiles.tap()
     XCTAssertTrue(
@@ -2724,10 +2724,10 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let bulkDestination = element(identifier: "files.move-folder.410")
     XCTAssertTrue(
       waitUntilHittable(bulkDestination, timeout: 5),
-      "Harness Folder is unavailable for the bulk move"
+      "Videos is unavailable for the bulk move"
     )
     bulkDestination.tap()
-    let bulkMoveHere = app.buttons["Move to Harness Folder"]
+    let bulkMoveHere = app.buttons["Move to Videos"]
     XCTAssertTrue(waitUntilHittable(bulkMoveHere, timeout: 5), "bulk Move is disabled")
     bulkMoveHere.tap()
     XCTAssertTrue(
@@ -2754,7 +2754,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     harnessFolderAfterBulkMove.tap()
     XCTAssertTrue(
       element(identifier: "files.screen.410").appears(within: 5),
-      "Harness Folder did not open for bulk removal"
+      "Videos did not open for bulk removal"
     )
     let movedBulkRetryFolder = element(identifier: "files.item.416")
     let movedBulkSuccessFolder = element(identifier: "files.item.417")
@@ -2849,7 +2849,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(waitUntilHittable(ambiguousDone, timeout: 5))
     ambiguousDone.tap()
 
-    let backToRefreshedRoot = app.navigationBars["Harness Folder"].buttons["Files"]
+    let backToRefreshedRoot = app.navigationBars["Videos"].buttons["Files"]
     XCTAssertTrue(waitUntilHittable(backToRefreshedRoot, timeout: 5))
     backToRefreshedRoot.tap()
     XCTAssertTrue(element(identifier: "files.screen.0").appears(within: 5))

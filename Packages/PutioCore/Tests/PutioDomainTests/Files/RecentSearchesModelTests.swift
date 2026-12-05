@@ -55,71 +55,71 @@ final class RecentSearchesModelTests: XCTestCase {
   }
 
   func testRemoveAndClearRewriteTheStoredList() async {
-    stored.terms = ["blue lights", "sintel", "mp3"]
+    stored.terms = ["low tide", "northbound", "mp3"]
     let model = makeModel()
     await model.load()
 
-    await model.remove("sintel")
-    XCTAssertEqual(model.terms, ["blue lights", "mp3"])
+    await model.remove("northbound")
+    XCTAssertEqual(model.terms, ["low tide", "mp3"])
 
     await model.clear()
     XCTAssertEqual(model.terms, [])
-    XCTAssertEqual(saved, [["blue lights", "mp3"], []])
+    XCTAssertEqual(saved, [["low tide", "mp3"], []])
   }
 
   func testHistoryOffShowsNothingAndRecordsNothing() async {
-    stored = PutioRecentSearches(enabled: false, terms: ["sintel"])
+    stored = PutioRecentSearches(enabled: false, terms: ["northbound"])
     let model = makeModel()
     await model.load()
 
-    await model.record("blue")
+    await model.record("tide")
 
     XCTAssertEqual(model.terms, [])
     XCTAssertEqual(saved, [])
   }
 
   func testAFailedLoadKeepsTheLastLoadedList() async {
-    stored.terms = ["sintel"]
+    stored.terms = ["northbound"]
     let model = makeModel()
     await model.load()
 
     loadFails = true
     await model.load()
 
-    XCTAssertEqual(model.terms, ["sintel"])
+    XCTAssertEqual(model.terms, ["northbound"])
   }
 
   func testAFailedWriteKeepsTheListAndReportsIt() async {
-    stored.terms = ["sintel", "mp3"]
+    stored.terms = ["northbound", "mp3"]
     let model = makeModel()
     await model.load()
 
     saveFails = true
     await model.remove("mp3")
 
-    XCTAssertEqual(model.terms, ["sintel", "mp3"])
+    XCTAssertEqual(model.terms, ["northbound", "mp3"])
     XCTAssertNotNil(model.editFailure)
     model.clearEditFailure()
     XCTAssertNil(model.editFailure)
   }
 
   func testASearchSubmittedOfflineRecordsNothingAndReportsNothing() async {
-    stored.terms = ["sintel"]
+    stored.terms = ["northbound"]
     let model = makeModel()
     await model.load()
 
     loadFails = true
-    await model.record("blue")
-    XCTAssertEqual(model.terms, ["sintel"])
+    await model.record("tide")
+    XCTAssertEqual(model.terms, ["northbound"])
     XCTAssertNil(model.editFailure)
 
-    await model.remove("sintel")
-    XCTAssertEqual(model.terms, ["sintel"])
+    await model.remove("northbound")
+    XCTAssertEqual(model.terms, ["northbound"])
     XCTAssertNotNil(model.editFailure)
   }
 
   func testAnEditQueuedBeforeAnAccountSwitchNeverTouchesTheNewAccount() async {
-    stored.terms = ["sintel"]
+    stored.terms = ["northbound"]
     let pause = AsyncStream<Void>.makeStream()
     holdNextLoad = pause.stream
     let model = makeModel()
@@ -133,18 +133,18 @@ final class RecentSearchesModelTests: XCTestCase {
     await second.value
 
     XCTAssertEqual(saved, [])
-    XCTAssertEqual(stored.terms, ["sintel"])
+    XCTAssertEqual(stored.terms, ["northbound"])
   }
 
   func testAnEditAppliesToWhatAnotherClientStoredSinceTheLoad() async {
-    stored.terms = ["sintel"]
+    stored.terms = ["northbound"]
     let model = makeModel()
     await model.load()
 
-    stored.terms = ["tree rings", "sintel"]
-    await model.record("blue")
+    stored.terms = ["tree rings", "northbound"]
+    await model.record("tide")
 
-    XCTAssertEqual(model.terms, ["blue", "tree rings", "sintel"])
+    XCTAssertEqual(model.terms, ["tide", "tree rings", "northbound"])
   }
 
   func testStoredDuplicatesAndBlanksCollapse() async {

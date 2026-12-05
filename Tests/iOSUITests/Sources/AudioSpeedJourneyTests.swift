@@ -149,7 +149,7 @@ final class AudioSpeedJourneyTests: XCTestCase {
     app.scrollDown(toHit: app.tabBars.buttons["Files"].firstMatch)
     app.tabBars.buttons["Files"].firstMatch.tap()
     let folder = element("files.item.410")
-    XCTAssertTrue(folder.appears(within: 10), "the Harness Folder never appeared")
+    XCTAssertTrue(folder.appears(within: 10), "the Videos never appeared")
     folder.tap()
     let video = element("files.item.411")
     XCTAssertTrue(video.appears(within: 10), "the nested video never appeared")

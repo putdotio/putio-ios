@@ -20,7 +20,7 @@ final class SharedFileCopyTests: XCTestCase {
       })
     let result = await model.copy(sharedFile, to: destination)
     XCTAssertEqual(result?.outcome, .copied)
-    XCTAssertEqual(result?.name, "Tears.of.Steel.2012.mkv")
+    XCTAssertEqual(result?.name, "Quiet Hours (2022).mkv")
     XCTAssertEqual(result?.destination.title, "Movies")
     XCTAssertEqual(calls.started, [[7, 30]])
     XCTAssertEqual(calls.checked, [91, 91, 91])
@@ -124,7 +124,7 @@ final class SharedFileCopyTests: XCTestCase {
   private func item(shared: Bool, kind: PutioFileKind) -> PutioFileItem {
     PutioFileItem(
       id: PutioFileID(rawValue: 7), parentID: PutioFileID(rawValue: 5),
-      name: "Tears.of.Steel.2012.mkv", kind: kind, sizeBytes: 1, createdAt: .distantPast,
+      name: "Quiet Hours (2022).mkv", kind: kind, sizeBytes: 1, createdAt: .distantPast,
       updatedAt: .distantPast, resumePositionSeconds: 0, isShared: shared)
   }
 

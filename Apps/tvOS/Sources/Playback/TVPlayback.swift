@@ -585,7 +585,8 @@ struct TVPlaybackMedia {
     guard let url = try? await runtime.videoScreenshotURL(fileID: fileID) else { return nil }
     #if DEBUG
       if let harness = TVHarnessMedia.current {
-        return await TVImageLoader.image(harness.baseURL.appending(path: "runtime-proof-image.png"))
+        return await TVImageLoader.image(
+          harness.baseURL.appending(path: "runtime-proof-poster.jpg"))
       }
     #endif
     return await TVImageLoader.image(url)

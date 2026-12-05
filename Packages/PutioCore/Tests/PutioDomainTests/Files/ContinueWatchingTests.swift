@@ -26,7 +26,7 @@ final class ContinueWatchingTests: XCTestCase {
   }
 
   private func play(
-    _ model: PutioContinueWatchingModel, _ id: Int, name: String = "Sintel.mkv",
+    _ model: PutioContinueWatchingModel, _ id: Int, name: String = "Northbound.mkv",
     duration: Double = 1_000, at seconds: Int
   ) {
     model.opened(
@@ -37,7 +37,7 @@ final class ContinueWatchingTests: XCTestCase {
   func testAFedReportListsTheVideoOnlyOnceTheReportSucceeds() async throws {
     let model = makeModel()
     let id = PutioFileID(rawValue: 412)
-    model.opened(fileID: id, parentID: .root, name: "Sintel.mkv", durationSeconds: 1_000)
+    model.opened(fileID: id, parentID: .root, name: "Northbound.mkv", durationSeconds: 1_000)
     let failing = model.feeding { _, _ in throw URLError(.notConnectedToInternet) }
     try? await failing(id, 300)
     XCTAssertTrue(model.entries.isEmpty, "an unsaved position is not listed")
@@ -159,7 +159,7 @@ final class ContinueWatchingTests: XCTestCase {
 
     await model.reconcile(
       loadFile: { id in
-        BrowserTestFixtures.item(id: id.rawValue, parentID: 0, name: "Sintel.mkv")
+        BrowserTestFixtures.item(id: id.rawValue, parentID: 0, name: "Northbound.mkv")
       },
       markPlayed: { _ in XCTFail("the device owns the position") },
       keepsLocalPosition: { _ in true })

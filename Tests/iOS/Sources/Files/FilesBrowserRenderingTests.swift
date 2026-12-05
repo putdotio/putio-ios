@@ -264,7 +264,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
   func testUpNextCardMatchesBaseline() throws {
     let card = PutioVideoUpNextAccessory(
       upNext: PutioVideoUpNext(
-        offer: .card(name: "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv", secondsLeft: 10),
+        offer: .card(name: "Low Tide – Episode 2.mkv", secondsLeft: 10),
         onPlay: {}, onCancel: {}),
       iconOnly: false
     )
@@ -286,7 +286,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
   func testLoadedBrowserMatchesDefaultAndAccessibilityBaselines() throws {
     let contents = BrowserTestFixtures.contents(
       items: [
-        BrowserTestFixtures.item(id: 410, name: "Harness Folder", kind: .folder),
+        BrowserTestFixtures.item(id: 410, name: "Videos", kind: .folder),
         BrowserTestFixtures.item(
           id: 411,
           name: "Nested Movie.mkv",

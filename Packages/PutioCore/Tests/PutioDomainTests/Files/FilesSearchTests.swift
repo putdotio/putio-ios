@@ -61,10 +61,10 @@ final class FilesSearchTests: XCTestCase {
 
   func testShownTermCutsLongQueriesAtFiftyCharacters() async {
     XCTAssertEqual(PutioFileSearchModel.shownTerm(" blorp \n"), "blorp")
-    let long = "blue lights season four episode one organic 1080p hdtv"
+    let long = "paper satellites the complete directors commentary edition"
     XCTAssertEqual(
       PutioFileSearchModel.shownTerm(long),
-      "blue lights season four episode one organic 1080p…")
+      "paper satellites the complete directors commentary…")
     let fifty = String(repeating: "a", count: 50)
     XCTAssertEqual(PutioFileSearchModel.shownTerm(fifty), fifty)
   }
@@ -401,11 +401,11 @@ final class FilesSearchTests: XCTestCase {
         return try await requests.load(keyword)
       },
       continueSearch: { _ in Self.page([]) }, debounce: .seconds(30))
-    let first = Task { await model.refresh(query: "blue", revision: 0) }
+    let first = Task { await model.refresh(query: "tide", revision: 0) }
     try await requests.waitForCount(1)
     requests.finish(0, with: .success(Self.page([1])))
     await first.value
-    let filtered = Task { await model.apply(query: "blue", filter: .videos, revision: 0) }
+    let filtered = Task { await model.apply(query: "tide", filter: .videos, revision: 0) }
     try await requests.waitForCount(2)
     XCTAssertEqual(model.state, .loading)
     XCTAssertEqual(filters, [.all, .videos])

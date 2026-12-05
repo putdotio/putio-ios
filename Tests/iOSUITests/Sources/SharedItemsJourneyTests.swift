@@ -2,7 +2,7 @@ import XCTest
 
 final class SharedItemsJourneyTests: XCTestCase {
   private var app: XCUIApplication!
-  private let video = "Tears.of.Steel.2012.mkv"
+  private let video = "Quiet Hours (2022).mkv"
 
   override func setUpWithError() throws {
     try super.setUpWithError()
@@ -62,12 +62,12 @@ final class SharedItemsJourneyTests: XCTestCase {
     openMenu()
     app.buttons["Make a copy"].tap()
     let folder = element("files.move-folder.410")
-    XCTAssertTrue(folder.appears(within: 10), "Harness Folder is not offered")
+    XCTAssertTrue(folder.appears(within: 10), "Videos is not offered")
     folder.tap()
     XCTAssertTrue(
-      element("files.move-screen.410").appears(within: 5), "Harness Folder never opened")
-    copy(to: "Harness Folder")
-    expectToast("Copied “\(video)” to Harness Folder.")
+      element("files.move-screen.410").appears(within: 5), "Videos never opened")
+    copy(to: "Videos")
+    expectToast("Copied “\(video)” to Videos.")
 
     copyFromMenu()
     expectToast("Couldn’t confirm the copy of “\(video)”. It may still show up in Files.")

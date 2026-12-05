@@ -2,6 +2,8 @@
 
 Every fixture is generated in-repo and contains no third-party content.
 
+- `runtime-proof-poster.jpg` is a 1280×720 JPEG of a sunset over layered
+  ridges, drawn with Pillow. Videos show it as their poster.
 - `runtime-proof-image.png` is a 640×400 RGB PNG of four solid quadrants
   written with the Python standard library (`zlib` + `struct`).
 - `runtime-proof-document.pdf` is a hand-assembled twelve-page PDF 1.4 file

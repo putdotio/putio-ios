@@ -23,7 +23,7 @@ final class TVEmptyStateRenderingTests: XCTestCase {
   }
 
   func testSearchWithNoMatchesMatchesBaseline() throws {
-    let nothing = PutioSearchResultPresentation.nothingMatches("blue velvet 4k")
+    let nothing = PutioSearchResultPresentation.nothingMatches("glass orchard 4k")
     _ = try assertRenderingSnapshot(
       name: "tv-search-none",
       view: screen(

@@ -219,7 +219,7 @@ import Foundation
     nonisolated(unsafe) private static var searchHistory =
       searchHistoryMode == nil ? [] : boardSearches
     nonisolated(unsafe) private static var searchHistoryWriteFailed = false
-    private static let boardSearches = ["blue lights", "sintel", "mp3", "tree rings"]
+    private static let boardSearches = ["low tide", "northbound", "mp3", "tree rings"]
 
     private static var searchHistoryMode: String? {
       let arguments = ProcessInfo.processInfo.arguments
@@ -743,7 +743,7 @@ import Foundation
     nonisolated(unsafe) static var delaysResponses = true
     /// `--putio-harness-trash-disabled` starts the account with Trash off,
     /// so file menus offer a confirmed permanent delete. A repeated delete
-    /// of Harness Folder then fails, so a duplicate request shows.
+    /// of Videos then fails, so a duplicate request shows.
     private static var trashDisabledAtLaunch: Bool {
       ProcessInfo.processInfo.arguments.contains("--putio-harness-trash-disabled")
     }
@@ -765,7 +765,7 @@ import Foundation
     nonisolated(unsafe) private static var episodeConversionReads = 0
     nonisolated(unsafe) private static var episodeConversionCompleted = false
     nonisolated(unsafe) private static var harnessFolderDeleted = false
-    nonisolated(unsafe) private static var harnessFolderName = "Harness Folder"
+    nonisolated(unsafe) private static var harnessFolderName = "Videos"
     nonisolated(unsafe) private static var actionFolders: [Int: ActionFolder] = [:]
     nonisolated(unsafe) private static var trashFolders = initialTrashFolders
     nonisolated(unsafe) private static var nextActionFolderID = 415
@@ -1235,7 +1235,7 @@ import Foundation
       fileActionsLock.lock()
       actionFolders = [:]
       harnessFolderDeleted = false
-      harnessFolderName = "Harness Folder"
+      harnessFolderName = "Videos"
       trashFolders = initialTrashFolders
       nextActionFolderID = 415
       historyRootLoads = 0
@@ -1667,7 +1667,7 @@ import Foundation
           503,
           fixtureError(
             statusCode: 503, type: "HARNESS_SEASON_CONTINUATION",
-            message: "The Blue Lights next page fails for the failed-page state")
+            message: "The Low Tide next page fails for the failed-page state")
         )
       }
       if usesFolderStates, let cursor, let page = pagingContinuation(cursor) {
@@ -1782,7 +1782,7 @@ import Foundation
           (
             810,
             event(
-              810, "upload", fields: #""file_name":"Harness Folder","file_size":0,"file_id":410"#)
+              810, "upload", fields: #""file_name":"Videos","file_size":0,"file_id":410"#)
           ),
           (
             809,
@@ -1796,7 +1796,7 @@ import Foundation
             event(
               808, "file_shared",
               fields:
-                #""file_name":"Missing Share.pdf","file_size":1024,"sharing_user_name":"Fixture Friend","file_id":999"#
+                #""file_name":"Missing Share.pdf","file_size":1024,"sharing_user_name":"Mira","file_id":999"#
             )
           ),
           (807, event(807, "future_event")),
@@ -1808,7 +1808,8 @@ import Foundation
               event(
                 811, "upload",
                 fields:
-                  #""file_name":"Harness Poster.png","file_size":1856,"file_id":\#(imageFileID)"#)
+                  #""file_name":"Northbound Poster.png","file_size":1856,"file_id":\#(imageFileID)"#
+              )
             ), at: 0)
         }
       } else {
@@ -1891,8 +1892,8 @@ import Foundation
         return (200, #"{"total":0,"files":[]}"#)
       }
       let query = items.first { $0.name == "query" }?.value?.lowercased()
-      if query == "blue", seasonFolderSeeded {
-        return (200, blueSearch(types: type.map { Set($0.split(separator: ",").map(String.init)) }))
+      if query == "tide", seasonFolderSeeded {
+        return (200, tideSearch(types: type.map { Set($0.split(separator: ",").map(String.init)) }))
       }
       if query == "no-matching-file" {
         let shouldFail = fileActionsLock.withLock {
@@ -1931,8 +1932,8 @@ import Foundation
           200,
           """
           {"total":2,"files":[
-            \(previewObject(id: imageFileID, name: "Harness Poster.png", type: "IMAGE", size: 1856)),
-            \(previewObject(id: archiveFileID, name: "Harness Bundle.zip", type: "ARCHIVE", size: 4096))
+            \(previewObject(id: imageFileID, name: "Northbound Poster.png", type: "IMAGE", size: 1856)),
+            \(previewObject(id: archiveFileID, name: "Paper Satellites Extras.zip", type: "ARCHIVE", size: 4096))
           ]}
           """
         )
@@ -1956,7 +1957,7 @@ import Foundation
       )
     }
 
-    private static func blueSearch(types: Set<String>?) -> String {
+    private static func tideSearch(types: Set<String>?) -> String {
       let episodes = seasonEpisodes.prefix(2).map { episode in
         """
         {"id":\(episode.id),"name":\(jsonString(episode.name)),"file_type":"VIDEO",
@@ -1974,7 +1975,7 @@ import Foundation
         [("FOLDER", seasonFolderObject(sortBy: nil))] + episodes.map { ("VIDEO", $0) }
         + (subtitle.map { [("TEXT", $0)] } ?? [])
       let kept = rows.filter { types?.contains($0.type) ?? true }.map(\.json)
-      let cursor = failsSearchContinuation ? #","cursor":"search-blue-page-2""# : ""
+      let cursor = failsSearchContinuation ? #","cursor":"search-tide-page-2""# : ""
       return "{\"total\":\(kept.count)\(cursor),\"files\":[\(kept.joined(separator: ","))]}"
     }
 
@@ -1990,12 +1991,12 @@ import Foundation
 
     private static func continueSearch(request: URLRequest) -> (Int, String) {
       let cursor = requestPayload(request)?["cursor"] as? String
-      if cursor == "search-blue-page-2" {
+      if cursor == "search-tide-page-2" {
         return (
           503,
           fixtureError(
             statusCode: 503, type: "HARNESS_SEARCH_MORE_FAILS",
-            message: "The blue search's next page fails for the failed-page state")
+            message: "The tide search's next page fails for the failed-page state")
         )
       }
       guard cursor == "search-harness-page-2" else {
@@ -2279,7 +2280,7 @@ import Foundation
           200,
           """
           {"default":"en","subtitles":[
-            {"key":"en","language":"English","language_code":"eng","name":"Big Buck Bunny.en.srt","source":"folder","format":"srt","url":"https://api.put.io/v2/files/412/subtitles/en"},
+            {"key":"en","language":"English","language_code":"eng","name":"Quiet Hours.en.srt","source":"folder","format":"srt","url":"https://api.put.io/v2/files/412/subtitles/en"},
             {"key":"en-mkv","language":"English","language_code":"eng","name":"English","source":"mkv","format":"srt","url":"https://api.put.io/v2/files/412/subtitles/en-mkv"}
           ]}
           """
@@ -2405,7 +2406,7 @@ import Foundation
         return (
           200,
           folderEnvelope(
-            id: 410, name: "Harness Folder", parentID: 0,
+            id: 410, name: "Videos", parentID: 0,
             size: seasonFolderSeeded ? 0 : 1_073_741_824)
         )
       case "GET /v2/files/\(seasonFolderID)" where seasonFolderSeeded:
@@ -2473,7 +2474,7 @@ import Foundation
         return (
           404,
           fixtureError(
-            statusCode: 404, type: "FILE_NOT_FOUND", message: "Harness Folder is deleted")
+            statusCode: 404, type: "FILE_NOT_FOUND", message: "Videos is deleted")
         )
       case "GET /v2/files/411":
         return (
@@ -2507,21 +2508,21 @@ import Foundation
           200,
           playbackFile(
             id: 412,
-            name: "Root Movie.mkv",
+            name: "Quiet Hours (2022).mkv",
             startFrom: playbackPosition(fileID: 412)
           )
         )
       case "GET /v2/files/412/next-file":
         return (
           200,
-          #"{"next_file":{"id":414,"name":"Root Movie 2.mkv","parent_id":0}}"#
+          #"{"next_file":{"id":414,"name":"Quiet Hours (2022) 2.mkv","parent_id":0}}"#
         )
       case "GET /v2/files/414":
         return (
           200,
           playbackFile(
             id: 414,
-            name: "Root Movie 2.mkv",
+            name: "Quiet Hours (2022) 2.mkv",
             startFrom: playbackPosition(fileID: 414)
           )
         )
@@ -2529,7 +2530,8 @@ import Foundation
         return (200, #"{"next_file":null}"#)
       case "GET /v2/files/\(imageFileID)":
         return (
-          200, previewFile(id: imageFileID, name: "Harness Poster.png", type: "IMAGE", size: 1856)
+          200,
+          previewFile(id: imageFileID, name: "Northbound Poster.png", type: "IMAGE", size: 1856)
         )
       case "GET /v2/files/\(longPreviewFileID)" where usesPreviews:
         let lookup = fileActionsLock.withLock {
@@ -2555,7 +2557,7 @@ import Foundation
         return (
           200,
           previewFile(
-            id: seasonSubtitleFileID, name: "Blue.Lights.S04E01.en.srt", type: "TEXT",
+            id: seasonSubtitleFileID, name: "Low Tide – Episode 1.en.srt", type: "TEXT",
             size: 41_000)
         )
       case "GET /v2/files/\(longTextFileID)" where usesPreviews:
@@ -2573,12 +2575,13 @@ import Foundation
       case "GET /v2/files/\(archiveFileID)":
         return (
           200,
-          previewFile(id: archiveFileID, name: "Harness Bundle.zip", type: "ARCHIVE", size: 4096)
+          previewFile(
+            id: archiveFileID, name: "Paper Satellites Extras.zip", type: "ARCHIVE", size: 4096)
         )
       case "GET /v2/files/\(audioTrackFileID)":
-        return (200, audioFile(id: audioTrackFileID, name: "Harness Track.m4a"))
+        return (200, audioFile(id: audioTrackFileID, name: "Static Bloom – Main Theme.m4a"))
       case "GET /v2/files/\(audioSuccessorFileID)":
-        return (200, audioFile(id: audioSuccessorFileID, name: "Harness Track 2.m4a"))
+        return (200, audioFile(id: audioSuccessorFileID, name: "Static Bloom – Reprise.m4a"))
       case "POST /v2/files/\(audioTrackFileID)/start-from/set":
         return setPlaybackPosition(request: request, fileID: audioTrackFileID)
       case "POST /v2/files/\(audioSuccessorFileID)/start-from/set":
@@ -2694,19 +2697,19 @@ import Foundation
 
     private static let seasonEpisodes: [(id: Int, name: String, size: Int64, day: Int)] =
       [
-        (441, "Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv", 3_200_000_000, 13),
-        (442, "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv", 3_300_000_000, 13),
-        (443, "Blue.Lights.S04E03.1080p.HDTV.H264-ORGANiC.mkv", 3_100_000_000, 20),
-        (444, "Blue.Lights.S04E04.1080p.HDTV.H264-ORGANiC.mkv", 3_400_000_000, 20),
+        (441, "Low Tide – Episode 1.mkv", 3_200_000_000, 13),
+        (442, "Low Tide – Episode 2.mkv", 3_300_000_000, 13),
+        (443, "Low Tide – Episode 3.mkv", 3_100_000_000, 20),
+        (444, "Low Tide – Episode 4.mkv", 3_400_000_000, 20),
       ] + (downloadsFixture == "file-states" ? fileStatesEpisodes : [])
 
     private static let fileStatesEpisodes: [(id: Int, name: String, size: Int64, day: Int)] = [
-      (447, "Blue.Lights.S04E05.1080p.HDTV.H264-ORGANiC.mkv", 3_300_000_000, 20),
-      (448, "Blue.Lights.S04E06.1080p.HDTV.H264-ORGANiC.mkv", 3_400_000_000, 20),
+      (447, "Low Tide – Episode 5.mkv", 3_300_000_000, 20),
+      (448, "Low Tide – Episode 6.mkv", 3_400_000_000, 20),
     ]
 
     static func publicLinkFile(id: Int) -> (name: String, fileType: String) {
-      if id == seasonFolderID { return ("Blue Lights", "FOLDER") }
+      if id == seasonFolderID { return ("Low Tide", "FOLDER") }
       if let episode = seasonEpisodes.first(where: { $0.id == id }) {
         return (episode.name, "VIDEO")
       }
@@ -2788,8 +2791,8 @@ import Foundation
     }
 
     private static let seasonSubtitles: [Int: (name: String, size: Int64)] = [
-      seasonSubtitleFileID: ("Blue.Lights.S04E01.en.srt", 41_000),
-      446: ("Blue.Lights.S04E02.en.srt", 39_000),
+      seasonSubtitleFileID: ("Low Tide – Episode 1.en.srt", 41_000),
+      446: ("Low Tide – Episode 2.en.srt", 39_000),
     ]
 
     private static func subtitleRow(id: Int, name: String, size: Int64, parentID: Int) -> String {
@@ -2863,7 +2866,7 @@ import Foundation
       let removed = fileActionsLock.withLock { removedSeasonFileIDs }
       let size = seasonFolderSize - removed.compactMap(seasonFileSize).reduce(0, +)
       return """
-        {"id":\(seasonFolderID),"name":"Blue Lights","file_type":"FOLDER","parent_id":410,
+        {"id":\(seasonFolderID),"name":"Low Tide","file_type":"FOLDER","parent_id":410,
         "size":\(size),"created_at":"2026-10-20T10:00:00Z",
         "updated_at":"2026-10-20T10:00:00Z","sort_by":\(sortBy.map { jsonString($0) } ?? "null")}
         """
@@ -2879,13 +2882,13 @@ import Foundation
     static let diskImageName = "ubuntu-24.04.3-desktop-amd64.iso"
     static let oversizedImageFileID = 430
     static let corruptDocumentFileID = 431
-    static let corruptDocumentName = "Harness Scan.pdf"
+    static let corruptDocumentName = "Northbound Script.pdf"
     static let longTextFileID = 432
-    static let longTextName = "Blue.Lights.S04.en.srt"
+    static let longTextName = "Low Tide – Complete Season.en.srt"
     static let binaryTextFileID = 433
-    static let binaryTextName = "Harness Notes.txt"
+    static let binaryTextName = "Production Notes.txt"
     static let shortTextFileID = 434
-    static let shortTextName = "Harness Subtitles.en.srt"
+    static let shortTextName = "Low Tide.en.srt"
     static let seasonSubtitleFileID = 445
     static let audioTrackFileID = 408
     static let audioSuccessorFileID = 409
@@ -2954,11 +2957,12 @@ import Foundation
 
     private static var galleryFiles: String {
       let total = galleryEntries(galleryFirstPage + gallerySecondPage).count + 1
-      let album = folderObject(id: albumFolderID, name: "Harness Album", parentID: galleryFolderID)
+      let album = folderObject(
+        id: albumFolderID, name: "Glass Orchard Stills", parentID: galleryFolderID)
       let rows = [album, galleryRows(galleryFirstPage)].filter { !$0.isEmpty }
       return """
         {"cursor":\(jsonString(galleryContinuationCursor)),
-        "parent":\(folderObject(id: galleryFolderID, name: "Harness Gallery", parentID: 0)),
+        "parent":\(folderObject(id: galleryFolderID, name: "Stills", parentID: 0)),
         "files":[\(rows.joined(separator: ","))],
         "total":\(total)}
         """
@@ -2967,7 +2971,7 @@ import Foundation
     private static var albumListing: String {
       let rows = galleryEntries(allGalleryFiles, inFolder: albumFolderID)
       return """
-        {"parent":\(folderObject(id: albumFolderID, name: "Harness Album", parentID: galleryFolderID)),
+        {"parent":\(folderObject(id: albumFolderID, name: "Glass Orchard Stills", parentID: galleryFolderID)),
         "files":[\(galleryRows(allGalleryFiles, inFolder: albumFolderID))],
         "total":\(rows.count)}
         """
@@ -3383,7 +3387,7 @@ import Foundation
         }
         if fileID == seasonSubtitleFileID, parentID == 410 {
           errors.append(
-            #"{"error_type":"NAME_ALREADY_EXIST","id":\#(fileID),"name":"Blue.Lights.S04E01.en.srt","status_code":400}"#
+            #"{"error_type":"NAME_ALREADY_EXIST","id":\#(fileID),"name":"Low Tide – Episode 1.en.srt","status_code":400}"#
           )
           continue
         }
@@ -3470,7 +3474,7 @@ import Foundation
           400,
           fixtureError(
             statusCode: 400, type: "FileDeleteChildrenLimitError",
-            message: "Harness Folder holds too many files for Trash")
+            message: "Videos holds too many files for Trash")
         )
       }
       if seasonFileSize(fileID) != nil, movedSubtitleParents[fileID] == nil {
@@ -3481,7 +3485,7 @@ import Foundation
             503,
             fixtureError(
               statusCode: 503, type: "HARNESS_TRANSIENT_SEASON_DELETE_FAILURE",
-              message: "The first delete of S04E04 fails for rollback proof")
+              message: "The first delete of Episode 4 fails for rollback proof")
           )
         }
         removedSeasonFileIDs.insert(fileID)
@@ -3494,7 +3498,7 @@ import Foundation
           return (
             404,
             fixtureError(
-              statusCode: 404, type: "FILE_NOT_FOUND", message: "Harness Folder is already deleted")
+              statusCode: 404, type: "FILE_NOT_FOUND", message: "Videos is already deleted")
           )
         }
         harnessFolderDeleted = true
@@ -3987,7 +3991,7 @@ import Foundation
           """
           {
             "id": 412,
-            "name": "Root Movie.mkv",
+            "name": "Quiet Hours (2022).mkv",
             "file_type": "VIDEO",
             "parent_id": 0,
             "size": 734003200,
@@ -3996,10 +4000,11 @@ import Foundation
             "start_from": \(playbackPosition(fileID: 412))
           }
           """,
-          previewObject(id: imageFileID, name: "Harness Poster.png", type: "IMAGE", size: 1856),
-          previewObject(id: archiveFileID, name: "Harness Bundle.zip", type: "ARCHIVE", size: 4096),
-          audioObject(id: audioTrackFileID, name: "Harness Track.m4a"),
-          audioObject(id: audioSuccessorFileID, name: "Harness Track 2.m4a"),
+          previewObject(id: imageFileID, name: "Northbound Poster.png", type: "IMAGE", size: 1856),
+          previewObject(
+            id: archiveFileID, name: "Paper Satellites Extras.zip", type: "ARCHIVE", size: 4096),
+          audioObject(id: audioTrackFileID, name: "Static Bloom – Main Theme.m4a"),
+          audioObject(id: audioSuccessorFileID, name: "Static Bloom – Reprise.m4a"),
           """
           {
             "id": 413,
@@ -4032,14 +4037,14 @@ import Foundation
             previewObject(
               id: diskImageFileID, name: diskImageName, type: "OTHER", size: 6_291_456_000),
             previewObject(
-              id: oversizedImageFileID, name: "Harness Panorama.png", type: "IMAGE",
+              id: oversizedImageFileID, name: "Northbound Panorama.png", type: "IMAGE",
               size: 83_886_080),
             previewObject(
               id: corruptDocumentFileID, name: corruptDocumentName, type: "PDF", size: 1856),
             previewObject(id: longTextFileID, name: longTextName, type: "TEXT", size: 312_022),
             previewObject(id: binaryTextFileID, name: binaryTextName, type: "TEXT", size: 1856),
             previewObject(id: shortTextFileID, name: shortTextName, type: "TEXT", size: 152),
-            folderObject(id: galleryFolderID, name: "Harness Gallery", parentID: 0),
+            folderObject(id: galleryFolderID, name: "Stills", parentID: 0),
           ]
           : [])
       if usesSharedItems { rows.append(sharedRootRow) }

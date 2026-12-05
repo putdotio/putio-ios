@@ -76,7 +76,7 @@ final class TVPlaybackStatesTests: XCTestCase {
 
   // MARK: Helpers
 
-  private static let videoName = "Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv"
+  private static let videoName = "Low Tide – Episode 1.mkv"
 
   private func assertFailure(
     _ failure: PutioVideoPlaybackFailure, name: String, reference: String? = nil,

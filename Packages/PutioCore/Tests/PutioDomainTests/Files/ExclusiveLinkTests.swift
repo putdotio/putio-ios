@@ -205,13 +205,14 @@ final class ExclusiveLinkTests: XCTestCase {
 
   func testSheetCopyCutsLongNamesInTheMiddleAndDropsTheScheme() async {
     XCTAssertEqual(
-      PutioExclusiveLinkCopy.displayName("Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv"),
-      "Blue.Lights.S04E02…ORGANiC.mkv")
+      PutioExclusiveLinkCopy.displayName(
+        "Paper Satellites – The Complete Director's Commentary Edition.mkv"),
+      "Paper Satellites –…Edition.mkv")
     XCTAssertEqual(PutioExclusiveLinkCopy.displayName("IMG_4392.HEIC"), "IMG_4392.HEIC")
     XCTAssertEqual(PutioExclusiveLinkCopy.address(link), "app.put.io/exclusive-access/8f3KxQ2mVt7")
     XCTAssertEqual(
-      PutioExclusiveLinkCopy.body(name: "Blue Lights"),
-      "Anyone with a link can open Blue Lights. A link stops working after 72 hours, or sooner when it hits its IP or data limit."
+      PutioExclusiveLinkCopy.body(name: "Low Tide"),
+      "Anyone with a link can open Low Tide. A link stops working after 72 hours, or sooner when it hits its IP or data limit."
     )
   }
 
@@ -237,7 +238,7 @@ final class ExclusiveLinkTests: XCTestCase {
 
   private let item = PutioFileItem(
     id: PutioFileID(rawValue: 442), parentID: PutioFileID(rawValue: 440),
-    name: "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv", kind: .video, sizeBytes: 1,
+    name: "Low Tide – Episode 2.mkv", kind: .video, sizeBytes: 1,
     createdAt: .distantPast, updatedAt: .distantPast, resumePositionSeconds: 0, isShared: false)
 }
 

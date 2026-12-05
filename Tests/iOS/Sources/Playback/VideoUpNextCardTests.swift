@@ -24,7 +24,7 @@ final class VideoUpNextCardTests: XCTestCase {
     for phoneWidth: CGFloat in [402, 430, 440] {
       for size in [DynamicTypeSize.large, .xxLarge] {
         let topBar = PutioVideoTopBar(
-          title: "Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv", onClose: {}
+          title: "Low.Tide.S04E01.1080p.HDTV.H264-PUTIO.mkv", onClose: {}
         ) { EmptyView() }
         .environment(\.horizontalSizeClass, .compact)
         .environment(\.verticalSizeClass, .regular)
@@ -65,7 +65,7 @@ final class VideoUpNextCardTests: XCTestCase {
     _ = SnapshotEnvironment.registersBrandFonts
     let longName = PutioVideoUpNext(
       offer: .card(
-        name: "Star.Trek.Strange.New.Worlds.Behind.the.Scenes.S02E05.1080p.WEB.H264-GROUP.mkv",
+        name: "Distant.Orbit.Lighthouse.Keepers.Behind.the.Scenes.S02E05.1080p.WEB.H264-PUTIO.mkv",
         secondsLeft: 10),
       onPlay: {}, onCancel: {})
     for size in [DynamicTypeSize.large, .xxLarge] {
@@ -97,7 +97,7 @@ final class VideoUpNextCardTests: XCTestCase {
   }
 
   private let upNext = PutioVideoUpNext(
-    offer: .card(name: "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv", secondsLeft: 10),
+    offer: .card(name: "Low.Tide.S04E02.1080p.HDTV.H264-PUTIO.mkv", secondsLeft: 10),
     onPlay: {}, onCancel: {})
 
   private func readsMarker(_ lines: [String], _ marker: String = "S04E02") -> Bool {

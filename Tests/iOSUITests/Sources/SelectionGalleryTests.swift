@@ -29,7 +29,7 @@ final class SelectionGalleryTests: XCTestCase {
     XCTAssertTrue(app.selectionActions.exists, "the action bar is missing")
     XCTAssertFalse(action("trash").isEnabled, "actions are enabled with nothing selected")
     XCTAssertFalse(
-      app.buttons["Pause download, Sintel.2010.1080p.mkv"].exists,
+      app.buttons["Pause download, Northbound (2019).mkv"].exists,
       "the trailing download control stayed visible in selection")
 
     row(0).tap()

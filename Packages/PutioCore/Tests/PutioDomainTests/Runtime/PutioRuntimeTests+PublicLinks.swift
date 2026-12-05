@@ -15,7 +15,7 @@ extension PutioRuntimeTests {
       {"status":"OK","public_shares":[
         {"id":7,"token":"a/b?é","push_token":"p7","created_at":"2026-10-04T19:36:01",
          "expiration_date":"2026-10-07T19:36:01.325208","owner":{"name":"moviebuff"},
-         "user_file":{"id":70,"name":"Sintel.2010.1080p.mkv","file_type":"VIDEO"}},
+         "user_file":{"id":70,"name":"Northbound (2019).mkv","file_type":"VIDEO"}},
         {"id":8,"token":"aB3-x_9","push_token":"p8","created_at":"2026-10-04T19:36:01",
          "expiration_date":null,"owner":{"name":"moviebuff"},
          "user_file":{"id":80,"name":"IMG_4392.HEIC","file_type":"IMAGE"}}
@@ -34,7 +34,7 @@ extension PutioRuntimeTests {
       ISO8601DateFormatter().date(from: "2026-10-07T19:36:01Z")?.addingTimeInterval(0.325208))
     XCTAssertNil(links.last?.expiresAt)
     XCTAssertEqual(links.map(\.kind), [.video, .image])
-    XCTAssertEqual(links.map(\.fileName), ["Sintel.2010.1080p.mkv", "IMG_4392.HEIC"])
+    XCTAssertEqual(links.map(\.fileName), ["Northbound (2019).mkv", "IMG_4392.HEIC"])
 
     fixtures.setFixture(
       """
@@ -86,7 +86,7 @@ extension PutioRuntimeTests {
       """
       {"status":"OK","public_share":{"id":9,"token":"8f3KxQ2mVt7","push_token":"p9",
        "created_at":"2026-11-12T10:00:00","expiration_date":null,"owner":{"name":"moviebuff"},
-       "user_file":{"id":442,"name":"Blue.Lights.S04E02.mkv","file_type":"VIDEO"}}}
+       "user_file":{"id":442,"name":"Low Tide – Episode 2.mkv","file_type":"VIDEO"}}}
       """, for: route)
     let url = try await runtime.createPublicLink(fileID: PutioFileID(rawValue: 442))
     XCTAssertEqual(url.absoluteString, "https://app.put.io/exclusive-access/8f3KxQ2mVt7")
@@ -133,7 +133,7 @@ extension PutioRuntimeTests {
       """
       {"status":"OK","public_share":{"id":9,"token":"8f3KxQ2mVt7","push_token":"p9",
        "created_at":"2026-11-12T10:00:00","expiration_date":null,"owner":{"name":"moviebuff"},
-       "user_file":{"id":442,"name":"Blue.Lights.S04E02.mkv","file_type":"VIDEO"}}}
+       "user_file":{"id":442,"name":"Low Tide – Episode 2.mkv","file_type":"VIDEO"}}}
       """, for: route)
 
     let task = Task { try await runtime.createPublicLink(fileID: PutioFileID(rawValue: 442)) }

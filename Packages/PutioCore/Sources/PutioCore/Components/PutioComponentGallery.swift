@@ -408,7 +408,7 @@ private struct ButtonsPage: View {
         }
         .listStyle(.plain)
         .putioContentBackground()
-        .navigationTitle(Text(verbatim: "Blue Lights"))
+        .navigationTitle(Text(verbatim: "Low Tide"))
         .navigationBarTitleDisplayMode(.inline)
       } detail: { name in
         GalleryPlaceholderDetail(name: name)
@@ -891,7 +891,7 @@ private struct GalleryMoveSheet: View {
 private struct GalleryDetailSheet: View {
   var body: some View {
     PutioSheetScaffold(
-      title: "Blue.Lights.S04E01.108…ORGANiC.mkv",
+      title: "Paper Satellites –…Edition.mkv",
       dismissButton: nil
     ) {
       Grid(
@@ -1122,9 +1122,9 @@ private struct FormsGallery: View {
 
 enum GalleryFixtures {
   static let fileRows = [
-    PutioFileRowModel(name: "Blue Lights", kind: .folder, sizeText: "13.1 GB", dateText: "Oct 20"),
+    PutioFileRowModel(name: "Low Tide", kind: .folder, sizeText: "13.1 GB", dateText: "Oct 20"),
     PutioFileRowModel(
-      name: "Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv",
+      name: "Low Tide – Episode 1.mkv",
       kind: .video,
       sizeText: "3.2 GB",
       dateText: "Oct 13",
@@ -1132,14 +1132,14 @@ enum GalleryFixtures {
       playbackState: .played
     ),
     PutioFileRowModel(
-      name: "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv",
+      name: "Low Tide – Episode 2.mkv",
       kind: .video,
       sizeText: "3.3 GB",
       dateText: "Oct 13",
       playbackState: .started(position: 1_260)
     ),
     PutioFileRowModel(
-      name: "Kind of Blue — 01 So What.flac",
+      name: "Static Bloom – Main Theme.flac",
       kind: .audio,
       sizeText: "48.2 MB",
       dateText: "Oct 20",
@@ -1147,7 +1147,7 @@ enum GalleryFixtures {
     ),
     PutioFileRowModel(name: "IMG_2041.HEIC", kind: .image, sizeText: "3.1 MB", dateText: "Oct 20"),
     PutioFileRowModel(
-      name: "Blue.Lights.S04E01.en.srt", kind: .text, sizeText: "41 kB", dateText: "Oct 13"),
+      name: "Low Tide – Episode 1.en.srt", kind: .text, sizeText: "41 kB", dateText: "Oct 13"),
     PutioFileRowModel(
       name: "document-scan-march-2026.pdf", kind: .pdf, sizeText: "1.1 MB", dateText: "Mar 18"),
     PutioFileRowModel(
@@ -1158,22 +1158,22 @@ enum GalleryFixtures {
   ]
 
   private static let downloadStates: [(episode: String, state: PutioDownloadState)] = [
-    ("02", .downloading(receivedBytes: 1_400_000_000, totalBytes: 3_300_000_000)),
-    ("05", .converting(progress: 0.12)),
-    ("03", .paused(receivedBytes: 1_400_000_000, totalBytes: 3_300_000_000)),
-    ("06", .waiting(.network, receivedBytes: 1_400_000_000, totalBytes: 3_300_000_000)),
-    ("04", .waiting(.storage, receivedBytes: 200_000_000, totalBytes: 3_400_000_000)),
-    ("08", .waiting(.network, receivedBytes: 0, totalBytes: 3_300_000_000)),
-    ("09", .waiting(.storage, receivedBytes: 0, totalBytes: 3_400_000_000)),
-    ("07", .queued(position: 1)),
-    ("01", .removing(on: .iPhone)),
+    ("2", .downloading(receivedBytes: 1_400_000_000, totalBytes: 3_300_000_000)),
+    ("5", .converting(progress: 0.12)),
+    ("3", .paused(receivedBytes: 1_400_000_000, totalBytes: 3_300_000_000)),
+    ("6", .waiting(.network, receivedBytes: 1_400_000_000, totalBytes: 3_300_000_000)),
+    ("4", .waiting(.storage, receivedBytes: 200_000_000, totalBytes: 3_400_000_000)),
+    ("8", .waiting(.network, receivedBytes: 0, totalBytes: 3_300_000_000)),
+    ("9", .waiting(.storage, receivedBytes: 0, totalBytes: 3_400_000_000)),
+    ("7", .queued(position: 1)),
+    ("1", .removing(on: .iPhone)),
     ("10", .missing),
     ("11", .failed(reason: "Connection lost")),
   ]
 
   static let downloadRows: [PutioFileRowModel] = downloadStates.map { entry in
     PutioFileRowModel(
-      name: "Blue.Lights.S04E\(entry.episode).1080p.HDTV.H264-ORGANiC.mkv",
+      name: "Low Tide – Episode \(entry.episode).mkv",
       kind: .video,
       sizeText: "3.3 GB",
       dateText: "Oct 13",
@@ -1204,17 +1204,17 @@ enum GalleryFixtures {
 
     static let loadedRows = [
       PutioFileRowModel(
-        name: "Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv",
+        name: "Low Tide – Episode 1.mkv",
         kind: .video,
         sizeText: "3.2 GB"
       ),
       PutioFileRowModel(
-        name: "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv",
+        name: "Low Tide – Episode 2.mkv",
         kind: .video,
         sizeText: "3.3 GB",
         playbackState: .played
       ),
-      PutioFileRowModel(name: "Blue.Lights.S04E01.en.srt", kind: .text, sizeText: "41 kB"),
+      PutioFileRowModel(name: "Low Tide – Episode 1.en.srt", kind: .text, sizeText: "41 kB"),
     ]
   #endif
 
@@ -1263,54 +1263,54 @@ enum GalleryFixtures {
   #if os(iOS)
     static let actionRows = [
       PutioFileRowModel(
-        name: "Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv",
+        name: "Low Tide – Episode 1.mkv",
         kind: .video,
         sizeText: "3.2 GB",
         dateText: "Oct 13",
         isOnDevice: true
       ),
       PutioFileRowModel(
-        name: "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv",
+        name: "Low Tide – Episode 2.mkv",
         kind: .video,
         sizeText: "3.3 GB",
         dateText: "Oct 13",
         playbackState: .played
       ),
       PutioFileRowModel(
-        name: "Blue.Lights.S04E03.1080p.HDTV.H264-ORGANiC.mkv",
+        name: "Low Tide – Episode 3.mkv",
         kind: .video,
         sizeText: "3.1 GB",
         dateText: "Oct 20"
       ),
       PutioFileRowModel(
-        name: "Blue.Lights.S04E04.1080p.HDTV.H264-ORGANiC.mkv",
+        name: "Low Tide – Episode 4.mkv",
         kind: .video,
         sizeText: "3.4 GB",
         dateText: "Oct 20"
       ),
       PutioFileRowModel(
-        name: "Blue.Lights.S04E01.en.srt", kind: .text, sizeText: "41 kB", dateText: "Oct 13"),
+        name: "Low Tide – Episode 1.en.srt", kind: .text, sizeText: "41 kB", dateText: "Oct 13"),
       PutioFileRowModel(
-        name: "Blue.Lights.S04E02.en.srt", kind: .text, sizeText: "39 kB", dateText: "Oct 13"),
+        name: "Low Tide – Episode 2.en.srt", kind: .text, sizeText: "39 kB", dateText: "Oct 13"),
     ]
 
     static let listDetailRows: [PutioFileRowModel] = [
       PutioFileRowModel(
-        name: "Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv", kind: .video, sizeText: "3.2 GB",
+        name: "Low Tide – Episode 1.mkv", kind: .video, sizeText: "3.2 GB",
         dateText: "Oct 13", isOnDevice: true),
       PutioFileRowModel(
-        name: "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv", kind: .video, sizeText: "3.3 GB",
+        name: "Low Tide – Episode 2.mkv", kind: .video, sizeText: "3.3 GB",
         dateText: "Oct 13", playbackState: .played),
       PutioFileRowModel(
-        name: "Blue.Lights.S04E03.1080p.HDTV.H264-ORGANiC.mkv", kind: .video, sizeText: "3.1 GB",
+        name: "Low Tide – Episode 3.mkv", kind: .video, sizeText: "3.1 GB",
         dateText: "Oct 20"),
       PutioFileRowModel(
-        name: "Blue.Lights.S04E04.1080p.HDTV.H264-ORGANiC.mkv", kind: .video, sizeText: "3.4 GB",
+        name: "Low Tide – Episode 4.mkv", kind: .video, sizeText: "3.4 GB",
         dateText: "Oct 20"),
       PutioFileRowModel(
-        name: "Blue.Lights.S04E01.en.srt", kind: .text, sizeText: "41 kB", dateText: "Oct 13"),
+        name: "Low Tide – Episode 1.en.srt", kind: .text, sizeText: "41 kB", dateText: "Oct 13"),
       PutioFileRowModel(
-        name: "Blue.Lights.S04E02.en.srt", kind: .text, sizeText: "39 kB", dateText: "Oct 13"),
+        name: "Low Tide – Episode 2.en.srt", kind: .text, sizeText: "39 kB", dateText: "Oct 13"),
     ]
 
     private static func action(
@@ -1386,7 +1386,7 @@ enum GalleryFixtures {
     static func renameAlert(log: GalleryActionLog) -> PutioTextAlert {
       PutioTextAlert(
         title: "Rename",
-        initialText: "Blue.Lights.S04E01.en.srt",
+        initialText: "Low Tide – Episode 1.en.srt",
         submitTitle: "Rename",
         failureText: "Couldn’t rename."
       ) { [log] name in
@@ -1430,7 +1430,7 @@ enum GalleryFixtures {
         playbackState: .played
       ),
       PutioFileRowModel(
-        name: "Sintel.2010.1080p.mkv", kind: .video, sizeText: "1.1 GB", dateText: "Sep 9",
+        name: "Northbound (2019).mkv", kind: .video, sizeText: "1.1 GB", dateText: "Sep 9",
         downloadState: .downloading(receivedBytes: 400_000_000, totalBytes: 1_100_000_000)),
       PutioFileRowModel(
         name: "FFTT Tree Rings October 23, 2026.mp3", kind: .audio, sizeText: "48 MB",
@@ -1458,7 +1458,7 @@ enum GalleryFixtures {
       ("Added", "Oct 13, 2026"),
       ("Length", "49:49"),
       ("Subtitles", "English, English SDH"),
-      ("Folder", "Series / Blue Lights"),
+      ("Folder", "Series / Low Tide"),
     ]
 
     static let storageStates: [(label: String, storage: PutioAccountSnapshot.Storage)] = [

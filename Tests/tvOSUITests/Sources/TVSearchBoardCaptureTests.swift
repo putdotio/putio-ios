@@ -14,14 +14,15 @@ final class TVSearchBoardCaptureTests: XCTestCase {
     XCTAssertTrue(element("search.start").waitForExistence(timeout: 10))
     pause(1)
     capture("rd-tvos-srch-01-start")
-    field.typeText("blue velvet 4k")
+    let missing = "glass orchard 4k"
+    field.typeText(missing)
     XCTAssertTrue(element("search.empty").waitForExistence(timeout: 10))
     pause(1)
     capture("rd-tvos-srch-07-none")
     field.typeText(
-      String(repeating: XCUIKeyboardKey.delete.rawValue, count: 14)
-        + "Night.of.the.Living.Dead.1968.1080p.BluRay.x264-GROUP")
-    XCTAssertTrue(label(containing: "Night.of.the.Living").waitForExistence(timeout: 10))
+      String(repeating: XCUIKeyboardKey.delete.rawValue, count: missing.count)
+        + "Paper Satellites The Complete Directors Commentary Edition")
+    XCTAssertTrue(label(containing: "Paper Satellites The").waitForExistence(timeout: 10))
     pause(1)
     capture("rd-tvos-srch-09-long-query")
   }
@@ -30,11 +31,11 @@ final class TVSearchBoardCaptureTests: XCTestCase {
     let field = openSearch(["--putio-harness-search-history", "seeded"])
     XCTAssertTrue(element("search.recent.tree rings").waitForExistence(timeout: 10))
     XCTAssertEqual(
-      element("search.recent.sintel").frame.minY - element("search.recent.blue lights").frame.minY,
+      element("search.recent.northbound").frame.minY - element("search.recent.low tide").frame.minY,
       98, accuracy: 1)
     pause(1)
     capture("rd-tvos-srch-02-recent")
-    XCTAssertTrue(focus("search.recent.sintel", moving: .down, limit: 8))
+    XCTAssertTrue(focus("search.recent.northbound", moving: .down, limit: 8))
     remote.press(.select, forDuration: 1.2)
     XCTAssertTrue(menuItem("Remove from recent searches").waitForExistence(timeout: 5))
     pause(1)
@@ -75,7 +76,7 @@ final class TVSearchBoardCaptureTests: XCTestCase {
     let field = openSearch([
       "--putio-harness-search-history", "seeded", "--putio-harness-search-offline",
     ])
-    field.typeText("sintel")
+    field.typeText("northbound")
     XCTAssertTrue(element("search.retry").waitForExistence(timeout: 10))
     XCTAssertTrue(focus("search.retry", moving: .down, limit: 6))
     pause(1)
