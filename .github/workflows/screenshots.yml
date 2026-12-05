@@ -18,11 +18,10 @@ on:
         default: true
         type: boolean
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
-  group: store-next-${{ inputs.version }}
+  group: store-next
   cancel-in-progress: false
 
 env:
@@ -34,49 +33,24 @@ defaults:
     shell: bash
 
 jobs:
-  validate:
-    name: Validate protected next
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  ref:
+    name: Validate ref
+    uses: ./.github/workflows/delivery-ref.yml # zizmor: ignore[self-repository]
     permissions:
       actions: read
       contents: read
-    outputs:
-      sha: ${{ steps.dispatch.outputs.sha }}
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Node.js
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        with:
-          version: "2026.12.1"
-          cache_save: false
-          install_args: node
-
-      - name: Check the ref and its Next CI run
-        id: dispatch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_REF: ${{ github.ref }}
-          RUN_SHA: ${{ github.sha }}
-          EXPECTED_SHA: ${{ inputs.expected_sha }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/branches/next" > "$RUNNER_TEMP/branch.json"
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-next.yml/runs?head_sha=$RUN_SHA&event=push&status=success&per_page=1" \
-            > "$RUNNER_TEMP/runs.json"
-          node scripts/beta.ts check-ref "$RUNNER_TEMP/branch.json" "$RUNNER_TEMP/runs.json"
-          echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"
+    with:
+      expected_sha: ${{ inputs.expected_sha }}
+      version: ${{ inputs.version }}
 
   listing:
     name: ${{ matrix.name }} listing
-    needs: validate
-    runs-on: ubuntu-latest
+    needs: ref
+    runs-on: ubuntu-26.04
     environment: release
     timeout-minutes: 60
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -95,7 +69,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.validate.outputs.sha }}
+          ref: ${{ needs.ref.outputs.sha }}
           persist-credentials: false
 
       - name: Install Node.js and asc

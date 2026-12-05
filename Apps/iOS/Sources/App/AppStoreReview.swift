@@ -1,8 +1,8 @@
 import Foundation
 
 /// The "Rate put.io on App Store" destination. The listing comes from the
-/// `PUTIO_APP_STORE_ID` build setting so a new App Store record needs no
-/// source change; an unset or malformed value falls back to the 3.x listing.
+/// `PUTIO_APP_STORE_ID` build setting; an unset or malformed value falls back
+/// to the 3.x listing.
 enum PutioAppStoreReview {
   static let fallbackAppID = "1260479699"
 

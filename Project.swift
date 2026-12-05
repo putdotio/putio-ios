@@ -86,8 +86,7 @@ private let oauthBuildSettings: SettingsDictionary = [
 private let oauthInfoPlist: Plist.Value = "$(PUTIO_OAUTH_CLIENT_ID)"
 
 // The App Store listing behind "Rate put.io on App Store", read by
-// `PutioAppStoreReview`. Empty falls back to the 3.x app's listing until the
-// new app has its own.
+// `PutioAppStoreReview`. Empty falls back to the 3.x app's listing.
 private let appStoreBuildSettings: SettingsDictionary = [
   "PUTIO_APP_STORE_ID": ""
 ]

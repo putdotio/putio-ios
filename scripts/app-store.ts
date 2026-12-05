@@ -31,7 +31,7 @@ export type AppStoreConfig = Readonly<{
   screenshots: Readonly<{ dir: string; sets: readonly ScreenshotSet[] }> | undefined;
 }>;
 
-// asc 7.9.0 accepts both Apple vocabularies for frequency answers.
+// asc accepts both Apple vocabularies for frequency answers.
 const LEVELS = ["NONE", "INFREQUENT_OR_MILD", "FREQUENT_OR_INTENSE", "INFREQUENT", "FREQUENT"] as const;
 
 // API attribute -> asc age-rating edit flag. asc names several flags
@@ -65,7 +65,7 @@ const AGE_RATING_FIELDS: Readonly<Record<string, Readonly<{ flag: string; values
   violenceRealisticProlongedGraphicOrSadistic: { flag: "violence-realistic-graphic", values: LEVELS },
 };
 
-// asc 7.9.0's App Store localization catalog
+// asc's App Store localization catalog
 // (internal/cli/shared/app_store_localizations.go). Bump with the pin.
 const APP_STORE_LOCALES = [
   "ar-SA", "bn-BD", "ca", "cs", "da", "de-DE", "el", "en-AU", "en-CA", "en-GB", "en-US", "es-ES", "es-MX",
@@ -222,7 +222,7 @@ export const versionActions = (desired: AppStoreConfig["version"], remote: Remot
   return actions;
 };
 
-// asc 7.9.0's editable version states
+// asc's editable version states
 // (internal/cli/shared/app_store_version_diagnostics.go). Apple rejects
 // metadata, screenshot, and age-rating edits on a version in any other state.
 const EDITABLE_STATES = ["PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"];
@@ -346,14 +346,6 @@ const asc = async (args: readonly string[]): Promise<string> => {
 
 const ascJson = async (args: readonly string[]): Promise<unknown> => JSON.parse(await asc([...args, "--output", "json"]));
 
-let telemetryChecked = false;
-const assertTelemetryOff = async (): Promise<void> => {
-  if (telemetryChecked) return;
-  const status = await ascJson(["telemetry", "status"]);
-  if (!isObject(status) || status.enabled !== false) throw new Error("asc telemetry is still enabled; refusing to continue");
-  telemetryChecked = true;
-};
-
 const exists = async (path: string): Promise<boolean> => {
   try {
     await stat(path);
@@ -427,7 +419,6 @@ const stageScreenshots = async (config: AppStoreConfig): Promise<{ dir: string; 
 };
 
 const check = async (config: AppStoreConfig, version: string | undefined): Promise<string[]> => {
-  await assertTelemetryOff();
   const lines: string[] = [];
   const metadataDir = resolve(root, config.metadataDir);
   if (!(await exists(metadataDir))) throw new Error(`${config.metadataDir}/ is missing`);
@@ -567,7 +558,6 @@ const requireVersion = (remote: RemoteVersion | undefined): RemoteVersion => {
 };
 
 const validate = async (config: AppStoreConfig, version: string, strict: boolean): Promise<number> => {
-  await assertTelemetryOff();
   const args = ["validate", "--app", config.appId, "--version", version, "--platform", config.platform, "--output", "markdown"];
   const result = await runAsc(strict ? [...args, "--strict"] : args);
   await report([`## asc validate ${version}`, "", result.stdout.trim() || result.stderr.trim()].join("\n"));

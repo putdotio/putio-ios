@@ -5,9 +5,6 @@ import test from "node:test";
 import {
   appProblems,
   type AppSnapshot,
-  buildNumber,
-  dispatchProblems,
-  refProblems,
   exportOptions,
   fontProblems,
   lanes,
@@ -19,6 +16,7 @@ const manifest = JSON.parse(await readFile(new URL("../Config/BrandFonts.json", 
   typeof fontProblems
 >[0];
 const fontDigests = Object.fromEntries(Object.entries(manifest.files).map(([name, font]) => [name, font.sha256]));
+const { appId } = JSON.parse(await readFile(new URL("../Config/AppStore.json", import.meta.url), "utf8")) as { appId: string };
 
 const UUID = "12345678-1234-1234-1234-123456789ABC";
 const iosEnv = {
@@ -27,21 +25,13 @@ const iosEnv = {
   PUTIO_INTERCOM_API_KEY: "ios_sdk-canary",
   PUTIO_INTERCOM_APP_ID: "canaryapp",
   PUTIO_CHROMECAST_RECEIVER_APP_ID: "0A1B2C3D",
-  PUTIO_APP_STORE_CONNECT_APP_ID: "6700000001",
   PUTIO_IOS_PROVISIONING_PROFILE: UUID,
 };
 const tvosEnv = {
   PUTIO_DEVELOPMENT_TEAM: "TEAM123456",
   PUTIO_SENTRY_DSN: "https://canary-key@sentry.example/42",
-  PUTIO_APP_STORE_CONNECT_APP_ID: "6700000002",
   PUTIO_TVOS_PROVISIONING_PROFILE: UUID,
 };
-
-test("the build number is main's UTC yymmdd.HHMM without leading zeros", () => {
-  assert.equal(buildNumber(new Date("2026-11-29T09:05:59Z")), "261129.905");
-  assert.equal(buildNumber(new Date("2027-01-02T00:00:00Z")), "270102.0");
-  assert.equal(buildNumber(new Date("2026-11-29T23:59:00+03:00")), "261129.2059");
-});
 
 test("each platform builds its production identity with its own OAuth client", () => {
   const ios = xcodebuildArguments("ios", "1.0.0", "261129.905", iosEnv);
@@ -56,7 +46,7 @@ test("each platform builds its production identity with its own OAuth client", (
     "PUTIO_INTERCOM_API_KEY=ios_sdk-canary",
     "PUTIO_INTERCOM_APP_ID=canaryapp",
     "PUTIO_CHROMECAST_RECEIVER_APP_ID=0A1B2C3D",
-    "PUTIO_APP_STORE_ID=6700000001",
+    `PUTIO_APP_STORE_ID=${appId}`,
     "PUTIO_PRIMARY_APP_ICON=AppIconNightly",
     "CODE_SIGN_STYLE=Manual",
     "CODE_SIGN_IDENTITY=Apple Distribution",
@@ -92,7 +82,7 @@ test("a missing, empty, or malformed release value stops the build without print
       for (const value of [undefined, "", "two words"]) {
         assert.throws(
           () => xcodebuildArguments(platform, "1.0.0", "1", { ...env, [name]: value }),
-          (error: Error) => error.message.includes(name) && !/canary|TEAM123456|6700000/.test(error.message),
+          (error: Error) => error.message.includes(name) && !/canary|TEAM123456/.test(error.message),
           `${platform} ${name}=${JSON.stringify(value)}`,
         );
       }
@@ -101,7 +91,6 @@ test("a missing, empty, or malformed release value stops the build without print
   assert.deepEqual(releaseValues(lanes.tvos, {}).problems, [
     "PUTIO_DEVELOPMENT_TEAM is missing or empty",
     "PUTIO_SENTRY_DSN is missing or empty",
-    "PUTIO_APP_STORE_CONNECT_APP_ID is missing or empty",
   ]);
   assert.match(releaseValues(lanes.ios, { ...iosEnv, PUTIO_SENTRY_DSN: "http://key@sentry.example/1" }).problems.join(), /PUTIO_SENTRY_DSN/);
 });
@@ -129,54 +118,6 @@ test("export options map every signed bundle ID to its profile", () => {
   const tvos = exportOptions("tvos", tvosEnv);
   assert.match(tvos, new RegExp(`<key>io\\.put\\.putio</key>\\s*<string>${UUID}</string>`));
   assert.doesNotMatch(tvos, /PUTIO_IOS|watchkitapp/);
-});
-
-const sha = "a".repeat(40);
-const dispatch = {
-  ref: "refs/heads/next",
-  sha,
-  expectedSha: sha,
-  version: "1.0.0",
-  timeoutMinutes: "30",
-  groups: "",
-  branch: { protected: true, commit: { sha } },
-  runs: { workflow_runs: [{ head_sha: sha, event: "push", conclusion: "success" }] },
-};
-
-test("a dispatch from the verified head of protected next is accepted", () => {
-  assert.deepEqual(dispatchProblems(dispatch), []);
-});
-
-test("any other dispatch is refused", () => {
-  const other = "b".repeat(40);
-  const refused: [string, Partial<typeof dispatch> | { branch: unknown } | { runs: unknown }, RegExp][] = [
-    ["main", { ref: "refs/heads/main" }, /only from refs\/heads\/next/],
-    ["a tag", { ref: "refs/tags/v1.0.0" }, /only from refs\/heads\/next/],
-    ["no expected SHA", { expectedSha: "" }, /expected_sha/],
-    ["a short SHA", { expectedSha: sha.slice(0, 7) }, /expected_sha/],
-    ["a moved branch", { expectedSha: other }, /next moved/],
-    ["an unprotected branch", { branch: { protected: false, commit: { sha } } }, /not a protected branch/],
-    ["a stale head", { branch: { protected: true, commit: { sha: other } } }, /not the current head/],
-    ["an unreadable branch", { branch: null }, /not a protected branch/],
-    ["no CI run", { runs: { workflow_runs: [] } }, /Next CI has no successful push run/],
-    ["a failed CI run", { runs: { workflow_runs: [{ head_sha: sha, event: "push", conclusion: "failure" }] } }, /Next CI/],
-    ["another commit's CI run", { runs: { workflow_runs: [{ head_sha: other, event: "push", conclusion: "success" }] } }, /Next CI/],
-    ["a dispatched CI run", { runs: { workflow_runs: [{ head_sha: sha, event: "workflow_dispatch", conclusion: "success" }] } }, /Next CI/],
-    ["a two-part version", { version: "1.0" }, /marketing version/],
-    ["a zero timeout", { timeoutMinutes: "0" }, /processing_timeout_minutes/],
-    ["a long timeout", { timeoutMinutes: "121" }, /processing_timeout_minutes/],
-    ["a multi-line group list", { groups: "Beta\nOther" }, /groups/],
-  ];
-  for (const [label, change, message] of refused) {
-    assert.match(dispatchProblems({ ...dispatch, ...change }).join("\n"), message, label);
-  }
-});
-
-test("the ref check accepts the verified head and ignores beta-only inputs", () => {
-  const { version: _version, timeoutMinutes: _timeout, groups: _groups, ...ref } = dispatch;
-  assert.deepEqual(refProblems(ref), []);
-  assert.match(refProblems({ ...ref, ref: "refs/heads/main" }).join("\n"), /only from refs\/heads\/next/);
-  assert.match(refProblems({ ...ref, runs: { workflow_runs: [] } }).join("\n"), /Next CI has no successful push run/);
 });
 
 test("every brand font must be present with its pinned checksum", () => {
@@ -225,7 +166,7 @@ const phone: AppSnapshot = {
     PUTIO_INTERCOM_APP_ID: iosEnv.PUTIO_INTERCOM_APP_ID,
     PUTIO_INTERCOM_ENABLED: "YES",
     PUTIO_CHROMECAST_RECEIVER_APP_ID: iosEnv.PUTIO_CHROMECAST_RECEIVER_APP_ID,
-    PUTIO_APP_STORE_ID: iosEnv.PUTIO_APP_STORE_CONNECT_APP_ID,
+    PUTIO_APP_STORE_ID: appId,
     NSBonjourServices: ["_googlecast._tcp", "_0A1B2C3D._googlecast._tcp"],
   },
   files: [...bundled, "Frameworks/Sentry.framework/Sentry", "Frameworks/Sentry.framework/PrivacyInfo.xcprivacy"],

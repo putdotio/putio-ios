@@ -22,14 +22,8 @@ on:
         required: false
         default: ""
         type: string
-      processing_timeout_minutes:
-        description: Minutes to wait for App Store Connect processing before failing
-        required: false
-        default: "30"
-        type: string
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: beta-next
@@ -44,56 +38,37 @@ defaults:
     shell: bash
 
 jobs:
-  validate:
-    name: Validate protected next
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  ref:
+    name: Validate ref
+    uses: ./.github/workflows/delivery-ref.yml # zizmor: ignore[self-repository]
     permissions:
       actions: read
       contents: read
+    with:
+      expected_sha: ${{ inputs.expected_sha }}
+      version: ${{ inputs.version }}
+
+  inputs:
+    name: Pick the build number
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
     outputs:
-      sha: ${{ steps.dispatch.outputs.sha }}
-      build-number: ${{ steps.dispatch.outputs.build-number }}
-
+      build-number: ${{ steps.inputs.outputs.build-number }}
     steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Node.js
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        with:
-          version: "2026.12.1"
-          cache_save: false
-          install_args: node
-
-      - name: Check the ref, its Next CI run, and the inputs
-        id: dispatch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_REF: ${{ github.ref }}
-          RUN_SHA: ${{ github.sha }}
-          EXPECTED_SHA: ${{ inputs.expected_sha }}
-          BETA_VERSION: ${{ inputs.version }}
-          BETA_GROUPS: ${{ inputs.groups }}
-          PROCESSING_TIMEOUT_MINUTES: ${{ inputs.processing_timeout_minutes }}
+      - name: Pick the build number
+        id: inputs
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/branches/next" > "$RUNNER_TEMP/branch.json"
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-next.yml/runs?head_sha=$RUN_SHA&event=push&status=success&per_page=1" \
-            > "$RUNNER_TEMP/runs.json"
-          node scripts/beta.ts check-dispatch "$RUNNER_TEMP/branch.json" "$RUNNER_TEMP/runs.json"
-          {
-            echo "sha=$RUN_SHA"
-            echo "build-number=$(node scripts/beta.ts build-number)"
-          } >> "$GITHUB_OUTPUT"
+          read -r day clock < <(date -u '+%y%m%d %H%M')
+          echo "build-number=$day.$((10#$clock))" >> "$GITHUB_OUTPUT"
 
   archive:
     name: ${{ matrix.name }} beta
-    needs: validate
+    needs: [ref, inputs]
     runs-on: xcode-27
     environment: release
     timeout-minutes: 120
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -109,21 +84,13 @@ jobs:
     env:
       PUTIO_BETA_PLATFORM: ${{ matrix.platform }}
       PUTIO_BETA_VERSION: ${{ inputs.version }}
-      PUTIO_BETA_BUILD_NUMBER: ${{ needs.validate.outputs.build-number }}
-      PUTIO_APP_STORE_CONNECT_APP_ID: ${{ vars.PUTIO_APP_STORE_CONNECT_APP_ID }}
+      PUTIO_BETA_BUILD_NUMBER: ${{ needs.inputs.outputs.build-number }}
 
     steps:
-      - name: Require the App Store Connect app ID
-        run: |
-          if ! [[ "$PUTIO_APP_STORE_CONNECT_APP_ID" =~ ^[0-9]+$ ]]; then
-            echo "::error title=Missing app record::Set the PUTIO_APP_STORE_CONNECT_APP_ID variable on the release Environment to the Apple ID of the app's App Store Connect record."
-            exit 1
-          fi
-
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.validate.outputs.sha }}
+          ref: ${{ needs.ref.outputs.sha }}
           persist-credentials: false
 
       - name: Set up the Apple toolchain
@@ -138,9 +105,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
           ASC_BYPASS_KEYCHAIN: "1"
-        run: |
-          asc telemetry status --output json | jq -e '.enabled == false' > /dev/null
-          ./scripts/install-signing.sh "$PUTIO_BETA_PLATFORM"
+        run: ./scripts/install-signing.sh "$PUTIO_BETA_PLATFORM"
 
       - name: Archive, validate, and export
         env:
@@ -156,12 +121,13 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dsyms-next-${{ matrix.platform }}-${{ inputs.version }}-${{ needs.validate.outputs.build-number }}
+          name: dsyms-next-${{ matrix.platform }}-${{ inputs.version }}-${{ needs.inputs.outputs.build-number }}
           path: ${{ runner.temp }}/beta/dSYMs
           if-no-files-found: error
           retention-days: 90
 
       - name: Upload dSYMs to Sentry
+        if: ${{ !inputs.dry_run }}
         continue-on-error: true
         timeout-minutes: 15
         env:
@@ -180,15 +146,14 @@ jobs:
           ASC_BYPASS_KEYCHAIN: "1"
           ASC_PLATFORM: ${{ matrix.asc-platform }}
           BETA_GROUPS: ${{ inputs.groups }}
-          PROCESSING_TIMEOUT_MINUTES: ${{ inputs.processing_timeout_minutes }}
         run: |
-          asc telemetry status --output json | jq -e '.enabled == false' > /dev/null
           distribution=(--upload-only)
           if [[ -n "$BETA_GROUPS" ]]; then
             distribution=(--group "$BETA_GROUPS" --notify)
           fi
-          asc publish testflight --app "$PUTIO_APP_STORE_CONNECT_APP_ID" --platform "$ASC_PLATFORM" \
-            --ipa "$RUNNER_TEMP/beta/$PUTIO_BETA_PLATFORM.ipa" --wait --timeout "${PROCESSING_TIMEOUT_MINUTES}m" \
+          app="$(jq -er .appId Config/AppStore.json)"
+          asc publish testflight --app "$app" --platform "$ASC_PLATFORM" \
+            --ipa "$RUNNER_TEMP/beta/$PUTIO_BETA_PLATFORM.ipa" --wait --timeout 30m \
             "${distribution[@]}" --output markdown | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Delete the signing keychain

@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { parseConfig } from "./app-store.ts";
 import { iconProblems, metadataProblems, readCatalogIcons } from "./release-metadata.ts";
 
 export type Platform = "ios" | "tvos";
@@ -12,7 +13,7 @@ type Dictionary = Readonly<Record<string, unknown>>;
 
 type ReleaseValue = Readonly<{
   env: string;
-  setting?: string;
+  setting: string;
   shape: (value: string) => boolean;
 }>;
 
@@ -35,6 +36,7 @@ type Lane = Readonly<{
   destination: string;
   bundleSetting: string;
   oauthClientId: string;
+  settings: readonly string[];
   values: readonly ReleaseValue[];
   apps: readonly App[];
 }>;
@@ -57,11 +59,6 @@ const developmentTeam: ReleaseValue = {
   setting: "DEVELOPMENT_TEAM",
   shape: matches(/^[A-Z0-9]{10}$/),
 };
-const appStoreConnectAppId = (setting?: string): ReleaseValue => ({
-  env: "PUTIO_APP_STORE_CONNECT_APP_ID",
-  ...(setting ? { setting } : {}),
-  shape: matches(/^[0-9]+$/),
-});
 const token = (name: string): ReleaseValue => ({ env: name, setting: name, shape: matches(/^[\w.-]+$/) });
 
 const required = (values: ReadonlyMap<string, string>, name: string): string => {
@@ -79,19 +76,25 @@ const telemetry = (values: ReadonlyMap<string, string>, oauthClientId: string): 
 
 const bundleId = "io.put.putio";
 
+const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
+
+const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
+
+const appStoreId = parseConfig(readJson(join(repositoryRoot, "Config/AppStore.json"))).appId;
+
 export const lanes: Readonly<Record<Platform, Lane>> = {
   ios: {
     scheme: "Putio",
     destination: "generic/platform=iOS",
     bundleSetting: "PUTIO_IOS_BUNDLE_ID",
     oauthClientId: "3001",
+    settings: [`PUTIO_APP_STORE_ID=${appStoreId}`],
     values: [
       developmentTeam,
       sentryDsn,
       token("PUTIO_INTERCOM_API_KEY"),
       token("PUTIO_INTERCOM_APP_ID"),
       token("PUTIO_CHROMECAST_RECEIVER_APP_ID"),
-      appStoreConnectAppId("PUTIO_APP_STORE_ID"),
     ],
     apps: [
       {
@@ -110,7 +113,7 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
           PUTIO_INTERCOM_APP_ID: required(values, "PUTIO_INTERCOM_APP_ID"),
           PUTIO_INTERCOM_ENABLED: "YES",
           PUTIO_CHROMECAST_RECEIVER_APP_ID: required(values, "PUTIO_CHROMECAST_RECEIVER_APP_ID"),
-          PUTIO_APP_STORE_ID: required(values, "PUTIO_APP_STORE_CONNECT_APP_ID"),
+          PUTIO_APP_STORE_ID: appStoreId,
         }),
         services: (values) => [`_${required(values, "PUTIO_CHROMECAST_RECEIVER_APP_ID")}._googlecast._tcp`],
       },
@@ -121,7 +124,8 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
     destination: "generic/platform=tvOS",
     bundleSetting: "PUTIO_TVOS_BUNDLE_ID",
     oauthClientId: "2951",
-    values: [developmentTeam, sentryDsn, appStoreConnectAppId()],
+    settings: [],
+    values: [developmentTeam, sentryDsn],
     apps: [
       {
         path: "PutioTV.app",
@@ -143,12 +147,6 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
 export const laneFor = (platform: string): Lane => {
   if (platform !== "ios" && platform !== "tvos") throw new Error(`unknown platform ${JSON.stringify(platform)}; expected ios or tvos`);
   return lanes[platform];
-};
-
-export const buildNumber = (now: Date): string => {
-  const two = (value: number) => String(value).padStart(2, "0");
-  const day = `${two(now.getUTCFullYear() % 100)}${two(now.getUTCMonth() + 1)}${two(now.getUTCDate())}`;
-  return `${day}.${now.getUTCHours() * 100 + now.getUTCMinutes()}`;
 };
 
 export const versionProblems = (version: string, build: string): string[] => {
@@ -197,8 +195,9 @@ export const xcodebuildArguments = (platform: string, version: string, build: st
     `CURRENT_PROJECT_VERSION=${build}`,
     `${lane.bundleSetting}=${lane.apps[0]?.bundleId}`,
     `PUTIO_OAUTH_CLIENT_ID=${lane.oauthClientId}`,
+    ...lane.settings,
     ...lane.apps.map((app) => `PUTIO_PRIMARY_APP_ICON=${app.iconSet}`),
-    ...lane.values.flatMap(({ env: name, setting }) => (setting ? [`${setting}=${required(release.values, name)}`] : [])),
+    ...lane.values.map(({ env: name, setting }) => `${setting}=${required(release.values, name)}`),
     ...(unsigned(env)
       ? ["CODE_SIGNING_ALLOWED=NO"]
       : [
@@ -240,58 +239,10 @@ ${profiles}
 `;
 };
 
-type RefDispatch = Readonly<{
-  ref: string;
-  sha: string;
-  expectedSha: string;
-  branch: unknown;
-  runs: unknown;
-}>;
-
-type Dispatch = RefDispatch &
-  Readonly<{
-    version: string;
-    timeoutMinutes: string;
-    groups: string;
-  }>;
-
 const isDictionary = (value: unknown): value is Dictionary =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-export const refProblems = (dispatch: RefDispatch): string[] => {
-  const problems: string[] = [];
-  const { sha } = dispatch;
-  if (dispatch.ref !== "refs/heads/next") problems.push(`next delivery runs only from refs/heads/next, not ${dispatch.ref}`);
-  if (!/^[0-9a-f]{40}$/.test(sha)) problems.push("GitHub supplied an invalid workflow SHA");
-  if (!/^[0-9a-f]{40}$/.test(dispatch.expectedSha)) problems.push("expected_sha must be an exact 40-character commit SHA");
-  else if (dispatch.expectedSha !== sha) problems.push(`next moved: expected ${dispatch.expectedSha}, the workflow resolved ${sha}`);
-
-  const branch = isDictionary(dispatch.branch) ? dispatch.branch : {};
-  const head = isDictionary(branch.commit) ? branch.commit.sha : undefined;
-  if (branch.protected !== true) problems.push("next is not a protected branch");
-  if (head !== sha) problems.push("the workflow SHA is not the current head of next");
-
-  const runs = isDictionary(dispatch.runs) && Array.isArray(dispatch.runs.workflow_runs) ? dispatch.runs.workflow_runs : [];
-  const verified = runs.some(
-    (run) => isDictionary(run) && run.head_sha === sha && run.event === "push" && run.conclusion === "success",
-  );
-  if (!verified) problems.push(`Next CI has no successful push run on ${sha}; wait for it to pass`);
-  return problems;
-};
-
-export const dispatchProblems = (dispatch: Dispatch): string[] => {
-  const problems = refProblems(dispatch);
-  problems.push(...versionProblems(dispatch.version, "1"));
-  if (!/^[0-9]+$/.test(dispatch.timeoutMinutes) || Number(dispatch.timeoutMinutes) < 1 || Number(dispatch.timeoutMinutes) > 120) {
-    problems.push("processing_timeout_minutes must be a whole number from 1 to 120");
-  }
-  if (/[\r\n]/.test(dispatch.groups)) problems.push("groups must be a single-line comma-separated value");
-  return problems;
-};
-
 type FontManifest = Readonly<{ directory: string; files: Readonly<Record<string, { sha256: string; platforms: readonly string[] }>> }>;
-
-const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 
 const loadFontManifest = (): FontManifest =>
   JSON.parse(readFileSync(join(repositoryRoot, "Config/BrandFonts.json"), "utf8")) as FontManifest;
@@ -476,8 +427,6 @@ const validateArchive = (platform: string, version: string, build: string, archi
   console.log(`beta: ${platform} archive carries ${version} (${build}) for ${lane.apps.map((app) => app.bundleId).join(", ")}`);
 };
 
-const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
-
 const main = (argv: readonly string[], env: Environment): void => {
   const [command, ...rest] = argv;
   const argument = (index: number, name: string): string => {
@@ -486,36 +435,6 @@ const main = (argv: readonly string[], env: Environment): void => {
     return value;
   };
   switch (command) {
-    case "build-number":
-      console.log(buildNumber(new Date()));
-      return;
-    case "check-dispatch":
-      settled(
-        dispatchProblems({
-          ref: env.RUN_REF ?? "",
-          sha: env.RUN_SHA ?? "",
-          expectedSha: env.EXPECTED_SHA ?? "",
-          version: env.BETA_VERSION ?? "",
-          timeoutMinutes: env.PROCESSING_TIMEOUT_MINUTES ?? "",
-          groups: env.BETA_GROUPS ?? "",
-          branch: readJson(argument(0, "branch.json")),
-          runs: readJson(argument(1, "runs.json")),
-        }),
-        "the beta dispatch was refused",
-      );
-      return;
-    case "check-ref":
-      settled(
-        refProblems({
-          ref: env.RUN_REF ?? "",
-          sha: env.RUN_SHA ?? "",
-          expectedSha: env.EXPECTED_SHA ?? "",
-          branch: readJson(argument(0, "branch.json")),
-          runs: readJson(argument(1, "runs.json")),
-        }),
-        "the dispatch was refused",
-      );
-      return;
     case "check-fonts": {
       const manifest = loadFontManifest();
       settled(
@@ -537,7 +456,7 @@ const main = (argv: readonly string[], env: Environment): void => {
       validateArchive(argument(0, "platform"), argument(1, "version"), argument(2, "build"), argument(3, "archive"), env);
       return;
     default:
-      throw new Error("usage: beta.ts <build-number|check-dispatch|check-ref|check-fonts|profiles|xcodebuild-arguments|export-options|validate>");
+      throw new Error("usage: beta.ts <check-fonts|profiles|xcodebuild-arguments|export-options|validate>");
   }
 };
 

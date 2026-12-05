@@ -1,0 +1,69 @@
+name: Delivery ref
+
+on:
+  workflow_call:
+    inputs:
+      expected_sha:
+        description: Full SHA of the next commit to deliver
+        required: true
+        type: string
+      version:
+        description: Marketing version to deliver, such as 1.0.0
+        required: true
+        type: string
+    outputs:
+      sha:
+        description: Validated commit to check out
+        value: ${{ jobs.validate.outputs.sha }}
+
+permissions: {}
+
+jobs:
+  validate:
+    name: Validate next at the expected SHA
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.validate.outputs.sha }}
+    steps:
+      - name: Require next at the expected SHA with Next CI passed
+        id: validate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          VERSION: ${{ inputs.version }}
+          RUN_REF: ${{ github.ref }}
+          RUN_SHA: ${{ github.sha }}
+        run: |
+          if [ "$RUN_REF" != "refs/heads/next" ]; then
+            echo "Delivery runs only from next, not $RUN_REF" >&2
+            exit 1
+          fi
+
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "version must look like 1.0.0" >&2
+            exit 1
+          fi
+
+          if [ "$EXPECTED_SHA" != "$RUN_SHA" ]; then
+            echo "This run is for $RUN_SHA, not the expected $EXPECTED_SHA" >&2
+            exit 1
+          fi
+
+          head="$(gh api "repos/$GITHUB_REPOSITORY/branches/next" --jq .commit.sha)"
+          if [ "$head" != "$RUN_SHA" ]; then
+            echo "next moved to $head after this run started" >&2
+            exit 1
+          fi
+
+          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-next.yml/runs?head_sha=$RUN_SHA&event=push&status=success" --jq .total_count)"
+          if [ "$passed" = 0 ]; then
+            echo "Next CI has not passed on $RUN_SHA; wait for its push run or rerun it" >&2
+            exit 1
+          fi
+
+          echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"
