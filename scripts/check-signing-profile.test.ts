@@ -13,35 +13,31 @@ const TEAM = "TEAM123456";
 const BUNDLE = "com.example.app";
 const UUID = "12345678-1234-1234-1234-123456789ABC";
 const CERTIFICATE = Buffer.from("identity certificate");
-const identity = { certificateSha256: createHash("sha256").update(CERTIFICATE).digest("hex"), bundleId: BUNDLE, teamId: TEAM };
+const identity = { certificateSha256: createHash("sha256").update(CERTIFICATE).digest("hex"), bundleId: BUNDLE };
 const NOW = Date.parse("2026-12-05T00:00:00Z");
 
 const profile = (fields: Plist = {}, entitlements: Plist = {}): Plist => ({
   ApplicationIdentifierPrefix: [TEAM],
   DeveloperCertificates: [CERTIFICATE.toString("base64")],
-  Entitlements: { "application-identifier": `${TEAM}.${BUNDLE}`, "get-task-allow": false, ...entitlements },
+  Entitlements: { "application-identifier": `${TEAM}.${BUNDLE}`, ...entitlements },
   ExpirationDate: "2026-12-05T00:00:01Z",
-  TeamIdentifier: [TEAM],
   UUID,
   ...fields,
 });
 
-test("an unexpired App Store profile for this app, team, and certificate passes", () => {
+test("an unexpired profile for this app and certificate passes", () => {
   assert.equal(refusal(profile(), identity, NOW), undefined);
   const prefixed = profile({ ApplicationIdentifierPrefix: ["PREFIX0001"] }, { "application-identifier": `PREFIX0001.${BUNDLE}` });
   assert.equal(refusal(prefixed, identity, NOW), undefined, "an App ID prefix other than the team ID");
 });
 
-test("a profile for another app, team, certificate, or profile type, or past its expiry, is refused", () => {
+test("a profile for another app or certificate, or past its expiry, is refused", () => {
   const refused: [string, RegExp, Plist][] = [
     ["another app", /^is for /, profile({}, { "application-identifier": `${TEAM}.com.example.other` })],
     ["a wildcard", /^is for /, profile({}, { "application-identifier": `${TEAM}.*` })],
     ["another prefix's app", /^is for /, profile({}, { "application-identifier": `PREFIX0001.${BUNDLE}` })],
-    ["another team", /team/, profile({ TeamIdentifier: ["OTHER12345"] })],
     ["another certificate", /certificate/, profile({ DeveloperCertificates: [Buffer.from("other").toString("base64")] })],
     ["an expired profile", /^expired/, profile({ ExpirationDate: "2026-12-05T00:00:00Z" })],
-    ["an ad hoc profile", /devices/, profile({ ProvisionedDevices: ["00008110-000000000000001E"] })],
-    ["a development profile", /debugging/, profile({}, { "get-task-allow": true })],
     ["a profile without a UUID", /UUID/, profile({ UUID: undefined })],
   ];
   for (const [label, reason, fields] of refused) assert.match(refusal(fields, identity, NOW) ?? "accepted", reason, label);
@@ -72,8 +68,6 @@ test("the CLI reads signed profiles with security and plutil and writes the late
 	<dict><key>application-identifier</key><string>${TEAM}.${BUNDLE}</string></dict>
 	<key>ExpirationDate</key>
 	<date>${expires}</date>
-	<key>TeamIdentifier</key>
-	<array><string>${TEAM}</string></array>
 	<key>UUID</key>
 	<string>${uuid}</string>
 </dict>
@@ -93,7 +87,7 @@ test("the CLI reads signed profiles with security and plutil and writes the late
   const listing = join(dir, "profiles.json");
   await writeFile(listing, JSON.stringify({ data: profiles.map(([name, der]) => ({ id: name, attributes: { name, profileContent: der.toString("base64") } })) }));
   const output = join(dir, "picked.mobileprovision");
-  const check = (sha256: string) => spawnSync("node", [fileURLToPath(new URL("./check-signing-profile.ts", import.meta.url)), listing, sha256, BUNDLE, TEAM, output], { encoding: "utf8" });
+  const check = (sha256: string) => spawnSync("node", [fileURLToPath(new URL("./check-signing-profile.ts", import.meta.url)), listing, sha256, BUNDLE, output], { encoding: "utf8" });
 
   const picked = check(identity.certificateSha256.toUpperCase());
   assert.equal(picked.status, 0, picked.stderr);

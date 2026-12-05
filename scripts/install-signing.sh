@@ -43,7 +43,7 @@ while read -r bundle_id profile_type setting; do
     --fields name,profileContent,uuid --paginate --output json >"$listing"
   profile="$work/$setting.mobileprovision"
   uuid="$(node "$scripts/check-signing-profile.ts" "$listing" "$certificate_sha256" \
-    "$bundle_id" "$PUTIO_DEVELOPMENT_TEAM" "$profile")"
+    "$bundle_id" "$profile")"
   asc profiles local install --path "$profile" --output json >/dev/null
   exports+=("$setting=$uuid")
   echo "installed profile $uuid for $bundle_id"

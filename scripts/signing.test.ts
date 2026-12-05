@@ -32,9 +32,8 @@ const profile = (fields: { bundle: string; certificate: string; uuid: string }) 
   const decoded = {
     ApplicationIdentifierPrefix: [TEAM],
     DeveloperCertificates: [fields.certificate],
-    Entitlements: { "application-identifier": `${TEAM}.${fields.bundle}`, "get-task-allow": false },
+    Entitlements: { "application-identifier": `${TEAM}.${fields.bundle}` },
     ExpirationDate: "2099-01-01T00:00:00Z",
-    TeamIdentifier: [TEAM],
     UUID: fields.uuid,
   };
   return { id: fields.uuid, type: "profiles", attributes: { name: `profile ${fields.uuid}`, profileContent: Buffer.from(JSON.stringify(decoded)).toString("base64") } };

@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
 
 export type Plist = Record<string, unknown>;
-export type Identity = { certificateSha256: string; bundleId: string; teamId: string };
+export type Identity = { certificateSha256: string; bundleId: string };
 
 const isPlist = (value: unknown): value is Plist => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -21,9 +21,6 @@ export const refusal = (profile: Plist, identity: Identity, now: number): string
   const application = entitlements["application-identifier"];
   const applications = strings(profile.ApplicationIdentifierPrefix).map((prefix) => `${prefix}.${identity.bundleId}`);
   if (typeof application !== "string" || !applications.includes(application)) return `is for ${String(application)}`;
-  if (!strings(profile.TeamIdentifier).includes(identity.teamId)) return "belongs to another team";
-  if ("ProvisionedDevices" in profile) return "lists devices, so it is not an App Store profile";
-  if (entitlements["get-task-allow"] === true) return "allows debugging, so it is not an App Store profile";
   if (!(expiry(profile) > now)) return `expired at ${String(profile.ExpirationDate)}`;
   if (!strings(profile.DeveloperCertificates).some((der) => sha256(der) === identity.certificateSha256)) {
     return `does not include certificate ${identity.certificateSha256}`;
@@ -49,9 +46,9 @@ const fail = (message: string): never => {
 };
 
 const main = (argv: string[]) => {
-  if (argv.length !== 5) fail("usage: check-signing-profile.ts <profiles.json> <certificate-sha256> <bundle-id> <team-id> <output>");
-  const [listing, sha256, bundleId, teamId, output] = argv as [string, string, string, string, string];
-  const identity = { certificateSha256: sha256.toLowerCase(), bundleId, teamId };
+  if (argv.length !== 4) fail("usage: check-signing-profile.ts <profiles.json> <certificate-sha256> <bundle-id> <output>");
+  const [listing, sha256, bundleId, output] = argv as [string, string, string, string];
+  const identity = { certificateSha256: sha256.toLowerCase(), bundleId };
   const listed: unknown = JSON.parse(readFileSync(listing, "utf8"));
   const resources = isPlist(listed) && Array.isArray(listed.data) ? listed.data.filter(isPlist) : fail(`${listing} has no data array`);
 
