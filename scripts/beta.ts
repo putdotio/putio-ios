@@ -24,6 +24,8 @@ type App = Readonly<{
   sdk: string;
   fonts: string;
   icon: "catalog" | "brand-assets";
+  iconSet: string;
+  iconName: string;
   plist: (values: ReadonlyMap<string, string>) => Dictionary;
   services: (values: ReadonlyMap<string, string>) => readonly string[];
 }>;
@@ -100,6 +102,8 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
         sdk: "iphoneos",
         fonts: "ios",
         icon: "catalog",
+        iconSet: "AppIconNightly",
+        iconName: "AppIconNightly",
         plist: (values) => ({
           ...telemetry(values, "3001"),
           PUTIO_INTERCOM_API_KEY: required(values, "PUTIO_INTERCOM_API_KEY"),
@@ -127,6 +131,8 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
         sdk: "appletvos",
         fonts: "tvos",
         icon: "brand-assets",
+        iconSet: "App Icon & Top Shelf Image Nightly",
+        iconName: "App Icon Nightly",
         plist: (values) => telemetry(values, "2951"),
         services: () => [],
       },
@@ -191,6 +197,7 @@ export const xcodebuildArguments = (platform: string, version: string, build: st
     `CURRENT_PROJECT_VERSION=${build}`,
     `${lane.bundleSetting}=${lane.apps[0]?.bundleId}`,
     `PUTIO_OAUTH_CLIENT_ID=${lane.oauthClientId}`,
+    ...lane.apps.map((app) => `PUTIO_PRIMARY_APP_ICON=${app.iconSet}`),
     ...lane.values.flatMap(({ env: name, setting }) => (setting ? [`${setting}=${required(release.values, name)}`] : [])),
     ...(unsigned(env)
       ? ["CODE_SIGNING_ALLOWED=NO"]
@@ -338,6 +345,11 @@ export const appProblems = (app: App, snapshot: AppSnapshot, expected: Expected,
   }
 
   problems.push(...(app.icon === "catalog" ? iconProblems(info, snapshot.catalogIcons) : brandAssetProblems(info)));
+  const primary = isDictionary(info.CFBundleIcons) ? info.CFBundleIcons.CFBundlePrimaryIcon : undefined;
+  const iconName = isDictionary(primary) ? primary.CFBundleIconName : primary;
+  if (iconName !== app.iconName) {
+    problems.push(`the primary icon is ${JSON.stringify(iconName)}; expected ${app.iconName}`);
+  }
 
   for (const [key, want] of Object.entries(app.plist(expected.values))) {
     if (info[key] !== want) problems.push(`${key} does not carry its release value`);
