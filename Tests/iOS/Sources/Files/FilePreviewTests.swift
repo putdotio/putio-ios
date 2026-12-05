@@ -162,7 +162,7 @@ final class FilePreviewTests: XCTestCase {
   }
 
   func testVoiceOverCanCopyTheWholeTextPreview() throws {
-    let text = "1\n00:00:02,000 --> 00:00:05,000\nPreviously on Night Ferry.\n"
+    let text = "1\n00:00:02,000 --> 00:00:05,000\nPreviously on Sprite Fright.\n"
     let container = PutioTextPreviewContainer()
     container.show(
       PutioTextPreview(text: text, isTruncated: false),
@@ -250,7 +250,7 @@ final class FilePreviewTests: XCTestCase {
       return extent == .whole ? whole : whole.prefix(limit + 1)
     }
     let route = PutioPreviewRoute(
-      id: PutioFileID(rawValue: 13), parentID: .root, title: "Night.Ferry.S04.en.srt", kind: .text)
+      id: PutioFileID(rawValue: 13), parentID: .root, title: "Sprite Fright – Complete Season.en.srt", kind: .text)
     let model = PutioPreviewModel(route: .preview(route), download: download)
     await model.load()
     guard case .text(let text) = model.state, text.isTruncated else {

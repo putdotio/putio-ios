@@ -81,10 +81,10 @@ import Foundation
     private static let boardLinks = [
       Link(
         id: 901, token: "hX7kQ2pLm9", fileID: 4101,
-        name: "Night.Ferry.S04E01.1080p.WEB.H264-PUTIO.mkv", fileType: "VIDEO",
+        name: "Sprite Fright – Episode 1 (Extended).mkv", fileType: "VIDEO",
         expiresInHours: 71.5),
       Link(
-        id: 902, token: "Rt4vW8nZq1", fileID: 4102, name: "Sintel.2010.1080p.mkv",
+        id: 902, token: "Rt4vW8nZq1", fileID: 4102, name: "Sintel (2010).mkv",
         fileType: "VIDEO", expiresInHours: 38.5),
       Link(
         id: 903, token: "Jc2sY6bTe5", fileID: 4103, name: "IMG_4392.HEIC", fileType: "IMAGE",

@@ -80,7 +80,7 @@ import Foundation
           size: 52_000_000, duration: 3_482)
       case "/v2/files/\(transferFileID)":
         return file(
-          transferFileID, name: "Night.Ferry.S04E04.1080p.HDTV.H264-PUTIO.mkv", type: "VIDEO",
+          transferFileID, name: "Sprite Fright – Episode 4.mkv", type: "VIDEO",
           size: 3_100_000_000, duration: 3_524)
       default:
         return nil
@@ -137,12 +137,12 @@ import Foundation
         event(
           907, "file_shared", daysAgo: 0, hour: 18, minute: 15,
           fields:
-            #""file_name":"FFTT Tree Rings November 10, 2026.mp3","file_size":52000000,"sharing_user_name":"Fixture Friend","file_id":\#(sharedFileID)"#
+            #""file_name":"FFTT Tree Rings November 10, 2026.mp3","file_size":52000000,"sharing_user_name":"Mira","file_id":\#(sharedFileID)"#
         ),
         event(
           906, "transfer_completed", daysAgo: 0, hour: 14, minute: 2,
           fields:
-            #""transfer_name":"Night.Ferry.S04E04.1080p.HDTV.H264-PUTIO.mkv","transfer_size":3100000000,"file_id":\#(transferFileID)"#
+            #""transfer_name":"Sprite Fright – Episode 4.mkv","transfer_size":3100000000,"file_id":\#(transferFileID)"#
         ),
         event(
           905, "upload", daysAgo: 1, hour: 20, minute: 36,
@@ -158,7 +158,7 @@ import Foundation
           fields: #""file_name":"IMG_4392.HEIC","file_size":2048,"file_id":0"#),
         event(
           901, "file_from_rss_deleted_for_space", daysAgo: 2, hour: 3, minute: 10,
-          fields: #""file_name":"Old.Episode.S01E01.mkv","file_size":1024"#),
+          fields: #""file_name":"Big Buck Bunny (2008).mkv","file_size":1024"#),
       ]
       let kept = events.filter { !deletedIDs.contains($0.0) }.map(\.1)
       let hasMore = mode == .moreHeld || mode == .moreFails

@@ -205,7 +205,7 @@ final class PutioFileRouteTests: XCTestCase {
   func testRowPresentationUsesRawNameSizeRelativeDateAndWatchedState() throws {
     let item = BrowserTestFixtures.item(
       id: 12,
-      name: "The.Wire.S03E04.Back.Burners.mkv",
+      name: "Tears of Steel.mkv",
       kind: .video,
       sizeBytes: 4_682_500_000,
       resumePositionSeconds: 1

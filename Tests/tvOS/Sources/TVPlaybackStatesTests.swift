@@ -76,7 +76,7 @@ final class TVPlaybackStatesTests: XCTestCase {
 
   // MARK: Helpers
 
-  private static let videoName = "Night.Ferry.S04E01.1080p.HDTV.H264-PUTIO.mkv"
+  private static let videoName = "Sprite Fright – Episode 1.mkv"
 
   private func assertFailure(
     _ failure: PutioVideoPlaybackFailure, name: String, reference: String? = nil,

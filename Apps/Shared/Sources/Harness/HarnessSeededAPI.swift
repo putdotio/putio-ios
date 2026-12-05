@@ -219,7 +219,7 @@ import Foundation
     nonisolated(unsafe) private static var searchHistory =
       searchHistoryMode == nil ? [] : boardSearches
     nonisolated(unsafe) private static var searchHistoryWriteFailed = false
-    private static let boardSearches = ["night ferry", "sintel", "mp3", "tree rings"]
+    private static let boardSearches = ["sprite fright", "sintel", "mp3", "tree rings"]
 
     private static var searchHistoryMode: String? {
       let arguments = ProcessInfo.processInfo.arguments
@@ -1667,7 +1667,7 @@ import Foundation
           503,
           fixtureError(
             statusCode: 503, type: "HARNESS_SEASON_CONTINUATION",
-            message: "The Night Ferry next page fails for the failed-page state")
+            message: "The Sprite Fright next page fails for the failed-page state")
         )
       }
       if usesFolderStates, let cursor, let page = pagingContinuation(cursor) {
@@ -1796,7 +1796,7 @@ import Foundation
             event(
               808, "file_shared",
               fields:
-                #""file_name":"Missing Share.pdf","file_size":1024,"sharing_user_name":"Fixture Friend","file_id":999"#
+                #""file_name":"Missing Share.pdf","file_size":1024,"sharing_user_name":"Mira","file_id":999"#
             )
           ),
           (807, event(807, "future_event")),
@@ -1891,8 +1891,8 @@ import Foundation
         return (200, #"{"total":0,"files":[]}"#)
       }
       let query = items.first { $0.name == "query" }?.value?.lowercased()
-      if query == "ferry", seasonFolderSeeded {
-        return (200, ferrySearch(types: type.map { Set($0.split(separator: ",").map(String.init)) }))
+      if query == "sprite", seasonFolderSeeded {
+        return (200, spriteSearch(types: type.map { Set($0.split(separator: ",").map(String.init)) }))
       }
       if query == "no-matching-file" {
         let shouldFail = fileActionsLock.withLock {
@@ -1956,7 +1956,7 @@ import Foundation
       )
     }
 
-    private static func ferrySearch(types: Set<String>?) -> String {
+    private static func spriteSearch(types: Set<String>?) -> String {
       let episodes = seasonEpisodes.prefix(2).map { episode in
         """
         {"id":\(episode.id),"name":\(jsonString(episode.name)),"file_type":"VIDEO",
@@ -1974,7 +1974,7 @@ import Foundation
         [("FOLDER", seasonFolderObject(sortBy: nil))] + episodes.map { ("VIDEO", $0) }
         + (subtitle.map { [("TEXT", $0)] } ?? [])
       let kept = rows.filter { types?.contains($0.type) ?? true }.map(\.json)
-      let cursor = failsSearchContinuation ? #","cursor":"search-ferry-page-2""# : ""
+      let cursor = failsSearchContinuation ? #","cursor":"search-sprite-page-2""# : ""
       return "{\"total\":\(kept.count)\(cursor),\"files\":[\(kept.joined(separator: ","))]}"
     }
 
@@ -1990,12 +1990,12 @@ import Foundation
 
     private static func continueSearch(request: URLRequest) -> (Int, String) {
       let cursor = requestPayload(request)?["cursor"] as? String
-      if cursor == "search-ferry-page-2" {
+      if cursor == "search-sprite-page-2" {
         return (
           503,
           fixtureError(
             statusCode: 503, type: "HARNESS_SEARCH_MORE_FAILS",
-            message: "The ferry search's next page fails for the failed-page state")
+            message: "The sprite search's next page fails for the failed-page state")
         )
       }
       guard cursor == "search-harness-page-2" else {
@@ -2555,7 +2555,7 @@ import Foundation
         return (
           200,
           previewFile(
-            id: seasonSubtitleFileID, name: "Night.Ferry.S04E01.en.srt", type: "TEXT",
+            id: seasonSubtitleFileID, name: "Sprite Fright – Episode 1.en.srt", type: "TEXT",
             size: 41_000)
         )
       case "GET /v2/files/\(longTextFileID)" where usesPreviews:
@@ -2694,19 +2694,19 @@ import Foundation
 
     private static let seasonEpisodes: [(id: Int, name: String, size: Int64, day: Int)] =
       [
-        (441, "Night.Ferry.S04E01.1080p.HDTV.H264-PUTIO.mkv", 3_200_000_000, 13),
-        (442, "Night.Ferry.S04E02.1080p.HDTV.H264-PUTIO.mkv", 3_300_000_000, 13),
-        (443, "Night.Ferry.S04E03.1080p.HDTV.H264-PUTIO.mkv", 3_100_000_000, 20),
-        (444, "Night.Ferry.S04E04.1080p.HDTV.H264-PUTIO.mkv", 3_400_000_000, 20),
+        (441, "Sprite Fright – Episode 1.mkv", 3_200_000_000, 13),
+        (442, "Sprite Fright – Episode 2.mkv", 3_300_000_000, 13),
+        (443, "Sprite Fright – Episode 3.mkv", 3_100_000_000, 20),
+        (444, "Sprite Fright – Episode 4.mkv", 3_400_000_000, 20),
       ] + (downloadsFixture == "file-states" ? fileStatesEpisodes : [])
 
     private static let fileStatesEpisodes: [(id: Int, name: String, size: Int64, day: Int)] = [
-      (447, "Night.Ferry.S04E05.1080p.HDTV.H264-PUTIO.mkv", 3_300_000_000, 20),
-      (448, "Night.Ferry.S04E06.1080p.HDTV.H264-PUTIO.mkv", 3_400_000_000, 20),
+      (447, "Sprite Fright – Episode 5.mkv", 3_300_000_000, 20),
+      (448, "Sprite Fright – Episode 6.mkv", 3_400_000_000, 20),
     ]
 
     static func publicLinkFile(id: Int) -> (name: String, fileType: String) {
-      if id == seasonFolderID { return ("Night Ferry", "FOLDER") }
+      if id == seasonFolderID { return ("Sprite Fright", "FOLDER") }
       if let episode = seasonEpisodes.first(where: { $0.id == id }) {
         return (episode.name, "VIDEO")
       }
@@ -2788,8 +2788,8 @@ import Foundation
     }
 
     private static let seasonSubtitles: [Int: (name: String, size: Int64)] = [
-      seasonSubtitleFileID: ("Night.Ferry.S04E01.en.srt", 41_000),
-      446: ("Night.Ferry.S04E02.en.srt", 39_000),
+      seasonSubtitleFileID: ("Sprite Fright – Episode 1.en.srt", 41_000),
+      446: ("Sprite Fright – Episode 2.en.srt", 39_000),
     ]
 
     private static func subtitleRow(id: Int, name: String, size: Int64, parentID: Int) -> String {
@@ -2863,7 +2863,7 @@ import Foundation
       let removed = fileActionsLock.withLock { removedSeasonFileIDs }
       let size = seasonFolderSize - removed.compactMap(seasonFileSize).reduce(0, +)
       return """
-        {"id":\(seasonFolderID),"name":"Night Ferry","file_type":"FOLDER","parent_id":410,
+        {"id":\(seasonFolderID),"name":"Sprite Fright","file_type":"FOLDER","parent_id":410,
         "size":\(size),"created_at":"2026-10-20T10:00:00Z",
         "updated_at":"2026-10-20T10:00:00Z","sort_by":\(sortBy.map { jsonString($0) } ?? "null")}
         """
@@ -2881,7 +2881,7 @@ import Foundation
     static let corruptDocumentFileID = 431
     static let corruptDocumentName = "Harness Scan.pdf"
     static let longTextFileID = 432
-    static let longTextName = "Night.Ferry.S04.en.srt"
+    static let longTextName = "Sprite Fright – Complete Season.en.srt"
     static let binaryTextFileID = 433
     static let binaryTextName = "Harness Notes.txt"
     static let shortTextFileID = 434
@@ -3383,7 +3383,7 @@ import Foundation
         }
         if fileID == seasonSubtitleFileID, parentID == 410 {
           errors.append(
-            #"{"error_type":"NAME_ALREADY_EXIST","id":\#(fileID),"name":"Night.Ferry.S04E01.en.srt","status_code":400}"#
+            #"{"error_type":"NAME_ALREADY_EXIST","id":\#(fileID),"name":"Sprite Fright – Episode 1.en.srt","status_code":400}"#
           )
           continue
         }
@@ -3481,7 +3481,7 @@ import Foundation
             503,
             fixtureError(
               statusCode: 503, type: "HARNESS_TRANSIENT_SEASON_DELETE_FAILURE",
-              message: "The first delete of S04E04 fails for rollback proof")
+              message: "The first delete of Episode 4 fails for rollback proof")
           )
         }
         removedSeasonFileIDs.insert(fileID)

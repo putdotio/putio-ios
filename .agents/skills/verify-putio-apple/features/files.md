@@ -87,14 +87,14 @@ Preconditions:
 
 - Seeded `files-browser` fixtures; the root lists `Harness Folder` (410) and
   `Root Movie.mkv` (412). New folders get IDs from 415 up. Harness Folder
-  holds `Night Ferry` (440), six items with a partly played episode.
+  holds `Sprite Fright` (440), six items with a partly played episode.
 
 - **Folder header.** Run `--only folder-header`. Screenshot:
   `runtime-folder-header`.
 - **Sort and continuation.** Run `--only sort-continuation`. `Season Pack.zip`
   appends without a tap; `Z to A` puts `Document.pdf` first. Screenshot:
   `runtime-sorted-root`.
-- **Sort menu.** Run `--only sort-menu`. Night Ferry walks every field and both
+- **Sort menu.** Run `--only sort-menu`. Sprite Fright walks every field and both
   orders, `Unwatched first` and `Watched first`, a failed first `Type, Z to A`,
   then a relaunch keeps the folder's order while Harness Folder keeps the
   account default.
@@ -105,20 +105,20 @@ Preconditions:
 - **Folder errors.** Run `--only folder-errors`.
   `--putio-harness-folder-fault <faults>@<folder id>` fails that folder's next
   listings in order, then lists it; a fault is a status code or `offline`.
-  Night Ferry walks 403, 429, 503 and offline, then retries on its own; the
+  Sprite Fright walks 403, 429, 503 and offline, then retries on its own; the
   offline banner shows only above finished downloads.
   Screenshots: `runtime-folder-forbidden`, `runtime-folder-offline`.
 - **Search.** Run `--only search-restoration`. A failed second page offers
   retry, results append, and a relaunch reopens Harness Folder until sign-out.
   Screenshot: `runtime-search-results`.
-- **Search filters.** Run `--only search-filters`. Typing `ferry` sends one
+- **Search filters.** Run `--only search-filters`. Typing `sprite` sends one
   search; Videos sends `type=VIDEO`; the `search.requests` probe lists each
   search as `query|type`. `--putio-harness-hold-search` holds every search.
   Screenshot: `runtime-search-grouped`.
 - **Search states.** Run `--only search-states`. `blorp` matches nothing, a
   54-character query shows cut at 50, `retry` under Videos fails once and Try
   again repeats `retry|VIDEO`. `--putio-harness-search-offline` fails every
-  search offline; `--putio-harness-search-more-fails` gives `ferry` a next page
+  search offline; `--putio-harness-search-more-fails` gives `sprite` a next page
   that always fails. Screenshots: `runtime-search-none`,
   `runtime-search-long-query`, `runtime-search-failed`, `runtime-search-offline`.
 - **Recent searches.** Run `--only recent-searches`.
@@ -126,7 +126,7 @@ Preconditions:
   four searches; `off` turns history off and `fail-write` fails the first
   write. Without it the list starts empty. Screenshots: `runtime-search-start`,
   `runtime-search-recent`, `runtime-search-recent-failed`.
-- **Item menus.** Run `--only row-menus`. `S04E02` (442) is marked played,
+- **Item menus.** Run `--only row-menus`. `Episode 2` (442) is marked played,
   then its first Mark as unplayed fails and rolls back. Screenshots: `runtime-item-swipe-left`,
   `runtime-item-menu-folder`, `runtime-item-swipe-right`, `runtime-item-menu-vlc`.
 - **File actions and bulk.** Run `--only file-actions`. The first rename fails
@@ -136,7 +136,7 @@ Preconditions:
 - **New folder failure.** `--putio-harness-create-folder-fails-once` fails the
   first create-folder request; Try again creates the same name. Board:
   `rd-ios-81-new-folder-failed-toast`.
-- **Move sheet.** Run `--only move-sheet`. Moving `Night.Ferry.S04E01.en.srt`
+- **Move sheet.** Run `--only move-sheet`. Moving `Sprite Fright – Episode 1.en.srt`
   (445) into Harness Folder fails as a taken name; `--putio-harness-hold-move-folders`
   holds the sheet's Harness Folder listing. Screenshot: `runtime-move-name-taken`.
 - **Exclusive link.** Run
@@ -156,7 +156,7 @@ Preconditions:
 - **Trash off.** Run `--only trash-disabled`. The swipe and menu say Delete
   permanently, and the alert says Trash is off.
 - **Trash and Undo.** Run `--only trash-undo`. The first Trash move of
-  `S04E04` (444) fails. Screenshots: `runtime-trash-undo`, `runtime-trash-failed`.
+  `Episode 4` (444) fails. Screenshots: `runtime-trash-undo`, `runtime-trash-failed`.
 - **Trash limit and unknown setting.** Run `--only trash-limit`.
   `--putio-harness-trash-limit` refuses Harness Folder (410) for Trash;
   `--putio-harness-unconfirmed-settings` fails account loads after a settings

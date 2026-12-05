@@ -932,7 +932,7 @@ final class BoardCaptureTests: XCTestCase {
   }
 
   private func episode(_ number: Int) -> String {
-    "Night.Ferry.S04E0\(number).1080p.HDTV.H264-PUTIO.mkv"
+    "Sprite Fright – Episode \(number).mkv"
   }
 
   private func settles(_ row: XCUIElement, _ matches: @escaping (String) -> Bool) -> Bool {
@@ -1136,7 +1136,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(harnessFolder.appears(within: 10), "seeded folder row never appeared")
     harnessFolder.tap()
     let spinner = labeled("Loading files")
-    let season = app.navigationBars["Night Ferry"]
+    let season = app.navigationBars["Sprite Fright"]
     let harnessScreen = element("files.screen.410")
     let deadline = Date.now.addingTimeInterval(10)
     while !(season.exists && spinner.exists), !harnessScreen.exists, Date.now < deadline {
@@ -1237,7 +1237,7 @@ final class BoardCaptureTests: XCTestCase {
     app.buttons["Open in VLC"].firstMatch.tap()
     XCTAssertTrue(
       app.staticTexts[
-        "Couldn’t prepare “Night.Ferry.S04E01.1080p.HDTV.H264-PUTIO.mkv” for VLC. "
+        "Couldn’t prepare “Sprite Fright – Episode 1.mkv” for VLC. "
           + "Sign in again."
       ].appears(within: 5), "the failed handoff showed no toast")
     try captureBoard("rd-ios-pv-21-vlc-failed-toast")
@@ -1511,7 +1511,7 @@ final class BoardCaptureTests: XCTestCase {
     openSeasonFolder()
     openMoveSheet(for: "files.item.445")
     openMoveLevel(410)
-    XCTAssertTrue(element("files.move-folder.440").appears(within: 10), "Night Ferry is not listed")
+    XCTAssertTrue(element("files.move-folder.440").appears(within: 10), "Sprite Fright is not listed")
     try captureBoard("rd-ios-35-move-folder")
   }
 
@@ -1538,7 +1538,7 @@ final class BoardCaptureTests: XCTestCase {
     openMoveLevel(410)
     openMoveLevel(440)
     XCTAssertTrue(element("files.move-empty.440").appears(within: 10), "no empty state")
-    XCTAssertFalse(app.buttons["Move to Night Ferry"].isEnabled, "the current folder is a target")
+    XCTAssertFalse(app.buttons["Move to Sprite Fright"].isEnabled, "the current folder is a target")
     try captureBoard("rd-ios-37-move-current-folder")
   }
 
@@ -1548,7 +1548,7 @@ final class BoardCaptureTests: XCTestCase {
     openSeasonFolder()
     openMoveSheet(for: "files.item.445")
     openMoveLevel(410)
-    XCTAssertTrue(element("files.move-folder.440").appears(within: 10), "Night Ferry is not listed")
+    XCTAssertTrue(element("files.move-folder.440").appears(within: 10), "Sprite Fright is not listed")
     app.buttons["Move to Harness Folder"].tap()
     XCTAssertTrue(element("sheet.failure").appears(within: 10), "a taken name showed no error")
     try captureBoard("rd-ios-38-move-failed")
@@ -1607,7 +1607,7 @@ final class BoardCaptureTests: XCTestCase {
     app.buttons["New folder"].tap()
     let alert = app.putioAlert("New folder")
     XCTAssertTrue(alert.appears(within: 5), "New folder never opened")
-    XCTAssertTrue(alert.staticTexts["In Night Ferry"].exists, "New folder does not name its folder")
+    XCTAssertTrue(alert.staticTexts["In Sprite Fright"].exists, "New folder does not name its folder")
     XCTAssertFalse(
       alert.buttons["Create"].firstMatch.isEnabled, "Create is enabled for an empty name")
     XCTAssertTrue(app.keyboards.firstMatch.appears(within: 5), "the name field never took focus")
@@ -1622,9 +1622,9 @@ final class BoardCaptureTests: XCTestCase {
     app.launch()
     openSeasonFolder()
     let alert = openRename()
-    app.typeText("Night.Ferry.S04E01.de")
+    app.typeText("Sprite Fright – Episode 1.de")
     XCTAssertEqual(
-      alert.textFields.firstMatch.value as? String, "Night.Ferry.S04E01.de.srt",
+      alert.textFields.firstMatch.value as? String, "Sprite Fright – Episode 1.de.srt",
       "typing did not replace only the stem")
     alert.buttons["Rename"].firstMatch.tap()
     XCTAssertTrue(alert.disappears(within: 5), "the alert stayed open after Rename")
@@ -1818,7 +1818,7 @@ final class BoardCaptureTests: XCTestCase {
     assertVideoFillsDuoWindow()
     let title = element("video.title")
     app.revealVideoControls(showing: title)
-    XCTAssertEqual(title.label, "Night.Ferry.S04E01.1080p.HDTV.H264-PUTIO.mkv")
+    XCTAssertEqual(title.label, "Sprite Fright – Episode 1.mkv")
     let position = element("video.current-position")
     let start = try XCTUnwrap(position.value as? String, "the player reports no position")
     if resume { app.setVideoPlaying(true, with: element("video.play-pause")) }
@@ -2068,7 +2068,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(
       cardFrame.maxX, element("video.remaining").frame.maxX - 1, "the card is not on the right")
     XCTAssertEqual(
-      element("video.next-title").label, "Night.Ferry.S04E02.1080p.HDTV.H264-PUTIO.mkv")
+      element("video.next-title").label, "Sprite Fright – Episode 2.mkv")
     let countdown = element("video.next-countdown").label
     XCTAssertTrue(countdown.hasPrefix("Up next in "), "the card read \(countdown)")
     XCTAssertEqual(element("video.cancel-next").label, "Cancel")
@@ -2134,7 +2134,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(element("video.ready").appears(within: 15), "the episode never played")
     let title = element("video.title")
     app.revealVideoControls(showing: title)
-    XCTAssertEqual(title.label, "Night.Ferry.S04E01.1080p.HDTV.H264-PUTIO.mkv")
+    XCTAssertEqual(title.label, "Sprite Fright – Episode 1.mkv")
     let position = element("video.current-position")
     let advanced = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "value != '0'"), object: position)
@@ -2316,7 +2316,7 @@ final class BoardCaptureTests: XCTestCase {
       ].exists, "the message does not name this \(device)")
     XCTAssertTrue(app.buttons["Open in VLC"].exists, "Can’t play this file offers no VLC")
     XCTAssertEqual(
-      element("video.title").label, "Night.Ferry.S04E01.1080p.HDTV.H264-PUTIO.mkv")
+      element("video.title").label, "Sprite Fright – Episode 1.mkv")
     try captureBoard("rd-ios-pb-17-cant-play")
   }
 
@@ -2338,7 +2338,7 @@ final class BoardCaptureTests: XCTestCase {
     if detailPlay.appears(within: 3) { detailPlay.tap() }
     XCTAssertTrue(element(state).appears(within: 15), "the gate never showed \(state)")
     XCTAssertEqual(
-      element("video.title").label, "Night.Ferry.S04E01.1080p.HDTV.H264-PUTIO.mkv")
+      element("video.title").label, "Sprite Fright – Episode 1.mkv")
   }
 
   private func assertConversionActions() {
@@ -2361,7 +2361,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(element("video.error").appears(within: 15), "the episode never failed")
     XCTAssertTrue(app.buttons["Try again"].exists, "the error offers no Try again")
     XCTAssertEqual(
-      element("video.title").label, "Night.Ferry.S04E01.1080p.HDTV.H264-PUTIO.mkv")
+      element("video.title").label, "Sprite Fright – Episode 1.mkv")
   }
 
   func testPreparingVideo() throws {
@@ -2481,7 +2481,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertFalse(element("video.ready").exists, "selecting a video started playback")
     assertFact("length", "Length, 49:49")
     assertFact("subtitles", "Subtitles, English, Turkish")
-    assertFact("folder", "Folder, Harness Folder / Night Ferry")
+    assertFact("folder", "Folder, Harness Folder / Sprite Fright")
     XCTAssertTrue(element("files.detail.download").exists, "the detail offers no Download")
     XCTAssertTrue(element("files.detail.more").exists, "the detail offers no More")
     XCTAssertTrue(
@@ -2498,7 +2498,7 @@ final class BoardCaptureTests: XCTestCase {
     app.navigationBars.buttons["BackButton"].firstMatch.tap()
     XCTAssertTrue(element("files.screen.410").appears(within: 5), "Back never left the folder")
     XCTAssertTrue(element("files.detail.442").exists, "going back emptied the detail")
-    assertFact("folder", "Folder, Harness Folder / Night Ferry")
+    assertFact("folder", "Folder, Harness Folder / Sprite Fright")
     let folder = element("files.item.440")
     XCTAssertTrue(folder.appears(within: 5), "the season folder row is missing")
     folder.tap()
@@ -2560,7 +2560,7 @@ final class BoardCaptureTests: XCTestCase {
     openSeasonFolder()
     let row = element("files.item.442")
     selectVideo(row, id: 442, primary: "Resume from 21:00")
-    assertFact("folder", "Folder, Harness Folder / Night Ferry")
+    assertFact("folder", "Folder, Harness Folder / Sprite Fright")
     XCTAssertTrue(
       element("files.detail.preview-poster").appears(within: 15), "the poster frame never showed")
     assertColumnIconMargin(row)
@@ -2738,16 +2738,16 @@ final class BoardCaptureTests: XCTestCase {
       element("files.detail.preview-glyph").appears(within: 5), "the text file shows no glyph")
     assertFactShown("size")
     assertFact("added", "Added, Oct 13, 2026")
-    assertFact("folder", "Folder, Harness Folder / Night Ferry")
+    assertFact("folder", "Folder, Harness Folder / Sprite Fright")
     XCTAssertFalse(element("files.detail.fact.length").exists, "a text file lists a length")
     try captureBoard("rd-ios-31-ipad-detail-text")
 
-    let renamed = "Night.Ferry.S04E01.de.srt"
+    let renamed = "Sprite Fright – Episode 1.de.srt"
     openDetailMore(lacking: ["Share", "Select"])
     app.buttons["Rename"].firstMatch.tap()
     let alert = app.putioAlert("Rename")
     XCTAssertTrue(alert.appears(within: 5), "Rename never opened from the detail")
-    app.typeText("Night.Ferry.S04E01.de")
+    app.typeText("Sprite Fright – Episode 1.de")
     alert.buttons["Rename"].firstMatch.tap()
     let retry = app.buttons["Try again"]
     XCTAssertTrue(retry.appears(within: 10), "the seeded first rename did not fail")
@@ -2836,7 +2836,7 @@ final class BoardCaptureTests: XCTestCase {
   func testSearch() throws {
     orientForBoardDevice()
     app.launch()
-    searchFerry()
+    searchSprite()
     assertWideSearchRowMargins()
     try captureBoard("rd-ios-07-search")
   }
@@ -2897,7 +2897,7 @@ final class BoardCaptureTests: XCTestCase {
     app.launchArguments.append("--putio-harness-hold-search")
     app.launch()
     reachFilesRoot()
-    typeSearch("ferry")
+    typeSearch("sprite")
     XCTAssertTrue(labeled("Searching files").appears(within: 10), "the search shows no spinner")
     XCTAssertTrue(element("files.search-filter.all").exists, "the filters left while loading")
     try captureBoard("rd-ios-42-search-loading")
@@ -2906,7 +2906,7 @@ final class BoardCaptureTests: XCTestCase {
   func testSearchFilter() throws {
     orientForBoardDevice()
     app.launch()
-    searchFerry()
+    searchSprite()
     element("files.search-filter.videos").tap()
     XCTAssertTrue(
       element("files.search-item.440").disappears(within: 10), "Videos kept the folder result")
@@ -2918,7 +2918,7 @@ final class BoardCaptureTests: XCTestCase {
   func testSearchLongPress() throws {
     orientForBoardDevice()
     app.launch()
-    searchFerry()
+    searchSprite()
     let result = element("files.search-item.441")
     result.press(forDuration: 1)
     XCTAssertTrue(app.buttons["Move"].appears(within: 5), "the result menu never opened")
@@ -2940,7 +2940,7 @@ final class BoardCaptureTests: XCTestCase {
     app.launchArguments.append("--putio-harness-search-offline")
     app.launch()
     reachFilesRoot()
-    typeSearch("ferry")
+    typeSearch("sprite")
     XCTAssertTrue(labeled("Couldn’t search").appears(within: 10), "no failed search state")
     try captureBoard("rd-ios-46-search-failed")
   }
@@ -2949,7 +2949,7 @@ final class BoardCaptureTests: XCTestCase {
     orientForBoardDevice()
     app.launchArguments.append("--putio-harness-search-more-fails")
     app.launch()
-    searchFerry()
+    searchSprite()
     XCTAssertTrue(
       element("files.search-more-retry").appears(within: 10), "the next page never failed")
     try captureBoard("rd-ios-47-search-more-failed")
@@ -2959,7 +2959,7 @@ final class BoardCaptureTests: XCTestCase {
     orientForBoardDevice()
     app.launch()
     reachFilesRoot()
-    typeSearch("night ferry season four episode one putio 1080p hdtv")
+    typeSearch("cosmos laundromat first cycle directors commentary edition")
     XCTAssertTrue(labeled("Nothing matches").appears(within: 10), "no empty search state")
     try captureBoard("rd-ios-71-search-long-query")
   }
@@ -2993,12 +2993,12 @@ final class BoardCaptureTests: XCTestCase {
     field.typeText(query + "\n")
   }
 
-  private func searchFerry() {
+  private func searchSprite() {
     reachFilesRoot()
-    typeSearch("ferry")
+    typeSearch("sprite")
     XCTAssertTrue(element("files.search-item.440").appears(within: 10), "no folder result")
     XCTAssertTrue(element("files.search-item.445").appears(within: 10), "no subtitle result")
-    let location = app.staticTexts["in Night Ferry"].firstMatch
+    let location = app.staticTexts["in Sprite Fright"].firstMatch
     XCTAssertTrue(location.appears(within: 10), "results never named their folder")
   }
 
@@ -4135,7 +4135,7 @@ final class BoardCaptureTests: XCTestCase {
     guard UIDevice.current.userInterfaceIdiom == .pad else { return }
     for control in [app.buttons["preview.text.share"], app.buttons["preview.share"]] {
       let name = control.identifier.replacing(".", with: "-")
-      let sheet = app.openShareSheet(from: control, sharing: "Night.Ferry.S04.en.srt")
+      let sheet = app.openShareSheet(from: control, sharing: "Sprite Fright – Complete Season.en.srt")
       let anchored = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
       anchored.name = "share-anchor-\(name)"
       anchored.lifetime = .keepAlways
@@ -4797,7 +4797,7 @@ final class BoardCaptureTests: XCTestCase {
 
   func testTrashRestored() throws {
     openTrash("board")
-    swipeRestoreQuietOrchard()
+    swipeRestoreElephantsDream()
     XCTAssertFalse(element("trash.progress").exists, "restore blocked Trash")
     XCTAssertTrue(
       app.staticTexts["Restore started"].appears(within: 10), "no Restore started toast")
@@ -4808,7 +4808,7 @@ final class BoardCaptureTests: XCTestCase {
 
   func testTrashRestoreFailed() throws {
     openTrash("restore-rejected")
-    swipeRestoreQuietOrchard()
+    swipeRestoreElephantsDream()
     XCTAssertTrue(
       app.staticTexts["Restore could not start"].appears(within: 10), "no failed restore toast")
     let row = element("trash.item.4302").firstMatch
@@ -4824,7 +4824,7 @@ final class BoardCaptureTests: XCTestCase {
 
   func testTrashStillMoving() throws {
     openTrash("still-moving")
-    swipeRestoreQuietOrchard()
+    swipeRestoreElephantsDream()
     let alert = app.putioAlert("Restore could not start")
     XCTAssertTrue(alert.appears(within: 10), "the still-moving restore never asked")
     XCTAssertTrue(
@@ -4842,7 +4842,7 @@ final class BoardCaptureTests: XCTestCase {
 
   func testTrashDeleteConfirm() throws {
     openTrash("board")
-    let name = "Quiet.Orchard.1986.1080p.BluRay.mkv"
+    let name = "Elephants Dream (2006).mkv"
     XCTAssertTrue(app.staticTexts[name].appears(within: 10), "Trash never loaded")
     showSettledTabBar()
     element("trash.item.4302").firstMatch.press(forDuration: 1.0)
@@ -4863,7 +4863,7 @@ final class BoardCaptureTests: XCTestCase {
   func testTrashDeleteFailed() throws {
     openTrash("delete-fails")
     XCTAssertTrue(
-      app.staticTexts["Quiet.Orchard.1986.1080p.BluRay.mkv"].appears(within: 10),
+      app.staticTexts["Elephants Dream (2006).mkv"].appears(within: 10),
       "Trash never loaded")
     confirmTrashDelete(4302)
     XCTAssertTrue(
@@ -5043,9 +5043,9 @@ final class BoardCaptureTests: XCTestCase {
     )
   }
 
-  private func swipeRestoreQuietOrchard() {
+  private func swipeRestoreElephantsDream() {
     XCTAssertTrue(
-      app.staticTexts["Quiet.Orchard.1986.1080p.BluRay.mkv"].appears(within: 10),
+      app.staticTexts["Elephants Dream (2006).mkv"].appears(within: 10),
       "Trash never loaded")
     showSettledTabBar()
     let start = element("trash.item.4302").firstMatch
@@ -5310,11 +5310,11 @@ final class BoardCaptureTests: XCTestCase {
 
   func testIPadTrashSizeFollowsEveryMutation() throws {
     openIPadTrash("board")
-    let quietOrchard = element("trash.item.4302").firstMatch
-    XCTAssertTrue(quietOrchard.appears(within: 10), "Trash never loaded")
+    let elephantsDream = element("trash.item.4302").firstMatch
+    XCTAssertTrue(elephantsDream.appears(within: 10), "Trash never loaded")
     assertTrashSize(10_400_000_000, "loading Trash")
 
-    quietOrchard.press(forDuration: 1.0)
+    elephantsDream.press(forDuration: 1.0)
     let restore = trashMenuItem("Restore")
     XCTAssertTrue(restore.appears(within: 5), "the long-press menu has no Restore")
     restore.tap()
@@ -5875,7 +5875,7 @@ final class BoardCaptureTests: XCTestCase {
     app.launch()
   }
 
-  private static let listDetailFileName = "Night.Ferry.S04E01.1080p.HDTV.H264-PUTIO.mkv"
+  private static let listDetailFileName = "Sprite Fright – Episode 1.mkv"
 
   private func launchListDetailGallery() {
     app.launchArguments = [
@@ -6148,7 +6148,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(element("files.move-screen.\(id)").appears(within: 5), "level \(id) never opened")
   }
 
-  private static let subtitleName = "Night.Ferry.S04E01.en.srt"
+  private static let subtitleName = "Sprite Fright – Episode 1.en.srt"
 
   private func openMoreMenu() {
     tapFolderMore()

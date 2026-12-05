@@ -14,14 +14,14 @@ final class TVSearchBoardCaptureTests: XCTestCase {
     XCTAssertTrue(element("search.start").waitForExistence(timeout: 10))
     pause(1)
     capture("rd-tvos-srch-01-start")
-    field.typeText("quiet orchard 4k")
+    field.typeText("elephants dream 4k")
     XCTAssertTrue(element("search.empty").waitForExistence(timeout: 10))
     pause(1)
     capture("rd-tvos-srch-07-none")
     field.typeText(
       String(repeating: XCUIKeyboardKey.delete.rawValue, count: 14)
-        + "Night.of.the.Living.Dead.1968.1080p.BluRay.x264-PUTIO")
-    XCTAssertTrue(label(containing: "Night.of.the.Living").waitForExistence(timeout: 10))
+        + "Cosmos Laundromat First Cycle Directors Commentary Edition")
+    XCTAssertTrue(label(containing: "Cosmos Laundromat First").waitForExistence(timeout: 10))
     pause(1)
     capture("rd-tvos-srch-09-long-query")
   }
@@ -30,7 +30,7 @@ final class TVSearchBoardCaptureTests: XCTestCase {
     let field = openSearch(["--putio-harness-search-history", "seeded"])
     XCTAssertTrue(element("search.recent.tree rings").waitForExistence(timeout: 10))
     XCTAssertEqual(
-      element("search.recent.sintel").frame.minY - element("search.recent.night ferry").frame.minY,
+      element("search.recent.sintel").frame.minY - element("search.recent.sprite fright").frame.minY,
       98, accuracy: 1)
     pause(1)
     capture("rd-tvos-srch-02-recent")

@@ -705,7 +705,7 @@ final class TrashManagementTests: XCTestCase {
   }
 
   func testAPermanentDeleteDropsTheTrashSizeByTheItemsSize() async {
-    let deleted = trashItem(id: 91, name: "Quiet.Orchard.mkv", sizeBytes: 8_700_000_000)
+    let deleted = trashItem(id: 91, name: "Elephants Dream.mkv", sizeBytes: 8_700_000_000)
     let other = trashItem(id: 92, name: "notes.txt", kind: .text, sizeBytes: 2_000)
     let stub = TrashActionsStub(
       pages: [.success(page(items: [deleted, other], totalCount: 2, sizeBytes: 8_700_002_000))],

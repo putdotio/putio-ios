@@ -12,7 +12,7 @@ final class PinnedFilesModelTests: XCTestCase {
 
   private let files: [Int: PutioFileItem] = [
     20: BrowserTestFixtures.item(id: 20, parentID: 0, name: "Series", kind: .folder),
-    21: BrowserTestFixtures.item(id: 21, parentID: 20, name: "Night Ferry", kind: .folder),
+    21: BrowserTestFixtures.item(id: 21, parentID: 20, name: "Sprite Fright", kind: .folder),
     22: BrowserTestFixtures.item(id: 22, parentID: 0, name: "Sintel.mkv"),
     23: BrowserTestFixtures.item(id: 23, parentID: 30, name: "notes.pdf", kind: .pdf),
     30: BrowserTestFixtures.item(id: 30, parentID: 0, name: "Movies", kind: .folder),
@@ -46,7 +46,7 @@ final class PinnedFilesModelTests: XCTestCase {
 
     await model.load()
 
-    XCTAssertEqual(model.items.map(\.item.name), ["Night Ferry", "Sintel.mkv", "notes.pdf"])
+    XCTAssertEqual(model.items.map(\.item.name), ["Sprite Fright", "Sintel.mkv", "notes.pdf"])
     XCTAssertEqual(model.items.map(\.location), ["Series", "Files", "Movies"])
     XCTAssertTrue(model.isPinned(PutioFileID(rawValue: 22)))
     XCTAssertEqual(saved, [])
@@ -58,7 +58,7 @@ final class PinnedFilesModelTests: XCTestCase {
 
     await model.load()
 
-    XCTAssertEqual(model.items.map(\.item.name), ["Night Ferry", "Sintel.mkv"])
+    XCTAssertEqual(model.items.map(\.item.name), ["Sprite Fright", "Sintel.mkv"])
     XCTAssertEqual(saved, [[21, 22]])
     XCTAssertFalse(model.isPinned(PutioFileID(rawValue: 404)))
   }
@@ -93,7 +93,7 @@ final class PinnedFilesModelTests: XCTestCase {
 
     await model.load()
 
-    XCTAssertEqual(model.items.map(\.item.name), ["Night Ferry", "Sintel.mkv"])
+    XCTAssertEqual(model.items.map(\.item.name), ["Sprite Fright", "Sintel.mkv"])
   }
 
   func testPinningShowsTheItemFirstAndKeepsPinsFromOtherDevices() async {
@@ -106,7 +106,7 @@ final class PinnedFilesModelTests: XCTestCase {
     await model.pin(files[23]!, in: "Movies")
 
     XCTAssertEqual(saved, [[23, 21, 22]])
-    XCTAssertEqual(model.items.map(\.item.name), ["notes.pdf", "Night Ferry", "Sintel.mkv"])
+    XCTAssertEqual(model.items.map(\.item.name), ["notes.pdf", "Sprite Fright", "Sintel.mkv"])
     XCTAssertTrue(model.isPinned(PutioFileID(rawValue: 23)))
   }
 

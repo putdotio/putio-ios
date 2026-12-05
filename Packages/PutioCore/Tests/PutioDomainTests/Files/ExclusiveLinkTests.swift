@@ -205,13 +205,13 @@ final class ExclusiveLinkTests: XCTestCase {
 
   func testSheetCopyCutsLongNamesInTheMiddleAndDropsTheScheme() async {
     XCTAssertEqual(
-      PutioExclusiveLinkCopy.displayName("Night.Ferry.S04E02.1080p.HDTV.H264-PUTIO.mkv"),
-      "Night.Ferry.S04E02…PUTIO.mkv")
+      PutioExclusiveLinkCopy.displayName("Cosmos Laundromat – First Cycle (Director's Commentary Edition).mkv"),
+      "Cosmos Laundromat …dition).mkv")
     XCTAssertEqual(PutioExclusiveLinkCopy.displayName("IMG_4392.HEIC"), "IMG_4392.HEIC")
     XCTAssertEqual(PutioExclusiveLinkCopy.address(link), "app.put.io/exclusive-access/8f3KxQ2mVt7")
     XCTAssertEqual(
-      PutioExclusiveLinkCopy.body(name: "Night Ferry"),
-      "Anyone with a link can open Night Ferry. A link stops working after 72 hours, or sooner when it hits its IP or data limit."
+      PutioExclusiveLinkCopy.body(name: "Sprite Fright"),
+      "Anyone with a link can open Sprite Fright. A link stops working after 72 hours, or sooner when it hits its IP or data limit."
     )
   }
 
@@ -237,7 +237,7 @@ final class ExclusiveLinkTests: XCTestCase {
 
   private let item = PutioFileItem(
     id: PutioFileID(rawValue: 442), parentID: PutioFileID(rawValue: 440),
-    name: "Night.Ferry.S04E02.1080p.HDTV.H264-PUTIO.mkv", kind: .video, sizeBytes: 1,
+    name: "Sprite Fright – Episode 2.mkv", kind: .video, sizeBytes: 1,
     createdAt: .distantPast, updatedAt: .distantPast, resumePositionSeconds: 0, isShared: false)
 }
 

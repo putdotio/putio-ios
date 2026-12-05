@@ -337,7 +337,7 @@ final class TVPlaybackTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-resume",
       view: TVResumePromptView(
-        fileName: "Salt.Road.S03E04.Back.Roads.1080p.BluRay.x264-PUTIO.mkv",
+        fileName: "Tears of Steel.mkv",
         positionSeconds: prompt.positionSeconds, prompt: prompt
       ) { _ in },
       size: viewport)
@@ -352,7 +352,7 @@ final class TVPlaybackTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-resume-start-over",
       view: TVResumePromptView(
-        fileName: "Salt.Road.S03E04.Back.Roads.1080p.BluRay.x264-PUTIO.mkv",
+        fileName: "Tears of Steel.mkv",
         positionSeconds: prompt.positionSeconds, prompt: prompt, initialChoice: .startOver
       ) { _ in },
       size: viewport)
@@ -369,7 +369,7 @@ final class TVPlaybackTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-switching",
       view: TVPlaybackLoadingView(
-        title: "Sintel.2010.1080p.mkv",
+        title: "Sintel (2010).mkv",
         status: String(localized: "Switching to streaming…", bundle: .putioCore)),
       size: viewport)
   }
@@ -419,7 +419,7 @@ final class TVPlaybackTests: XCTestCase {
         menu: .subtitles, highlighted: "external",
         rows: [
           row("off", "Off"),
-          row("external", "English - Sintel.2010.1080p", checked: true),
+          row("external", "English - Sintel (2010)", checked: true),
           row("embedded-en", "English (embedded)"),
           row("embedded-tr", "Turkish (embedded)"),
           TVDirectMenuRow(
@@ -659,7 +659,7 @@ private struct TVDirectControlsBoard: View {
 
   var body: some View {
     TVDirectControls(
-      title: "Sintel.2010.1080p.mkv",
+      title: "Sintel (2010).mkv",
       timeline: PutioVideoTimeline(elapsedSeconds: elapsed, durationSeconds: duration),
       dimmed: menu != nil,
       menu: {

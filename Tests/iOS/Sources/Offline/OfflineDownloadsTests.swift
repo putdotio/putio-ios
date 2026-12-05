@@ -2852,8 +2852,8 @@ final class OfflineDownloadsTests: XCTestCase {
     XCTAssertEqual(pad.title(count: 1), "Remove from this iPad?")
     XCTAssertEqual(phone.title(count: 2), "Remove 2 downloads from this iPhone?")
     XCTAssertEqual(
-      phone.message(names: ["Sintel.2010.1080p.mkv"]),
-      "“Sintel.2010.1080p.mkv” stays in your put.io files. Only the copy on this iPhone is removed."
+      phone.message(names: ["Sintel (2010).mkv"]),
+      "“Sintel (2010).mkv” stays in your put.io files. Only the copy on this iPhone is removed."
     )
     XCTAssertEqual(
       pad.message(names: ["a", "b"]),

@@ -5,10 +5,10 @@ import XCTest
 @MainActor
 final class SearchCopyTests: XCTestCase {
   func testNothingMatchesNamesTheWholeTerm() async {
-    let long = "  night ferry season four episode one putio 1080p hdtv \n"
+    let long = "  cosmos laundromat first cycle directors commentary edition \n"
     let nothing = PutioSearchResultPresentation.nothingMatches(long)
     XCTAssertEqual(nothing.copy.title, "Nothing matches")
-    XCTAssertEqual(nothing.term, "night ferry season four episode one putio 1080p hdtv")
+    XCTAssertEqual(nothing.term, "cosmos laundromat first cycle directors commentary edition")
     XCTAssertEqual(
       nothing.copy.message,
       "No files or folders named \(PutioSearchResultPresentation.termMark). Try fewer words.")

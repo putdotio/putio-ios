@@ -15,19 +15,19 @@ extension PutioRuntimeTests {
   func testRecentSearchesRoundTripThroughTheirConfigKeys() async throws {
     let (runtime, _) = await makeSignedInRuntime()
     fixtures.setFixture(#"{"status":"OK"}"#, for: Self.historyWriteRoute)
-    try await runtime.setRecentSearches(["night ferry", "sintel"])
+    try await runtime.setRecentSearches(["sprite fright", "sintel"])
     let write = try XCTUnwrap(
       fixtures.capturedRequests().last { $0.url?.path == "/v2/config/searchHistory" })
     XCTAssertEqual(write.httpMethod, "PUT")
     XCTAssertEqual(
       String(data: try XCTUnwrap(requestBodyData(for: write)), encoding: .utf8),
-      #"{"value":["night ferry","sintel"]}"#)
+      #"{"value":["sprite fright","sintel"]}"#)
 
     fixtures.setFixture(
-      #"{"status":"OK","value":["night ferry",3,null,"sintel"]}"#, for: Self.historyReadRoute)
+      #"{"status":"OK","value":["sprite fright",3,null,"sintel"]}"#, for: Self.historyReadRoute)
     fixtures.setFixture(#"{"status":"OK","value":false}"#, for: Self.enabledReadRoute)
     let stored = try await runtime.recentSearches()
-    XCTAssertEqual(stored, PutioRecentSearches(enabled: false, terms: ["night ferry", "sintel"]))
+    XCTAssertEqual(stored, PutioRecentSearches(enabled: false, terms: ["sprite fright", "sintel"]))
   }
 
   func testMissingRecentSearchKeysReadAsOnAndEmpty() async throws {

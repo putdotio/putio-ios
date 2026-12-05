@@ -53,7 +53,7 @@ import PutioCore
       return [
         PutioContinueWatchingEntry(
           fileID: PutioFileID(rawValue: 442), parentID: PutioFileID(rawValue: 440),
-          name: "Night.Ferry.S04E02.1080p.HDTV.H264-PUTIO.mkv", positionSeconds: 1_260,
+          name: "Sprite Fright – Episode 2.mkv", positionSeconds: 1_260,
           durationSeconds: 3_127, watchedAt: now),
         PutioContinueWatchingEntry(
           fileID: PutioFileID(rawValue: 411), parentID: PutioFileID(rawValue: 410),

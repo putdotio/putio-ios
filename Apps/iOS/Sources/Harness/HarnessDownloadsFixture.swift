@@ -189,7 +189,7 @@
     ) -> PutioOfflineItem {
       item(
         id: episodeIDs[number] ?? 0, parentID: seasonFolderID,
-        name: "Night.Ferry.S04E0\(number).1080p.HDTV.H264-PUTIO.mkv", kind: .video, stage: stage,
+        name: "Sprite Fright – Episode \(number).mkv", kind: .video, stage: stage,
         created: created, estimatedBytes: bytes)
     }
 
@@ -203,7 +203,7 @@
     private static func finishedFirstEpisode(created: Date) -> PutioOfflineItem {
       var item = item(
         id: 441, parentID: seasonFolderID,
-        name: "Night.Ferry.S04E01.1080p.HDTV.H264-PUTIO.mkv", kind: .video, stage: .completed,
+        name: "Sprite Fright – Episode 1.mkv", kind: .video, stage: .completed,
         created: created, estimatedBytes: 3_200_000_000)
       item.localPath = mediaPrefix + "multi-audio/runtime-proof-multi.m3u8"
       item.storedBytes = 3_240_000_000
@@ -215,7 +215,7 @@
 
     private static func sintel(created: Date) -> PutioOfflineItem {
       var item = item(
-        id: 9_001, parentID: .root, name: "Sintel.2010.1080p.mkv", kind: .video,
+        id: 9_001, parentID: .root, name: "Sintel (2010).mkv", kind: .video,
         stage: .completed, created: created, estimatedBytes: 1_090_000_000)
       item.localPath = mediaPrefix + "multi-audio/runtime-proof-multi.m3u8"
       item.storedBytes = 1_090_000_000

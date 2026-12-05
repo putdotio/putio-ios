@@ -734,7 +734,7 @@ final class DownloadsJourneyTests: XCTestCase {
   }
 
   private func episode(_ number: Int) -> String {
-    "Night.Ferry.S04E0\(number).1080p.HDTV.H264-PUTIO.mkv"
+    "Sprite Fright – Episode \(number).mkv"
   }
 
   private func openAudioChip() {

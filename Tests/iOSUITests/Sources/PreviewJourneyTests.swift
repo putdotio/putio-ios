@@ -388,7 +388,7 @@ final class PreviewJourneyTests: XCTestCase {
     XCTAssertTrue(element("preview.screen.434").disappears(within: 5))
     let pasteboard = element("harness.pasteboard")
     XCTAssertTrue(
-      waitForValue(pasteboard, matching: #"Previously on Night Ferry\.\n?"#),
+      waitForValue(pasteboard, matching: #"Previously on Sprite Fright\.\n?"#),
       "the copied line is not on the pasteboard: \(pasteboard.value ?? "")")
 
     let long = app.revealed("files.item.432")
@@ -408,8 +408,8 @@ final class PreviewJourneyTests: XCTestCase {
     XCTAssertTrue(row.isOnScreen, "the Share row is off screen: \(row.frame)")
     XCTAssertGreaterThan(row.frame.minY, notice.frame.maxY)
     screenshot("runtime-preview-text-truncated")
-    assertShares("Night.Ferry.S04.en.srt", from: row, capture: "text")
-    assertShares("Night.Ferry.S04.en.srt", from: app.buttons["preview.share"])
+    assertShares("Sprite Fright – Complete Season.en.srt", from: row, capture: "text")
+    assertShares("Sprite Fright – Complete Season.en.srt", from: app.buttons["preview.share"])
     app.buttons["preview.back"].tap()
     XCTAssertTrue(element("preview.screen.432").disappears(within: 5))
   }

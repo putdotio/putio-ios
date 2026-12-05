@@ -12,12 +12,12 @@ final class PublicLinksJourneyTests: XCTestCase {
 
   func testRowsCopyShareAndRevokeByMenuAndSwipe() throws {
     openPublicLinks(mode: "journey")
-    let nightFerry = link(901)
+    let spriteFright = link(901)
     let sintel = link(902)
     let photo = link(903)
     let undated = link(905)
     let later = link(906)
-    XCTAssertTrue(nightFerry.appears(within: 10), "the links never loaded")
+    XCTAssertTrue(spriteFright.appears(within: 10), "the links never loaded")
     XCTAssertTrue(sintel.exists)
     XCTAssertTrue(photo.exists)
     XCTAssertTrue(undated.exists)
@@ -66,7 +66,7 @@ final class PublicLinksJourneyTests: XCTestCase {
 
     askToRevoke(sintel)
     XCTAssertTrue(
-      app.staticTexts["Anyone who has the link to “Sintel.2010.1080p.mkv” loses access."].exists,
+      app.staticTexts["Anyone who has the link to “Sintel (2010).mkv” loses access."].exists,
       "the revoke alert does not name the file")
     app.buttons["putio-alert.cancel"].tap()
     XCTAssertTrue(app.putioAlert("Revoke this link?").disappears(within: 5))
@@ -84,18 +84,18 @@ final class PublicLinksJourneyTests: XCTestCase {
     confirmRevoke()
     XCTAssertTrue(sintel.disappears(within: 10), "the revoked link stayed")
 
-    nightFerry.press(forDuration: 1.2)
+    spriteFright.press(forDuration: 1.2)
     XCTAssertTrue(menuItem("Copy link").appears(within: 5), "long press opened no menu")
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
     XCTAssertTrue(menuItem("Copy link").disappears(within: 5), "the menu stayed open")
 
-    nightFerry.swipeLeft()
+    spriteFright.swipeLeft()
     let swipeRevoke = app.buttons["public-links.swipe-revoke"]
     XCTAssertTrue(swipeRevoke.appears(within: 5), "swipe left shows no Revoke")
     swipeRevoke.tap()
     XCTAssertTrue(app.putioAlert("Revoke this link?").appears(within: 5), "swipe asked nothing")
     confirmRevoke()
-    XCTAssertTrue(nightFerry.disappears(within: 10), "the swiped link stayed")
+    XCTAssertTrue(spriteFright.disappears(within: 10), "the swiped link stayed")
 
     for remaining in [photo, undated, later] {
       askToRevoke(remaining)
