@@ -177,9 +177,9 @@ Environment and one active App Store profile per bundle ID. On `next`,
 [install-signing.sh](../scripts/install-signing.sh) installs the identity in a
 keychain the job deletes, and
 [check-signing-profile.ts](../scripts/check-signing-profile.ts) picks each
-profile from `asc profiles list`: it must name the bundle ID, the team, and the
-identity's certificate. The lane creates and revokes nothing in App Store
-Connect, so a new bundle ID needs its App ID and profile first:
+profile from `asc profiles list`: it must name the bundle ID and the identity's
+certificate. The lane creates and revokes nothing in App Store Connect, so a new
+bundle ID needs its App ID and profile first:
 
 ```bash
 asc bundle-ids create --identifier io.put.putio --name "putio" --platform IOS

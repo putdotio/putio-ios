@@ -94,7 +94,7 @@ jobs:
               - '!{LICENSE,skills-lock.json,renovate.json,.worktreeinclude,.periphery.yml,.oxfmtrc.json,tsconfig.json,mise-tasks.toml}'
               - '!.github/workflows/{beta,delivery-ref,screenshots}.yml'
               - '!scripts/{dead-code,xcode-skills,beta-archive,install-signing,upload-dsyms}.sh'
-              - '!scripts/{app-store,string-catalog,generate-design-tokens,formal-session,beta,check-signing-profile}*.ts'
+              - '!scripts/{app-store,string-catalog,generate-design-tokens,formal-session,beta}*.ts'
               - '!scripts/*.test.ts'
               - '!Config/{AndroidStrings,AppStore,AppStore.tvOS,StoreCaptions,StoreScreenshots,StoreImages.lock}.json'
               - '!{screenshots,Tests/StoreCaptures,scripts/store-images}/**'
@@ -108,16 +108,19 @@ jobs:
             build:
               - *apple
               - '!scripts/{doctor,test,test-harness-interruption}.sh'
+              - '!scripts/check-signing-profile.ts'
               - '!Tests/{iOS,iOSUITests,tvOS,tvOSUITests,ComponentSnapshots,Shared}/**'
             ios:
               - *apple
               - '!scripts/{doctor,test,test-harness-interruption,build}.sh'
+              - '!scripts/check-signing-profile.ts'
               - '!Apps/tvOS/**'
               - '!Tests/{tvOS,tvOSUITests}/**'
               - '!**/__Snapshots__/**/*.tvos.png'
             tvos:
               - *apple
               - '!scripts/{doctor,test,test-harness-interruption,build}.sh'
+              - '!scripts/check-signing-profile.ts'
               - '!Apps/{iOS,watchOS}/**'
               - '!Tests/{iOS,iOSUITests}/**'
               - '!**/__Snapshots__/**/*.ios.png'
@@ -268,6 +271,9 @@ jobs:
 
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
+
+      - name: Test profile decoding with the macOS tools
+        run: node --test scripts/check-signing-profile.test.ts
 
       - name: Verify checks
         run: ./scripts/verify.sh checks

@@ -22,57 +22,21 @@ const run = (command: string, args: string[], options: { cwd?: string; env?: Nod
 };
 
 const TEAM = "TEAM123456";
-const BUNDLE = "com.example.app";
-const UUID = "12345678-1234-1234-1234-123456789ABC";
 
-const certificate = async (dir: string, name: string) => {
-  const made = run("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", `/CN=${name}/OU=${TEAM}`,
-    "-keyout", join(dir, `${name}.key`), "-out", join(dir, `${name}.pem`)]);
-  assert.equal(made.status, 0, made.stderr);
-  const der = spawnSync("openssl", ["x509", "-in", join(dir, `${name}.pem`), "-outform", "DER"]);
-  assert.equal(der.status, 0, String(der.stderr));
-  const bytes = der.stdout;
+const certificate = (name: string) => {
+  const bytes = Buffer.from(`${name} certificate`);
   return { base64: bytes.toString("base64"), sha256: createHash("sha256").update(bytes).digest("hex") };
 };
 
-type Profile = {
-  bundle?: string;
-  application?: string;
-  prefix?: string;
-  team?: string;
-  certificate: string;
-  expires?: string;
-  devices?: boolean;
-  debuggable?: boolean;
-  uuid?: string;
-};
-
-const profile = async (dir: string, fields: Profile) => {
-  const prefix = fields.prefix ?? TEAM;
-  const plist = `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>ApplicationIdentifierPrefix</key><array><string>${prefix}</string></array>
-  <key>DeveloperCertificates</key>
-  <array><data>${fields.certificate}</data></array>
-  <key>Entitlements</key>
-  <dict>
-    <key>application-identifier</key><string>${fields.application ?? `${prefix}.${fields.bundle ?? BUNDLE}`}</string>
-    <key>get-task-allow</key>${fields.debuggable ? "<true/>" : "<false/>"}
-  </dict>
-  <key>ExpirationDate</key><date>${fields.expires ?? "2099-01-01T00:00:00Z"}</date>
-  ${fields.devices ? "<key>ProvisionedDevices</key><array><string>00008110-000000000000001E</string></array>" : ""}
-  <key>TeamIdentifier</key><array><string>${fields.team ?? TEAM}</string></array>
-  <key>UUID</key><string>${fields.uuid ?? UUID}</string>
-</dict>
-</plist>
-`;
-  await writeFile(join(dir, "profile.plist"), plist);
-  const signed = spawnSync("openssl", ["cms", "-sign", "-nodetach", "-binary", "-outform", "DER", "-in", join(dir, "profile.plist"),
-    "-signer", join(dir, "signer.pem"), "-inkey", join(dir, "signer.key")]);
-  assert.equal(signed.status, 0, String(signed.stderr));
-  return { id: fields.uuid ?? UUID, type: "profiles", attributes: { name: `profile ${fields.uuid ?? UUID}`, profileContent: signed.stdout.toString("base64") } };
+const profile = (fields: { bundle: string; certificate: string; uuid: string }) => {
+  const decoded = {
+    ApplicationIdentifierPrefix: [TEAM],
+    DeveloperCertificates: [fields.certificate],
+    Entitlements: { "application-identifier": `${TEAM}.${fields.bundle}` },
+    ExpirationDate: "2099-01-01T00:00:00Z",
+    UUID: fields.uuid,
+  };
+  return { id: fields.uuid, type: "profiles", attributes: { name: `profile ${fields.uuid}`, profileContent: Buffer.from(JSON.stringify(decoded)).toString("base64") } };
 };
 
 const listing = async (dir: string, profiles: unknown[], name = "profiles") => {
@@ -80,61 +44,6 @@ const listing = async (dir: string, profiles: unknown[], name = "profiles") => {
   await writeFile(path, JSON.stringify({ data: profiles }));
   return path;
 };
-
-const check = (dir: string, path: string, sha256: string) => {
-  const output = join(dir, "picked.mobileprovision");
-  return { ...run("node", [script("check-signing-profile.ts"), path, sha256, BUNDLE, TEAM, output]), output };
-};
-
-const signer = (dir: string) => certificate(dir, "signer");
-
-test("the signing profile check picks only an unexpired App Store profile for this app and identity", async (t) => {
-  const dir = await tempDir(t);
-  await signer(dir);
-  const identity = await certificate(dir, "identity");
-  const other = await certificate(dir, "other");
-
-  const accepted = check(dir, await listing(dir, [await profile(dir, { certificate: identity.base64 })]), identity.sha256);
-  assert.equal(accepted.status, 0, accepted.stderr);
-  assert.equal(accepted.stdout.trim(), UUID);
-  assert.equal(run("openssl", ["cms", "-verify", "-noverify", "-inform", "DER", "-in", accepted.output]).status, 0, "writes the picked profile");
-
-  const legacyPrefix = check(dir, await listing(dir, [await profile(dir, { certificate: identity.base64, prefix: "PREFIX0001" })]), identity.sha256);
-  assert.equal(legacyPrefix.status, 0, `an App ID prefix other than the team ID: ${legacyPrefix.stderr}`);
-
-  const refusals: [string, Omit<Profile, "certificate"> & { certificate?: string }][] = [
-    ["another app", { application: `${TEAM}.com.example.other` }],
-    ["a wildcard", { application: `${TEAM}.*` }],
-    ["another prefix's app", { application: `PREFIX0001.${BUNDLE}` }],
-    ["another team", { team: "OTHER12345" }],
-    ["another certificate", { certificate: other.base64 }],
-    ["an expired profile", { expires: "2001-01-01T00:00:00Z" }],
-    ["an ad hoc profile", { devices: true }],
-    ["a development profile", { debuggable: true }],
-  ];
-  for (const [label, fields] of refusals) {
-    const refused = check(dir, await listing(dir, [await profile(dir, { certificate: identity.base64, ...fields })]), identity.sha256);
-    assert.equal(refused.status, 1, label);
-    assert.equal(refused.stdout, "", `${label} prints no UUID`);
-  }
-  const garbage = { id: "x", attributes: { profileContent: Buffer.from("not a profile").toString("base64") } };
-  assert.equal(check(dir, await listing(dir, [garbage]), identity.sha256).status, 1, "an unreadable profile");
-  assert.equal(check(dir, await listing(dir, []), identity.sha256).status, 1, "no profiles");
-});
-
-test("the signing profile check skips another certificate's profile for the same app", async (t) => {
-  const dir = await tempDir(t);
-  await signer(dir);
-  const identity = await certificate(dir, "identity");
-  const other = await certificate(dir, "other");
-  const MATCHING = "22222222-2222-2222-2222-222222222222";
-  const picked = check(dir, await listing(dir, [
-    await profile(dir, { certificate: other.base64, uuid: "11111111-1111-1111-1111-111111111111" }),
-    await profile(dir, { certificate: identity.base64, uuid: MATCHING }),
-  ]), identity.sha256);
-  assert.equal(picked.status, 0, picked.stderr);
-  assert.equal(picked.stdout.trim(), MATCHING);
-});
 
 const fakeAsc = `#!/bin/bash
 echo "$*" >> "$ASC_LOG"
@@ -158,20 +67,23 @@ esac
 const PHONE = "11111111-1111-1111-1111-111111111111";
 const WATCH = "22222222-2222-2222-2222-222222222222";
 const TELEVISION = "33333333-3333-3333-3333-333333333333";
+const OTHER_PHONE = "44444444-4444-4444-4444-444444444444";
 
 test("install-signing exports a profile per app, keeps its secrets private, and refuses another team's identity", async (t) => {
   const dir = await tempDir(t);
-  await signer(dir);
-  const identity = await certificate(dir, "identity");
+  const identity = certificate("identity");
   const every = [
-    await profile(dir, { certificate: identity.base64, bundle: "io.put.putio", uuid: PHONE }),
-    await profile(dir, { certificate: identity.base64, bundle: "io.put.putio.watchkitapp", uuid: WATCH }),
+    profile({ certificate: certificate("other").base64, bundle: "io.put.putio", uuid: OTHER_PHONE }),
+    profile({ certificate: identity.base64, bundle: "io.put.putio.watchkitapp", uuid: WATCH }),
+    profile({ certificate: identity.base64, bundle: "io.put.putio", uuid: PHONE }),
   ];
-  const televisionListing = await listing(dir, [await profile(dir, { certificate: identity.base64, bundle: "io.put.putio", uuid: TELEVISION })], "tvos");
+  const televisionListing = await listing(dir, [profile({ certificate: identity.base64, bundle: "io.put.putio", uuid: TELEVISION })], "tvos");
   const runnerTemp = join(dir, "runner");
   await mkdir(runnerTemp);
-  await writeFile(join(dir, "asc"), fakeAsc);
-  await chmod(join(dir, "asc"), 0o755);
+  for (const [name, body] of [["asc", fakeAsc], ["security", "#!/bin/sh\nexec cat\n"], ["plutil", "#!/bin/sh\nexec cat\n"]]) {
+    await writeFile(join(dir, name), body);
+    await chmod(join(dir, name), 0o755);
+  }
 
   const install = async (platform: string, team: string, sha256: string, options: { fails?: string; profiles?: unknown[] } = {}) => {
     for (const file of ["env", "asc.log", "modes.log"]) await writeFile(join(dir, file), "");
@@ -220,7 +132,7 @@ test("install-signing exports a profile per app, keeps its secrets private, and 
   assert.doesNotMatch(unmatched.calls, /profiles local install/);
   assert.doesNotMatch(unmatched.env, /PROVISIONING_PROFILE/);
 
-  const noPhone = await install("ios", TEAM, identity.sha256, { profiles: every.slice(1) });
+  const noPhone = await install("ios", TEAM, identity.sha256, { profiles: every.slice(0, 2) });
   assert.equal(noPhone.status, 1, "a missing iOS profile stops the lane");
   assert.match(noPhone.stderr, /no active App Store profile signs io\.put\.putio with/);
   assert.doesNotMatch(noPhone.env, /PROVISIONING_PROFILE/, "no profile reaches the archive");
