@@ -20,7 +20,7 @@ type Workflow = Readonly<{
   jobs: Record<string, Job>;
 }>;
 
-const workflow = parse(await readFile(new URL("../.github/workflows/store.yml", import.meta.url), "utf8")) as Workflow;
+const workflow = parse(await readFile(new URL("../.github/workflows/screenshots.yml", import.meta.url), "utf8")) as Workflow;
 const validate = workflow.jobs.validate;
 const listing = workflow.jobs.listing;
 assert.ok(validate && listing);
