@@ -1,0 +1,137 @@
+name: Store listing
+run-name: Next store listing ${{ inputs.version }} from ${{ inputs.expected_sha }}${{ inputs.dry_run && ' (dry run)' || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact commit SHA at the head of protected next
+        required: true
+        type: string
+      version:
+        description: App Store version the listing attaches to, such as 4.0.0
+        required: true
+        type: string
+      dry_run:
+        description: Plan and preview the screenshots without changing App Store Connect
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-next-${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  ASC_TELEMETRY_DISABLED: "1"
+  ASC_SKILLS_AUTO_CHECK: "0"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  validate:
+    name: Validate protected next
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.dispatch.outputs.sha }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: "2026.12.1"
+          cache_save: false
+          install_args: node
+
+      - name: Check the ref and its Next CI run
+        id: dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_REF: ${{ github.ref }}
+          RUN_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/branches/next" > "$RUNNER_TEMP/branch.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-next.yml/runs?head_sha=$RUN_SHA&event=push&status=success&per_page=1" \
+            > "$RUNNER_TEMP/runs.json"
+          node scripts/beta.ts check-ref "$RUNNER_TEMP/branch.json" "$RUNNER_TEMP/runs.json"
+          echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"
+
+  listing:
+    name: ${{ matrix.name }} listing
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - name: iOS
+            config: Config/AppStore.json
+          - name: tvOS
+            config: Config/AppStore.tvOS.json
+    env:
+      STORE_VERSION: ${{ inputs.version }}
+      STORE_CONFIG: ${{ matrix.config }}
+      ASC_BYPASS_KEYCHAIN: "1"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          persist-credentials: false
+
+      - name: Install Node.js and asc
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: "2026.12.1"
+          cache_save: false
+          install_args: node github:rorkai/App-Store-Connect-CLI
+
+      - name: Plan
+        env:
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+        run: node scripts/app-store.ts plan --config "$STORE_CONFIG" --version "$STORE_VERSION"
+
+      - name: Preview the screenshot replacement
+        if: inputs.dry_run
+        env:
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+        run: node scripts/app-store.ts screenshots --config "$STORE_CONFIG" --version "$STORE_VERSION" --dry-run
+
+      - name: Apply metadata and version settings
+        if: ${{ !inputs.dry_run }}
+        env:
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+        run: node scripts/app-store.ts apply --config "$STORE_CONFIG" --version "$STORE_VERSION" --confirm
+
+      - name: Replace the screenshots
+        if: ${{ !inputs.dry_run }}
+        env:
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+        run: node scripts/app-store.ts screenshots --config "$STORE_CONFIG" --version "$STORE_VERSION" --confirm
