@@ -29,7 +29,7 @@ final class FileRowGalleryTests: XCTestCase {
     XCTAssertTrue(reported.appears(within: 10), "gallery Files page never appeared")
 
     for entry in cases {
-      let name = "Blue.Lights.S04E\(entry.episode).1080p.HDTV.H264-ORGANiC.mkv"
+      let name = "Night.Ferry.S04E\(entry.episode).1080p.HDTV.H264-PUTIO.mkv"
       let control = revealedButton("\(entry.label), \(name)")
       XCTAssertTrue(
         control.appears(within: 5) && control.becomesHittable(within: 5),

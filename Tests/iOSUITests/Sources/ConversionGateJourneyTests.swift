@@ -150,7 +150,7 @@ final class ConversionGateJourneyTests: XCTestCase {
     XCTAssertTrue(opened, "the gate never opened")
     XCTAssertEqual(
       app.readVideoControl(element("video.title"))?.label,
-      "Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv")
+      "Night.Ferry.S04E01.1080p.HDTV.H264-PUTIO.mkv")
   }
 
   private func waitForValue(_ element: XCUIElement, _ value: String) -> Bool {

@@ -81,7 +81,7 @@ import Foundation
     private static let boardLinks = [
       Link(
         id: 901, token: "hX7kQ2pLm9", fileID: 4101,
-        name: "Blue.Lights.S04E01.1080p.WEB.H264-ORGANiC.mkv", fileType: "VIDEO",
+        name: "Night.Ferry.S04E01.1080p.WEB.H264-PUTIO.mkv", fileType: "VIDEO",
         expiresInHours: 71.5),
       Link(
         id: 902, token: "Rt4vW8nZq1", fileID: 4102, name: "Sintel.2010.1080p.mkv",

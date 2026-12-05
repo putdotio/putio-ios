@@ -328,12 +328,12 @@ extension PutioRuntimeTests {
       (.images, "IMAGE"), (.documents, "PDF,TEXT"), (.subtitles, nil),
     ]
     for (filter, type) in expected {
-      _ = try await runtime.searchFiles(query: "blue", filter: filter)
+      _ = try await runtime.searchFiles(query: "ferry", filter: filter)
       let request = try XCTUnwrap(fixtures.capturedRequests().last)
       let items = URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?
         .queryItems
       XCTAssertEqual(items?.first { $0.name == "type" }?.value, type, "\(filter)")
-      XCTAssertEqual(items?.first { $0.name == "query" }?.value, "blue")
+      XCTAssertEqual(items?.first { $0.name == "query" }?.value, "ferry")
     }
   }
 
@@ -711,7 +711,7 @@ extension PutioRuntimeTests {
           {
             "error_type": "NAME_ALREADY_EXIST",
             "id": 91,
-            "name": "Blue.Lights.S04E01.en.srt",
+            "name": "Night.Ferry.S04E01.en.srt",
             "status_code": 400
           }
         ]
@@ -720,7 +720,7 @@ extension PutioRuntimeTests {
       for: Self.moveFilesRoute
     )
     let action = PutioFileAction.move(
-      fileID: PutioFileID(rawValue: 91), name: "Blue.Lights.S04E01.en.srt",
+      fileID: PutioFileID(rawValue: 91), name: "Night.Ferry.S04E01.en.srt",
       sourceParentID: PutioFileID(rawValue: 3), destinationID: PutioFileID(rawValue: 7),
       destinationName: "Series")
 

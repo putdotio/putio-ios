@@ -12,12 +12,12 @@ final class PublicLinksJourneyTests: XCTestCase {
 
   func testRowsCopyShareAndRevokeByMenuAndSwipe() throws {
     openPublicLinks(mode: "journey")
-    let blueLights = link(901)
+    let nightFerry = link(901)
     let sintel = link(902)
     let photo = link(903)
     let undated = link(905)
     let later = link(906)
-    XCTAssertTrue(blueLights.appears(within: 10), "the links never loaded")
+    XCTAssertTrue(nightFerry.appears(within: 10), "the links never loaded")
     XCTAssertTrue(sintel.exists)
     XCTAssertTrue(photo.exists)
     XCTAssertTrue(undated.exists)
@@ -84,18 +84,18 @@ final class PublicLinksJourneyTests: XCTestCase {
     confirmRevoke()
     XCTAssertTrue(sintel.disappears(within: 10), "the revoked link stayed")
 
-    blueLights.press(forDuration: 1.2)
+    nightFerry.press(forDuration: 1.2)
     XCTAssertTrue(menuItem("Copy link").appears(within: 5), "long press opened no menu")
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
     XCTAssertTrue(menuItem("Copy link").disappears(within: 5), "the menu stayed open")
 
-    blueLights.swipeLeft()
+    nightFerry.swipeLeft()
     let swipeRevoke = app.buttons["public-links.swipe-revoke"]
     XCTAssertTrue(swipeRevoke.appears(within: 5), "swipe left shows no Revoke")
     swipeRevoke.tap()
     XCTAssertTrue(app.putioAlert("Revoke this link?").appears(within: 5), "swipe asked nothing")
     confirmRevoke()
-    XCTAssertTrue(blueLights.disappears(within: 10), "the swiped link stayed")
+    XCTAssertTrue(nightFerry.disappears(within: 10), "the swiped link stayed")
 
     for remaining in [photo, undated, later] {
       askToRevoke(remaining)

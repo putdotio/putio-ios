@@ -264,7 +264,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
   func testUpNextCardMatchesBaseline() throws {
     let card = PutioVideoUpNextAccessory(
       upNext: PutioVideoUpNext(
-        offer: .card(name: "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv", secondsLeft: 10),
+        offer: .card(name: "Night.Ferry.S04E02.1080p.HDTV.H264-PUTIO.mkv", secondsLeft: 10),
         onPlay: {}, onCancel: {}),
       iconOnly: false
     )

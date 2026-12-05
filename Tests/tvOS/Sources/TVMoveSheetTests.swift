@@ -67,7 +67,7 @@ final class TVMoveSheetTests: XCTestCase {
 
   func testLongNamesCutInTheMiddleAndThePathPerSegmentMatchesBaseline() async throws {
     let series = PutioFolderRoute(
-      id: PutioFileID(rawValue: 60), title: "Blue Lights Complete Series Collection")
+      id: PutioFileID(rawValue: 60), title: "Night Ferry Complete Series Collection")
     let season = PutioFolderRoute(id: PutioFileID(rawValue: 61), title: "Season 04 (2026)")
     let levels = [
       try await level(.root, folders: [(60, series.title)]),
@@ -75,13 +75,13 @@ final class TVMoveSheetTests: XCTestCase {
       try await level(
         season,
         folders: [
-          (62, "Blue.Lights.S04.1080p.HDTV.H264-ORGANiC"),
-          (63, "Blue Lights S04 Extras and Behind the Scenes"), (64, "Subs"),
+          (62, "Night.Ferry.S04.1080p.HDTV.H264-PUTIO"),
+          (63, "Night Ferry S04 Extras and Behind the Scenes"), (64, "Subs"),
           (65, "Season 05 (2027) 2160p WEB-DL DDP5.1 Atmos HDR"),
         ]),
     ]
     let item = Self.file(
-      id: 66, parentID: 62, name: "Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv", kind: .video)
+      id: 66, parentID: 62, name: "Night.Ferry.S04E01.1080p.HDTV.H264-PUTIO.mkv", kind: .video)
     let rendered = try assertRenderingSnapshot(
       name: "tv-files-move-long", view: sheet(levels, item: item), size: viewport)
     let path = try XCTUnwrap(
@@ -135,7 +135,7 @@ final class TVMoveSheetTests: XCTestCase {
   private static let documentaries = PutioFolderRoute(
     id: PutioFileID(rawValue: 30), title: "Documentaries")
   private static let rootFolders = [
-    (10, "Big Buck Bunny"), (20, "Blue Lights S04"), (30, "Documentaries"), (40, "Movies"),
+    (10, "Big Buck Bunny"), (20, "Night Ferry S04"), (30, "Documentaries"), (40, "Movies"),
     (50, "Music"),
   ]
   private static let documentaryFolders = [(31, "Nature"), (32, "Space"), (33, "True crime")]

@@ -44,7 +44,7 @@ final class PutioVideoUpNextModelTests: XCTestCase {
   private let fileID = PutioFileID(rawValue: 441)
   private let next = PutioNextVideo(
     id: PutioFileID(rawValue: 442), parentID: PutioFileID(rawValue: 440),
-    name: "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv")
+    name: "Night.Ferry.S04E02.1080p.HDTV.H264-PUTIO.mkv")
 
   private func playable(_ video: PutioNextVideo) -> PutioPlayableNextVideo {
     PutioPlayableNextVideo(

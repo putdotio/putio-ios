@@ -55,16 +55,16 @@ final class RecentSearchesModelTests: XCTestCase {
   }
 
   func testRemoveAndClearRewriteTheStoredList() async {
-    stored.terms = ["blue lights", "sintel", "mp3"]
+    stored.terms = ["night ferry", "sintel", "mp3"]
     let model = makeModel()
     await model.load()
 
     await model.remove("sintel")
-    XCTAssertEqual(model.terms, ["blue lights", "mp3"])
+    XCTAssertEqual(model.terms, ["night ferry", "mp3"])
 
     await model.clear()
     XCTAssertEqual(model.terms, [])
-    XCTAssertEqual(saved, [["blue lights", "mp3"], []])
+    XCTAssertEqual(saved, [["night ferry", "mp3"], []])
   }
 
   func testHistoryOffShowsNothingAndRecordsNothing() async {
@@ -72,7 +72,7 @@ final class RecentSearchesModelTests: XCTestCase {
     let model = makeModel()
     await model.load()
 
-    await model.record("blue")
+    await model.record("ferry")
 
     XCTAssertEqual(model.terms, [])
     XCTAssertEqual(saved, [])
@@ -109,7 +109,7 @@ final class RecentSearchesModelTests: XCTestCase {
     await model.load()
 
     loadFails = true
-    await model.record("blue")
+    await model.record("ferry")
     XCTAssertEqual(model.terms, ["sintel"])
     XCTAssertNil(model.editFailure)
 
@@ -142,9 +142,9 @@ final class RecentSearchesModelTests: XCTestCase {
     await model.load()
 
     stored.terms = ["tree rings", "sintel"]
-    await model.record("blue")
+    await model.record("ferry")
 
-    XCTAssertEqual(model.terms, ["blue", "tree rings", "sintel"])
+    XCTAssertEqual(model.terms, ["ferry", "tree rings", "sintel"])
   }
 
   func testStoredDuplicatesAndBlanksCollapse() async {

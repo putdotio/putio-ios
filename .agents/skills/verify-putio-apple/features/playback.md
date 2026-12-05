@@ -124,7 +124,7 @@ Preconditions:
   `rd-ios-pb-26-buffering-long`, `rd-ios-pb-27-stalled`.
 - **Conversion gate.** Run `--only conversion-gate,conversion-completed,conversion-failed,conversion-unavailable,conversion-status`.
   `--putio-harness-episode-conversion queued|converting|failed|offline|unavailable|completes|completes-late`
-  makes the first Blue Lights episode need conversion and seeds its status
+  makes the first Night Ferry episode need conversion and seeds its status
   reads; `completes-late` finishes several reads after `completes`.
   `video.conversion-reads` counts them. Boards:
   `rd-ios-pb-28-conversion-queued`, `rd-ios-pb-15-converting`,
@@ -162,7 +162,7 @@ Preconditions:
   fixture.
 - **Up next.** The walk, `resume-persistence` and `playback-preferences` cover
   autoplay, Cancel and the chip. `--putio-harness-next-episode` chains the
-  Blue Lights episodes, `--putio-harness-next-file-fails <n>` fails the first n
+  Night Ferry episodes, `--putio-harness-next-file-fails <n>` fails the first n
   next-file lookups and `--putio-harness-up-next-held` holds the countdown.
   Boards: `rd-ios-pb-21-up-next`, `rd-ios-pb-35-next-episode`, and
   `video-next-not-found` with no board.
@@ -183,7 +183,7 @@ Preconditions:
   `rd-ios-pb-07-speed`.
 - **Direct play fallback.** Run `--only direct-play-fallback,direct-play-cant-play`.
   Screenshots: `runtime-direct-play-fallback`, `runtime-direct-play-cant-play`.
-  `--putio-harness-original-fails converted|none` puts the first Blue Lights
+  `--putio-harness-original-fails converted|none` puts the first Night Ferry
   episode on Direct play at 120 seconds, streams it as the unopenable
   `runtime-proof-undecodable.mkv`, and gives it a converted version or none.
   Board: `rd-ios-pb-17-cant-play`.

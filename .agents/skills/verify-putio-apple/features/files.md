@@ -87,14 +87,14 @@ Preconditions:
 
 - Seeded `files-browser` fixtures; the root lists `Harness Folder` (410) and
   `Root Movie.mkv` (412). New folders get IDs from 415 up. Harness Folder
-  holds `Blue Lights` (440), six items with a partly played episode.
+  holds `Night Ferry` (440), six items with a partly played episode.
 
 - **Folder header.** Run `--only folder-header`. Screenshot:
   `runtime-folder-header`.
 - **Sort and continuation.** Run `--only sort-continuation`. `Season Pack.zip`
   appends without a tap; `Z to A` puts `Document.pdf` first. Screenshot:
   `runtime-sorted-root`.
-- **Sort menu.** Run `--only sort-menu`. Blue Lights walks every field and both
+- **Sort menu.** Run `--only sort-menu`. Night Ferry walks every field and both
   orders, `Unwatched first` and `Watched first`, a failed first `Type, Z to A`,
   then a relaunch keeps the folder's order while Harness Folder keeps the
   account default.
@@ -105,20 +105,20 @@ Preconditions:
 - **Folder errors.** Run `--only folder-errors`.
   `--putio-harness-folder-fault <faults>@<folder id>` fails that folder's next
   listings in order, then lists it; a fault is a status code or `offline`.
-  Blue Lights walks 403, 429, 503 and offline, then retries on its own; the
+  Night Ferry walks 403, 429, 503 and offline, then retries on its own; the
   offline banner shows only above finished downloads.
   Screenshots: `runtime-folder-forbidden`, `runtime-folder-offline`.
 - **Search.** Run `--only search-restoration`. A failed second page offers
   retry, results append, and a relaunch reopens Harness Folder until sign-out.
   Screenshot: `runtime-search-results`.
-- **Search filters.** Run `--only search-filters`. Typing `blue` sends one
+- **Search filters.** Run `--only search-filters`. Typing `ferry` sends one
   search; Videos sends `type=VIDEO`; the `search.requests` probe lists each
   search as `query|type`. `--putio-harness-hold-search` holds every search.
   Screenshot: `runtime-search-grouped`.
 - **Search states.** Run `--only search-states`. `blorp` matches nothing, a
   54-character query shows cut at 50, `retry` under Videos fails once and Try
   again repeats `retry|VIDEO`. `--putio-harness-search-offline` fails every
-  search offline; `--putio-harness-search-more-fails` gives `blue` a next page
+  search offline; `--putio-harness-search-more-fails` gives `ferry` a next page
   that always fails. Screenshots: `runtime-search-none`,
   `runtime-search-long-query`, `runtime-search-failed`, `runtime-search-offline`.
 - **Recent searches.** Run `--only recent-searches`.
@@ -136,7 +136,7 @@ Preconditions:
 - **New folder failure.** `--putio-harness-create-folder-fails-once` fails the
   first create-folder request; Try again creates the same name. Board:
   `rd-ios-81-new-folder-failed-toast`.
-- **Move sheet.** Run `--only move-sheet`. Moving `Blue.Lights.S04E01.en.srt`
+- **Move sheet.** Run `--only move-sheet`. Moving `Night.Ferry.S04E01.en.srt`
   (445) into Harness Folder fails as a taken name; `--putio-harness-hold-move-folders`
   holds the sheet's Harness Folder listing. Screenshot: `runtime-move-name-taken`.
 - **Exclusive link.** Run

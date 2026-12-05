@@ -86,7 +86,7 @@ extension PutioRuntimeTests {
       """
       {"status":"OK","public_share":{"id":9,"token":"8f3KxQ2mVt7","push_token":"p9",
        "created_at":"2026-11-12T10:00:00","expiration_date":null,"owner":{"name":"moviebuff"},
-       "user_file":{"id":442,"name":"Blue.Lights.S04E02.mkv","file_type":"VIDEO"}}}
+       "user_file":{"id":442,"name":"Night.Ferry.S04E02.mkv","file_type":"VIDEO"}}}
       """, for: route)
     let url = try await runtime.createPublicLink(fileID: PutioFileID(rawValue: 442))
     XCTAssertEqual(url.absoluteString, "https://app.put.io/exclusive-access/8f3KxQ2mVt7")
@@ -133,7 +133,7 @@ extension PutioRuntimeTests {
       """
       {"status":"OK","public_share":{"id":9,"token":"8f3KxQ2mVt7","push_token":"p9",
        "created_at":"2026-11-12T10:00:00","expiration_date":null,"owner":{"name":"moviebuff"},
-       "user_file":{"id":442,"name":"Blue.Lights.S04E02.mkv","file_type":"VIDEO"}}}
+       "user_file":{"id":442,"name":"Night.Ferry.S04E02.mkv","file_type":"VIDEO"}}}
       """, for: route)
 
     let task = Task { try await runtime.createPublicLink(fileID: PutioFileID(rawValue: 442)) }

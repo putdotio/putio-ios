@@ -189,7 +189,7 @@
     ) -> PutioOfflineItem {
       item(
         id: episodeIDs[number] ?? 0, parentID: seasonFolderID,
-        name: "Blue.Lights.S04E0\(number).1080p.HDTV.H264-ORGANiC.mkv", kind: .video, stage: stage,
+        name: "Night.Ferry.S04E0\(number).1080p.HDTV.H264-PUTIO.mkv", kind: .video, stage: stage,
         created: created, estimatedBytes: bytes)
     }
 
@@ -203,7 +203,7 @@
     private static func finishedFirstEpisode(created: Date) -> PutioOfflineItem {
       var item = item(
         id: 441, parentID: seasonFolderID,
-        name: "Blue.Lights.S04E01.1080p.HDTV.H264-ORGANiC.mkv", kind: .video, stage: .completed,
+        name: "Night.Ferry.S04E01.1080p.HDTV.H264-PUTIO.mkv", kind: .video, stage: .completed,
         created: created, estimatedBytes: 3_200_000_000)
       item.localPath = mediaPrefix + "multi-audio/runtime-proof-multi.m3u8"
       item.storedBytes = 3_240_000_000

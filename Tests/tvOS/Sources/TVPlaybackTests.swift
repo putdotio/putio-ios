@@ -337,7 +337,7 @@ final class TVPlaybackTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-resume",
       view: TVResumePromptView(
-        fileName: "The.Wire.S03E04.Back.Burners.1080p.BluRay.x264-DEMAND.mkv",
+        fileName: "Salt.Road.S03E04.Back.Roads.1080p.BluRay.x264-PUTIO.mkv",
         positionSeconds: prompt.positionSeconds, prompt: prompt
       ) { _ in },
       size: viewport)
@@ -352,7 +352,7 @@ final class TVPlaybackTests: XCTestCase {
     _ = try assertRenderingSnapshot(
       name: "tv-playback-resume-start-over",
       view: TVResumePromptView(
-        fileName: "The.Wire.S03E04.Back.Burners.1080p.BluRay.x264-DEMAND.mkv",
+        fileName: "Salt.Road.S03E04.Back.Roads.1080p.BluRay.x264-PUTIO.mkv",
         positionSeconds: prompt.positionSeconds, prompt: prompt, initialChoice: .startOver
       ) { _ in },
       size: viewport)

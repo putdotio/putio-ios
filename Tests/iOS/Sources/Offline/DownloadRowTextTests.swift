@@ -7,14 +7,14 @@ import XCTest
 
 @MainActor
 final class DownloadRowTextTests: XCTestCase {
-  private let episode = "Blue.Lights.S04E02.1080p.HDTV.H264-ORGANiC.mkv"
+  private let episode = "Night.Ferry.S04E02.1080p.HDTV.H264-PUTIO.mkv"
 
   func testAnEpisodeNameNarrowerThanItsLeadKeepsTheHeadAndTheEpisode() async throws {
     _ = SnapshotEnvironment.registersBrandFonts
-    let width = try idealWidth(name(Text(verbatim: "Blue.Lights.S04E02"))) * 0.75
+    let width = try idealWidth(name(Text(verbatim: "Night.Ferry.S04E02"))) * 0.75
     let lines = try await read(name(PutioFileName(episode)), width: width, label: "narrow")
     XCTAssertTrue(
-      lines.contains { normalized($0).hasPrefix("Blue") && normalized($0).hasSuffix("S04E02") },
+      lines.contains { normalized($0).hasPrefix("Night") && normalized($0).hasSuffix("S04E02") },
       "\(Int(width)) pt lost the head or the episode: \(lines)")
   }
 

@@ -114,7 +114,7 @@ final class PlaybackJourneyTests: XCTestCase {
     XCTAssertTrue(waitUntil(timeout: 10) { self.probeValue("video.rate") == "1" })
     XCTAssertTrue(waitUntil(timeout: 10) { self.probeValue("video.subtitle") == "en" })
     XCTAssertTrue(
-      label(containing: "Previously on Blue Lights.").waitForExistence(timeout: 10),
+      label(containing: "Previously on Night Ferry.").waitForExistence(timeout: 10),
       "the put.io subtitle renders its first cue")
 
     XCTAssertTrue(

@@ -80,7 +80,7 @@ import Foundation
           size: 52_000_000, duration: 3_482)
       case "/v2/files/\(transferFileID)":
         return file(
-          transferFileID, name: "Blue.Lights.S04E04.1080p.HDTV.H264-ORGANiC.mkv", type: "VIDEO",
+          transferFileID, name: "Night.Ferry.S04E04.1080p.HDTV.H264-PUTIO.mkv", type: "VIDEO",
           size: 3_100_000_000, duration: 3_524)
       default:
         return nil
@@ -142,7 +142,7 @@ import Foundation
         event(
           906, "transfer_completed", daysAgo: 0, hour: 14, minute: 2,
           fields:
-            #""transfer_name":"Blue.Lights.S04E04.1080p.HDTV.H264-ORGANiC.mkv","transfer_size":3100000000,"file_id":\#(transferFileID)"#
+            #""transfer_name":"Night.Ferry.S04E04.1080p.HDTV.H264-PUTIO.mkv","transfer_size":3100000000,"file_id":\#(transferFileID)"#
         ),
         event(
           905, "upload", daysAgo: 1, hour: 20, minute: 36,

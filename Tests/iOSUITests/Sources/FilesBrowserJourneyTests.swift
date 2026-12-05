@@ -370,24 +370,24 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(moveError.appears(within: 10), "a taken name showed no error")
     XCTAssertEqual(
       moveError.label,
-      "A file or folder named “Blue.Lights.S04E01.en.srt” already exists there. Choose another folder."
+      "A file or folder named “Night.Ferry.S04E01.en.srt” already exists there. Choose another folder."
     )
     XCTAssertTrue(element(identifier: "files.move-picker").exists, "a taken name closed the sheet")
     addScreenshot(named: "runtime-move-name-taken")
 
-    openMoveLevel(440, path: "Files / Harness Folder / Blue Lights")
+    openMoveLevel(440, path: "Files / Harness Folder / Night Ferry")
     XCTAssertTrue(element(identifier: "files.move-empty.440").appears(within: 5))
-    XCTAssertFalse(app.buttons["Move to Blue Lights"].isEnabled, "the current folder is a target")
+    XCTAssertFalse(app.buttons["Move to Night Ferry"].isEnabled, "the current folder is a target")
     XCTAssertFalse(moveError.exists, "the taken name followed the sheet to another folder")
 
     let newFolder = app.buttons["files.move-new-folder"]
     XCTAssertTrue(waitUntilHittable(newFolder, timeout: 5))
     newFolder.tap()
     let alert = nameAlert("New folder")
-    XCTAssertTrue(alert.staticTexts["In Blue Lights"].exists, "New folder does not name its level")
+    XCTAssertTrue(alert.staticTexts["In Night Ferry"].exists, "New folder does not name its level")
     submitName("Extras", in: alert, as: "Create")
     XCTAssertTrue(element(identifier: "files.move-folder.415").appears(within: 5))
-    openMoveLevel(415, path: "Files / Harness Folder / Blue Lights / Extras")
+    openMoveLevel(415, path: "Files / Harness Folder / Night Ferry / Extras")
     let moveToExtras = app.buttons["Move to Extras"]
     XCTAssertTrue(waitUntilHittable(moveToExtras, timeout: 5), "Move to Extras is disabled")
     moveToExtras.tap()
@@ -402,8 +402,8 @@ final class FilesBrowserJourneyTests: XCTestCase {
     openContextMenu(for: extras, actionLabel: "Move").tap()
     XCTAssertTrue(element(identifier: "files.move-screen.0").appears(within: 5))
     openMoveLevel(410, path: "Files / Harness Folder")
-    openMoveLevel(440, path: "Files / Harness Folder / Blue Lights")
-    openMoveLevel(415, path: "Files / Harness Folder / Blue Lights / Extras")
+    openMoveLevel(440, path: "Files / Harness Folder / Night Ferry")
+    openMoveLevel(415, path: "Files / Harness Folder / Night Ferry / Extras")
     XCTAssertTrue(moveError.appears(within: 5), "moving a folder into itself showed no error")
     XCTAssertEqual(moveError.label, "A folder can’t be moved into itself or a folder inside it.")
     XCTAssertFalse(app.buttons["Move to Extras"].isEnabled, "a folder can move into itself")
@@ -1396,15 +1396,15 @@ final class FilesBrowserJourneyTests: XCTestCase {
 
   func testTrashRestoreRefusalsKeepTheRow() {
     openSeededTrash("restore-rejected")
-    restoreBlueVelvet()
+    restoreQuietOrchard()
     XCTAssertTrue(app.staticTexts["Restore could not start"].appears(within: 10))
-    assertBlueVelvetStays()
+    assertQuietOrchardStays()
     leaveTrashAndSignOut()
 
     app.terminate()
     app.launchArguments = ["--putio-harness-scenario", "files-browser"]
     openSeededTrash("still-moving")
-    restoreBlueVelvet()
+    restoreQuietOrchard()
     let alert = app.putioAlert("Restore could not start")
     XCTAssertTrue(alert.appears(within: 10), "TRASH_INCOMPLETE_TRASH showed no alert")
     XCTAssertTrue(
@@ -1417,11 +1417,11 @@ final class FilesBrowserJourneyTests: XCTestCase {
     alert.buttons["trash.still-moving.ok"].tap()
     XCTAssertTrue(alert.disappears(within: 5))
     XCTAssertFalse(app.staticTexts["Restore could not start"].exists, "the alert also toasted")
-    assertBlueVelvetStays()
+    assertQuietOrchardStays()
     leaveTrashAndSignOut()
   }
 
-  private func restoreBlueVelvet() {
+  private func restoreQuietOrchard() {
     let row = element(identifier: "trash.item.4302").firstMatch
     XCTAssertTrue(waitUntilHittable(row, timeout: 10), "Trash never loaded")
     openLeadingSwipe(on: row)
@@ -1431,7 +1431,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(row.disappears(within: 2), "the restored row waited for the reply")
   }
 
-  private func assertBlueVelvetStays() {
+  private func assertQuietOrchardStays() {
     let row = element(identifier: "trash.item.4302").firstMatch
     XCTAssertTrue(row.appears(within: 5), "a refused restore lost the row")
     let header = element(identifier: "trash.header")
@@ -1897,7 +1897,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     for reason in reasons {
       XCTAssertTrue(app.staticTexts[reason].appears(within: 10), "never said: \(reason)")
       XCTAssertTrue(app.staticTexts["Couldn’t load this"].exists, "the failure has no title")
-      XCTAssertTrue(app.navigationBars["Blue Lights"].exists, "the failure lost its folder")
+      XCTAssertTrue(app.navigationBars["Night Ferry"].exists, "the failure lost its folder")
       if reason == reasons[0] { addScreenshot(named: "runtime-folder-forbidden") }
       XCTAssertTrue(waitUntilHittable(retry, timeout: 5), "the failure offers no Try again")
       retry.tap()
@@ -2019,30 +2019,30 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let searchField = app.searchFields.firstMatch
     XCTAssertTrue(waitUntilHittable(searchField, timeout: 5))
     searchField.tap()
-    searchField.typeText("blue")
+    searchField.typeText("ferry")
     let folder = element(identifier: "files.search-item.440")
     let episode = element(identifier: "files.search-item.441")
     let subtitle = element(identifier: "files.search-item.445")
     XCTAssertTrue(folder.appears(within: 10), "the folder result never appeared")
     XCTAssertTrue(subtitle.exists, "the subtitle result is missing")
     let requests = element(identifier: "search.requests")
-    XCTAssertEqual(requests.value as? String, "blue|", "typing sent more than one search")
+    XCTAssertEqual(requests.value as? String, "ferry|", "typing sent more than one search")
     XCTAssertEqual(
       element(identifier: "files.search-total").label, "4 results",
       "the search lacks put.io's match total")
     XCTAssertEqual(element(identifier: "files.search-group.folders").label, "Folders")
     XCTAssertEqual(element(identifier: "files.search-group.files").label, "Files")
-    XCTAssertTrue(app.staticTexts["in Blue Lights"].firstMatch.appears(within: 10))
+    XCTAssertTrue(app.staticTexts["in Night Ferry"].firstMatch.appears(within: 10))
     addScreenshot(named: "runtime-search-grouped")
 
     element(identifier: "files.search-filter.videos").tap()
     XCTAssertTrue(folder.disappears(within: 10), "Videos kept the folder")
     XCTAssertTrue(episode.appears(within: 10), "Videos lost the episode")
     XCTAssertFalse(subtitle.exists, "Videos kept the subtitle")
-    XCTAssertEqual(requests.value as? String, "blue|;blue|VIDEO", "Videos sent the wrong type")
+    XCTAssertEqual(requests.value as? String, "ferry|;ferry|VIDEO", "Videos sent the wrong type")
     element(identifier: "files.search-filter.all").tap()
     XCTAssertTrue(folder.appears(within: 10), "All never brought the folder back")
-    XCTAssertEqual(requests.value as? String, "blue|;blue|VIDEO;blue|")
+    XCTAssertEqual(requests.value as? String, "ferry|;ferry|VIDEO;ferry|")
 
     _ = openContextMenu(for: episode, actionLabel: "Move")
     XCTAssertTrue(app.buttons["Play"].exists, "the result menu lacks Play")
@@ -2081,10 +2081,10 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(element(identifier: "files.search-filters").exists, "no filters on no results")
     addScreenshot(named: "runtime-search-none")
 
-    let long = "blue lights season four episode one organic 1080p hdtv"
+    let long = "night ferry season four episode one putio 1080p hdtv"
     replaceSearchQuery(long, in: searchField)
     let shown =
-      "No files or folders named blue lights season four episode one organic 1080p…. "
+      "No files or folders named night ferry season four episode one putio 1080p…. "
       + "Try fewer words."
     XCTAssertTrue(app.staticTexts[shown].appears(within: 10), "the long query was not cut")
     XCTAssertTrue(element(identifier: "files.search-filters").exists)
@@ -2117,7 +2117,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     app.buttons["Search"].tap()
     XCTAssertTrue(waitUntilHittable(searchField, timeout: 5))
     searchField.tap()
-    searchField.typeText("blue\n")
+    searchField.typeText("ferry\n")
     XCTAssertTrue(
       app.staticTexts["Couldn’t search"].appears(within: 10), "offline search never failed")
     XCTAssertTrue(element(identifier: "files.search-filters").exists)
@@ -2167,24 +2167,24 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(
       app.staticTexts["Find your files"].appears(within: 5), "history off showed searches")
     field.tap()
-    field.typeText("blue\n")
+    field.typeText("ferry\n")
     XCTAssertTrue(element(identifier: "files.search-item.440").appears(within: 10))
     clearSearchQuery(in: field)
     XCTAssertTrue(
-      app.staticTexts["Find your files"].appears(within: 5), "history off recorded blue")
+      app.staticTexts["Find your files"].appears(within: 5), "history off recorded ferry")
 
     app.launchArguments[app.launchArguments.count - 1] = "fail-write"
     relaunchSignedIn()
     app.buttons["Search"].tap()
-    assertRecentSearches(["blue lights", "sintel", "mp3", "tree rings"])
+    assertRecentSearches(["night ferry", "sintel", "mp3", "tree rings"])
     app.buttons["files.search-recent-remove.mp3"].tap()
     XCTAssertTrue(
       app.staticTexts["Couldn’t update recent searches"].appears(within: 10),
       "no write failure toast")
-    assertRecentSearches(["blue lights", "sintel", "mp3", "tree rings"])
+    assertRecentSearches(["night ferry", "sintel", "mp3", "tree rings"])
     addScreenshot(named: "runtime-search-recent-failed")
     app.buttons["files.search-recent-remove.mp3"].tap()
-    assertRecentSearches(["blue lights", "sintel", "tree rings"])
+    assertRecentSearches(["night ferry", "sintel", "tree rings"])
 
     signOutFromAccount()
   }
