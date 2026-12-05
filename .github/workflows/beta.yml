@@ -46,23 +46,18 @@ jobs:
       contents: read
     with:
       expected_sha: ${{ inputs.expected_sha }}
+      version: ${{ inputs.version }}
 
   inputs:
-    name: Validate inputs
+    name: Pick the build number
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
       build-number: ${{ steps.inputs.outputs.build-number }}
     steps:
-      - name: Validate the version and pick the build number
+      - name: Pick the build number
         id: inputs
-        env:
-          BETA_VERSION: ${{ inputs.version }}
         run: |
-          if ! [[ "$BETA_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "version must look like 1.0.0" >&2
-            exit 1
-          fi
           read -r day clock < <(date -u '+%y%m%d %H%M')
           echo "build-number=$day.$((10#$clock))" >> "$GITHUB_OUTPUT"
 

@@ -7,6 +7,10 @@ on:
         description: Full SHA of the next commit to deliver
         required: true
         type: string
+      version:
+        description: Marketing version to deliver, such as 1.0.0
+        required: true
+        type: string
     outputs:
       sha:
         description: Validated commit to check out
@@ -31,11 +35,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_SHA: ${{ inputs.expected_sha }}
+          VERSION: ${{ inputs.version }}
           RUN_REF: ${{ github.ref }}
           RUN_SHA: ${{ github.sha }}
         run: |
           if [ "$RUN_REF" != "refs/heads/next" ]; then
             echo "Delivery runs only from next, not $RUN_REF" >&2
+            exit 1
+          fi
+
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "version must look like 1.0.0" >&2
             exit 1
           fi
 

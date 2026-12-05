@@ -25,10 +25,10 @@ gh workflow run beta.yml --repo putdotio/putio-ios --ref next -f expected_sha="$
 ```
 
 [Delivery ref](../.github/workflows/delivery-ref.yml) fails the run unless it
-runs from `next`, `expected_sha` is still the head of `next`, and Next CI passed
-on that commit's push. It does not wait: dispatch again once CI passes.
-[The beta tool](../scripts/beta.ts) owns the rest: the identities, the release
-values each app takes, and the archive checks.
+runs from `next`, `version` looks like `1.0.0`, `expected_sha` is still the head
+of `next`, and Next CI passed on that commit's push. It does not wait: dispatch
+again once CI passes. [The beta tool](../scripts/beta.ts) owns the rest: the
+identities, the release values each app takes, and the archive checks.
 
 Both apps share the bundle ID `io.put.putio` and one App Store Connect record,
 so a TestFlight build installs as one app across iPhone and Apple TV.

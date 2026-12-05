@@ -41,6 +41,7 @@ jobs:
       contents: read
     with:
       expected_sha: ${{ inputs.expected_sha }}
+      version: ${{ inputs.version }}
 
   listing:
     name: ${{ matrix.name }} listing
