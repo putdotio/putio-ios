@@ -175,7 +175,7 @@ final class SubtitlesJourneyTests: XCTestCase {
     let text = element("video.subtitle-text")
     let chip = element("video.chip.subtitles")
     XCTAssertTrue(waitForValue(subtitle, "en"), "subtitle: \(subtitle.value ?? "")")
-    XCTAssertTrue(waitForValue(text, "English subtitle"), "shown: \(text.value ?? "")")
+    XCTAssertTrue(waitForValue(text, "Previously on Low Tide."), "shown: \(text.value ?? "")")
     XCTAssertTrue(waitForValue(audio, "en"), "audio: \(audio.value ?? "")")
     pausePlayback()
 

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style id="design-tokens"></style>
+    <style id="brand-fonts"></style>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        width: var(--frame-width);
+        height: var(--frame-height);
+        background: var(--yellow-solid);
+        display: grid;
+        grid-template-rows: var(--caption-block) 1fr;
+        overflow: hidden;
+        font-family: "GT America", -apple-system, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .caption {
+        margin: 0;
+        padding: var(--caption-padding-block) var(--caption-padding-inline) 0;
+        overflow: hidden;
+        text-align: center;
+        color: #000;
+        font-size: var(--caption-size);
+        line-height: 1.1;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        text-transform: none;
+        text-wrap: balance;
+      }
+
+      .device {
+        justify-self: center;
+        align-self: end;
+        width: var(--device-width);
+        border-radius: var(--device-radius) var(--device-radius) 0 0;
+        background: #000;
+        padding: var(--device-bezel) var(--device-bezel) 0;
+        overflow: hidden;
+      }
+
+      .device img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: var(--screen-radius) var(--screen-radius) 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="caption" id="caption"></p>
+    <div class="device">
+      <img id="screenshot" alt="" />
+    </div>
+  </body>
+</html>

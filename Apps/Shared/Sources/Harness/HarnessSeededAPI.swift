@@ -1954,7 +1954,9 @@ import Foundation
         200,
         """
         {"total":2,"cursor":"search-harness-page-2","files":[
-          \(folderObject(id: 410, name: fileActionsLock.withLock { harnessFolderName }, parentID: 0))
+          \(folderObject(
+            id: 410, name: fileActionsLock.withLock { harnessFolderName }, parentID: 0,
+            size: 1_073_741_824))
         ]}
         """
       )
@@ -3986,7 +3988,7 @@ import Foundation
             "name": \(jsonString(folderName)),
             "file_type": "FOLDER",
             "parent_id": 0,
-            "size": \(seasonFolderSeeded ? harnessFolderSize : 0),
+            "size": \(seasonFolderSeeded ? harnessFolderSize : 1_073_741_824),
             "created_at": "2026-08-28T10:00:00Z",
             "updated_at": "2026-08-29T10:00:00Z"
           }
@@ -4204,7 +4206,7 @@ import Foundation
             "name": \(jsonString(folderName)),
             "file_type": "FOLDER",
             "parent_id": 0,
-            "size": \(seasonFolderSeeded ? harnessFolderSize : 0),
+            "size": \(seasonFolderSeeded ? harnessFolderSize : 1_073_741_824),
             "created_at": "2026-08-28T10:00:00Z",
             "updated_at": "2026-08-29T10:00:00Z"
           },
@@ -4235,6 +4237,10 @@ import Foundation
       "playback_issues": []}
       """
 
+    private static let playbackFileSizes: [Int: Int64] = [
+      411: 1_073_741_824, 412: 734_003_200, 414: 712_441_856,
+    ]
+
     private static func playbackFile(id: Int, name: String, startFrom: Int) -> String {
       let needsConversion: Bool
       if id == 411 {
@@ -4251,6 +4257,7 @@ import Foundation
             "name": "\(name)",
             "file_type": "VIDEO",
             "parent_id": \(id == 411 ? 410 : 0),
+            "size": \(playbackFileSizes[id] ?? 0),
             "created_at": "2026-09-01T12:00:00",
             "updated_at": "2026-09-01T12:00:00",
             "need_convert": \(needsConversion),

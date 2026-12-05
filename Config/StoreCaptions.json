@@ -1,0 +1,13 @@
+{
+  "locales": {
+    "en-US": {
+      "files": "Everything you stashed",
+      "player": "Play it right here",
+      "downloads": "Take it offline",
+      "history": "See what landed",
+      "search": "Find it in a flash",
+      "home": "Pick up where you left off",
+      "account": "Knobs and dials"
+    }
+  }
+}

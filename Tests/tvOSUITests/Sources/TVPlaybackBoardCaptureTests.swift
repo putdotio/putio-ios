@@ -12,6 +12,26 @@ final class TVPlaybackBoardCaptureTests: XCTestCase {
       "the harness serves the playback media")
   }
 
+  func testPlayerBoard() {
+    app.launchArguments = [
+      "--putio-harness-scenario", "signed-in", "--putio-harness-tv-browse",
+      "--putio-harness-subtitled-stream",
+    ]
+    app.launch()
+    XCTAssertTrue(TVTabBar(app).open("Files"))
+    remote.press(.down)
+    XCTAssertTrue(element("files.item.412").waitForExistence(timeout: 15))
+    XCTAssertTrue(focus("files.item.412"))
+    remote.press(.select)
+
+    XCTAssertTrue(element("video.ready").waitForExistence(timeout: 30))
+    pause(3)
+    remote.press(.select)
+    XCTAssertTrue(waitUntil(timeout: 5) { self.element("video.rate").value as? String == "0" })
+    pause(1.5)
+    capture("rd-tvos-pb-01-player")
+  }
+
   func testConvertingBoard() {
     app.launchArguments = [
       "--putio-harness-scenario", "signed-in", "--putio-harness-tv-browse",
