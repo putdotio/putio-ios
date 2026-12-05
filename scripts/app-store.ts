@@ -10,7 +10,7 @@
 import { execFile } from "node:child_process";
 import { appendFile, copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -25,9 +25,10 @@ export type AppStoreConfig = Readonly<{
   platform: Platform;
   primaryLocale: string;
   metadataDir: string;
+  initialVersion: string | undefined;
   version: Readonly<{ releaseType: ReleaseType; phasedRelease: boolean }>;
   ageRating: Readonly<Record<string, AgeRatingValue>>;
-  screenshots: Readonly<{ dir: string; sets: readonly ScreenshotSet[] }>;
+  screenshots: Readonly<{ dir: string; sets: readonly ScreenshotSet[] }> | undefined;
 }>;
 
 // asc 7.9.0 accepts both Apple vocabularies for frequency answers.
@@ -106,10 +107,9 @@ export const appStoreLocale = (locale: string, context: string): string => {
   return locale;
 };
 
-export const parseConfig = (raw: unknown): AppStoreConfig => {
-  const context = "Config/AppStore.json";
+export const parseConfig = (raw: unknown, context = "Config/AppStore.json"): AppStoreConfig => {
   if (!isObject(raw)) throw new Error(`${context} must be an object`);
-  expectKeys(raw, ["$comment", "appId", "platform", "primaryLocale", "metadataDir", "version", "ageRating", "screenshots"], context);
+  expectKeys(raw, ["$comment", "appId", "platform", "primaryLocale", "metadataDir", "initialVersion", "version", "ageRating", "screenshots"], context);
 
   const appId = stringAt(raw, "appId", context);
   if (!/^\d+$/.test(appId)) throw new Error(`${context}.appId must be the numeric App Store Connect app ID`);
@@ -125,6 +125,12 @@ export const parseConfig = (raw: unknown): AppStoreConfig => {
   }
   if (typeof version.phasedRelease !== "boolean") throw new Error(`${context}.version.phasedRelease must be a boolean`);
 
+  const initialVersion = raw.initialVersion === undefined ? undefined : stringAt(raw, "initialVersion", context);
+  if (initialVersion !== undefined && !VERSION_PATTERN.test(initialVersion)) throw new Error(`${context}.initialVersion must look like 3.0.0`);
+  if (initialVersion !== undefined && version.phasedRelease) {
+    throw new Error(`${context}.version.phasedRelease must be false: App Store Connect phases only updates, and ${initialVersion} is the first release`);
+  }
+
   const ageRating = objectAt(raw, "ageRating", context);
   for (const [key, value] of Object.entries(ageRating)) {
     const field = AGE_RATING_FIELDS[key];
@@ -136,7 +142,19 @@ export const parseConfig = (raw: unknown): AppStoreConfig => {
     }
   }
 
-  const screenshots = objectAt(raw, "screenshots", context);
+  return {
+    appId,
+    platform: platform as Platform,
+    primaryLocale: appStoreLocale(stringAt(raw, "primaryLocale", context), `${context}.primaryLocale`),
+    metadataDir: stringAt(raw, "metadataDir", context),
+    initialVersion,
+    version: { releaseType, phasedRelease: version.phasedRelease },
+    ageRating: ageRating as Record<string, AgeRatingValue>,
+    screenshots: raw.screenshots === undefined ? undefined : parseScreenshots(objectAt(raw, "screenshots", context), context),
+  };
+};
+
+const parseScreenshots = (screenshots: JsonObject, context: string): NonNullable<AppStoreConfig["screenshots"]> => {
   expectKeys(screenshots, ["dir", "sets"], `${context}.screenshots`);
   const rawSets = screenshots.sets;
   if (!Array.isArray(rawSets) || rawSets.length === 0) throw new Error(`${context}.screenshots.sets must be a non-empty array`);
@@ -151,15 +169,7 @@ export const parseConfig = (raw: unknown): AppStoreConfig => {
     if (overlapping) throw new Error(`${context}.screenshots: prefix ${set.prefix} also matches ${overlapping.prefix}`);
   }
 
-  return {
-    appId,
-    platform: platform as Platform,
-    primaryLocale: appStoreLocale(stringAt(raw, "primaryLocale", context), `${context}.primaryLocale`),
-    metadataDir: stringAt(raw, "metadataDir", context),
-    version: { releaseType, phasedRelease: version.phasedRelease },
-    ageRating: ageRating as Record<string, AgeRatingValue>,
-    screenshots: { dir: stringAt(screenshots, "dir", `${context}.screenshots`), sets },
-  };
+  return { dir: stringAt(screenshots, "dir", `${context}.screenshots`), sets };
 };
 
 export type AgeRatingChange = Readonly<{ field: string; desired: AgeRatingValue; remote: Json | undefined }>;
@@ -354,7 +364,7 @@ const exists = async (path: string): Promise<boolean> => {
   }
 };
 
-const loadConfig = async (path: string): Promise<AppStoreConfig> => parseConfig(JSON.parse(await readFile(path, "utf8")));
+const loadConfig = async (path: string): Promise<AppStoreConfig> => parseConfig(JSON.parse(await readFile(path, "utf8")), relative(root, path));
 
 const report = async (markdown: string): Promise<void> => {
   process.stdout.write(`${markdown}\n`);
@@ -365,26 +375,38 @@ const report = async (markdown: string): Promise<void> => {
 const versionFile = (config: AppStoreConfig, version: string): string =>
   resolve(root, config.metadataDir, "version", version, `${config.primaryLocale}.json`);
 
-const requireWhatsNew = async (config: AppStoreConfig, version: string): Promise<void> => {
+const checkWhatsNew = async (config: AppStoreConfig, version: string): Promise<string> => {
   const path = versionFile(config, version);
-  if (!(await exists(path))) throw new Error(`${config.metadataDir}/version/${version}/${config.primaryLocale}.json is missing; every version needs its What's New`);
+  const name = `${config.metadataDir}/version/${version}/${config.primaryLocale}.json`;
+  const initial = version === config.initialVersion;
+  if (!(await exists(path))) throw new Error(`${name} is missing; every version needs its ${initial ? "description" : "What's New"}`);
   const localization: unknown = JSON.parse(await readFile(path, "utf8"));
-  if (!isObject(localization) || typeof localization.whatsNew !== "string" || localization.whatsNew.trim() === "") {
-    throw new Error(`${config.metadataDir}/version/${version}/${config.primaryLocale}.json has no whatsNew`);
+  if (!isObject(localization)) throw new Error(`${name} must be an object`);
+  if (initial) {
+    if ("whatsNew" in localization) throw new Error(`${name} has whatsNew; App Store Connect takes none for the first release`);
+    return `- ${version} is the first release, so it has no What's New`;
   }
+  if (typeof localization.whatsNew !== "string" || localization.whatsNew.trim() === "") throw new Error(`${name} has no whatsNew`);
+  return `- ${version} has What's New for ${config.primaryLocale}`;
+};
+
+const requireScreenshots = (config: AppStoreConfig): NonNullable<AppStoreConfig["screenshots"]> => {
+  if (!config.screenshots) throw new Error("the config manages no screenshots; add a screenshots section first");
+  return config.screenshots;
 };
 
 // Copies each set into its own directory, because asc validates and
 // uploads one device type per directory.
 const stageScreenshots = async (config: AppStoreConfig): Promise<{ dir: string; sets: { locale: string; set: ScreenshotSet; path: string; count: number }[] }> => {
-  const source = resolve(root, config.screenshots.dir);
+  const screenshots = requireScreenshots(config);
+  const source = resolve(root, screenshots.dir);
   const locales = (await readdir(source, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-  if (locales.length === 0) throw new Error(`${config.screenshots.dir} has no locale directories`);
+  if (locales.length === 0) throw new Error(`${screenshots.dir} has no locale directories`);
   // Validate everything before creating the staging directory, so a rejection leaves nothing behind.
   const plan: { locale: string; assigned: Map<ScreenshotSet, string[]> }[] = [];
   for (const locale of locales) {
-    appStoreLocale(locale, `${config.screenshots.dir}/${locale}`);
-    plan.push({ locale, assigned: assignScreenshots(config.screenshots.sets, await readdir(join(source, locale))) });
+    appStoreLocale(locale, `${screenshots.dir}/${locale}`);
+    plan.push({ locale, assigned: assignScreenshots(screenshots.sets, await readdir(join(source, locale))) });
   }
   const staged = await mkdtemp(join(tmpdir(), "putio-app-store-screenshots-"));
   const sets: { locale: string; set: ScreenshotSet; path: string; count: number }[] = [];
@@ -411,9 +433,10 @@ const check = async (config: AppStoreConfig, version: string | undefined): Promi
   if (!(await exists(metadataDir))) throw new Error(`${config.metadataDir}/ is missing`);
   await asc(["metadata", "validate", "--dir", metadataDir, "--output", "json"]);
   lines.push(`- Metadata in \`${config.metadataDir}/\` passes \`asc metadata validate\``);
-  if (version) {
-    await requireWhatsNew(config, version);
-    lines.push(`- ${version} has What's New for ${config.primaryLocale}`);
+  if (version) lines.push(await checkWhatsNew(config, version));
+  if (!config.screenshots) {
+    lines.push("- Screenshots are not managed");
+    return lines;
   }
   if (!(await exists(resolve(root, config.screenshots.dir)))) throw new Error(`${config.screenshots.dir}/ is missing`);
   const staged = await stageScreenshots(config);
@@ -450,10 +473,11 @@ const fetchAgeRating = async (config: AppStoreConfig, remote: RemoteVersion | un
   return declaration.data.attributes;
 };
 
-const metadataArgs = (config: AppStoreConfig, version: string): string[] => [
-  "metadata", "push", "--app", config.appId, "--version", version, "--platform", config.platform,
-  "--dir", resolve(root, config.metadataDir),
-];
+const metadataArgs = async (config: AppStoreConfig, version: string): Promise<string[]> => {
+  const dir = resolve(root, config.metadataDir);
+  const scopes = (await exists(join(dir, "categories.json"))) ? "localizations,categories" : "localizations";
+  return ["metadata", "push", "--app", config.appId, "--version", version, "--platform", config.platform, "--dir", dir, "--include", scopes];
+};
 
 const formatValue = (value: Json | undefined): string => (value === undefined ? "unset" : JSON.stringify(value));
 
@@ -484,7 +508,7 @@ const plan = async (config: AppStoreConfig, version: string, exportDir: string |
 
   lines.push("### Metadata", "");
   if (remote) {
-    lines.push(await asc([...metadataArgs(config, version), "--dry-run", "--output", "markdown"]));
+    lines.push(await asc([...(await metadataArgs(config, version)), "--dry-run", "--output", "markdown"]));
   } else {
     lines.push("Applied after the version is created.");
   }
@@ -526,7 +550,7 @@ const apply = async (config: AppStoreConfig, version: string): Promise<void> => 
   }
 
   // --confirm lets asc apply an explicit null, which clears a managed field.
-  await asc([...metadataArgs(config, version), "--confirm", "--output", "json"]);
+  await asc([...(await metadataArgs(config, version)), "--confirm", "--output", "json"]);
   lines.push(`- Metadata: applied \`${config.metadataDir}/\` for ${version}`);
 
   const changes = ageRatingChanges(config.ageRating, await fetchAgeRating(config, remote));
@@ -551,6 +575,7 @@ const validate = async (config: AppStoreConfig, version: string, strict: boolean
 };
 
 const screenshots = async (config: AppStoreConfig, version: string, dryRun: boolean): Promise<void> => {
+  requireScreenshots(config);
   await check(config, version);
   requireEditable(version, await fetchRemoteVersion(config, version));
   const staged = await stageScreenshots(config);
