@@ -23,6 +23,7 @@ interface LockInputs {
   storeScreenshots: string;
   storeCaptions: string;
   template: string;
+  renderer: string;
   designTokens: string;
 }
 
