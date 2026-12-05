@@ -7,6 +7,7 @@ import {
   type AppSnapshot,
   buildNumber,
   dispatchProblems,
+  refProblems,
   exportOptions,
   fontProblems,
   lanes,
@@ -169,6 +170,13 @@ test("any other dispatch is refused", () => {
   for (const [label, change, message] of refused) {
     assert.match(dispatchProblems({ ...dispatch, ...change }).join("\n"), message, label);
   }
+});
+
+test("the ref check accepts the verified head and ignores beta-only inputs", () => {
+  const { version: _version, timeoutMinutes: _timeout, groups: _groups, ...ref } = dispatch;
+  assert.deepEqual(refProblems(ref), []);
+  assert.match(refProblems({ ...ref, ref: "refs/heads/main" }).join("\n"), /only from refs\/heads\/next/);
+  assert.match(refProblems({ ...ref, runs: { workflow_runs: [] } }).join("\n"), /Next CI has no successful push run/);
 });
 
 test("every brand font must be present with its pinned checksum", () => {

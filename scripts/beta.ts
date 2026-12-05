@@ -240,24 +240,28 @@ ${profiles}
 `;
 };
 
-type Dispatch = Readonly<{
+type RefDispatch = Readonly<{
   ref: string;
   sha: string;
   expectedSha: string;
-  version: string;
-  timeoutMinutes: string;
-  groups: string;
   branch: unknown;
   runs: unknown;
 }>;
 
+type Dispatch = RefDispatch &
+  Readonly<{
+    version: string;
+    timeoutMinutes: string;
+    groups: string;
+  }>;
+
 const isDictionary = (value: unknown): value is Dictionary =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-export const dispatchProblems = (dispatch: Dispatch): string[] => {
+export const refProblems = (dispatch: RefDispatch): string[] => {
   const problems: string[] = [];
   const { sha } = dispatch;
-  if (dispatch.ref !== "refs/heads/next") problems.push(`the beta lane runs only from refs/heads/next, not ${dispatch.ref}`);
+  if (dispatch.ref !== "refs/heads/next") problems.push(`next delivery runs only from refs/heads/next, not ${dispatch.ref}`);
   if (!/^[0-9a-f]{40}$/.test(sha)) problems.push("GitHub supplied an invalid workflow SHA");
   if (!/^[0-9a-f]{40}$/.test(dispatch.expectedSha)) problems.push("expected_sha must be an exact 40-character commit SHA");
   else if (dispatch.expectedSha !== sha) problems.push(`next moved: expected ${dispatch.expectedSha}, the workflow resolved ${sha}`);
@@ -272,7 +276,11 @@ export const dispatchProblems = (dispatch: Dispatch): string[] => {
     (run) => isDictionary(run) && run.head_sha === sha && run.event === "push" && run.conclusion === "success",
   );
   if (!verified) problems.push(`Next CI has no successful push run on ${sha}; wait for it to pass`);
+  return problems;
+};
 
+export const dispatchProblems = (dispatch: Dispatch): string[] => {
+  const problems = refProblems(dispatch);
   problems.push(...versionProblems(dispatch.version, "1"));
   if (!/^[0-9]+$/.test(dispatch.timeoutMinutes) || Number(dispatch.timeoutMinutes) < 1 || Number(dispatch.timeoutMinutes) > 120) {
     problems.push("processing_timeout_minutes must be a whole number from 1 to 120");
@@ -496,6 +504,18 @@ const main = (argv: readonly string[], env: Environment): void => {
         "the beta dispatch was refused",
       );
       return;
+    case "check-ref":
+      settled(
+        refProblems({
+          ref: env.RUN_REF ?? "",
+          sha: env.RUN_SHA ?? "",
+          expectedSha: env.EXPECTED_SHA ?? "",
+          branch: readJson(argument(0, "branch.json")),
+          runs: readJson(argument(1, "runs.json")),
+        }),
+        "the dispatch was refused",
+      );
+      return;
     case "check-fonts": {
       const manifest = loadFontManifest();
       settled(
@@ -517,7 +537,7 @@ const main = (argv: readonly string[], env: Environment): void => {
       validateArchive(argument(0, "platform"), argument(1, "version"), argument(2, "build"), argument(3, "archive"), env);
       return;
     default:
-      throw new Error("usage: beta.ts <build-number|check-dispatch|check-fonts|profiles|xcodebuild-arguments|export-options|validate>");
+      throw new Error("usage: beta.ts <build-number|check-dispatch|check-ref|check-fonts|profiles|xcodebuild-arguments|export-options|validate>");
   }
 };
 
