@@ -161,7 +161,8 @@ final class BoardCaptureTests: XCTestCase {
     let onPhone = ProcessInfo.processInfo.environment["PUTIO_BOARD_DEVICE"] != "ipad"
     if fixture == "empty", !onPhone { assertIPadEmpty() }
     try captureBoard(board)
-    guard !notificationsOff else { return }
+    let captureOnly = ProcessInfo.processInfo.environment["PUTIO_BOARD_CAPTURE_ONLY"] == "1"
+    guard !notificationsOff, !captureOnly else { return }
     if fixture == "list", onPhone {
       let video = app.buttons["downloads.item.9001"].firstMatch
       app.bringIntoView(video)

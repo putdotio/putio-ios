@@ -581,6 +581,7 @@ struct BoardCapture: Equatable, Sendable {
   var testEnvironment: [String: String] {
     var posture = ["PUTIO_BOARD_ID": id, "PUTIO_BOARD_DEVICE": device.layoutName]
     posture["PUTIO_BOARD_ORIENTATION"] = orientation?.rawValue
+    if device == .storeIphone || device == .storeIpad { posture["PUTIO_BOARD_CAPTURE_ONLY"] = "1" }
     return environment.merging(posture) { declared, _ in declared }
   }
 
