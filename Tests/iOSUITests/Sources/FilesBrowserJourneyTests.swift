@@ -986,7 +986,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let usedBeforeDeletions = usedStorage.label
     trashEntry.tap()
 
-    let restoreRow = app.staticTexts["Restore Me"]
+    let restoreRow = app.staticTexts["Deleted Scenes"]
     XCTAssertTrue(restoreRow.appears(within: 10))
     let refreshStart = restoreRow.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     refreshStart.press(
@@ -1004,7 +1004,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     retryRefresh.tap()
     XCTAssertTrue(refreshError.disappears(within: 5))
     // The second page loads on its own, as Files pages do.
-    XCTAssertTrue(app.staticTexts["Empty Me"].appears(within: 5))
+    XCTAssertTrue(app.staticTexts["Rough Cuts"].appears(within: 5))
     XCTAssertTrue(element(identifier: "trash.load-more").disappears(within: 5))
     XCTAssertTrue(element(identifier: "trash.header").exists)
     let restoreDetail = app.staticTexts.matching(
@@ -1024,7 +1024,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let bulkRestore = app.buttons["selection.action.restore"]
     XCTAssertTrue(bulkRestore.appears(within: 5))
     XCTAssertFalse(bulkRestore.isEnabled)
-    app.staticTexts["Empty Me"].tap()
+    app.staticTexts["Rough Cuts"].tap()
     XCTAssertTrue(bulkRestore.isEnabled, "selecting a Trash row did not enable Restore")
     addScreenshot(named: "runtime-trash-selection")
     XCTAssertTrue(app.buttons["selection.action.delete"].isEnabled)
@@ -1049,10 +1049,10 @@ final class FilesBrowserJourneyTests: XCTestCase {
     app.buttons["Account"].tap()
     XCTAssertTrue(waitUntilHittable(trashEntry, timeout: 5))
     trashEntry.tap()
-    XCTAssertTrue(app.staticTexts["Delete Me"].appears(within: 5))
+    XCTAssertTrue(app.staticTexts["Old Drafts"].appears(within: 5))
     XCTAssertTrue(restoreRow.disappears(within: 5))
 
-    let deleteRow = app.staticTexts["Delete Me"]
+    let deleteRow = app.staticTexts["Old Drafts"]
     XCTAssertTrue(waitUntilHittable(deleteRow, timeout: 5))
     let header = element(identifier: "trash.header")
     let headerBeforeDelete = header.label
@@ -1064,26 +1064,26 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(deleteAlert.appears(within: 5), "the menu deleted without asking")
     XCTAssertTrue(
       deleteAlert.staticTexts[
-        "“Delete Me” will be removed from trash right away. This cannot be undone."
+        "“Old Drafts” will be removed from trash right away. This cannot be undone."
       ].exists)
     deleteAlert.buttons["Cancel"].firstMatch.tap()
     XCTAssertTrue(deleteAlert.disappears(within: 5))
     XCTAssertTrue(deleteRow.exists, "Cancel removed the row")
 
-    dragTrashRow(named: "Delete Me", from: 0.9, to: 0.05, velocity: .fast)
+    dragTrashRow(named: "Old Drafts", from: 0.9, to: 0.05, velocity: .fast)
     XCTAssertTrue(deleteAlert.appears(within: 5), "a full trailing swipe deleted without asking")
     deleteAlert.buttons["Cancel"].firstMatch.tap()
     XCTAssertTrue(deleteAlert.disappears(within: 5))
     XCTAssertTrue(deleteRow.exists, "Cancel after a full swipe removed the row")
 
-    permanentlyDeleteTrashItem(id: 420, name: "Delete Me")
+    permanentlyDeleteTrashItem(id: 420, name: "Old Drafts")
     XCTAssertTrue(
       app.staticTexts["The request could not start"].appears(within: 5),
       "an earlier Cancel sent the delete")
     XCTAssertTrue(deleteRow.exists, "failed permanent delete removed the row")
 
-    permanentlyDeleteTrashItem(id: 420, name: "Delete Me")
-    XCTAssertTrue(app.staticTexts["“Delete Me” is no longer in trash."].appears(within: 5))
+    permanentlyDeleteTrashItem(id: 420, name: "Old Drafts")
+    XCTAssertTrue(app.staticTexts["“Old Drafts” is no longer in trash."].appears(within: 5))
     XCTAssertTrue(deleteRow.disappears(within: 5))
     XCTAssertNotEqual(header.label, headerBeforeDelete, "the size line kept the deleted row")
 
@@ -1095,14 +1095,14 @@ final class FilesBrowserJourneyTests: XCTestCase {
       ].exists)
     emptyAlert.buttons["Cancel"].firstMatch.tap()
     XCTAssertTrue(emptyAlert.disappears(within: 5))
-    XCTAssertTrue(app.staticTexts["Empty Me"].exists, "Cancel emptied Trash")
+    XCTAssertTrue(app.staticTexts["Rough Cuts"].exists, "Cancel emptied Trash")
 
     openEmptyTrashAlert(trashMenu, emptyAlert)
     emptyAlert.buttons["confirm-alert.confirm"].firstMatch.tap()
     XCTAssertTrue(
       app.staticTexts["The request could not start"].appears(within: 5),
       "an earlier Cancel sent the empty")
-    XCTAssertTrue(app.staticTexts["Empty Me"].exists, "a failed empty cleared the list")
+    XCTAssertTrue(app.staticTexts["Rough Cuts"].exists, "a failed empty cleared the list")
 
     openEmptyTrashAlert(trashMenu, emptyAlert)
     emptyAlert.buttons["confirm-alert.confirm"].firstMatch.tap()
@@ -1515,13 +1515,13 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(signIn.appears(within: 10))
     signIn.tap()
     XCTAssertTrue(element(identifier: "files.screen.0").appears(within: 10))
-    XCTAssertFalse(element(identifier: "files.item.419").exists, "Restore Me is not in Trash")
+    XCTAssertFalse(element(identifier: "files.item.419").exists, "Deleted Scenes is not in Trash")
     app.buttons["Account"].tap()
     let trashEntry = element(identifier: "account.trash")
     XCTAssertTrue(waitUntilHittable(trashEntry, timeout: 5))
     trashEntry.tap()
 
-    XCTAssertTrue(app.staticTexts["Restore Me"].appears(within: 10))
+    XCTAssertTrue(app.staticTexts["Deleted Scenes"].appears(within: 10))
     let trashMenu = app.buttons["trash.menu"]
     XCTAssertTrue(waitUntilHittable(trashMenu, timeout: 5))
     trashMenu.tap()
@@ -1564,7 +1564,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(root.appears(within: 10), "signed-in root browser never appeared")
 
     // Continuation: the second page lands without a tap once the footer renders.
-    let secondPageRow = app.staticTexts["Season Pack.zip"]
+    let secondPageRow = app.staticTexts["Low Tide Extras.zip"]
     XCTAssertTrue(secondPageRow.appears(within: 10), "continuation page never appended")
     XCTAssertFalse(element(identifier: "files.more.0").exists, "load-more footer lingered")
     XCTAssertFalse(app.showsAccent(on: app.buttons["files.sort"]), "the sort button is yellow")

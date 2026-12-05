@@ -91,7 +91,7 @@ Preconditions:
 
 - **Folder header.** Run `--only folder-header`. Screenshot:
   `runtime-folder-header`.
-- **Sort and continuation.** Run `--only sort-continuation`. `Season Pack.zip`
+- **Sort and continuation.** Run `--only sort-continuation`. `Low Tide Extras.zip`
   appends without a tap; `Z to A` puts `Document.pdf` first. Screenshot:
   `runtime-sorted-root`.
 - **Sort menu.** Run `--only sort-menu`. Low Tide walks every field and both
@@ -100,7 +100,7 @@ Preconditions:
   account default.
 - **Folder states.** Run `--only folder-states,folder-paging`.
   `--putio-harness-folder-states` adds `Empty` (423) and the 450-file
-  `Paging Folder` (460), whose page 2 fails once. Screenshots:
+  `Photo Archive` (460), whose page 2 fails once. Screenshots:
   `runtime-folder-empty`, `runtime-folder-load-more-failed`.
 - **Folder errors.** Run `--only folder-errors`.
   `--putio-harness-folder-fault <faults>@<folder id>` fails that folder's next

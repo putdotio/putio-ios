@@ -1705,7 +1705,7 @@ import Foundation
           """
           {
             "id": \(rootContinuationFileID),
-            "name": "Season Pack.zip",
+            "name": "Low Tide Extras.zip",
             "file_type": "ARCHIVE",
             "parent_id": 0,
             "size": 2147483648,
@@ -1717,7 +1717,7 @@ import Foundation
       if usesTVBrowse {
         rows.append(
           previewObject(
-            id: tvSecondPageFileID, name: "Season Pack 2.zip", type: "ARCHIVE", size: 4096))
+            id: tvSecondPageFileID, name: "Low Tide Extras 2.zip", type: "ARCHIVE", size: 4096))
       }
       return (200, "{\"files\":[\(rows.joined(separator: ","))]}")
     }
@@ -1797,7 +1797,7 @@ import Foundation
             event(
               808, "file_shared",
               fields:
-                #""file_name":"Missing Share.pdf","file_size":1024,"sharing_user_name":"Mira","file_id":999"#
+                #""file_name":"Static Bloom Liner Notes.pdf","file_size":1024,"sharing_user_name":"Mira","file_id":999"#
             )
           ),
           (807, event(807, "future_event")),
@@ -1818,13 +1818,13 @@ import Foundation
           (
             806,
             event(
-              806, "transfer_error", daysAgo: 1, fields: #""transfer_name":"Failed Download.zip""#)
+              806, "transfer_error", daysAgo: 1, fields: #""transfer_name":"Glass Orchard Soundtrack.zip""#)
           ),
           (
             805,
             event(
               805, "file_from_rss_deleted_for_space", daysAgo: 1,
-              fields: #""file_name":"Expired Episode.mkv","file_size":1024"#)
+              fields: #""file_name":"Northbound – Teaser.mkv","file_size":1024"#)
           ),
           (
             804,
@@ -1837,19 +1837,19 @@ import Foundation
             803,
             event(
               803, "transfer_from_rss_error", daysAgo: 3,
-              fields: #""transfer_name":"Missing Episode.mkv""#)
+              fields: #""transfer_name":"Quiet Hours – Trailer.mkv""#)
           ),
           (
             802,
             event(
               802, "transfer_callback_error", daysAgo: 3,
-              fields: #""transfer_name":"Callback Episode.mkv""#)
+              fields: #""transfer_name":"Low Tide – Pilot.mkv""#)
           ),
           (
             801,
             event(
               801, "upload", daysAgo: 10,
-              fields: #""file_name":"Earlier Upload.txt","file_size":2048,"file_id":0"#)
+              fields: #""file_name":"packing-list.txt","file_size":2048,"file_id":0"#)
           ),
         ]
       }
@@ -3154,7 +3154,7 @@ import Foundation
         return (
           200,
           """
-          {"parent":\(folderObject(id: tvFlakyFolderID, name: "Flaky Folder", parentID: 0)),
+          {"parent":\(folderObject(id: tvFlakyFolderID, name: "Location Scouting", parentID: 0)),
           "files":[\(rows.joined(separator: ","))],"total":\(rows.count)}
           """
         )
@@ -3662,9 +3662,9 @@ import Foundation
 
     private static var initialTrashFolders: [Int: ActionFolder] {
       [
-        trashRestoreFolderID: ActionFolder(name: "Restore Me", parentID: 0),
-        trashDeleteFolderID: ActionFolder(name: "Delete Me", parentID: 410),
-        trashEmptyFolderID: ActionFolder(name: "Empty Me", parentID: 0),
+        trashRestoreFolderID: ActionFolder(name: "Deleted Scenes", parentID: 0),
+        trashDeleteFolderID: ActionFolder(name: "Old Drafts", parentID: 410),
+        trashEmptyFolderID: ActionFolder(name: "Rough Cuts", parentID: 0),
       ]
     }
 
@@ -4022,16 +4022,16 @@ import Foundation
         + (usesTVBrowse
           ? [
             folderObject(id: tvEmptyFolderID, name: "Drafts", parentID: 0),
-            folderObject(id: tvFlakyFolderID, name: "Flaky Folder", parentID: 0),
+            folderObject(id: tvFlakyFolderID, name: "Location Scouting", parentID: 0),
           ] : [])
-        + (arrived ? [folderObject(id: tvArrivedFileID, name: "Arrived Folder", parentID: 0)] : [])
+        + (arrived ? [folderObject(id: tvArrivedFileID, name: "New Arrivals", parentID: 0)] : [])
         + (episodeMovedToRoot ? [flakyEpisodeObject(parentID: 0)] : [])
         + (usesTVMove
           ? [folderObject(id: tvDocumentariesFolderID, name: "Documentaries", parentID: 0)] : [])
         + (usesFolderStates
           ? (usesTVBrowse
             ? [] : [folderObject(id: tvEmptyFolderID, name: emptyFolderName, parentID: 0)])
-            + [folderObject(id: pagingFolderID, name: "Paging Folder", parentID: 0)]
+            + [folderObject(id: pagingFolderID, name: "Photo Archive", parentID: 0)]
           : [])
         + (usesPreviews
           ? [
@@ -4113,7 +4113,7 @@ import Foundation
       return (
         200,
         """
-        {"parent":\(folderObject(id: pagingFolderID, name: "Paging Folder", parentID: 0)),
+        {"parent":\(folderObject(id: pagingFolderID, name: "Photo Archive", parentID: 0)),
         "files":[\(rows.joined(separator: ","))],"cursor":\(cursor),"total":\(pagingFileCount)}
         """
       )
@@ -4134,7 +4134,7 @@ import Foundation
           503,
           fixtureError(
             statusCode: 503, type: "HARNESS_PAGING_RETRY",
-            message: "The Paging Folder's second page fails once for retry proof")
+            message: "The Photo Archive's second page fails once for retry proof")
         )
       }
       return pagingPage(offset: offset, perPage: perPage)
@@ -4217,7 +4217,7 @@ import Foundation
 
     private static func flakyEpisodeObject(parentID: Int) -> String {
       """
-      {"id":425,"name":"Flaky Episode.mkv","file_type":"VIDEO","parent_id":\(parentID),
+      {"id":425,"name":"Northbound – Behind the Scenes.mkv","file_type":"VIDEO","parent_id":\(parentID),
       "size":524288000,"created_at":"2026-08-28T10:00:00Z","updated_at":"2026-08-29T10:00:00Z",
       "start_from":0}
       """
