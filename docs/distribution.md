@@ -34,6 +34,10 @@ so a TestFlight build installs as one app across iPhone and Apple TV.
 | Putio   | 3001         | `IOS_APP_STORE`  |
 | PutioTV | 2951         | `TVOS_APP_STORE` |
 
+The iOS leg builds with `PUTIO_PRIMARY_APP_ICON=AppIconNightly`, so TestFlight
+builds carry the starfield icon. Builds for App Review must use the default
+`AppIcon`. The lane refuses an iOS archive with any other icon.
+
 The `release` Environment variable `PUTIO_APP_STORE_CONNECT_APP_ID` holds the
 record's Apple ID. Both legs stop at their first step while it is unset. The
 iOS leg also writes it to `PUTIO_APP_STORE_ID`, the listing behind the rating

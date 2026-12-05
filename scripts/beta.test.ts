@@ -56,6 +56,7 @@ test("each platform builds its production identity with its own OAuth client", (
     "PUTIO_INTERCOM_APP_ID=canaryapp",
     "PUTIO_CHROMECAST_RECEIVER_APP_ID=0A1B2C3D",
     "PUTIO_APP_STORE_ID=6700000001",
+    "PUTIO_PRIMARY_APP_ICON=AppIconNightly",
     "CODE_SIGN_STYLE=Manual",
     "CODE_SIGN_IDENTITY=Apple Distribution",
     `PUTIO_IOS_PROVISIONING_PROFILE=${UUID}`,
@@ -69,7 +70,7 @@ test("each platform builds its production identity with its own OAuth client", (
   assert.ok(tvos.includes("PUTIO_TVOS_BUNDLE_ID=io.put.putio"));
   assert.ok(tvos.includes("PUTIO_OAUTH_CLIENT_ID=2951"));
   assert.deepEqual(
-    tvos.filter((setting) => /INTERCOM|CHROMECAST|APP_STORE_ID|PUTIO_IOS|WATCH/.test(setting)),
+    tvos.filter((setting) => /INTERCOM|CHROMECAST|APP_STORE_ID|PUTIO_IOS|WATCH|APP_ICON/.test(setting)),
     [],
     "tvOS takes no iOS-only value",
   );
@@ -209,6 +210,7 @@ const phone: AppSnapshot = {
     ...telemetry,
     CFBundleIdentifier: "io.put.putio",
     DTPlatformName: "iphoneos",
+    CFBundleIcons: { CFBundlePrimaryIcon: { CFBundleIconFiles: ["AppIconNightly60x60"], CFBundleIconName: "AppIconNightly" } },
     PUTIO_OAUTH_CLIENT_ID: "3001",
     PUTIO_INTERCOM_API_KEY: iosEnv.PUTIO_INTERCOM_API_KEY,
     PUTIO_INTERCOM_APP_ID: iosEnv.PUTIO_INTERCOM_APP_ID,
@@ -219,7 +221,7 @@ const phone: AppSnapshot = {
   },
   files: [...bundled, "Frameworks/Sentry.framework/Sentry", "Frameworks/Sentry.framework/PrivacyInfo.xcprivacy"],
   linked: ["Sentry.framework/Sentry"],
-  catalogIcons: ["AppIcon"],
+  catalogIcons: ["AppIcon", "AppIconNightly"],
   fonts: fontDigests,
   privacy: { ...privacy, "Frameworks/Sentry.framework/PrivacyInfo.xcprivacy": { NSPrivacyTracking: false } },
 };
@@ -265,7 +267,8 @@ test("an archive that would not ship is refused, one finding per defect", () => 
     ["a Simulator build", withInfo(phone, { DTPlatformName: "iphonesimulator" }), /DTPlatformName/],
     ["no icon keys", withInfo(phone, { CFBundleIcons: undefined }), /CFBundleIconName is missing/],
     ["no asset catalog", { ...phone, catalogIcons: undefined }, /Assets\.car is missing/],
-    ["an icon the catalog lacks", { ...phone, catalogIcons: ["Other"] }, /Assets\.car holds no icon named "AppIcon"/],
+    ["an icon the catalog lacks", { ...phone, catalogIcons: ["Other"] }, /Assets\.car holds no icon named "AppIconNightly"/],
+    ["the production icon", withInfo(phone, { CFBundleIcons: { CFBundlePrimaryIcon: { CFBundleIconName: "AppIcon" } } }), /CFBundleIconName is "AppIcon"; expected AppIconNightly/],
     ["a Debug build", withInfo(phone, { PUTIO_SENTRY_ENVIRONMENT: "development" }), /PUTIO_SENTRY_ENVIRONMENT does not carry its release value/],
     ["the open-source OAuth client", withInfo(phone, { PUTIO_OAUTH_CLIENT_ID: "" }), /PUTIO_OAUTH_CLIENT_ID does not carry/],
     ["another DSN", withInfo(phone, { PUTIO_SENTRY_DSN: "" }), /PUTIO_SENTRY_DSN does not carry/],

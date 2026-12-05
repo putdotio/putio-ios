@@ -24,6 +24,7 @@ type App = Readonly<{
   sdk: string;
   fonts: string;
   icon: "catalog" | "brand-assets";
+  iconName?: string;
   plist: (values: ReadonlyMap<string, string>) => Dictionary;
   services: (values: ReadonlyMap<string, string>) => readonly string[];
 }>;
@@ -100,6 +101,7 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
         sdk: "iphoneos",
         fonts: "ios",
         icon: "catalog",
+        iconName: "AppIconNightly",
         plist: (values) => ({
           ...telemetry(values, "3001"),
           PUTIO_INTERCOM_API_KEY: required(values, "PUTIO_INTERCOM_API_KEY"),
@@ -191,6 +193,7 @@ export const xcodebuildArguments = (platform: string, version: string, build: st
     `CURRENT_PROJECT_VERSION=${build}`,
     `${lane.bundleSetting}=${lane.apps[0]?.bundleId}`,
     `PUTIO_OAUTH_CLIENT_ID=${lane.oauthClientId}`,
+    ...lane.apps.flatMap((app) => (app.iconName ? [`PUTIO_PRIMARY_APP_ICON=${app.iconName}`] : [])),
     ...lane.values.flatMap(({ env: name, setting }) => (setting ? [`${setting}=${required(release.values, name)}`] : [])),
     ...(unsigned(env)
       ? ["CODE_SIGNING_ALLOWED=NO"]
@@ -338,6 +341,12 @@ export const appProblems = (app: App, snapshot: AppSnapshot, expected: Expected,
   }
 
   problems.push(...(app.icon === "catalog" ? iconProblems(info, snapshot.catalogIcons) : brandAssetProblems(info)));
+  const iconName = isDictionary(info.CFBundleIcons) && isDictionary(info.CFBundleIcons.CFBundlePrimaryIcon)
+    ? info.CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName
+    : undefined;
+  if (app.iconName && iconName !== app.iconName) {
+    problems.push(`CFBundleIconName is ${JSON.stringify(iconName)}; expected ${app.iconName}`);
+  }
 
   for (const [key, want] of Object.entries(app.plist(expected.values))) {
     if (info[key] !== want) problems.push(`${key} does not carry its release value`);
