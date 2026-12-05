@@ -505,11 +505,21 @@ public enum BoardDevice: String, CaseIterable, Codable, Sendable {
   case ipad
   case duoFolded = "duo-folded"
   case duoOpen = "duo-open"
+  case storeIphone = "store-iphone"
+  case storeIpad = "store-ipad"
 
   var deviceFamily: String {
     switch self {
-    case .iphone, .duoFolded, .duoOpen: "iPhone"
-    case .ipad: "iPad"
+    case .iphone, .duoFolded, .duoOpen, .storeIphone: "iPhone"
+    case .ipad, .storeIpad: "iPad"
+    }
+  }
+
+  var layoutName: String {
+    switch self {
+    case .storeIphone: BoardDevice.iphone.rawValue
+    case .storeIpad: BoardDevice.ipad.rawValue
+    default: rawValue
     }
   }
 
@@ -518,6 +528,8 @@ public enum BoardDevice: String, CaseIterable, Codable, Sendable {
     case .iphone: "iPhone 17 Pro"
     case .ipad: "iPad Pro 11-inch (M5)"
     case .duoFolded, .duoOpen: "iPhone Duo"
+    case .storeIphone: "iPhone 17 Pro Max"
+    case .storeIpad: "iPad Pro 13-inch (M5)"
     }
   }
 
@@ -525,6 +537,8 @@ public enum BoardDevice: String, CaseIterable, Codable, Sendable {
     switch self {
     case .iphone, .ipad: nil
     case .duoFolded, .duoOpen: foldableDeviceTypeIdentifier
+    case .storeIphone: "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max"
+    case .storeIpad: "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB"
     }
   }
 }
@@ -565,7 +579,7 @@ struct BoardCapture: Equatable, Sendable {
   var captureName: String { orientation.map { "\(id)-\($0.rawValue)" } ?? id }
 
   var testEnvironment: [String: String] {
-    var posture = ["PUTIO_BOARD_ID": id, "PUTIO_BOARD_DEVICE": device.rawValue]
+    var posture = ["PUTIO_BOARD_ID": id, "PUTIO_BOARD_DEVICE": device.layoutName]
     posture["PUTIO_BOARD_ORIENTATION"] = orientation?.rawValue
     return environment.merging(posture) { declared, _ in declared }
   }
