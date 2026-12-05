@@ -174,7 +174,7 @@ final class PreviewJourneyTests: XCTestCase {
     XCTAssertTrue(pill.appears(within: 5), "a twelve-page document has no page pill")
     XCTAssertEqual(pill.label, "Page 1 of 12")
     screenshot("runtime-preview-document")
-    assertShares("Document.pdf", from: app.buttons["preview.share"], capture: "document")
+    assertShares("Field Notes.pdf", from: app.buttons["preview.share"], capture: "document")
     assertDocumentScrollsAndZooms(pill)
     app.buttons["preview.back"].tap()
     XCTAssertTrue(element("preview.screen.413").disappears(within: 5))
@@ -182,7 +182,7 @@ final class PreviewJourneyTests: XCTestCase {
     let loadedRequests = requests.value as? String
     assertCannotShow(rowID: 407, title: "Paper Satellites Extras.zip", rowValue: "Unsupported file")
     assertCannotShow(
-      rowID: 429, title: "ubuntu-24.04.3-desktop-amd64.iso", rowValue: "Unsupported file",
+      rowID: 429, title: "Paper Satellites Bonus Disc.iso", rowValue: "Unsupported file",
       screenshot: "runtime-preview-cannot-show")
     assertCannotShow(rowID: 430, title: "Northbound Panorama.png", rowValue: "Image")
     XCTAssertEqual(requests.value as? String, loadedRequests)
@@ -832,7 +832,7 @@ final class PreviewJourneyTests: XCTestCase {
 
     shareFromMenu(rowID: 406, sharing: "Northbound Poster.png", capture: "image")
     XCTAssertTrue(waitForValue(requests, "406:shared"), "\(requests.value ?? "")")
-    shareFromMenu(rowID: 413, sharing: "Document.pdf", capture: "document")
+    shareFromMenu(rowID: 413, sharing: "Field Notes.pdf", capture: "document")
     XCTAssertTrue(waitForValue(requests, "406:shared,413:shared"), "\(requests.value ?? "")")
 
     assertNoShare(rowID: 430, capture: "over-cap")
@@ -875,7 +875,7 @@ final class PreviewJourneyTests: XCTestCase {
     XCTAssertEqual(requests.value as? String, shared, "a downloaded file was fetched again")
   }
 
-  private let longPreviewName = "document-scan-from-the-harness-weekend-2026.png"
+  private let longPreviewName = "field-notes-from-the-low-tide-shoot-weekend-2026.png"
 
   private func openMenu(on row: XCUIElement, action: String = "Share") -> XCUIElement {
     XCTAssertTrue(row.appears(within: 10), "\(row) never appeared")
@@ -952,7 +952,7 @@ final class PreviewJourneyTests: XCTestCase {
     XCTAssertTrue(app.buttons["preview.back"].isHittable)
     let title = element("preview.title")
     XCTAssertTrue(title.exists)
-    XCTAssertEqual(title.label, "document-scan-from-the-harness-weekend-2026.png")
+    XCTAssertEqual(title.label, "field-notes-from-the-low-tide-shoot-weekend-2026.png")
     XCTAssertFalse(app.buttons["preview.share"].isEnabled)
     XCTAssertTrue(app.buttons["preview.more"].isEnabled)
   }

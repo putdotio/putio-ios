@@ -1149,11 +1149,11 @@ enum GalleryFixtures {
     PutioFileRowModel(
       name: "Low Tide – Episode 1.en.srt", kind: .text, sizeText: "41 kB", dateText: "Oct 13"),
     PutioFileRowModel(
-      name: "document-scan-march-2026.pdf", kind: .pdf, sizeText: "1.1 MB", dateText: "Mar 18"),
+      name: "field-notes-march-2026.pdf", kind: .pdf, sizeText: "1.1 MB", dateText: "Mar 18"),
     PutioFileRowModel(
       name: "backup-2026-09.zip", kind: .archive, sizeText: "1.4 GB", dateText: "Sep 30"),
     PutioFileRowModel(
-      name: "ubuntu-24.04.1-desktop-amd64.iso", kind: .file, sizeText: "6.1 GB",
+      name: "Paper Satellites Bonus Disc.iso", kind: .file, sizeText: "6.1 GB",
       dateText: "Sep 2"),
   ]
 
@@ -1433,13 +1433,13 @@ enum GalleryFixtures {
         name: "Northbound (2019).mkv", kind: .video, sizeText: "1.1 GB", dateText: "Sep 9",
         downloadState: .downloading(receivedBytes: 400_000_000, totalBytes: 1_100_000_000)),
       PutioFileRowModel(
-        name: "FFTT Tree Rings October 23, 2026.mp3", kind: .audio, sizeText: "48 MB",
+        name: "Static Bloom October 23, 2026.mp3", kind: .audio, sizeText: "48 MB",
         dateText: "Oct 23"),
       PutioFileRowModel(name: "IMG_4392.HEIC", kind: .image, sizeText: "2.4 MB", dateText: "May 4"),
       PutioFileRowModel(
-        name: "document-scan-march-2026.pdf", kind: .pdf, sizeText: "1.1 MB", dateText: "Mar 18"),
+        name: "field-notes-march-2026.pdf", kind: .pdf, sizeText: "1.1 MB", dateText: "Mar 18"),
       PutioFileRowModel(
-        name: "ubuntu-24.04.1-desktop-amd64.iso", kind: .file, sizeText: "6.1 GB",
+        name: "Paper Satellites Bonus Disc.iso", kind: .file, sizeText: "6.1 GB",
         dateText: "Oct 20"),
     ]
 

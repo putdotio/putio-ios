@@ -140,13 +140,13 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
   func testSeededSearchRemovesDeletedFolderAndItsContinuation() async throws {
     let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
     await runtime.session.restore()
-    let initial = try await runtime.searchFiles(query: "harness")
+    let initial = try await runtime.searchFiles(query: "orchard")
     XCTAssertEqual(initial.items.map(\.id.rawValue), [410])
     let cursor = try XCTUnwrap(initial.nextCursor)
 
     try await runtime.deleteFile(fileID: PutioFileID(rawValue: 410))
 
-    for query in ["harness", "retry"] {
+    for query in ["orchard", "retry"] {
       let refreshed = try await runtime.searchFiles(query: query)
       XCTAssertTrue(refreshed.items.isEmpty)
       XCTAssertNil(refreshed.nextCursor)

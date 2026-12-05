@@ -122,7 +122,7 @@ final class HomeJourneyTests: XCTestCase {
     XCTAssertLessThan(card(411).frame.minX, card(412).frame.minX)
     XCTAssertLessThan(card(412).frame.minX, card(414).frame.minX)
     XCTAssertEqual(
-      card(411).label, "Resume Nested Movie.mkv, 1 hour, 21 minutes, 50 seconds left")
+      card(411).label, "Resume The Glass Orchard (2021).mkv, 1 hour, 21 minutes, 50 seconds left")
     XCTAssertTrue(pinned(410).waitForExistence(timeout: 15))
     XCTAssertTrue(pinned(410).label.contains("1 item"), pinned(410).label)
     XCTAssertTrue(pinned(412).exists)

@@ -141,10 +141,10 @@ final class RecentSearchesModelTests: XCTestCase {
     let model = makeModel()
     await model.load()
 
-    stored.terms = ["tree rings", "northbound"]
+    stored.terms = ["static bloom", "northbound"]
     await model.record("tide")
 
-    XCTAssertEqual(model.terms, ["tide", "tree rings", "northbound"])
+    XCTAssertEqual(model.terms, ["tide", "static bloom", "northbound"])
   }
 
   func testStoredDuplicatesAndBlanksCollapse() async {

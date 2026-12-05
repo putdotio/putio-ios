@@ -227,7 +227,7 @@
 
     private static func treeRings(created: Date) -> PutioOfflineItem {
       var item = item(
-        id: 408, parentID: .root, name: "FFTT Tree Rings October 23, 2026.mp3", kind: .audio,
+        id: 408, parentID: .root, name: "Static Bloom October 23, 2026.mp3", kind: .audio,
         stage: .completed, created: created, estimatedBytes: 48_000_000)
       item.localPath = mediaPrefix + "runtime-proof-audio.m4a"
       item.storedBytes = 48_000_000

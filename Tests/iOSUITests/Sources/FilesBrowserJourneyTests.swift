@@ -2176,15 +2176,15 @@ final class FilesBrowserJourneyTests: XCTestCase {
     app.launchArguments[app.launchArguments.count - 1] = "fail-write"
     relaunchSignedIn()
     app.buttons["Search"].tap()
-    assertRecentSearches(["low tide", "northbound", "mp3", "tree rings"])
+    assertRecentSearches(["low tide", "northbound", "mp3", "static bloom"])
     app.buttons["files.search-recent-remove.mp3"].tap()
     XCTAssertTrue(
       app.staticTexts["Couldn’t update recent searches"].appears(within: 10),
       "no write failure toast")
-    assertRecentSearches(["low tide", "northbound", "mp3", "tree rings"])
+    assertRecentSearches(["low tide", "northbound", "mp3", "static bloom"])
     addScreenshot(named: "runtime-search-recent-failed")
     app.buttons["files.search-recent-remove.mp3"].tap()
-    assertRecentSearches(["low tide", "northbound", "tree rings"])
+    assertRecentSearches(["low tide", "northbound", "static bloom"])
 
     signOutFromAccount()
   }
@@ -2296,7 +2296,8 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(
       waitForPosition(currentPosition, beyond: 90), "playback did not advance beyond the resume")
     XCTAssertEqual(
-      app.readVideoControl(element(identifier: "video.title"))?.label, "Nested Movie.mkv")
+      app.readVideoControl(element(identifier: "video.title"))?.label,
+      "The Glass Orchard (2021).mkv")
 
     let skipForward = element(identifier: "video.skip-forward")
     XCTAssertNotNil(app.readVideoControl(skipForward), "the player shows no transport")

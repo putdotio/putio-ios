@@ -29,7 +29,7 @@ final class TVSearchBoardCaptureTests: XCTestCase {
 
   func testSearchRecentAndResultBoards() {
     let field = openSearch(["--putio-harness-search-history", "seeded"])
-    XCTAssertTrue(element("search.recent.tree rings").waitForExistence(timeout: 10))
+    XCTAssertTrue(element("search.recent.static bloom").waitForExistence(timeout: 10))
     XCTAssertEqual(
       element("search.recent.northbound").frame.minY - element("search.recent.low tide").frame.minY,
       98, accuracy: 1)
@@ -44,7 +44,7 @@ final class TVSearchBoardCaptureTests: XCTestCase {
     pause(1)
 
     XCTAssertTrue(focusKeyboard())
-    field.typeText("harness")
+    field.typeText("orchard")
     XCTAssertTrue(element("search.more-retry").waitForExistence(timeout: 10))
     XCTAssertTrue(focus("search.more-retry", moving: .down, limit: 6))
     remote.press(.select)

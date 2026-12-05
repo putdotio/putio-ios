@@ -72,7 +72,7 @@ final class FilePreferencesJourneyTests: XCTestCase {
     XCTAssertTrue(waitUntilHittable(reset))
     app.showTabBar()
     app.buttons["Files"].tap()
-    assertFirstFile("Document.pdf")
+    assertFirstFile("Field Notes.pdf")
     openPreferences()
     sort.tap()
     let size = app.sortChoice("Size")

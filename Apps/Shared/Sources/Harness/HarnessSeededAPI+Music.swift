@@ -35,19 +35,19 @@ import Foundation
 
     private static let musicTracks = [
       MusicTrack(
-        id: musicFirstTrackID, name: "FFTT Tree Rings October 6, 2026.mp3",
+        id: musicFirstTrackID, name: "Static Bloom October 6, 2026.mp3",
         parentID: musicFolderID, durationSeconds: 3_380),
       MusicTrack(
-        id: musicTrackID, name: "FFTT Tree Rings Open Air Session, October 13, 2026.mp3",
+        id: musicTrackID, name: "Static Bloom Open Air Session, October 13, 2026.mp3",
         parentID: musicFolderID, durationSeconds: 2_977),
       MusicTrack(
-        id: musicThirdTrackID, name: "FFTT Tree Rings October 20, 2026.mp3",
+        id: musicThirdTrackID, name: "Static Bloom October 20, 2026.mp3",
         parentID: musicFolderID, durationSeconds: 3_062),
       MusicTrack(
-        id: musicFourthTrackID, name: "FFTT Tree Rings October 27, 2026.mp3",
+        id: musicFourthTrackID, name: "Static Bloom October 27, 2026.mp3",
         parentID: musicFolderID, durationSeconds: 3_254),
       MusicTrack(
-        id: singleTrackID, name: "FFTT Tree Rings Open Air Session, October 13, 2026.mp3",
+        id: singleTrackID, name: "Static Bloom Open Air Session, October 13, 2026.mp3",
         parentID: singleMusicFolderID, durationSeconds: 2_977),
     ]
 

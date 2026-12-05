@@ -76,7 +76,7 @@ import Foundation
       switch url.path {
       case "/v2/files/\(sharedFileID)":
         return file(
-          sharedFileID, name: "FFTT Tree Rings November 10, 2026.mp3", type: "AUDIO",
+          sharedFileID, name: "Static Bloom November 10, 2026.mp3", type: "AUDIO",
           size: 52_000_000, duration: 3_482)
       case "/v2/files/\(transferFileID)":
         return file(
@@ -137,7 +137,7 @@ import Foundation
         event(
           907, "file_shared", daysAgo: 0, hour: 18, minute: 15,
           fields:
-            #""file_name":"FFTT Tree Rings November 10, 2026.mp3","file_size":52000000,"sharing_user_name":"Mira","file_id":\#(sharedFileID)"#
+            #""file_name":"Static Bloom November 10, 2026.mp3","file_size":52000000,"sharing_user_name":"Mira","file_id":\#(sharedFileID)"#
         ),
         event(
           906, "transfer_completed", daysAgo: 0, hour: 14, minute: 2,
@@ -146,13 +146,13 @@ import Foundation
         ),
         event(
           905, "upload", daysAgo: 1, hour: 20, minute: 36,
-          fields: #""file_name":"document-scan-march-2026.pdf","file_size":2048,"file_id":0"#),
+          fields: #""file_name":"field-notes-march-2026.pdf","file_size":2048,"file_id":0"#),
         event(
           904, "transfer_error", daysAgo: 1, hour: 20, minute: 12,
-          fields: #""transfer_name":"ubuntu-24.04.1-desktop-amd64.iso""#),
+          fields: #""transfer_name":"Paper Satellites Bonus Disc.iso""#),
         event(
           903, "rss_filter_paused", daysAgo: 1, hour: 7, minute: 40,
-          fields: #""rss_filter_title":"Weekly Episodes""#),
+          fields: #""rss_filter_title":"Low Tide – New Episodes""#),
         event(
           902, "upload", daysAgo: 2, hour: 21, minute: 58,
           fields: #""file_name":"IMG_4392.HEIC","file_size":2048,"file_id":0"#),
