@@ -139,7 +139,8 @@ final class TVMoveSheetTests: XCTestCase {
     (50, "Music"),
   ]
   private static let documentaryFolders = [(31, "Nature"), (32, "Space"), (33, "True crime")]
-  fileprivate static let item = file(id: 11, parentID: 10, name: "The Glass Orchard.mp4", kind: .video)
+  fileprivate static let item = file(
+    id: 11, parentID: 10, name: "The Glass Orchard.mp4", kind: .video)
 
   private static func file(
     id: Int, parentID: Int, name: String, kind: PutioFileKind

@@ -3794,7 +3794,8 @@ final class BoardCaptureTests: XCTestCase {
     app.mainWindow.swipeRight(velocity: .fast)
     XCTAssertTrue(
       waitUntil(5) { position.label == "1 of 3" }, "one swipe did not move back: \(position.label)")
-    XCTAssertTrue(app.images["Northbound Poster.png"].appears(within: 5), "the poster did not return")
+    XCTAssertTrue(
+      app.images["Northbound Poster.png"].appears(within: 5), "the poster did not return")
 
     let image = element("preview.image").images.firstMatch
     let resting = image.frame.width

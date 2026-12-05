@@ -205,7 +205,8 @@ final class ExclusiveLinkTests: XCTestCase {
 
   func testSheetCopyCutsLongNamesInTheMiddleAndDropsTheScheme() async {
     XCTAssertEqual(
-      PutioExclusiveLinkCopy.displayName("Paper Satellites – The Complete Director's Commentary Edition.mkv"),
+      PutioExclusiveLinkCopy.displayName(
+        "Paper Satellites – The Complete Director's Commentary Edition.mkv"),
       "Paper Satellites –…Edition.mkv")
     XCTAssertEqual(PutioExclusiveLinkCopy.displayName("IMG_4392.HEIC"), "IMG_4392.HEIC")
     XCTAssertEqual(PutioExclusiveLinkCopy.address(link), "app.put.io/exclusive-access/8f3KxQ2mVt7")

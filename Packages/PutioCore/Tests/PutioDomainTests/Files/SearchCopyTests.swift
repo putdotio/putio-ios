@@ -32,7 +32,8 @@ final class SearchCopyTests: XCTestCase {
   }
 
   func testRecentSearchesAndPinnedCopy() async {
-    XCTAssertEqual(PutioRecentSearchesCopy.remove("northbound"), "Remove northbound from recent searches")
+    XCTAssertEqual(
+      PutioRecentSearchesCopy.remove("northbound"), "Remove northbound from recent searches")
     XCTAssertEqual(PutioPinnedCopy.location("Movies"), "in Movies")
     XCTAssertEqual(PutioHomeCopy.itemCount(1), "1 item")
     XCTAssertEqual(PutioHomeCopy.itemCount(6), "6 items")

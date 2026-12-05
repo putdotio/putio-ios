@@ -1808,7 +1808,8 @@ import Foundation
               event(
                 811, "upload",
                 fields:
-                  #""file_name":"Northbound Poster.png","file_size":1856,"file_id":\#(imageFileID)"#)
+                  #""file_name":"Northbound Poster.png","file_size":1856,"file_id":\#(imageFileID)"#
+              )
             ), at: 0)
         }
       } else {
@@ -2529,7 +2530,8 @@ import Foundation
         return (200, #"{"next_file":null}"#)
       case "GET /v2/files/\(imageFileID)":
         return (
-          200, previewFile(id: imageFileID, name: "Northbound Poster.png", type: "IMAGE", size: 1856)
+          200,
+          previewFile(id: imageFileID, name: "Northbound Poster.png", type: "IMAGE", size: 1856)
         )
       case "GET /v2/files/\(longPreviewFileID)" where usesPreviews:
         let lookup = fileActionsLock.withLock {
@@ -2573,7 +2575,8 @@ import Foundation
       case "GET /v2/files/\(archiveFileID)":
         return (
           200,
-          previewFile(id: archiveFileID, name: "Paper Satellites Extras.zip", type: "ARCHIVE", size: 4096)
+          previewFile(
+            id: archiveFileID, name: "Paper Satellites Extras.zip", type: "ARCHIVE", size: 4096)
         )
       case "GET /v2/files/\(audioTrackFileID)":
         return (200, audioFile(id: audioTrackFileID, name: "Static Bloom – Main Theme.m4a"))
@@ -2954,7 +2957,8 @@ import Foundation
 
     private static var galleryFiles: String {
       let total = galleryEntries(galleryFirstPage + gallerySecondPage).count + 1
-      let album = folderObject(id: albumFolderID, name: "Glass Orchard Stills", parentID: galleryFolderID)
+      let album = folderObject(
+        id: albumFolderID, name: "Glass Orchard Stills", parentID: galleryFolderID)
       let rows = [album, galleryRows(galleryFirstPage)].filter { !$0.isEmpty }
       return """
         {"cursor":\(jsonString(galleryContinuationCursor)),
@@ -3997,7 +4001,8 @@ import Foundation
           }
           """,
           previewObject(id: imageFileID, name: "Northbound Poster.png", type: "IMAGE", size: 1856),
-          previewObject(id: archiveFileID, name: "Paper Satellites Extras.zip", type: "ARCHIVE", size: 4096),
+          previewObject(
+            id: archiveFileID, name: "Paper Satellites Extras.zip", type: "ARCHIVE", size: 4096),
           audioObject(id: audioTrackFileID, name: "Static Bloom – Main Theme.m4a"),
           audioObject(id: audioSuccessorFileID, name: "Static Bloom – Reprise.m4a"),
           """
