@@ -948,6 +948,10 @@ public struct SimulatorHarness {
           context: "runtime-proof image fixture"
         )
         try requireNonemptyFile(
+          mediaDirectory.appending(path: "runtime-proof-poster.jpg"),
+          context: "runtime-proof poster fixture"
+        )
+        try requireNonemptyFile(
           mediaDirectory.appending(path: "runtime-proof-document.pdf"),
           context: "runtime-proof document fixture"
         )

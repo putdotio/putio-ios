@@ -53,7 +53,7 @@ final class FileShareTests: XCTestCase {
       PutioSharedFile.exportName("Sprite Fright – Episode 2.mkv", pathExtension: "mp4"),
       "Sprite Fright – Episode 2.mp4")
     XCTAssertEqual(
-      PutioSharedFile.exportName("Harness Track.m4a", pathExtension: "m4a"), "Harness Track.m4a")
+      PutioSharedFile.exportName("Spring – Main Theme.m4a", pathExtension: "m4a"), "Spring – Main Theme.m4a")
     XCTAssertEqual(PutioSharedFile.exportName("AC/DC", pathExtension: "m4a"), "AC:DC.m4a")
   }
 

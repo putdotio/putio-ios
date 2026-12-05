@@ -60,7 +60,7 @@ final class ContinueWatchingJourneyTests: XCTestCase {
     XCTAssertTrue(card.appears(within: 10), "playing again did not bring the card back")
 
     let folder = element("files.item.410")
-    XCTAssertTrue(folder.becomesHittable(within: 5), "the Harness Folder is not tappable")
+    XCTAssertTrue(folder.becomesHittable(within: 5), "the Videos is not tappable")
     folder.press(forDuration: 1)
     let trash = app.buttons["Move to trash"]
     XCTAssertTrue(trash.appears(within: 5), "the folder offers no Move to trash")
@@ -72,7 +72,7 @@ final class ContinueWatchingJourneyTests: XCTestCase {
 
   private func playNestedMovieToTheMiddle(convertsFirst: Bool) {
     let folder = element("files.item.410")
-    XCTAssertTrue(folder.becomesHittable(within: 10), "the Harness Folder is not tappable")
+    XCTAssertTrue(folder.becomesHittable(within: 10), "the Videos is not tappable")
     folder.tap()
     let video = element("files.item.411")
     XCTAssertTrue(video.appears(within: 10), "the nested video never appeared")
@@ -96,7 +96,7 @@ final class ContinueWatchingJourneyTests: XCTestCase {
     XCTAssertEqual(XCTWaiter.wait(for: [advanced], timeout: 10), .completed, "playback never moved")
     app.closeVideo()
     XCTAssertTrue(element("files.screen.410").appears(within: 10), "the player did not close")
-    app.navigationBars["Harness Folder"].buttons["Files"].tap()
+    app.navigationBars["Videos"].buttons["Files"].tap()
     XCTAssertTrue(element("files.screen.0").appears(within: 10), "the root never came back")
   }
 

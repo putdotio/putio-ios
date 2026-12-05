@@ -328,7 +328,7 @@ final class TVSessionRenderingTests: XCTestCase {
       name: "tv-file-unsupported",
       view: TVFileScreen(
         item: PutioFileItem(
-          id: PutioFileID(rawValue: 407), parentID: .root, name: "Harness Bundle.zip",
+          id: PutioFileID(rawValue: 407), parentID: .root, name: "Cosmos Laundromat Extras.zip",
           kind: .other("ARCHIVE"), sizeBytes: 4_096, createdAt: Self.trashNow,
           updatedAt: Self.trashNow, resumePositionSeconds: 0)),
       size: viewport

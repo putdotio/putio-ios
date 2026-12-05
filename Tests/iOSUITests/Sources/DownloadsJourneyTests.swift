@@ -138,7 +138,7 @@ final class DownloadsJourneyTests: XCTestCase {
     XCTAssertTrue(confirmation.appears(within: 5), "removal asked for no confirmation")
     XCTAssertTrue(
       confirmation.staticTexts[
-        "“Root Movie.mkv” stays in your put.io files. Only the copy on this iPhone is removed."
+        "“Tears of Steel (2012).mkv” stays in your put.io files. Only the copy on this iPhone is removed."
       ].exists, "the confirmation does not keep the file in the account")
     screenshot("runtime-downloads-remove")
     app.buttons["downloads.remove-confirm"].firstMatch.tap()

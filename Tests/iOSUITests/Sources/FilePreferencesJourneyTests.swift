@@ -22,7 +22,7 @@ final class FilePreferencesJourneyTests: XCTestCase {
     XCTAssertTrue(signIn.appears(within: 10))
     signIn.tap()
     XCTAssertTrue(element("files.screen.0").appears(within: 10))
-    assertFirstFile("Harness Folder")
+    assertFirstFile("Videos")
     openPreferences()
     let sort = element("settings.default-sort")
     let initialSort = sort.label
@@ -50,7 +50,7 @@ final class FilePreferencesJourneyTests: XCTestCase {
 
     app.showTabBar()
     app.buttons["Files"].tap()
-    assertFirstFile("Harness Folder")
+    assertFirstFile("Videos")
     openPreferences()
     let reset = app.revealed("settings.reset-sort")
     XCTAssertTrue(waitUntilHittable(reset))
@@ -63,7 +63,7 @@ final class FilePreferencesJourneyTests: XCTestCase {
     cancelConfirmation(resetConfirm)
     app.showTabBar()
     app.buttons["Files"].tap()
-    assertFirstFile("Harness Folder")
+    assertFirstFile("Videos")
     openPreferences()
     reset.tap()
     XCTAssertTrue(resetConfirm.appears(within: 5))
@@ -95,7 +95,7 @@ final class FilePreferencesJourneyTests: XCTestCase {
     let savedSort = sort.label
     app.showTabBar()
     app.buttons["Files"].tap()
-    assertFirstFile("Harness Poster.png")
+    assertFirstFile("Sintel Poster.png")
     openPreferences()
 
     let trash = app.switches["settings.trash"]
@@ -155,7 +155,7 @@ final class FilePreferencesJourneyTests: XCTestCase {
     app.launchArguments.removeAll { $0 == "--putio-harness-reset-file-preferences" }
     app.launch()
     XCTAssertTrue(element("files.screen.0").appears(within: 15))
-    assertFirstFile("Harness Poster.png")
+    assertFirstFile("Sintel Poster.png")
     app.showTabBar()
     XCTAssertTrue(app.buttons["History"].exists)
     openPreferences()

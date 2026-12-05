@@ -44,12 +44,12 @@ final class TVPlaybackTests: XCTestCase {
   /// item's metadata; the shipped app shows the file name there.
   func testThePlayerItemCarriesTheFileNameAsItsTitle() async throws {
     let item = TVVideoPlaybackView.playerItem(
-      asset: AVURLAsset(url: URL(fileURLWithPath: "/dev/null")), title: "Root Movie.mkv")
+      asset: AVURLAsset(url: URL(fileURLWithPath: "/dev/null")), title: "Tears of Steel (2012).mkv")
     let title = AVMetadataItem.metadataItems(
       from: item.externalMetadata, filteredByIdentifier: .commonIdentifierTitle
     ).first
     let value = try await XCTUnwrap(title).load(.stringValue)
-    XCTAssertEqual(value, "Root Movie.mkv")
+    XCTAssertEqual(value, "Tears of Steel (2012).mkv")
   }
 
   func testDefaultSubtitleFollowsEachServerShapeWithoutMovingTheAudio() async throws {
@@ -296,7 +296,7 @@ final class TVPlaybackTests: XCTestCase {
     let requests = PutioFolderRefreshRequests()
     let registration = PutioFolderRefreshRegistration(folderID: .root, requests: requests)
     registration.activate()
-    let route = PutioVideoRoute(id: Self.fileID, parentID: .root, title: "Root Movie.mkv")
+    let route = PutioVideoRoute(id: Self.fileID, parentID: .root, title: "Tears of Steel (2012).mkv")
     var reportLanded = false
     let coordinator = TVVideoPlayerCoordinator(speedStore: speedStore())
     let controller = AVPlayerViewController()

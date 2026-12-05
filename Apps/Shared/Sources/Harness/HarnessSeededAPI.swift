@@ -743,7 +743,7 @@ import Foundation
     nonisolated(unsafe) static var delaysResponses = true
     /// `--putio-harness-trash-disabled` starts the account with Trash off,
     /// so file menus offer a confirmed permanent delete. A repeated delete
-    /// of Harness Folder then fails, so a duplicate request shows.
+    /// of Videos then fails, so a duplicate request shows.
     private static var trashDisabledAtLaunch: Bool {
       ProcessInfo.processInfo.arguments.contains("--putio-harness-trash-disabled")
     }
@@ -765,7 +765,7 @@ import Foundation
     nonisolated(unsafe) private static var episodeConversionReads = 0
     nonisolated(unsafe) private static var episodeConversionCompleted = false
     nonisolated(unsafe) private static var harnessFolderDeleted = false
-    nonisolated(unsafe) private static var harnessFolderName = "Harness Folder"
+    nonisolated(unsafe) private static var harnessFolderName = "Videos"
     nonisolated(unsafe) private static var actionFolders: [Int: ActionFolder] = [:]
     nonisolated(unsafe) private static var trashFolders = initialTrashFolders
     nonisolated(unsafe) private static var nextActionFolderID = 415
@@ -1235,7 +1235,7 @@ import Foundation
       fileActionsLock.lock()
       actionFolders = [:]
       harnessFolderDeleted = false
-      harnessFolderName = "Harness Folder"
+      harnessFolderName = "Videos"
       trashFolders = initialTrashFolders
       nextActionFolderID = 415
       historyRootLoads = 0
@@ -1782,7 +1782,7 @@ import Foundation
           (
             810,
             event(
-              810, "upload", fields: #""file_name":"Harness Folder","file_size":0,"file_id":410"#)
+              810, "upload", fields: #""file_name":"Videos","file_size":0,"file_id":410"#)
           ),
           (
             809,
@@ -1808,7 +1808,7 @@ import Foundation
               event(
                 811, "upload",
                 fields:
-                  #""file_name":"Harness Poster.png","file_size":1856,"file_id":\#(imageFileID)"#)
+                  #""file_name":"Sintel Poster.png","file_size":1856,"file_id":\#(imageFileID)"#)
             ), at: 0)
         }
       } else {
@@ -1931,8 +1931,8 @@ import Foundation
           200,
           """
           {"total":2,"files":[
-            \(previewObject(id: imageFileID, name: "Harness Poster.png", type: "IMAGE", size: 1856)),
-            \(previewObject(id: archiveFileID, name: "Harness Bundle.zip", type: "ARCHIVE", size: 4096))
+            \(previewObject(id: imageFileID, name: "Sintel Poster.png", type: "IMAGE", size: 1856)),
+            \(previewObject(id: archiveFileID, name: "Cosmos Laundromat Extras.zip", type: "ARCHIVE", size: 4096))
           ]}
           """
         )
@@ -2405,7 +2405,7 @@ import Foundation
         return (
           200,
           folderEnvelope(
-            id: 410, name: "Harness Folder", parentID: 0,
+            id: 410, name: "Videos", parentID: 0,
             size: seasonFolderSeeded ? 0 : 1_073_741_824)
         )
       case "GET /v2/files/\(seasonFolderID)" where seasonFolderSeeded:
@@ -2473,7 +2473,7 @@ import Foundation
         return (
           404,
           fixtureError(
-            statusCode: 404, type: "FILE_NOT_FOUND", message: "Harness Folder is deleted")
+            statusCode: 404, type: "FILE_NOT_FOUND", message: "Videos is deleted")
         )
       case "GET /v2/files/411":
         return (
@@ -2507,21 +2507,21 @@ import Foundation
           200,
           playbackFile(
             id: 412,
-            name: "Root Movie.mkv",
+            name: "Tears of Steel (2012).mkv",
             startFrom: playbackPosition(fileID: 412)
           )
         )
       case "GET /v2/files/412/next-file":
         return (
           200,
-          #"{"next_file":{"id":414,"name":"Root Movie 2.mkv","parent_id":0}}"#
+          #"{"next_file":{"id":414,"name":"Tears of Steel (2012) 2.mkv","parent_id":0}}"#
         )
       case "GET /v2/files/414":
         return (
           200,
           playbackFile(
             id: 414,
-            name: "Root Movie 2.mkv",
+            name: "Tears of Steel (2012) 2.mkv",
             startFrom: playbackPosition(fileID: 414)
           )
         )
@@ -2529,7 +2529,7 @@ import Foundation
         return (200, #"{"next_file":null}"#)
       case "GET /v2/files/\(imageFileID)":
         return (
-          200, previewFile(id: imageFileID, name: "Harness Poster.png", type: "IMAGE", size: 1856)
+          200, previewFile(id: imageFileID, name: "Sintel Poster.png", type: "IMAGE", size: 1856)
         )
       case "GET /v2/files/\(longPreviewFileID)" where usesPreviews:
         let lookup = fileActionsLock.withLock {
@@ -2573,12 +2573,12 @@ import Foundation
       case "GET /v2/files/\(archiveFileID)":
         return (
           200,
-          previewFile(id: archiveFileID, name: "Harness Bundle.zip", type: "ARCHIVE", size: 4096)
+          previewFile(id: archiveFileID, name: "Cosmos Laundromat Extras.zip", type: "ARCHIVE", size: 4096)
         )
       case "GET /v2/files/\(audioTrackFileID)":
-        return (200, audioFile(id: audioTrackFileID, name: "Harness Track.m4a"))
+        return (200, audioFile(id: audioTrackFileID, name: "Spring – Main Theme.m4a"))
       case "GET /v2/files/\(audioSuccessorFileID)":
-        return (200, audioFile(id: audioSuccessorFileID, name: "Harness Track 2.m4a"))
+        return (200, audioFile(id: audioSuccessorFileID, name: "Spring – Reprise.m4a"))
       case "POST /v2/files/\(audioTrackFileID)/start-from/set":
         return setPlaybackPosition(request: request, fileID: audioTrackFileID)
       case "POST /v2/files/\(audioSuccessorFileID)/start-from/set":
@@ -2879,13 +2879,13 @@ import Foundation
     static let diskImageName = "ubuntu-24.04.3-desktop-amd64.iso"
     static let oversizedImageFileID = 430
     static let corruptDocumentFileID = 431
-    static let corruptDocumentName = "Harness Scan.pdf"
+    static let corruptDocumentName = "Sintel Script.pdf"
     static let longTextFileID = 432
     static let longTextName = "Sprite Fright – Complete Season.en.srt"
     static let binaryTextFileID = 433
-    static let binaryTextName = "Harness Notes.txt"
+    static let binaryTextName = "Production Notes.txt"
     static let shortTextFileID = 434
-    static let shortTextName = "Harness Subtitles.en.srt"
+    static let shortTextName = "Spring.en.srt"
     static let seasonSubtitleFileID = 445
     static let audioTrackFileID = 408
     static let audioSuccessorFileID = 409
@@ -2954,11 +2954,11 @@ import Foundation
 
     private static var galleryFiles: String {
       let total = galleryEntries(galleryFirstPage + gallerySecondPage).count + 1
-      let album = folderObject(id: albumFolderID, name: "Harness Album", parentID: galleryFolderID)
+      let album = folderObject(id: albumFolderID, name: "Spring Stills", parentID: galleryFolderID)
       let rows = [album, galleryRows(galleryFirstPage)].filter { !$0.isEmpty }
       return """
         {"cursor":\(jsonString(galleryContinuationCursor)),
-        "parent":\(folderObject(id: galleryFolderID, name: "Harness Gallery", parentID: 0)),
+        "parent":\(folderObject(id: galleryFolderID, name: "Stills", parentID: 0)),
         "files":[\(rows.joined(separator: ","))],
         "total":\(total)}
         """
@@ -2967,7 +2967,7 @@ import Foundation
     private static var albumListing: String {
       let rows = galleryEntries(allGalleryFiles, inFolder: albumFolderID)
       return """
-        {"parent":\(folderObject(id: albumFolderID, name: "Harness Album", parentID: galleryFolderID)),
+        {"parent":\(folderObject(id: albumFolderID, name: "Spring Stills", parentID: galleryFolderID)),
         "files":[\(galleryRows(allGalleryFiles, inFolder: albumFolderID))],
         "total":\(rows.count)}
         """
@@ -3470,7 +3470,7 @@ import Foundation
           400,
           fixtureError(
             statusCode: 400, type: "FileDeleteChildrenLimitError",
-            message: "Harness Folder holds too many files for Trash")
+            message: "Videos holds too many files for Trash")
         )
       }
       if seasonFileSize(fileID) != nil, movedSubtitleParents[fileID] == nil {
@@ -3494,7 +3494,7 @@ import Foundation
           return (
             404,
             fixtureError(
-              statusCode: 404, type: "FILE_NOT_FOUND", message: "Harness Folder is already deleted")
+              statusCode: 404, type: "FILE_NOT_FOUND", message: "Videos is already deleted")
           )
         }
         harnessFolderDeleted = true
@@ -3987,7 +3987,7 @@ import Foundation
           """
           {
             "id": 412,
-            "name": "Root Movie.mkv",
+            "name": "Tears of Steel (2012).mkv",
             "file_type": "VIDEO",
             "parent_id": 0,
             "size": 734003200,
@@ -3996,10 +3996,10 @@ import Foundation
             "start_from": \(playbackPosition(fileID: 412))
           }
           """,
-          previewObject(id: imageFileID, name: "Harness Poster.png", type: "IMAGE", size: 1856),
-          previewObject(id: archiveFileID, name: "Harness Bundle.zip", type: "ARCHIVE", size: 4096),
-          audioObject(id: audioTrackFileID, name: "Harness Track.m4a"),
-          audioObject(id: audioSuccessorFileID, name: "Harness Track 2.m4a"),
+          previewObject(id: imageFileID, name: "Sintel Poster.png", type: "IMAGE", size: 1856),
+          previewObject(id: archiveFileID, name: "Cosmos Laundromat Extras.zip", type: "ARCHIVE", size: 4096),
+          audioObject(id: audioTrackFileID, name: "Spring – Main Theme.m4a"),
+          audioObject(id: audioSuccessorFileID, name: "Spring – Reprise.m4a"),
           """
           {
             "id": 413,
@@ -4032,14 +4032,14 @@ import Foundation
             previewObject(
               id: diskImageFileID, name: diskImageName, type: "OTHER", size: 6_291_456_000),
             previewObject(
-              id: oversizedImageFileID, name: "Harness Panorama.png", type: "IMAGE",
+              id: oversizedImageFileID, name: "Spring Panorama.png", type: "IMAGE",
               size: 83_886_080),
             previewObject(
               id: corruptDocumentFileID, name: corruptDocumentName, type: "PDF", size: 1856),
             previewObject(id: longTextFileID, name: longTextName, type: "TEXT", size: 312_022),
             previewObject(id: binaryTextFileID, name: binaryTextName, type: "TEXT", size: 1856),
             previewObject(id: shortTextFileID, name: shortTextName, type: "TEXT", size: 152),
-            folderObject(id: galleryFolderID, name: "Harness Gallery", parentID: 0),
+            folderObject(id: galleryFolderID, name: "Stills", parentID: 0),
           ]
           : [])
       if usesSharedItems { rows.append(sharedRootRow) }

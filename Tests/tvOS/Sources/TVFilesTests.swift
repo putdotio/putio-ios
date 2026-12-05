@@ -76,7 +76,7 @@ final class TVFilesTests: XCTestCase {
     isShared: Bool = false
   ) -> PutioFileItem {
     PutioFileItem(
-      id: PutioFileID(rawValue: id), parentID: .root, name: "Root Movie.mkv", kind: kind,
+      id: PutioFileID(rawValue: id), parentID: .root, name: "Tears of Steel (2012).mkv", kind: kind,
       sizeBytes: 1, createdAt: .distantPast, updatedAt: .distantPast,
       resumePositionSeconds: resumePositionSeconds, isShared: isShared)
   }

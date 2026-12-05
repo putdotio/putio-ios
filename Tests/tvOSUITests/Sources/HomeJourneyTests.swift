@@ -46,7 +46,7 @@ final class HomeJourneyTests: XCTestCase {
 
     XCTAssertTrue(TVTabBar(app).open("Home"))
     XCTAssertTrue(card(414).waitForExistence(timeout: 15), "playback feeds Continue playing")
-    XCTAssertTrue(card(414).label.hasPrefix("Resume Root Movie 2.mkv, "), card(414).label)
+    XCTAssertTrue(card(414).label.hasPrefix("Resume Tears of Steel (2012) 2.mkv, "), card(414).label)
     XCTAssertTrue(card(414).label.hasSuffix(" left"))
     XCTAssertFalse(card(412).exists, "a finished video gets no card")
     XCTAssertTrue(element("home.pinned.empty").exists)
@@ -94,7 +94,7 @@ final class HomeJourneyTests: XCTestCase {
     leaveDirectPlayer()
     XCTAssertTrue(TVTabBar(app).open("Home"))
     XCTAssertTrue(card(412).waitForExistence(timeout: 15), "Direct play feeds Continue playing")
-    XCTAssertTrue(card(412).label.hasPrefix("Resume Root Movie.mkv, "), card(412).label)
+    XCTAssertTrue(card(412).label.hasPrefix("Resume Tears of Steel (2012).mkv, "), card(412).label)
     attach("runtime-tv-home-direct-fed")
   }
 

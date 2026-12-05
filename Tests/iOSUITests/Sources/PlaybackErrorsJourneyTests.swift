@@ -60,7 +60,7 @@ final class PlaybackErrorsJourneyTests: XCTestCase {
   private func assertKeepsCloseAndFileName(file: StaticString = #filePath, line: UInt = #line) {
     XCTAssertTrue(app.videoClose.isHittable, "the error hid Close", file: file, line: line)
     XCTAssertEqual(
-      element("video.title").label, "Root Movie.mkv", "the error hid the file name",
+      element("video.title").label, "Tears of Steel (2012).mkv", "the error hid the file name",
       file: file, line: line)
   }
 

@@ -97,7 +97,7 @@ offline playback.
 Preconditions:
 
 - Seeded `files-browser` fixtures and the harness's loopback media server.
-  `Root Movie.mkv` (412) starts with an invalid stream; its saved position is
+  `Tears of Steel (2012).mkv` (412) starts with an invalid stream; its saved position is
   in [`HarnessSeededAPI`](../../../../Apps/Shared/Sources/Harness/HarnessSeededAPI.swift).
 
 - **Walk.** Run `--only walk`. Screenshots:

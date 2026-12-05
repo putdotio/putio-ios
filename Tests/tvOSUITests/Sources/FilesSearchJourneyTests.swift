@@ -107,7 +107,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     XCTAssertTrue(panelAction("files.panel.trash", on: "files.item.412"))
     XCTAssertTrue(label(containing: "Moved to Trash").waitForExistence(timeout: 10))
     XCTAssertTrue(waitUntil(timeout: 10) { !movie.exists })
-    // Under the reversed sort the row after the movie is Harness Folder.
+    // Under the reversed sort the row after the movie is Videos.
     XCTAssertTrue(
       waitUntil(timeout: 5) { self.hasFocus("files.item.410") },
       "focus moves to the next row, not back to the top")
@@ -132,7 +132,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     attach("runtime-tv-folder")
     remote.press(.menu)
     XCTAssertTrue(element("files.item.410").waitForExistence(timeout: 10))
-    // The fixture adds a root row while Harness Folder is open.
+    // The fixture adds a root row while Videos is open.
     XCTAssertTrue(
       focus("files.item.427", moving: .up, limit: 14), "returning did not refetch the root")
 

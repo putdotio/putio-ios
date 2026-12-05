@@ -23,7 +23,7 @@ final class ChromecastJourneyTests: XCTestCase {
     let row = element("files.item.412")
     XCTAssertTrue(row.appears(within: 5))
     let folder = element("files.item.410")
-    XCTAssertTrue(folder.becomesHittable(within: 10), "the Harness Folder is not tappable")
+    XCTAssertTrue(folder.becomesHittable(within: 10), "the Videos is not tappable")
     folder.tap()
     let nested = element("files.item.411")
     XCTAssertTrue(nested.appears(within: 10), "the nested video never appeared")
@@ -84,7 +84,7 @@ final class ChromecastJourneyTests: XCTestCase {
     app.closeVideo()
     let bar = element("cast.bar")
     XCTAssertTrue(bar.appears(within: 5))
-    XCTAssertEqual(element("cast.bar.title").label, "Root Movie.mkv")
+    XCTAssertEqual(element("cast.bar.title").label, "Tears of Steel (2012).mkv")
     XCTAssertTrue(element("cast.bar.status").label.hasPrefix("Playing on Living Room TV"))
     XCTAssertTrue(
       waitForValue(element("cast.receiver-state"), "connected=true;loaded=true", timeout: 5))

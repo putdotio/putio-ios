@@ -95,11 +95,11 @@ import Foundation
     ]
 
     private static let undatedLink = Link(
-      id: 905, token: "Mb5hR1cVo3", fileID: 4105, name: "Cosmos.Laundromat.2015.mkv",
+      id: 905, token: "Mb5hR1cVo3", fileID: 4105, name: "Cosmos Laundromat (2015).mkv",
       fileType: "VIDEO", expiresInHours: nil)
 
     private static let laterLink = Link(
-      id: 906, token: "Pq9wE4xLs2", fileID: 4106, name: "Big.Buck.Bunny.2008.mkv",
+      id: 906, token: "Pq9wE4xLs2", fileID: 4106, name: "Big Buck Bunny (2008).mkv",
       fileType: "VIDEO", expiresInHours: 71.9)
 
     static func response(method: String, path: String) -> (Int, String) {

@@ -1431,7 +1431,7 @@ final class BoardCaptureTests: XCTestCase {
     openCopySheet()
     app.buttons["Copy to Files"].tap()
     XCTAssertTrue(
-      app.staticTexts["Copied “Tears.of.Steel.2012.mkv” to Files."].appears(within: 15),
+      app.staticTexts["Copied “Tears of Steel (2012).mkv” to Files."].appears(within: 15),
       "the copy never confirmed")
     try captureBoard("rd-ios-57-copied")
   }
@@ -1549,7 +1549,7 @@ final class BoardCaptureTests: XCTestCase {
     openMoveSheet(for: "files.item.445")
     openMoveLevel(410)
     XCTAssertTrue(element("files.move-folder.440").appears(within: 10), "Sprite Fright is not listed")
-    app.buttons["Move to Harness Folder"].tap()
+    app.buttons["Move to Videos"].tap()
     XCTAssertTrue(element("sheet.failure").appears(within: 10), "a taken name showed no error")
     try captureBoard("rd-ios-38-move-failed")
   }
@@ -1560,7 +1560,7 @@ final class BoardCaptureTests: XCTestCase {
     openSeasonFolder()
     openMoveSheet(for: "files.item.446")
     openMoveLevel(410)
-    app.buttons["Move to Harness Folder"].tap()
+    app.buttons["Move to Videos"].tap()
     XCTAssertTrue(
       app.staticTexts["1 item is in the selected folder."].appears(within: 10), "no moved toast")
     XCTAssertTrue(element("files.item.446").disappears(within: 5), "the moved row stayed")
@@ -1572,7 +1572,7 @@ final class BoardCaptureTests: XCTestCase {
     app.launch()
     openSeasonFolder()
     app.navigationBars.buttons["BackButton"].firstMatch.tap()
-    XCTAssertTrue(element("files.screen.410").appears(within: 10), "Harness Folder never reopened")
+    XCTAssertTrue(element("files.screen.410").appears(within: 10), "Videos never reopened")
     openMoveSheet(for: "files.item.440")
     openMoveLevel(410)
     openMoveLevel(440)
@@ -2481,7 +2481,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertFalse(element("video.ready").exists, "selecting a video started playback")
     assertFact("length", "Length, 49:49")
     assertFact("subtitles", "Subtitles, English, Turkish")
-    assertFact("folder", "Folder, Harness Folder / Sprite Fright")
+    assertFact("folder", "Folder, Videos / Sprite Fright")
     XCTAssertTrue(element("files.detail.download").exists, "the detail offers no Download")
     XCTAssertTrue(element("files.detail.more").exists, "the detail offers no More")
     XCTAssertTrue(
@@ -2498,7 +2498,7 @@ final class BoardCaptureTests: XCTestCase {
     app.navigationBars.buttons["BackButton"].firstMatch.tap()
     XCTAssertTrue(element("files.screen.410").appears(within: 5), "Back never left the folder")
     XCTAssertTrue(element("files.detail.442").exists, "going back emptied the detail")
-    assertFact("folder", "Folder, Harness Folder / Sprite Fright")
+    assertFact("folder", "Folder, Videos / Sprite Fright")
     let folder = element("files.item.440")
     XCTAssertTrue(folder.appears(within: 5), "the season folder row is missing")
     folder.tap()
@@ -2560,7 +2560,7 @@ final class BoardCaptureTests: XCTestCase {
     openSeasonFolder()
     let row = element("files.item.442")
     selectVideo(row, id: 442, primary: "Resume from 21:00")
-    assertFact("folder", "Folder, Harness Folder / Sprite Fright")
+    assertFact("folder", "Folder, Videos / Sprite Fright")
     XCTAssertTrue(
       element("files.detail.preview-poster").appears(within: 15), "the poster frame never showed")
     assertColumnIconMargin(row)
@@ -2738,7 +2738,7 @@ final class BoardCaptureTests: XCTestCase {
       element("files.detail.preview-glyph").appears(within: 5), "the text file shows no glyph")
     assertFactShown("size")
     assertFact("added", "Added, Oct 13, 2026")
-    assertFact("folder", "Folder, Harness Folder / Sprite Fright")
+    assertFact("folder", "Folder, Videos / Sprite Fright")
     XCTAssertFalse(element("files.detail.fact.length").exists, "a text file lists a length")
     try captureBoard("rd-ios-31-ipad-detail-text")
 
@@ -3794,7 +3794,7 @@ final class BoardCaptureTests: XCTestCase {
     app.mainWindow.swipeRight(velocity: .fast)
     XCTAssertTrue(
       waitUntil(5) { position.label == "1 of 3" }, "one swipe did not move back: \(position.label)")
-    XCTAssertTrue(app.images["Harness Poster.png"].appears(within: 5), "the poster did not return")
+    XCTAssertTrue(app.images["Sintel Poster.png"].appears(within: 5), "the poster did not return")
 
     let image = element("preview.image").images.firstMatch
     let resting = image.frame.width
@@ -3825,7 +3825,7 @@ final class BoardCaptureTests: XCTestCase {
       waitUntil(5) { image.exists && image.frame.insetBy(dx: -1, dy: -1).contains(window) },
       "the image letterboxes: \(image.frame) in \(window)")
     XCTAssertFalse(element("preview.title").exists, "the rail viewer shows a title")
-    XCTAssertFalse(app.navigationBars.staticTexts["Harness Poster.png"].exists)
+    XCTAssertFalse(app.navigationBars.staticTexts["Sintel Poster.png"].exists)
     XCTAssertTrue(element("preview.back").appears(within: 5), "the rail has no Back")
     let back = element("preview.back").frame
     let share = element("preview.share").frame
@@ -3858,7 +3858,7 @@ final class BoardCaptureTests: XCTestCase {
     let alert = app.putioAlert("Rename")
     XCTAssertTrue(alert.appears(within: 5), "Rename never opened over the viewer")
     XCTAssertTrue(app.keyboards.firstMatch.appears(within: 5), "the name field never took focus")
-    XCTAssertEqual(alert.textFields.firstMatch.value as? String, "Harness Poster.png")
+    XCTAssertEqual(alert.textFields.firstMatch.value as? String, "Sintel Poster.png")
     try captureBoard("rd-ios-pv-20-rename")
   }
 
@@ -3958,7 +3958,7 @@ final class BoardCaptureTests: XCTestCase {
     }
     XCTAssertGreaterThan(window.frame.width, window.frame.height, "the viewer did not rotate")
     XCTAssertTrue(
-      app.images["Harness Poster.png"].appears(within: 5), "the image did not settle")
+      app.images["Sintel Poster.png"].appears(within: 5), "the image did not settle")
     try captureBoard("rd-ios-pv-13-landscape-image")
   }
 
@@ -3974,7 +3974,7 @@ final class BoardCaptureTests: XCTestCase {
     assertPreviewFillsWindow(fileID: 406)
     try captureBoard("rd-ios-pv-14-ipad-image")
     assertPreviewKeepsFileAcrossRotation(fileID: 406) {
-      app.images["Harness Poster.png"]
+      app.images["Sintel Poster.png"]
     }
     assertBackReturnsToRow("files.item.406", fileID: 406)
   }
@@ -4197,7 +4197,7 @@ final class BoardCaptureTests: XCTestCase {
     openFileRow(row, id: 406)
     XCTAssertTrue(element("preview.image").appears(within: 10), "the image never loaded")
     XCTAssertTrue(
-      app.images["Harness Poster.png"].appears(within: 5), "the image did not settle")
+      app.images["Sintel Poster.png"].appears(within: 5), "the image did not settle")
   }
 
   func testInactiveNotice() throws {

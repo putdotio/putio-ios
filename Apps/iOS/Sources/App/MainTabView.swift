@@ -692,7 +692,7 @@ struct MainTabView: View {
     #if DEBUG
       if HarnessSeededAPI.isEnabled {
         return try await PutioPreviewDownloader.download(
-          harnessMediaBaseURL().appending(path: "runtime-proof-image.png"))
+          harnessMediaBaseURL().appending(path: "runtime-proof-poster.jpg"))
       }
     #endif
     return try await PutioPreviewDownloader.download(url)

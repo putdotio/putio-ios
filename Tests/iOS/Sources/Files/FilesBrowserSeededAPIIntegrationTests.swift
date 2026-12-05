@@ -267,7 +267,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
     let nextVideo = try XCTUnwrap(loadedNextVideo)
     XCTAssertEqual(nextVideo.id, PutioFileID(rawValue: 414))
     XCTAssertEqual(nextVideo.parentID, .root)
-    XCTAssertEqual(nextVideo.name, "Root Movie 2.mkv")
+    XCTAssertEqual(nextVideo.name, "Tears of Steel (2012) 2.mkv")
 
     guard
       case .ready(let source) = try await runtime.resolveVideoPlaybackSource(

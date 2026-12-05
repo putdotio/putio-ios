@@ -185,6 +185,8 @@ final class HarnessMediaServer: @unchecked Sendable {
       resource = ("runtime-proof-audio.m4a", "audio/mp4")
     case "/runtime-proof-image.png":
       resource = ("runtime-proof-image.png", "image/png")
+    case "/runtime-proof-poster.jpg":
+      resource = ("runtime-proof-poster.jpg", "image/jpeg")
     case "/runtime-proof-document.pdf":
       resource = ("runtime-proof-document.pdf", "application/pdf")
     case "/runtime-proof-subtitles.srt":

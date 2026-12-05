@@ -46,7 +46,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       "root video tap did not select route 412"
     )
     XCTAssertTrue(done.appears(within: 5), "root video screen never appeared")
-    XCTAssertEqual(element(identifier: "video.title").label, "Root Movie.mkv")
+    XCTAssertEqual(element(identifier: "video.title").label, "Tears of Steel (2012).mkv")
     let playbackError = element(identifier: "video.error")
     XCTAssertTrue(
       playbackError.appears(within: 5),
@@ -69,7 +69,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       "root browser remained interactive while the next-video player was presented"
     )
     let nextVideoAttachment = screenshotAttachment(named: "runtime-playback")
-    XCTAssertEqual(nextTitle.label, "Root Movie 2.mkv")
+    XCTAssertEqual(nextTitle.label, "Tears of Steel (2012) 2.mkv")
     let countdown = element(identifier: "video.next-countdown").label
     XCTAssertTrue(countdown.hasPrefix("Up next in "), "the Up next card read \(countdown)")
     XCTAssertFalse(
@@ -361,10 +361,10 @@ final class FilesBrowserJourneyTests: XCTestCase {
     openContextMenu(for: subtitle, actionLabel: "Move").tap()
     XCTAssertTrue(element(identifier: "files.move-screen.0").appears(within: 5))
     XCTAssertTrue(app.navigationBars["Move 1 item"].exists, "the sheet does not count its items")
-    openMoveLevel(410, path: "Files / Harness Folder")
-    let moveToHarness = app.buttons["Move to Harness Folder"]
+    openMoveLevel(410, path: "Files / Videos")
+    let moveToHarness = app.buttons["Move to Videos"]
     XCTAssertTrue(
-      waitUntilHittable(moveToHarness, timeout: 5), "Move to Harness Folder is disabled")
+      waitUntilHittable(moveToHarness, timeout: 5), "Move to Videos is disabled")
     moveToHarness.tap()
     let moveError = element(identifier: "sheet.failure")
     XCTAssertTrue(moveError.appears(within: 10), "a taken name showed no error")
@@ -375,7 +375,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(element(identifier: "files.move-picker").exists, "a taken name closed the sheet")
     addScreenshot(named: "runtime-move-name-taken")
 
-    openMoveLevel(440, path: "Files / Harness Folder / Sprite Fright")
+    openMoveLevel(440, path: "Files / Videos / Sprite Fright")
     XCTAssertTrue(element(identifier: "files.move-empty.440").appears(within: 5))
     XCTAssertFalse(app.buttons["Move to Sprite Fright"].isEnabled, "the current folder is a target")
     XCTAssertFalse(moveError.exists, "the taken name followed the sheet to another folder")
@@ -387,7 +387,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(alert.staticTexts["In Sprite Fright"].exists, "New folder does not name its level")
     submitName("Extras", in: alert, as: "Create")
     XCTAssertTrue(element(identifier: "files.move-folder.415").appears(within: 5))
-    openMoveLevel(415, path: "Files / Harness Folder / Sprite Fright / Extras")
+    openMoveLevel(415, path: "Files / Videos / Sprite Fright / Extras")
     let moveToExtras = app.buttons["Move to Extras"]
     XCTAssertTrue(waitUntilHittable(moveToExtras, timeout: 5), "Move to Extras is disabled")
     moveToExtras.tap()
@@ -401,9 +401,9 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(waitUntilHittable(extras, timeout: 10), "the folder made in the sheet is missing")
     openContextMenu(for: extras, actionLabel: "Move").tap()
     XCTAssertTrue(element(identifier: "files.move-screen.0").appears(within: 5))
-    openMoveLevel(410, path: "Files / Harness Folder")
-    openMoveLevel(440, path: "Files / Harness Folder / Sprite Fright")
-    openMoveLevel(415, path: "Files / Harness Folder / Sprite Fright / Extras")
+    openMoveLevel(410, path: "Files / Videos")
+    openMoveLevel(440, path: "Files / Videos / Sprite Fright")
+    openMoveLevel(415, path: "Files / Videos / Sprite Fright / Extras")
     XCTAssertTrue(moveError.appears(within: 5), "moving a folder into itself showed no error")
     XCTAssertEqual(moveError.label, "A folder can’t be moved into itself or a folder inside it.")
     XCTAssertFalse(app.buttons["Move to Extras"].isEnabled, "a folder can move into itself")
@@ -428,7 +428,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     launch(pins: "three")
     reachRoot()
     assertPins([440, 410, 412])
-    XCTAssertTrue(app.staticTexts["in Harness Folder"].exists, "a pin does not name its folder")
+    XCTAssertTrue(app.staticTexts["in Videos"].exists, "a pin does not name its folder")
     XCTAssertFalse(element(identifier: "files.pinned.see-all").exists, "three pins offered See all")
     addScreenshot(named: "runtime-pinned")
 
@@ -2384,7 +2384,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     app.closeVideo()
 
     XCTAssertTrue(nested.appears(within: 5), "reopened video did not return to folder")
-    let navigationBar = app.navigationBars["Harness Folder"]
+    let navigationBar = app.navigationBars["Videos"]
     let backButton = navigationBar.buttons["Files"]
     XCTAssertTrue(backButton.isHittable, "native Files back button is not tappable")
     backButton.tap()
@@ -2566,14 +2566,14 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let harnessDestination = element(identifier: "files.move-folder.410")
     XCTAssertTrue(
       waitUntilHittable(harnessDestination, timeout: 5),
-      "Harness Folder is not available as a move destination"
+      "Videos is not available as a move destination"
     )
     harnessDestination.tap()
     XCTAssertTrue(
       element(identifier: "files.move-screen.410").appears(within: 5),
-      "move picker did not enter Harness Folder"
+      "move picker did not enter Videos"
     )
-    let moveHere = app.buttons["Move to Harness Folder"]
+    let moveHere = app.buttons["Move to Videos"]
     XCTAssertTrue(waitUntilHittable(moveHere, timeout: 5), "Move is not tappable")
     moveHere.tap()
 
@@ -2591,7 +2591,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     harnessFolder.tap()
     XCTAssertTrue(
       element(identifier: "files.screen.410").appears(within: 5),
-      "Harness Folder did not open after the move"
+      "Videos did not open after the move"
     )
     let movedFolder = element(identifier: "files.item.415")
     XCTAssertTrue(
@@ -2616,7 +2616,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       "move back to Files did not settle"
     )
 
-    let backToFiles = app.navigationBars["Harness Folder"].buttons["Files"]
+    let backToFiles = app.navigationBars["Videos"].buttons["Files"]
     XCTAssertTrue(waitUntilHittable(backToFiles, timeout: 5), "Files back button is unavailable")
     backToFiles.tap()
     XCTAssertTrue(
@@ -2724,10 +2724,10 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let bulkDestination = element(identifier: "files.move-folder.410")
     XCTAssertTrue(
       waitUntilHittable(bulkDestination, timeout: 5),
-      "Harness Folder is unavailable for the bulk move"
+      "Videos is unavailable for the bulk move"
     )
     bulkDestination.tap()
-    let bulkMoveHere = app.buttons["Move to Harness Folder"]
+    let bulkMoveHere = app.buttons["Move to Videos"]
     XCTAssertTrue(waitUntilHittable(bulkMoveHere, timeout: 5), "bulk Move is disabled")
     bulkMoveHere.tap()
     XCTAssertTrue(
@@ -2754,7 +2754,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     harnessFolderAfterBulkMove.tap()
     XCTAssertTrue(
       element(identifier: "files.screen.410").appears(within: 5),
-      "Harness Folder did not open for bulk removal"
+      "Videos did not open for bulk removal"
     )
     let movedBulkRetryFolder = element(identifier: "files.item.416")
     let movedBulkSuccessFolder = element(identifier: "files.item.417")
@@ -2849,7 +2849,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(waitUntilHittable(ambiguousDone, timeout: 5))
     ambiguousDone.tap()
 
-    let backToRefreshedRoot = app.navigationBars["Harness Folder"].buttons["Files"]
+    let backToRefreshedRoot = app.navigationBars["Videos"].buttons["Files"]
     XCTAssertTrue(waitUntilHittable(backToRefreshedRoot, timeout: 5))
     backToRefreshedRoot.tap()
     XCTAssertTrue(element(identifier: "files.screen.0").appears(within: 5))

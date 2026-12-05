@@ -286,7 +286,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
   func testLoadedBrowserMatchesDefaultAndAccessibilityBaselines() throws {
     let contents = BrowserTestFixtures.contents(
       items: [
-        BrowserTestFixtures.item(id: 410, name: "Harness Folder", kind: .folder),
+        BrowserTestFixtures.item(id: 410, name: "Videos", kind: .folder),
         BrowserTestFixtures.item(
           id: 411,
           name: "Nested Movie.mkv",
