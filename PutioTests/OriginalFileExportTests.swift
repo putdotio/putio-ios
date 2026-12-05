@@ -58,6 +58,17 @@ final class OriginalFileExportTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
     }
 
+    func testMissingOriginalSaysItWasDeleted() {
+        XCTAssertEqual(
+            OriginalFileExport.transferFailureMessage(for: OriginalFileExport.HTTPStatusError(statusCode: 404)),
+            "The original version of this file has been deleted from your put.io account."
+        )
+        XCTAssertEqual(
+            OriginalFileExport.transferFailureMessage(for: URLError(.notConnectedToInternet)),
+            "The download didn't finish. Check your connection and try again."
+        )
+    }
+
     func testSuccessfulTransferMovesFileToDestination() throws {
         let body = try makeDownloadedFile()
         let outcome = OriginalFileExport.outcome(
