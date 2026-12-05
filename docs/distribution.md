@@ -2,8 +2,9 @@
 
 The native SwiftUI rewrite lives on `next`.
 [Next CI](../.github/workflows/ci-next.yml) verifies it without signing or publishing,
-its [Beta lane](#beta-from-next) signs it and uploads it to TestFlight, and its
-[Store listing lane](#store-listing-from-next) applies its App Store listing.
+its [Beta lane](#beta-from-next) signs it and uploads it to TestFlight, its
+[Store listing lane](#store-listing-from-next) applies its App Store listing, and
+its [Submit lane](#submit-from-next) sends a TestFlight build to App Review.
 The App Store app lives on protected `main`, whose workflows own its signing,
 versioning, and App Store Connect record. Both lines share the GitHub `release`
 Environment.
@@ -74,15 +75,34 @@ PUTIO_BETA_UNSIGNED=1 PUTIO_DEVELOPMENT_TEAM=<team> PUTIO_SENTRY_DSN=<dsn> \
 from [App Store as code](#app-store-as-code) to one App Store version, iOS and
 then tvOS, behind the same [Delivery ref](../.github/workflows/delivery-ref.yml)
 gate as Beta. `dry_run` defaults to `true`: it plans and previews the screenshot
-replacement and changes nothing in App Store Connect. A live run applies metadata
-and version settings, creating the version if needed, then replaces the
-screenshots. Runs queue one at a time, because both platforms share one record.
+replacement and changes nothing in App Store Connect. A live run applies metadata,
+version settings, copyright, and App Review details, creating the version if
+needed, then replaces the screenshots. Runs queue one at a time, because both
+platforms share one record. asc creates no review details without a contact, so
+set App Review's contact once by hand in App Store Connect before the first live
+run.
 
 ```bash
 sha="$(gh api repos/putdotio/putio-ios/branches/next --jq .commit.sha)"
 gh workflow run screenshots.yml --repo putdotio/putio-ios --ref next -f expected_sha="$sha" -f version=<x.y.z>
 gh workflow run screenshots.yml --repo putdotio/putio-ios --ref next -f expected_sha="$sha" -f version=<x.y.z> -f dry_run=false
 ```
+
+## Submit from next
+
+[Submit](../.github/workflows/submit.yml) sends one TestFlight build to App
+Review on iPhone, iPad, and Apple TV, and builds nothing. Neither platform
+submits until both pass strict validation with the build attached.
+
+```bash
+gh workflow run submit.yml --repo putdotio/putio-ios --ref next -f version=<x.y.z> -f build_number=<build>
+gh workflow run submit.yml --repo putdotio/putio-ios --ref next -f version=<x.y.z> -f build_number=<build> -f dry_run=false
+```
+
+`dry_run` defaults to `true` and attaches nothing, so it can't prove the checks
+that need the build attached. After a rejection, answer App Review in App Store
+Connect, then rerun. When one platform submits and the other fails, use **Re-run
+failed jobs** on that run: a new dispatch stops at the version already in review.
 
 ## Releases from main
 
@@ -122,12 +142,12 @@ the App Store rollout.
 line keeps its listing in the repository and CI applies it, so nothing it
 manages is edited in App Store Connect:
 
-| What                                                              | Source                                                                                                           |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Name, description, keywords, URLs, What's New                     | `metadata/` in asc's canonical format; `metadata/version/<version>/en-US.json` carries that version's `whatsNew` |
-| Categories                                                        | `metadata/categories.json`                                                                                       |
-| Release type, phased release, age-rating answers, screenshot sets | `Config/AppStore.json`                                                                                           |
-| Screenshots                                                       | `screenshots/<locale>/`, rendered by the image pipeline                                                          |
+| What                                                                         | Source                                                                                                           |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Name, description, keywords, URLs, What's New                                | `metadata/` in asc's canonical format; `metadata/version/<version>/en-US.json` carries that version's `whatsNew` |
+| Categories                                                                   | `metadata/categories.json`                                                                                       |
+| Release type, phased release, copyright, age-rating answers, screenshot sets | `Config/AppStore.json`                                                                                           |
+| Screenshots                                                                  | `screenshots/<locale>/`, rendered by the image pipeline                                                          |
 
 A field left out of `metadata/` stays unmanaged: asc never clears it.
 [The store tool](../scripts/app-store.ts) reads both and drives asc:
@@ -138,6 +158,8 @@ node scripts/app-store.ts plan --version 3.0.0         # read-only diff against 
 node scripts/app-store.ts apply --version 3.0.0 --confirm
 node scripts/app-store.ts validate --version 3.0.0     # asc validate, blockers fail
 node scripts/app-store.ts screenshots --version 3.0.0 --dry-run
+node scripts/app-store.ts attach --version 3.0.0 --build-number 261205.2112 --dry-run
+node scripts/app-store.ts submit --version 3.0.0 --build-number 261205.2112 --confirm
 ```
 
 `plan` and `screenshots` stop with the version's state when App Store Connect

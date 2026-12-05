@@ -4,10 +4,28 @@ import test from "node:test";
 
 import { parse } from "yaml";
 
-type Step = Readonly<{ name?: string; if?: string; uses?: string; run?: string; with?: Record<string, unknown> }>;
-type Job = Readonly<{ uses?: string; needs?: string | string[]; environment?: string; steps?: Step[] }>;
+type Env = Readonly<Record<string, string>>;
+type Step = Readonly<{
+  name?: string;
+  if?: string;
+  uses?: string;
+  run?: string;
+  with?: Record<string, unknown>;
+  env?: Env;
+}>;
+type Job = Readonly<{
+  uses?: string;
+  needs?: string | string[];
+  if?: string;
+  environment?: string;
+  env?: Env;
+  strategy?: { matrix?: { include?: { config?: string }[] } };
+  steps?: Step[];
+}>;
 type Workflow = Readonly<{
   on: Record<string, { inputs?: Record<string, { default?: unknown }> }>;
+  concurrency?: { group?: string; "cancel-in-progress"?: boolean };
+  env?: Env;
   jobs: Record<string, Job>;
 }>;
 
@@ -16,8 +34,10 @@ const load = async (name: string): Promise<Workflow> =>
 
 const beta = await load("beta.yml");
 const listing = await load("screenshots.yml");
+const submit = await load("submit.yml");
 const betaSteps = beta.jobs.archive?.steps ?? [];
 const listingSteps = listing.jobs.listing?.steps ?? [];
+const attachSteps = submit.jobs.attach?.steps ?? [];
 
 test("a beta dry run uploads nothing, and only the uploads skip", () => {
   assert.equal(beta.on.workflow_dispatch?.inputs?.dry_run?.default, true);
@@ -54,4 +74,59 @@ test("the release Environment loads only after the ref gate, for the SHA it vali
       assert.equal(checkout?.with?.ref, `\${{ needs.${gate}.outputs.sha }}`, `${file} ${name}`);
     }
   }
+});
+
+test("the App Review demo account reaches only the step that applies the listing", () => {
+  const reached: string[] = [];
+  for (const [file, workflow] of [["beta.yml", beta], ["screenshots.yml", listing], ["submit.yml", submit]] as const) {
+    const scopes: [string, Env | undefined][] = [[file, workflow.env]];
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      scopes.push([`${file} ${name}`, job.env]);
+      for (const step of job.steps ?? []) scopes.push([`${file} ${name} ${step.name}`, step.env]);
+    }
+    for (const [scope, env] of scopes) {
+      if (Object.keys(env ?? {}).some((key) => key.startsWith("APP_REVIEW_DEMO_ACCOUNT_"))) reached.push(scope);
+    }
+  }
+  const apply = listingSteps.find((step) => /app-store\.ts apply /.test(step.run ?? ""));
+  assert.deepEqual(reached, [`screenshots.yml listing ${apply?.name}`]);
+  assert.deepEqual(Object.keys(apply?.env ?? {}).filter((key) => key.startsWith("APP_REVIEW_")), [
+    "APP_REVIEW_DEMO_ACCOUNT_NAME",
+    "APP_REVIEW_DEMO_ACCOUNT_PASSWORD",
+  ]);
+});
+
+test("a submit dry run attaches and submits nothing", () => {
+  assert.equal(submit.on.workflow_dispatch?.inputs?.dry_run?.default, true);
+  const preview = attachSteps.find((step) => /app-store\.ts attach .*--dry-run/.test(step.run ?? ""));
+  assert.equal(preview?.if, "inputs.dry_run");
+  const writes = Object.entries(submit.jobs).flatMap(([name, job]) =>
+    (job.steps ?? []).filter((step) => /--confirm/.test(step.run ?? "")).map((step) => ({ job, name, step })),
+  );
+  assert.deepEqual(writes.map(({ name }) => name), ["attach", "submit"]);
+  for (const { job, name, step } of writes) {
+    assert.ok([step.if, job.if].includes("${{ !inputs.dry_run }}"), `${name} ${step.name}`);
+  }
+});
+
+test("both platforms pass strict validation before either submits", () => {
+  const platforms = ["Config/AppStore.json", "Config/AppStore.tvOS.json"];
+  for (const name of ["attach", "submit"]) {
+    assert.deepEqual(submit.jobs[name]?.strategy?.matrix?.include?.map((leg) => leg.config), platforms, name);
+  }
+  assert.equal(submit.jobs.submit?.needs, "attach");
+  assert.equal(submit.jobs.submit?.if, "${{ !inputs.dry_run }}", "a status function would let a failed leg submit");
+});
+
+test("Submit runs only from next, and the release Environment loads only after that check", () => {
+  const gate = submit.jobs.inputs;
+  assert.equal(gate?.environment, undefined);
+  assert.ok(gate?.steps?.some((step) => /"\$RUN_REF" != "refs\/heads\/next"/.test(step.run ?? "")));
+  const released = Object.entries(submit.jobs).filter(([, job]) => job.environment === "release");
+  assert.deepEqual(released.map(([name]) => name), ["attach", "submit"]);
+  assert.equal(submit.jobs.attach?.needs, "inputs");
+});
+
+test("Store listing and Submit queue on one lock and never cancel each other", () => {
+  for (const workflow of [listing, submit]) assert.deepEqual(workflow.concurrency, { group: "store-next", "cancel-in-progress": false });
 });

@@ -92,7 +92,7 @@ jobs:
               - '!**/*.md'
               - '!{docs,.agents,.claude,.github/ISSUE_TEMPLATE,Tests/Formal}/**'
               - '!{LICENSE,skills-lock.json,renovate.json,.worktreeinclude,.periphery.yml,.oxfmtrc.json,tsconfig.json,mise-tasks.toml}'
-              - '!.github/workflows/{beta,delivery-ref,screenshots}.yml'
+              - '!.github/workflows/{beta,delivery-ref,screenshots,submit}.yml'
               - '!scripts/{dead-code,xcode-skills,beta-archive,install-signing,upload-dsyms}.sh'
               - '!scripts/{app-store,string-catalog,generate-design-tokens,formal-session,beta}*.ts'
               - '!scripts/*.test.ts'
