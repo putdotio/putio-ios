@@ -101,26 +101,22 @@ jobs:
           - platform: ios
             name: iOS
             asc-platform: IOS
-            app-record: PUTIO_IOS_APP_STORE_CONNECT_APP_ID
             dsyms: Putio
           - platform: tvos
             name: tvOS
             asc-platform: TV_OS
-            app-record: PUTIO_TVOS_APP_STORE_CONNECT_APP_ID
             dsyms: PutioTV
     env:
       PUTIO_BETA_PLATFORM: ${{ matrix.platform }}
       PUTIO_BETA_VERSION: ${{ inputs.version }}
       PUTIO_BETA_BUILD_NUMBER: ${{ needs.validate.outputs.build-number }}
-      PUTIO_APP_STORE_CONNECT_APP_ID: ${{ vars[matrix.app-record] }}
+      PUTIO_APP_STORE_CONNECT_APP_ID: ${{ vars.PUTIO_APP_STORE_CONNECT_APP_ID }}
 
     steps:
       - name: Require the App Store Connect app ID
-        env:
-          VARIABLE: ${{ matrix.app-record }}
         run: |
           if ! [[ "$PUTIO_APP_STORE_CONNECT_APP_ID" =~ ^[0-9]+$ ]]; then
-            echo "::error title=Missing app record::Set the $VARIABLE variable on the release Environment to the Apple ID of the app's App Store Connect record."
+            echo "::error title=Missing app record::Set the PUTIO_APP_STORE_CONNECT_APP_ID variable on the release Environment to the Apple ID of the app's App Store Connect record."
             exit 1
           fi
 

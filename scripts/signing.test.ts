@@ -75,8 +75,8 @@ const profile = async (dir: string, fields: Profile) => {
   return { id: fields.uuid ?? UUID, type: "profiles", attributes: { name: `profile ${fields.uuid ?? UUID}`, profileContent: signed.stdout.toString("base64") } };
 };
 
-const listing = async (dir: string, profiles: unknown[]) => {
-  const path = join(dir, "profiles.json");
+const listing = async (dir: string, profiles: unknown[], name = "profiles") => {
+  const path = join(dir, `${name}.json`);
   await writeFile(path, JSON.stringify({ data: profiles }));
   return path;
 };
@@ -146,7 +146,10 @@ case "$1 $2" in
       ls -l "$path" | cut -c1-10 >> "$MODE_LOG"
     done
     printf '{"keychainPath":"x","certificateSha256":"%s","certificateSha1":"ABCDEF","teamId":"%s"}\\n' "$FAKE_SHA256" "$FAKE_TEAM" ;;
-  "profiles list") cat "$FAKE_LISTING" ;;
+  "profiles list")
+    type="$(sed -E 's/.*--profile-type ([^ ]+).*/\\1/' <<< "$*")"
+    listing="FAKE_LISTING_$type"
+    cat "\${!listing}" ;;
   "profiles local") echo '{}' ;;
   *) exit 1 ;;
 esac
@@ -161,10 +164,10 @@ test("install-signing exports a profile per app, keeps its secrets private, and 
   await signer(dir);
   const identity = await certificate(dir, "identity");
   const every = [
-    await profile(dir, { certificate: identity.base64, bundle: "io.put.putio.ios", uuid: PHONE }),
-    await profile(dir, { certificate: identity.base64, bundle: "io.put.putio.ios.watchkitapp", uuid: WATCH }),
-    await profile(dir, { certificate: identity.base64, bundle: "io.put.putio.tvos", uuid: TELEVISION }),
+    await profile(dir, { certificate: identity.base64, bundle: "io.put.putio", uuid: PHONE }),
+    await profile(dir, { certificate: identity.base64, bundle: "io.put.putio.watchkitapp", uuid: WATCH }),
   ];
+  const televisionListing = await listing(dir, [await profile(dir, { certificate: identity.base64, bundle: "io.put.putio", uuid: TELEVISION })], "tvos");
   const runnerTemp = join(dir, "runner");
   await mkdir(runnerTemp);
   await writeFile(join(dir, "asc"), fakeAsc);
@@ -175,7 +178,7 @@ test("install-signing exports a profile per app, keeps its secrets private, and 
     const result = run("bash", [script("install-signing.sh"), platform], {
       env: {
         PATH: `${dir}:${process.env.PATH}`, ASC_LOG: join(dir, "asc.log"), MODE_LOG: join(dir, "modes.log"),
-        FAKE_TEAM: team, FAKE_SHA256: sha256, FAKE_LISTING: await listing(dir, options.profiles ?? every), FAKE_INSTALL_FAILS: options.fails ?? "",
+        FAKE_TEAM: team, FAKE_SHA256: sha256, FAKE_LISTING_IOS_APP_STORE: await listing(dir, options.profiles ?? every), FAKE_LISTING_TVOS_APP_STORE: televisionListing, FAKE_INSTALL_FAILS: options.fails ?? "",
         APPLE_DISTRIBUTION_P12: Buffer.from("synthetic p12").toString("base64"), APPLE_DISTRIBUTION_P12_PASSWORD: "canary-password",
         PUTIO_APP_IDENTIFIER: "com.legacy.app", PUTIO_DEVELOPMENT_TEAM: TEAM, RUNNER_TEMP: runnerTemp, GITHUB_ENV: join(dir, "env"),
       },
@@ -219,7 +222,7 @@ test("install-signing exports a profile per app, keeps its secrets private, and 
 
   const noPhone = await install("ios", TEAM, identity.sha256, { profiles: every.slice(1) });
   assert.equal(noPhone.status, 1, "a missing iOS profile stops the lane");
-  assert.match(noPhone.stderr, /no active App Store profile signs io\.put\.putio\.ios with/);
+  assert.match(noPhone.stderr, /no active App Store profile signs io\.put\.putio with/);
   assert.doesNotMatch(noPhone.env, /PROVISIONING_PROFILE/, "no profile reaches the archive");
 
   const unknown = await install("watchos", TEAM, identity.sha256);

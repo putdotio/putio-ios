@@ -48,7 +48,7 @@ test("each platform builds its production identity with its own OAuth client", (
   for (const setting of [
     "MARKETING_VERSION=1.0.0",
     "CURRENT_PROJECT_VERSION=261129.905",
-    "PUTIO_IOS_BUNDLE_ID=io.put.putio.ios",
+    "PUTIO_IOS_BUNDLE_ID=io.put.putio",
     "PUTIO_OAUTH_CLIENT_ID=3001",
     "DEVELOPMENT_TEAM=TEAM123456",
     "PUTIO_SENTRY_DSN=https://canary-key@sentry.example/42",
@@ -66,7 +66,7 @@ test("each platform builds its production identity with its own OAuth client", (
 
   const tvos = xcodebuildArguments("tvos", "1.0.0", "261129.905", { ...tvosEnv, PUTIO_INTERCOM_API_KEY: "ios_sdk-canary" });
   assert.deepEqual(tvos.slice(0, 4), ["-scheme", "PutioTV", "-destination", "generic/platform=tvOS"]);
-  assert.ok(tvos.includes("PUTIO_TVOS_BUNDLE_ID=io.put.putio.tvos"));
+  assert.ok(tvos.includes("PUTIO_TVOS_BUNDLE_ID=io.put.putio"));
   assert.ok(tvos.includes("PUTIO_OAUTH_CLIENT_ID=2951"));
   assert.deepEqual(
     tvos.filter((setting) => /INTERCOM|CHROMECAST|APP_STORE_ID|PUTIO_IOS|WATCH/.test(setting)),
@@ -121,11 +121,11 @@ test("export options map every signed bundle ID to its profile", () => {
   const ios = exportOptions("ios", iosEnv);
   assert.match(ios, /<key>method<\/key>\s*<string>app-store-connect<\/string>/);
   assert.match(ios, /<key>teamID<\/key>\s*<string>TEAM123456<\/string>/);
-  assert.match(ios, new RegExp(`<key>io\\.put\\.putio\\.ios</key>\\s*<string>${UUID}</string>`));
+  assert.match(ios, new RegExp(`<key>io\\.put\\.putio</key>\\s*<string>${UUID}</string>`));
   assert.doesNotMatch(ios, /watchkitapp/);
   const tvos = exportOptions("tvos", tvosEnv);
-  assert.match(tvos, new RegExp(`<key>io\\.put\\.putio\\.tvos</key>\\s*<string>${UUID}</string>`));
-  assert.doesNotMatch(tvos, /putio\.ios/);
+  assert.match(tvos, new RegExp(`<key>io\\.put\\.putio</key>\\s*<string>${UUID}</string>`));
+  assert.doesNotMatch(tvos, /PUTIO_IOS|watchkitapp/);
 });
 
 const sha = "a".repeat(40);
@@ -207,7 +207,7 @@ const phone: AppSnapshot = {
   info: {
     ...metadata,
     ...telemetry,
-    CFBundleIdentifier: "io.put.putio.ios",
+    CFBundleIdentifier: "io.put.putio",
     DTPlatformName: "iphoneos",
     PUTIO_OAUTH_CLIENT_ID: "3001",
     PUTIO_INTERCOM_API_KEY: iosEnv.PUTIO_INTERCOM_API_KEY,
@@ -227,7 +227,7 @@ const television: AppSnapshot = {
   info: {
     ...metadata,
     ...telemetry,
-    CFBundleIdentifier: "io.put.putio.tvos",
+    CFBundleIdentifier: "io.put.putio",
     DTPlatformName: "appletvos",
     CFBundleIcons: { CFBundlePrimaryIcon: "App Icon" },
     TVTopShelfImage: { TVTopShelfPrimaryImageWide: "Top Shelf Image Wide" },
@@ -258,7 +258,7 @@ test("release archives of each app pass", () => {
 
 test("an archive that would not ship is refused, one finding per defect", () => {
   const refused: [string, AppSnapshot, RegExp][] = [
-    ["the development bundle ID", withInfo(phone, { CFBundleIdentifier: "io.put.dev.ios" }), /CFBundleIdentifier is "io.put.dev.ios"; expected io.put.putio.ios/],
+    ["the development bundle ID", withInfo(phone, { CFBundleIdentifier: "io.put.dev.ios" }), /CFBundleIdentifier is "io.put.dev.ios"; expected io.put.putio/],
     ["the default version", withInfo(phone, { CFBundleShortVersionString: "9.9.9" }), /CFBundleShortVersionString/],
     ["the default build", withInfo(phone, { CFBundleVersion: "1" }), /CFBundleVersion/],
     ["a missing encryption answer", withInfo(phone, { ITSAppUsesNonExemptEncryption: undefined }), /ITSAppUsesNonExemptEncryption is missing/],
@@ -299,13 +299,13 @@ test("a signed archive must carry an App Store signature for its own bundle ID",
   const signed: AppSnapshot = {
     ...phone,
     files: [...phone.files, "embedded.mobileprovision", "_CodeSignature/CodeResources"],
-    entitlements: { "application-identifier": "TEAM123456.io.put.putio.ios", "get-task-allow": false },
+    entitlements: { "application-identifier": "TEAM123456.io.put.putio", "get-task-allow": false },
   };
   assert.deepEqual(check(phoneApp, signed, "ios", true), []);
   assert.match(check(phoneApp, phone, "ios", true).join("\n"), /embedded\.mobileprovision is missing\nthe app is not signed/);
   const debuggable = { ...signed, entitlements: { "application-identifier": "TEAM123456.io.put.dev.ios", "get-task-allow": true } };
   assert.deepEqual(check(phoneApp, debuggable, "ios", true), [
-    "the signature's application-identifier is not for io.put.putio.ios",
+    "the signature's application-identifier is not for io.put.putio",
     "the signature allows debugging",
   ]);
 });
