@@ -153,6 +153,7 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
   assert.deepEqual(lanes("docs/session.md", ".agents/skills/verify-putio-apple/SKILL.md", "LICENSE"), []);
   assert.deepEqual(lanes("scripts/string-catalog.ts", "scripts/string-catalog.test.ts", "tsconfig.json"), []);
   assert.deepEqual(lanes(".github/workflows/beta.yml", "scripts/beta.ts", "scripts/check-signing-profile.ts"), []);
+  assert.deepEqual(lanes(".github/workflows/delivery-ref.yml", ".github/workflows/screenshots.yml"), []);
   assert.deepEqual(lanes("scripts/beta-archive.sh", "scripts/install-signing.sh", "scripts/upload-dsyms.sh"), []);
   assert.deepEqual(lanes("Apps/iOS/Sources/Files/FileRow.swift"), ["checks", "build", "ios"]);
   assert.deepEqual(lanes("Apps/tvOS/Sources/App.swift"), ["checks", "build", "tvos"]);
