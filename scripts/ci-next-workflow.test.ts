@@ -152,7 +152,7 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
   assert.deepEqual(lanes("AGENTS.md", "mise-tasks.toml", "scripts/xcode-skills.sh"), []);
   assert.deepEqual(lanes("docs/session.md", ".agents/skills/verify-putio-apple/SKILL.md", "LICENSE"), []);
   assert.deepEqual(lanes("scripts/string-catalog.ts", "scripts/string-catalog.test.ts", "tsconfig.json"), []);
-  assert.deepEqual(lanes(".github/workflows/beta.yml", "scripts/beta.ts", "scripts/check-signing-profile.ts"), []);
+  assert.deepEqual(lanes(".github/workflows/beta.yml", "scripts/beta.ts", "scripts/check-signing-profile.test.ts"), []);
   assert.deepEqual(lanes(".github/workflows/delivery-ref.yml", ".github/workflows/screenshots.yml"), []);
   assert.deepEqual(lanes("scripts/beta-archive.sh", "scripts/install-signing.sh", "scripts/upload-dsyms.sh"), []);
   assert.deepEqual(lanes("Apps/iOS/Sources/Files/FileRow.swift"), ["checks", "build", "ios"]);
@@ -178,6 +178,13 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
   ]) {
     assert.deepEqual(lanes(path), every, path);
   }
+});
+
+test("a profile selector change runs its decode test on macOS", async () => {
+  assert.deepEqual(selectedLanes(await laneFilters(), ["scripts/check-signing-profile.ts"]), ["checks"]);
+  const checks = recordAt(recordAt(await loadWorkflow("ci-next.yml"), "jobs", "ci-next.yml"), "checks", "jobs");
+  const runs = arrayAt(checks, "steps", "checks").map((step) => asRecord(step, "checks step").run);
+  assert.ok(runs.includes("node --test scripts/check-signing-profile.test.ts"), "security and plutil exist only on macOS");
 });
 
 test("the Linux lane runs only for PutioCore and its own workflow", async () => {
