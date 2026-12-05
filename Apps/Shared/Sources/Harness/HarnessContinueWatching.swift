@@ -38,7 +38,8 @@ import PutioCore
       return [
         PutioContinueWatchingEntry(
           fileID: PutioFileID(rawValue: 411), parentID: PutioFileID(rawValue: 410),
-          name: "Nested Movie.mkv", positionSeconds: 90, durationSeconds: 5_000, watchedAt: now),
+          name: "The Glass Orchard (2021).mkv", positionSeconds: 90, durationSeconds: 5_000,
+          watchedAt: now),
         PutioContinueWatchingEntry(
           fileID: PutioFileID(rawValue: 412), parentID: .root, name: "Quiet Hours (2022).mkv",
           positionSeconds: 520, durationSeconds: 903, watchedAt: now.addingTimeInterval(-60)),
@@ -57,7 +58,7 @@ import PutioCore
           durationSeconds: 3_127, watchedAt: now),
         PutioContinueWatchingEntry(
           fileID: PutioFileID(rawValue: 411), parentID: PutioFileID(rawValue: 410),
-          name: "Nested Movie.mkv", positionSeconds: 90, durationSeconds: 872,
+          name: "The Glass Orchard (2021).mkv", positionSeconds: 90, durationSeconds: 872,
           watchedAt: now.addingTimeInterval(-60)),
         PutioContinueWatchingEntry(
           fileID: PutioFileID(rawValue: 414), parentID: .root, name: "Quiet Hours (2022) 2.mkv",

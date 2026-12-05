@@ -723,9 +723,9 @@ final class TrashManagementTests: XCTestCase {
 
   func testTheReportedTrashSizeFollowsEveryRestoreDeleteAndEmpty() async {
     let gib: Int64 = 1_073_741_824
-    let restored = trashItem(id: 91, name: "Restore Me", kind: .folder, sizeBytes: gib)
-    let deleted = trashItem(id: 92, name: "Delete Me", kind: .folder, sizeBytes: gib)
-    let emptied = trashItem(id: 93, name: "Empty Me", kind: .folder, sizeBytes: gib)
+    let restored = trashItem(id: 91, name: "Deleted Scenes", kind: .folder, sizeBytes: gib)
+    let deleted = trashItem(id: 92, name: "Old Drafts", kind: .folder, sizeBytes: gib)
+    let emptied = trashItem(id: 93, name: "Rough Cuts", kind: .folder, sizeBytes: gib)
     let stub = TrashActionsStub(
       pages: [.success(page(items: [restored, deleted, emptied], totalCount: 3))],
       restoreResults: [.success(.restoredDestinationUnknown)],

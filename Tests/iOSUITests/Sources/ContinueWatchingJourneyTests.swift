@@ -30,7 +30,8 @@ final class ContinueWatchingJourneyTests: XCTestCase {
     let card = element("files.continue-watching.item.411")
     XCTAssertTrue(card.appears(within: 10), "the started video never got a card")
     XCTAssertTrue(
-      card.label.hasPrefix("Resume Nested Movie.mkv, ") && card.label.hasSuffix(" left"),
+      card.label.hasPrefix("Resume The Glass Orchard (2021).mkv, ")
+        && card.label.hasSuffix(" left"),
       "the card reads \(card.label)")
     addScreenshot(named: "continue-watching-card")
 

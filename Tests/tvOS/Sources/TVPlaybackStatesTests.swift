@@ -96,13 +96,13 @@ final class TVPlaybackStatesTests: XCTestCase {
     let queue = [
       PutioQueuedAudio(
         id: PutioFileID(rawValue: 3_102), parentID: folder,
-        name: "FFTT Tree Rings October 6, 2026.mp3"),
+        name: "Static Bloom October 6, 2026.mp3"),
       PutioQueuedAudio(
         id: PutioFileID(rawValue: 3_103), parentID: folder,
-        name: "FFTT Tree Rings October 23, 2026.mp3"),
+        name: "Static Bloom October 23, 2026.mp3"),
       PutioQueuedAudio(
         id: PutioFileID(rawValue: 3_104), parentID: folder,
-        name: "FFTT Tree Rings November 9, 2026.mp3"),
+        name: "Static Bloom November 9, 2026.mp3"),
     ]
     let track = PutioAudioTrack(id: queue[1].id, parentID: folder, title: queue[1].name)
     let suite = "io.put.tests.tv-audio-states"

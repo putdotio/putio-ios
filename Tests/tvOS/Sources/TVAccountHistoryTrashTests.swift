@@ -111,7 +111,8 @@ final class TVAccountHistoryTrashTests: XCTestCase {
   }
 
   private static let file = PutioFileItem(
-    id: PutioFileID(rawValue: 411), parentID: .root, name: "Nested Movie.mkv", kind: .video,
+    id: PutioFileID(rawValue: 411), parentID: .root, name: "The Glass Orchard (2021).mkv",
+    kind: .video,
     sizeBytes: 1, createdAt: .distantPast, updatedAt: .distantPast, resumePositionSeconds: 0)
 
   private static func account(

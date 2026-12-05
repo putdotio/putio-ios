@@ -225,7 +225,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: 10))
     showSearchKeyboard()
-    XCTAssertTrue(element("search.recent.tree rings").waitForExistence(timeout: 10))
+    XCTAssertTrue(element("search.recent.static bloom").waitForExistence(timeout: 10))
     XCTAssertTrue(label(containing: "Recent searches").exists)
     pause(1)
     attach("runtime-tv-search-keyboard")
@@ -240,7 +240,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     XCTAssertTrue(waitUntil(timeout: 10) { !self.element("search.recent.mp3").exists })
     XCTAssertTrue(element("search.recent.northbound").exists)
     XCTAssertTrue(
-      waitUntil(timeout: 5) { self.hasFocus("search.recent.tree rings") },
+      waitUntil(timeout: 5) { self.hasFocus("search.recent.static bloom") },
       "focus left the recent searches")
 
     XCTAssertTrue(focusKeyboard())
@@ -293,7 +293,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     let result = element("search.item.411")
     XCTAssertTrue(
       waitUntil(timeout: 10) {
-        result.exists && result.label.contains("Nested Movie.mkv")
+        result.exists && result.label.contains("The Glass Orchard (2021).mkv")
           && result.label.contains("Played")
       })
 

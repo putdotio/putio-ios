@@ -142,7 +142,7 @@ final class AudioJourneyTests: XCTestCase {
       .reduce(0) { $0 * 60 + $1 }
   }
 
-  private static let track = "FFTT Tree Rings Open Air Session, October 13, 2026.mp3"
+  private static let track = "Static Bloom Open Air Session, October 13, 2026.mp3"
 
   private func element(_ identifier: String) -> XCUIElement {
     app.descendants(matching: .any).matching(identifier: identifier).firstMatch

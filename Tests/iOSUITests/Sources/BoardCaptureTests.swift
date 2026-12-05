@@ -2972,7 +2972,7 @@ final class BoardCaptureTests: XCTestCase {
     tabButton("Search").tap()
     XCTAssertTrue(app.staticTexts["Recent searches"].appears(within: 10), "no recent searches")
     XCTAssertTrue(
-      app.buttons["files.search-recent.tree rings"].exists, "a recent search is missing")
+      app.buttons["files.search-recent.static bloom"].exists, "a recent search is missing")
     try captureBoard("rd-ios-27-search-recent")
   }
 
@@ -3151,7 +3151,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertEqual(mini.label, "Open player")
     let value = mini.value as? String ?? ""
     XCTAssertTrue(
-      value.hasPrefix("FFTT Tree Rings Open Air Session, October 13, 2026.mp3, ")
+      value.hasPrefix("Static Bloom Open Air Session, October 13, 2026.mp3, ")
         && value.contains(" of "),
       "the mini player reads \(value)")
     XCTAssertEqual(app.buttons["audio.mini.stop"].label, "Stop playback")
@@ -4012,7 +4012,7 @@ final class BoardCaptureTests: XCTestCase {
     selectFile(row, id: 413)
     XCTAssertTrue(
       element("files.detail.preview-glyph").appears(within: 5), "the document shows no glyph")
-    XCTAssertEqual(element("files.detail.title").label, "document-scan-march-2026.pdf")
+    XCTAssertEqual(element("files.detail.title").label, "field-notes-march-2026.pdf")
     assertFact("size", "Size, 1.1 MB")
     assertFact("added", "Added, Mar 18, 2026")
     assertFact("folder", "Folder, Files")
@@ -4021,7 +4021,7 @@ final class BoardCaptureTests: XCTestCase {
     try captureBoard("rd-ios-pv-17-ipad-detail-pdf")
 
     let share = element("files.detail.share")
-    let sheet = app.openShareSheet(from: share, sharing: "document-scan-march-2026.pdf")
+    let sheet = app.openShareSheet(from: share, sharing: "field-notes-march-2026.pdf")
     app.dismissShareSheet(sheet)
     XCTAssertTrue(row.isSelected, "sharing cleared the selection")
 

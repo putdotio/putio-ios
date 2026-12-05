@@ -289,7 +289,7 @@ final class FilesBrowserRenderingTests: XCTestCase {
         BrowserTestFixtures.item(id: 410, name: "Videos", kind: .folder),
         BrowserTestFixtures.item(
           id: 411,
-          name: "Nested Movie.mkv",
+          name: "The Glass Orchard (2021).mkv",
           kind: .video,
           sizeBytes: 4_682_500_000,
           resumePositionSeconds: 1

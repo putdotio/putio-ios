@@ -27,13 +27,13 @@ final class TrashPresentationTests: XCTestCase {
   }
 
   func testOutcomesReadAsTheirToasts() {
-    let one = item(1, name: "Delete Me")
+    let one = item(1, name: "Old Drafts")
     let failure = PutioTrashErrorPresentation(title: "Could not restore", message: "Try again.")
     let cases: [(PutioTrashMutationOutcome, PutioTrashNotice)] = [
       (.restored(one), .done("Restore started")),
       (.restoredItems([one]), .done("Restore started")),
       (.restoredAll, .done("Restore started")),
-      (.permanentlyDeleted(one), .done("“Delete Me” is no longer in trash.")),
+      (.permanentlyDeleted(one), .done("“Old Drafts” is no longer in trash.")),
       (.permanentlyDeletedItems([one]), .done("1 item is no longer in trash.")),
       (.permanentlyDeletedItems([one, item(2)]), .done("2 items are no longer in trash.")),
       (.emptied(), .done("Trash is empty.")),

@@ -37,7 +37,7 @@ final class TVEmptyStateRenderingTests: XCTestCase {
 
   func testEmptyFolderMatchesBaseline() async throws {
     let folder = PutioFileItem(
-      id: PutioFileID(rawValue: 423), parentID: .root, name: "Empty Folder", kind: .folder,
+      id: PutioFileID(rawValue: 423), parentID: .root, name: "Drafts", kind: .folder,
       sizeBytes: 0, createdAt: now, updatedAt: now, resumePositionSeconds: 0)
     let model = PutioFolderModel(
       folderID: folder.id,
