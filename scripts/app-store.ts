@@ -26,7 +26,7 @@ export type AppStoreConfig = Readonly<{
   primaryLocale: string;
   metadataDir: string;
   initialVersion: string | undefined;
-  version: Readonly<{ releaseType: ReleaseType; phasedRelease: boolean }>;
+  version: Readonly<{ releaseType: ReleaseType; phasedRelease: boolean; copyright: string }>;
   ageRating: Readonly<Record<string, AgeRatingValue>>;
   screenshots: Readonly<{ dir: string; sets: readonly ScreenshotSet[] }> | undefined;
 }>;
@@ -117,13 +117,14 @@ export const parseConfig = (raw: unknown, context = "Config/AppStore.json"): App
   if (!["IOS", "MAC_OS", "TV_OS", "VISION_OS"].includes(platform)) throw new Error(`${context}.platform is not an App Store platform`);
 
   const version = objectAt(raw, "version", context);
-  expectKeys(version, ["releaseType", "phasedRelease"], `${context}.version`);
+  expectKeys(version, ["releaseType", "phasedRelease", "copyright"], `${context}.version`);
   const releaseType = stringAt(version, "releaseType", `${context}.version`);
   // SCHEDULED needs a date that belongs to one release, not to the config.
   if (releaseType !== "MANUAL" && releaseType !== "AFTER_APPROVAL") {
     throw new Error(`${context}.version.releaseType must be MANUAL or AFTER_APPROVAL`);
   }
   if (typeof version.phasedRelease !== "boolean") throw new Error(`${context}.version.phasedRelease must be a boolean`);
+  const copyright = stringAt(version, "copyright", `${context}.version`);
 
   const initialVersion = raw.initialVersion === undefined ? undefined : stringAt(raw, "initialVersion", context);
   if (initialVersion !== undefined && !VERSION_PATTERN.test(initialVersion)) throw new Error(`${context}.initialVersion must look like 3.0.0`);
@@ -148,7 +149,7 @@ export const parseConfig = (raw: unknown, context = "Config/AppStore.json"): App
     primaryLocale: appStoreLocale(stringAt(raw, "primaryLocale", context), `${context}.primaryLocale`),
     metadataDir: stringAt(raw, "metadataDir", context),
     initialVersion,
-    version: { releaseType, phasedRelease: version.phasedRelease },
+    version: { releaseType, phasedRelease: version.phasedRelease, copyright },
     ageRating: ageRating as Record<string, AgeRatingValue>,
     screenshots: raw.screenshots === undefined ? undefined : parseScreenshots(objectAt(raw, "screenshots", context), context),
   };
@@ -193,24 +194,27 @@ export type RemoteVersion = Readonly<{
   id: string;
   state: string;
   releaseType: string | undefined;
+  copyright: string | undefined;
   phasedRelease: Readonly<{ id: string; state: string }> | undefined;
 }>;
 
 export type VersionAction =
-  | Readonly<{ kind: "create"; releaseType: ReleaseType }>
+  | Readonly<{ kind: "create"; releaseType: ReleaseType; copyright: string }>
   | Readonly<{ kind: "set-release-type"; from: string | undefined; to: ReleaseType }>
+  | Readonly<{ kind: "set-copyright"; from: string | undefined; to: string }>
   | Readonly<{ kind: "create-phased-release" }>
   | Readonly<{ kind: "delete-phased-release"; id: string }>;
 
 export const versionActions = (desired: AppStoreConfig["version"], remote: RemoteVersion | undefined): VersionAction[] => {
   if (!remote) {
-    const created: VersionAction[] = [{ kind: "create", releaseType: desired.releaseType }];
+    const created: VersionAction[] = [{ kind: "create", releaseType: desired.releaseType, copyright: desired.copyright }];
     return desired.phasedRelease ? [...created, { kind: "create-phased-release" }] : created;
   }
   const actions: VersionAction[] = [];
   if (remote.releaseType !== desired.releaseType) {
     actions.push({ kind: "set-release-type", from: remote.releaseType, to: desired.releaseType });
   }
+  if (remote.copyright !== desired.copyright) actions.push({ kind: "set-copyright", from: remote.copyright, to: desired.copyright });
   if (desired.phasedRelease && !remote.phasedRelease) actions.push({ kind: "create-phased-release" });
   if (!desired.phasedRelease && remote.phasedRelease) {
     // Apple only deletes a phased release that has not started.
@@ -236,9 +240,11 @@ export const requireEditable = (version: string, remote: RemoteVersion | undefin
 export const describeVersionAction = (action: VersionAction): string => {
   switch (action.kind) {
     case "create":
-      return `create the version with release type ${action.releaseType}`;
+      return `create the version with release type ${action.releaseType} and copyright ${JSON.stringify(action.copyright)}`;
     case "set-release-type":
       return `release type ${action.from ?? "unset"} → ${action.to}`;
+    case "set-copyright":
+      return `copyright ${formatValue(action.from)} → ${JSON.stringify(action.to)}`;
     case "create-phased-release":
       return "turn on phased release";
     case "delete-phased-release":
@@ -285,6 +291,7 @@ export const parseRemoteVersion = (listing: unknown): RemoteVersion | undefined 
     id: version.id,
     state: typeof state === "string" ? state : "UNKNOWN",
     releaseType: typeof attributes.releaseType === "string" ? attributes.releaseType : undefined,
+    copyright: typeof attributes.copyright === "string" ? attributes.copyright : undefined,
     phasedRelease: parsePhasedRelease(version, listing.included),
   };
 };
@@ -472,6 +479,13 @@ const metadataArgs = async (config: AppStoreConfig, version: string): Promise<st
 
 const formatValue = (value: Json | undefined): string => (value === undefined ? "unset" : JSON.stringify(value));
 
+const REVIEW_ACCOUNT = ["APP_REVIEW_DEMO_ACCOUNT_NAME", "APP_REVIEW_DEMO_ACCOUNT_PASSWORD"] as const;
+
+const requireReviewAccount = (): void => {
+  const missing = REVIEW_ACCOUNT.filter((name) => !process.env[name]);
+  if (missing.length > 0) throw new Error(`apply needs ${missing.join(" and ")} for App Review's sign-in`);
+};
+
 const plan = async (config: AppStoreConfig, version: string, exportDir: string | undefined): Promise<void> => {
   // Before any read, so a marker left by an earlier export can't vouch for
   // one that fails partway.
@@ -486,6 +500,7 @@ const plan = async (config: AppStoreConfig, version: string, exportDir: string |
 
   const actions = versionActions(config.version, remote);
   lines.push("### Version settings", "", ...(actions.length > 0 ? actions.map((action) => `- ${describeVersionAction(action)}`) : ["- No change"]), "");
+  lines.push("### App Review", "", `- Demo account: set on apply from ${REVIEW_ACCOUNT.join(" and ")} in the release Environment`, "");
 
   const changes = ageRatingChanges(config.ageRating, ageRating);
   lines.push(
@@ -517,18 +532,25 @@ const exportListing = async (config: AppStoreConfig, version: string, remote: Re
 };
 
 const apply = async (config: AppStoreConfig, version: string): Promise<void> => {
+  requireReviewAccount();
   await check(config, version);
   const lines = [`## App Store changes for ${version}`, ""];
   let remote = await fetchRemoteVersion(config, version);
   for (const action of versionActions(config.version, remote)) {
     switch (action.kind) {
       case "create":
-        await asc(["versions", "create", "--app", config.appId, "--version", version, "--platform", config.platform, "--release-type", action.releaseType, "--output", "json"]);
+        await asc([
+          "versions", "create", "--app", config.appId, "--version", version, "--platform", config.platform,
+          "--release-type", action.releaseType, "--copyright", action.copyright, "--output", "json",
+        ]);
         remote = await fetchRemoteVersion(config, version);
         if (!remote) throw new Error(`version ${version} is still missing after asc versions create`);
         break;
       case "set-release-type":
         await asc(["versions", "update", "--version-id", requireVersion(remote).id, "--release-type", action.to, "--output", "json"]);
+        break;
+      case "set-copyright":
+        await asc(["versions", "update", "--version-id", requireVersion(remote).id, "--copyright", action.to, "--output", "json"]);
         break;
       case "create-phased-release":
         await asc(["versions", "phased-release", "create", "--version-id", requireVersion(remote).id, "--output", "json"]);
@@ -543,6 +565,13 @@ const apply = async (config: AppStoreConfig, version: string): Promise<void> => 
   // --confirm lets asc apply an explicit null, which clears a managed field.
   await asc([...(await metadataArgs(config, version)), "--confirm", "--output", "json"]);
   lines.push(`- Metadata: applied \`${config.metadataDir}/\` for ${version}`);
+
+  await asc([
+    "review", "details-create", "--version-id", requireVersion(remote).id, "--demo-account-required",
+    "--demo-account-name", `@env:${REVIEW_ACCOUNT[0]}`, "--demo-account-password", `@env:${REVIEW_ACCOUNT[1]}`,
+    "--if-exists", "update", "--output", "json",
+  ]);
+  lines.push("- App Review: demo account set from the release Environment");
 
   const changes = ageRatingChanges(config.ageRating, await fetchAgeRating(config, remote));
   if (changes.length > 0) {

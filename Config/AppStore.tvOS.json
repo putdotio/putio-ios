@@ -6,7 +6,8 @@
   "initialVersion": "4.0.0",
   "version": {
     "releaseType": "AFTER_APPROVAL",
-    "phasedRelease": false
+    "phasedRelease": false,
+    "copyright": "2026 put.io"
   },
   "ageRating": {},
   "screenshots": {

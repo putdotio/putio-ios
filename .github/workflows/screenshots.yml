@@ -94,12 +94,14 @@ jobs:
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
         run: node scripts/app-store.ts screenshots --config "$STORE_CONFIG" --version "$STORE_VERSION" --dry-run
 
-      - name: Apply metadata and version settings
+      - name: Apply metadata, version settings, and App Review details
         if: ${{ !inputs.dry_run }}
         env:
           ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+          APP_REVIEW_DEMO_ACCOUNT_NAME: ${{ secrets.APP_REVIEW_DEMO_ACCOUNT_NAME }}
+          APP_REVIEW_DEMO_ACCOUNT_PASSWORD: ${{ secrets.APP_REVIEW_DEMO_ACCOUNT_PASSWORD }}
         run: node scripts/app-store.ts apply --config "$STORE_CONFIG" --version "$STORE_VERSION" --confirm
 
       - name: Replace the screenshots

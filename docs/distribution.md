@@ -84,6 +84,12 @@ gh workflow run screenshots.yml --repo putdotio/putio-ios --ref next -f expected
 gh workflow run screenshots.yml --repo putdotio/putio-ios --ref next -f expected_sha="$sha" -f version=<x.y.z> -f dry_run=false
 ```
 
+A live run also sets the version's `copyright` from the config and the App Review
+demo account from the Environment's `APP_REVIEW_DEMO_ACCOUNT_NAME` and
+`APP_REVIEW_DEMO_ACCOUNT_PASSWORD`; `apply` changes nothing while either is
+missing or empty. asc creates no review details without a contact, so set App
+Review's contact once by hand in App Store Connect before the first live run.
+
 ## Releases from main
 
 `main` is the repository's default branch, so GitHub dispatches its own Beta,
@@ -122,12 +128,12 @@ the App Store rollout.
 line keeps its listing in the repository and CI applies it, so nothing it
 manages is edited in App Store Connect:
 
-| What                                                              | Source                                                                                                           |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Name, description, keywords, URLs, What's New                     | `metadata/` in asc's canonical format; `metadata/version/<version>/en-US.json` carries that version's `whatsNew` |
-| Categories                                                        | `metadata/categories.json`                                                                                       |
-| Release type, phased release, age-rating answers, screenshot sets | `Config/AppStore.json`                                                                                           |
-| Screenshots                                                       | `screenshots/<locale>/`, rendered by the image pipeline                                                          |
+| What                                                                         | Source                                                                                                           |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Name, description, keywords, URLs, What's New                                | `metadata/` in asc's canonical format; `metadata/version/<version>/en-US.json` carries that version's `whatsNew` |
+| Categories                                                                   | `metadata/categories.json`                                                                                       |
+| Release type, phased release, copyright, age-rating answers, screenshot sets | `Config/AppStore.json`                                                                                           |
+| Screenshots                                                                  | `screenshots/<locale>/`, rendered by the image pipeline                                                          |
 
 A field left out of `metadata/` stays unmanaged: asc never clears it.
 [The store tool](../scripts/app-store.ts) reads both and drives asc:

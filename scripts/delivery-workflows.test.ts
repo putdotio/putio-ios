@@ -4,10 +4,25 @@ import test from "node:test";
 
 import { parse } from "yaml";
 
-type Step = Readonly<{ name?: string; if?: string; uses?: string; run?: string; with?: Record<string, unknown> }>;
-type Job = Readonly<{ uses?: string; needs?: string | string[]; environment?: string; steps?: Step[] }>;
+type Env = Readonly<Record<string, string>>;
+type Step = Readonly<{
+  name?: string;
+  if?: string;
+  uses?: string;
+  run?: string;
+  with?: Record<string, unknown>;
+  env?: Env;
+}>;
+type Job = Readonly<{
+  uses?: string;
+  needs?: string | string[];
+  environment?: string;
+  env?: Env;
+  steps?: Step[];
+}>;
 type Workflow = Readonly<{
   on: Record<string, { inputs?: Record<string, { default?: unknown }> }>;
+  env?: Env;
   jobs: Record<string, Job>;
 }>;
 
@@ -54,4 +69,24 @@ test("the release Environment loads only after the ref gate, for the SHA it vali
       assert.equal(checkout?.with?.ref, `\${{ needs.${gate}.outputs.sha }}`, `${file} ${name}`);
     }
   }
+});
+
+test("the App Review demo account reaches only the step that applies the listing", () => {
+  const reached: string[] = [];
+  for (const [file, workflow] of [["beta.yml", beta], ["screenshots.yml", listing]] as const) {
+    const scopes: [string, Env | undefined][] = [[file, workflow.env]];
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      scopes.push([`${file} ${name}`, job.env]);
+      for (const step of job.steps ?? []) scopes.push([`${file} ${name} ${step.name}`, step.env]);
+    }
+    for (const [scope, env] of scopes) {
+      if (Object.keys(env ?? {}).some((key) => key.startsWith("APP_REVIEW_DEMO_ACCOUNT_"))) reached.push(scope);
+    }
+  }
+  const apply = listingSteps.find((step) => /app-store\.ts apply /.test(step.run ?? ""));
+  assert.deepEqual(reached, [`screenshots.yml listing ${apply?.name}`]);
+  assert.deepEqual(Object.keys(apply?.env ?? {}).filter((key) => key.startsWith("APP_REVIEW_")), [
+    "APP_REVIEW_DEMO_ACCOUNT_NAME",
+    "APP_REVIEW_DEMO_ACCOUNT_PASSWORD",
+  ]);
 });

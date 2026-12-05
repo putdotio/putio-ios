@@ -23,7 +23,7 @@ const validConfig = {
   platform: "IOS",
   primaryLocale: "en-US",
   metadataDir: "metadata",
-  version: { releaseType: "MANUAL", phasedRelease: true },
+  version: { releaseType: "MANUAL", phasedRelease: true, copyright: "2026 put.io" },
   ageRating: { datingAndRelationships: false, sharedLocation: false, socialMedia: false, socialMediaAgeRestricted: false },
   screenshots: {
     dir: "screenshots",
@@ -43,6 +43,7 @@ const screenshotSets = (() => {
 test("config rejects what App Store Connect would not accept", () => {
   assert.throws(() => parseConfig({ ...validConfig, appId: "com.putio.tvOS" }), /numeric/);
   assert.throws(() => parseConfig({ ...validConfig, version: { releaseType: "SCHEDULED", phasedRelease: true } }), /MANUAL or AFTER_APPROVAL/);
+  assert.throws(() => parseConfig({ ...validConfig, version: { releaseType: "MANUAL", phasedRelease: true, copyright: " " } }), /version\.copyright must be a non-empty string/);
   assert.throws(() => parseConfig({ ...validConfig, ageRating: { socialMedia: "false" } }), /must be a boolean/);
   assert.throws(() => parseConfig({ ...validConfig, ageRating: { violenceRealistic: "SOME" } }), /one of NONE/);
   assert.equal(parseConfig({ ...validConfig, ageRating: { violenceRealistic: "INFREQUENT" } }).ageRating.violenceRealistic, "INFREQUENT");
@@ -57,11 +58,14 @@ test("config rejects what App Store Connect would not accept", () => {
 
 test("a first release has no phased release and may manage no screenshots", () => {
   const { screenshots: _, ...unscreened } = validConfig;
-  const first = parseConfig({ ...unscreened, initialVersion: "4.0.0", version: { releaseType: "AFTER_APPROVAL", phasedRelease: false } });
+  const first = parseConfig({ ...unscreened, initialVersion: "4.0.0", version: { releaseType: "AFTER_APPROVAL", phasedRelease: false, copyright: "2026 put.io" } });
   assert.equal(first.initialVersion, "4.0.0");
   assert.equal(first.screenshots, undefined);
   assert.throws(() => parseConfig({ ...validConfig, initialVersion: "4.0.0" }), /phases only updates/);
-  assert.throws(() => parseConfig({ ...validConfig, initialVersion: "v4", version: { releaseType: "MANUAL", phasedRelease: false } }), /initialVersion must look like/);
+  assert.throws(
+    () => parseConfig({ ...validConfig, initialVersion: "v4", version: { releaseType: "MANUAL", phasedRelease: false, copyright: "2026 put.io" } }),
+    /initialVersion must look like/,
+  );
 });
 
 test("only drifted age-rating answers become asc flags, under asc's flag names", () => {
@@ -75,22 +79,25 @@ const remote = (overrides: Partial<RemoteVersion> = {}): RemoteVersion => ({
   id: "v1",
   state: "PREPARE_FOR_SUBMISSION",
   releaseType: "MANUAL",
+  copyright: "2026 put.io",
   phasedRelease: { id: "p1", state: "INACTIVE" },
   ...overrides,
 });
 
 test("version settings converge on the config and stop at a no-op", () => {
   assert.deepEqual(versionActions(config.version, undefined), [
-    { kind: "create", releaseType: "MANUAL" },
+    { kind: "create", releaseType: "MANUAL", copyright: "2026 put.io" },
     { kind: "create-phased-release" },
   ]);
-  assert.deepEqual(versionActions(config.version, remote({ releaseType: "AFTER_APPROVAL", phasedRelease: undefined })), [
+  assert.deepEqual(versionActions(config.version, remote({ releaseType: "AFTER_APPROVAL", copyright: undefined, phasedRelease: undefined })), [
     { kind: "set-release-type", from: "AFTER_APPROVAL", to: "MANUAL" },
+    { kind: "set-copyright", from: undefined, to: "2026 put.io" },
     { kind: "create-phased-release" },
   ]);
+  assert.deepEqual(versionActions(config.version, remote({ copyright: "2025 put.io" })), [{ kind: "set-copyright", from: "2025 put.io", to: "2026 put.io" }]);
   assert.deepEqual(versionActions(config.version, remote()), []);
 
-  const off: AppStoreConfig["version"] = { releaseType: "MANUAL", phasedRelease: false };
+  const off: AppStoreConfig["version"] = { releaseType: "MANUAL", phasedRelease: false, copyright: "2026 put.io" };
   assert.deepEqual(versionActions(off, remote()), [{ kind: "delete-phased-release", id: "p1" }]);
   assert.throws(() => versionActions(off, remote({ phasedRelease: { id: "p1", state: "ACTIVE" } })), /ACTIVE/);
 });
@@ -103,7 +110,7 @@ test("remote version listings parse with and without a phased release", () => {
     parseRemoteVersion({
       data: [{
         id: "v1",
-        attributes: { appVersionState: "PREPARE_FOR_SUBMISSION", releaseType: "MANUAL" },
+        attributes: { appVersionState: "PREPARE_FOR_SUBMISSION", releaseType: "MANUAL", copyright: "2026 put.io" },
         relationships: linked({ type: "appStoreVersionPhasedReleases", id: "p1" }),
       }],
       included: [{ type: "appStoreVersionPhasedReleases", id: "p1", attributes: { phasedReleaseState: "INACTIVE" } }],
@@ -206,8 +213,6 @@ test("check runs the pinned asc against the listing offline", { skip: !ascAvaila
 
 // A stand-in asc that records every invocation and answers with canned JSON,
 // so the tests can see exactly which App Store Connect calls each command makes.
-// FAKE_VERSIONS overrides its version listing; FAKE_PULL_FAILS and
-// FAKE_AGE_RATING_FAILS fail metadata pull and age-rating view.
 const fakeAsc = `#!/bin/sh
 printf '%s\\n' "$*" >> "$ASC_LOG"
 case "$1 $2" in
@@ -225,7 +230,10 @@ const listing = (state: string, phasedRelease: unknown = null) =>
     ...(phasedRelease ? { included: [{ type: "appStoreVersionPhasedReleases", id: "p1", attributes: { phasedReleaseState: "INACTIVE" } }] } : {}),
   });
 
-const MUTATING = /^(versions (create|update|phased-release (create|delete))|age-rating edit|screenshots upload|review submit|publish )/;
+const MUTATING = /^(versions (create|update|phased-release (create|delete))|age-rating edit|screenshots upload|review (submit|details-create)|publish )/;
+
+const REVIEW_ACCOUNT = { APP_REVIEW_DEMO_ACCOUNT_NAME: "reviewer@example.com", APP_REVIEW_DEMO_ACCOUNT_PASSWORD: "fixture-password" };
+
 
 const recordingFixture = async (t: test.TestContext, env: Record<string, string> = {}, configOverrides: Record<string, unknown> = {}) => {
   const dir = await mkdtemp(join(tmpdir(), "putio-app-store-fake-"));
@@ -243,7 +251,15 @@ const recordingFixture = async (t: test.TestContext, env: Record<string, string>
   await writeFile(log, "");
   const invoke = (...args: string[]) =>
     run(process.execPath, [script, ...args, "--config", configPath, "--version", "3.0.0"], {
-      env: { ...process.env, ASC_BIN: join(dir, "asc"), ASC_LOG: log, GITHUB_STEP_SUMMARY: "", FAKE_VERSIONS: listing("PREPARE_FOR_SUBMISSION"), ...env },
+      env: {
+        ...process.env,
+        ...REVIEW_ACCOUNT,
+        ASC_BIN: join(dir, "asc"),
+        ASC_LOG: log,
+        GITHUB_STEP_SUMMARY: "",
+        FAKE_VERSIONS: listing("PREPARE_FOR_SUBMISSION"),
+        ...env,
+      },
     });
   const calls = async () => (await readFile(log, "utf8")).split("\n").filter(Boolean);
   return { dir, invoke, calls };
@@ -271,16 +287,49 @@ test("apply confirms the metadata push and only changes what drifted", async (t)
   const made = (await calls()).filter((call) => MUTATING.test(call) || call.startsWith("metadata push"));
   assert.deepEqual(made.map((call) => call.split(" --")[0]), [
     "versions update",
+    "versions update",
     "versions phased-release create",
     "metadata push",
+    "review details-create",
     "age-rating edit",
   ]);
-  assert.match(made[2] ?? "", /--confirm/);
-  assert.doesNotMatch(made[2] ?? "", /--dry-run/);
-  assert.match(made[3] ?? "", /--dating-and-relationships false/);
-  assert.match(made[3] ?? "", /--shared-location false/);
-  assert.match(made[3] ?? "", /--social-media false/);
-  assert.doesNotMatch(made[3] ?? "", /social-media-age-restricted/);
+  assert.match(made[0] ?? "", /--release-type MANUAL/);
+  assert.match(made[1] ?? "", /--version-id v1 --copyright 2026 put\.io /);
+  assert.match(made[3] ?? "", /--confirm/);
+  assert.doesNotMatch(made[3] ?? "", /--dry-run/);
+  assert.match(made[5] ?? "", /--dating-and-relationships false/);
+  assert.match(made[5] ?? "", /--shared-location false/);
+  assert.match(made[5] ?? "", /--social-media false/);
+  assert.doesNotMatch(made[5] ?? "", /social-media-age-restricted/);
+});
+
+test("apply sets App Review's demo account by reference, never by value", async (t) => {
+  const { invoke, calls } = await recordingFixture(t);
+  const { stdout } = await invoke("apply", "--confirm");
+  const made = await calls();
+  const review = made.find((call) => call.startsWith("review details-create"));
+  assert.match(review ?? "", /--version-id v1 --demo-account-required --demo-account-name @env:APP_REVIEW_DEMO_ACCOUNT_NAME --demo-account-password @env:APP_REVIEW_DEMO_ACCOUNT_PASSWORD --if-exists update/);
+  for (const value of Object.values(REVIEW_ACCOUNT)) {
+    assert.doesNotMatch(made.join("\n"), new RegExp(value), "asc never receives the value");
+    assert.doesNotMatch(stdout, new RegExp(value), "the report never prints it");
+  }
+});
+
+test("apply without the demo account changes nothing", async (t) => {
+  for (const missing of Object.keys(REVIEW_ACCOUNT)) {
+    const { invoke, calls } = await recordingFixture(t, { [missing]: "" });
+    await assert.rejects(invoke("apply", "--confirm"), new RegExp(`apply needs ${missing} for App Review's sign-in`));
+    assert.deepEqual(await calls(), [], missing);
+  }
+});
+
+test("plan shows the copyright change and where the demo account comes from", async (t) => {
+  const { invoke } = await recordingFixture(t);
+  const { stdout } = await invoke("plan");
+  assert.match(stdout, /- copyright unset → "2026 put\.io"/);
+  assert.match(stdout, /Demo account: set on apply from APP_REVIEW_DEMO_ACCOUNT_NAME and APP_REVIEW_DEMO_ACCOUNT_PASSWORD in the release Environment/);
+  const created = await recordingFixture(t, { FAKE_VERSIONS: JSON.stringify({ data: [] }) });
+  assert.match((await created.invoke("plan")).stdout, /create the version with release type MANUAL and copyright "2026 put\.io"/);
 });
 
 test("check rejects a screenshot locale App Store Connect doesn't know", async (t) => {
@@ -373,7 +422,11 @@ test("every asc flag the store tool passes exists in the pinned asc", { skip: !a
     [{ FAKE_VERSIONS: JSON.stringify({ data: [] }) }, {}, ["plan"]],
     // Creating a version re-reads it, which the fake still reports missing.
     [{ FAKE_VERSIONS: JSON.stringify({ data: [] }) }, {}, ["apply", "--confirm"], CREATED_VERSION_MISSING],
-    [{ FAKE_VERSIONS: listing("PREPARE_FOR_SUBMISSION", { type: "appStoreVersionPhasedReleases", id: "p1" }) }, { version: { releaseType: "MANUAL", phasedRelease: false } }, ["apply", "--confirm"]],
+    [
+      { FAKE_VERSIONS: listing("PREPARE_FOR_SUBMISSION", { type: "appStoreVersionPhasedReleases", id: "p1" }) },
+      { version: { releaseType: "MANUAL", phasedRelease: false, copyright: "2026 put.io" } },
+      ["apply", "--confirm"],
+    ],
   ];
   for (const [env, configOverrides, args, expectedError] of scenarios) {
     const { dir, invoke, calls } = await recordingFixture(t, env, configOverrides);
@@ -393,7 +446,7 @@ test("every asc flag the store tool passes exists in the pinned asc", { skip: !a
   }
   for (const expected of [
     "age-rating view", "age-rating edit", "versions create", "versions update", "versions phased-release create",
-    "versions phased-release delete", "screenshots upload", "metadata pull", "metadata push", "validate",
+    "versions phased-release delete", "screenshots upload", "metadata pull", "metadata push", "review details-create", "validate",
   ]) {
     assert.ok(flagsByCommand.has(expected), `the scenarios reach asc ${expected}`);
   }
@@ -413,7 +466,12 @@ test("a first release without screenshots checks no What's New and uploads nothi
   const { screenshots: _, ...unscreened } = validConfig;
   await writeFile(
     join(dir, "AppStore.json"),
-    JSON.stringify({ ...unscreened, metadataDir: join(dir, "metadata"), initialVersion: "3.0.0", version: { releaseType: "AFTER_APPROVAL", phasedRelease: false } }),
+    JSON.stringify({
+      ...unscreened,
+      metadataDir: join(dir, "metadata"),
+      initialVersion: "3.0.0",
+      version: { releaseType: "AFTER_APPROVAL", phasedRelease: false, copyright: "2026 put.io" },
+    }),
   );
   await assert.rejects(invoke("check"), /has whatsNew; App Store Connect takes none for the first release/);
   await writeFile(join(dir, "metadata/version/3.0.0/en-US.json"), JSON.stringify({ description: "Your put.io files." }));
