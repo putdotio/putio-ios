@@ -206,13 +206,11 @@ test("check runs the pinned asc against the listing offline", { skip: !ascAvaila
 
 // A stand-in asc that records every invocation and answers with canned JSON,
 // so the tests can see exactly which App Store Connect calls each command makes.
-// FAKE_TELEMETRY and FAKE_VERSIONS override its telemetry status and version
-// listing; FAKE_PULL_FAILS and FAKE_AGE_RATING_FAILS fail metadata pull and
-// age-rating view.
+// FAKE_VERSIONS overrides its version listing; FAKE_PULL_FAILS and
+// FAKE_AGE_RATING_FAILS fail metadata pull and age-rating view.
 const fakeAsc = `#!/bin/sh
 printf '%s\\n' "$*" >> "$ASC_LOG"
 case "$1 $2" in
-  "telemetry status") echo "{\\"enabled\\":\${FAKE_TELEMETRY:-false}}" ;;
   "versions list") printf '%s\\n' "$FAKE_VERSIONS" ;;
   "metadata pull") [ -z "$FAKE_PULL_FAILS" ] || exit 1; echo '{}' ;;
   "age-rating view") [ -z "$FAKE_AGE_RATING_FAILS" ] || exit 1; echo '{"data":{"id":"a1","attributes":{"socialMedia":true,"socialMediaAgeRestricted":false}}}' ;;
@@ -355,14 +353,6 @@ test("screenshots replace each set rather than add to it", async (t) => {
       assert.match(upload, / --replace /, mode);
       assert.match(upload, new RegExp(` ${mode} `));
     }
-  }
-});
-
-test("no command talks to App Store Connect while asc telemetry is on", async (t) => {
-  for (const args of [["check"], ["plan"], ["apply", "--confirm"], ["validate"], ["screenshots", "--dry-run"]]) {
-    const { invoke, calls } = await recordingFixture(t, { FAKE_TELEMETRY: "true" });
-    await assert.rejects(invoke(...args), /telemetry is still enabled/, args.join(" "));
-    assert.deepEqual(await calls(), ["telemetry status --output json"], args.join(" "));
   }
 });
 

@@ -2,7 +2,8 @@
 
 The native SwiftUI rewrite lives on `next`.
 [Next CI](../.github/workflows/ci-next.yml) verifies it without signing or publishing,
-and its [Beta lane](#beta-from-next) signs it and uploads it to TestFlight.
+its [Beta lane](#beta-from-next) signs it and uploads it to TestFlight, and its
+[Store listing lane](#store-listing-from-next) applies its App Store listing.
 The App Store app lives on protected `main`, whose workflows own its signing,
 versioning, and App Store Connect record. Both lines share the GitHub `release`
 Environment.
@@ -14,7 +15,8 @@ commit and uploads both to TestFlight. Putio embeds no Watch app, and the lane
 refuses an archive that embeds one. GitHub resolves
 `beta.yml` at the dispatched ref, so `--ref next` runs this lane and
 `--ref main` runs the App Store app's. `dry_run` defaults to `true`: it signs,
-archives, and validates both apps and uploads nothing.
+archives, and validates both apps, keeps their dSYMs as a run artifact, and
+uploads nothing.
 
 ```bash
 sha="$(gh api repos/putdotio/putio-ios/branches/next --jq .commit.sha)"
@@ -22,9 +24,11 @@ gh workflow run beta.yml --repo putdotio/putio-ios --ref next -f expected_sha="$
 gh workflow run beta.yml --repo putdotio/putio-ios --ref next -f expected_sha="$sha" -f version=<x.y.z> -f dry_run=false
 ```
 
-The lane refuses any ref but the head of protected `next`, and waits for that
-commit's Next CI push run to pass. [The beta tool](../scripts/beta.ts) owns the
-rest: the identities, the release values each app takes, and the archive checks.
+[Delivery ref](../.github/workflows/delivery-ref.yml) fails the run unless it
+runs from `next`, `expected_sha` is still the head of `next`, and Next CI passed
+on that commit's push. It does not wait: dispatch again once CI passes.
+[The beta tool](../scripts/beta.ts) owns the rest: the identities, the release
+values each app takes, and the archive checks.
 
 Both apps share the bundle ID `io.put.putio` and one App Store Connect record,
 so a TestFlight build installs as one app across iPhone and Apple TV.
@@ -39,10 +43,9 @@ Both legs set `PUTIO_PRIMARY_APP_ICON` to the starfield nightly artwork:
 Builds for App Review must use each target's default icon. The lane refuses an
 archive with any other primary icon.
 
-The `release` Environment variable `PUTIO_APP_STORE_CONNECT_APP_ID` holds the
-record's Apple ID. Both legs stop at their first step while it is unset. The
-iOS leg also writes it to `PUTIO_APP_STORE_ID`, the listing behind the rating
-link.
+Both legs upload to the record that `appId` in
+[`Config/AppStore.json`](../Config/AppStore.json) names. The iOS leg also writes
+it to `PUTIO_APP_STORE_ID`, the listing behind the rating link.
 
 The Environment's `PUTIO_SENTRY_DSN`, `PUTIO_DEVELOPMENT_TEAM`,
 `PUTIO_INTERCOM_API_KEY`, `PUTIO_INTERCOM_APP_ID`, and
@@ -54,14 +57,31 @@ Store app on `main`; this lane never reads them.
 The archive fails unless each app carries its production bundle ID, the
 dispatched version and the shared build number, an app icon, every brand font,
 its privacy manifest, every framework it links, and each release value, and
-carries no harness media, test bundle, or debug dylib. dSYMs go to Sentry and to
-a 90-day run artifact.
+carries no harness media, test bundle, or debug dylib. dSYMs go to a 90-day run
+artifact and, except on a dry run, to Sentry.
 
-Check the archive path without credentials; it validates and exports nothing:
+Check the archive path without credentials; it validates the archive and
+exports nothing:
 
 ```bash
-PUTIO_BETA_UNSIGNED=1 PUTIO_DEVELOPMENT_TEAM=<team> PUTIO_SENTRY_DSN=<dsn> PUTIO_APP_STORE_CONNECT_APP_ID=<id> \
-  ./scripts/beta-archive.sh tvos 1.0.0 "$(node scripts/beta.ts build-number)" build/beta/tvos
+PUTIO_BETA_UNSIGNED=1 PUTIO_DEVELOPMENT_TEAM=<team> PUTIO_SENTRY_DSN=<dsn> \
+  ./scripts/beta-archive.sh tvos 1.0.0 1 build/beta/tvos
+```
+
+## Store listing from next
+
+[Store listing](../.github/workflows/screenshots.yml) applies the next listing
+from [App Store as code](#app-store-as-code) to one App Store version, iOS and
+then tvOS, behind the same [Delivery ref](../.github/workflows/delivery-ref.yml)
+gate as Beta. `dry_run` defaults to `true`: it plans and previews the screenshot
+replacement and changes nothing in App Store Connect. A live run applies metadata
+and version settings, creating the version if needed, then replaces the
+screenshots. Runs queue one at a time, because both platforms share one record.
+
+```bash
+sha="$(gh api repos/putdotio/putio-ios/branches/next --jq .commit.sha)"
+gh workflow run screenshots.yml --repo putdotio/putio-ios --ref next -f expected_sha="$sha" -f version=<x.y.z>
+gh workflow run screenshots.yml --repo putdotio/putio-ios --ref next -f expected_sha="$sha" -f version=<x.y.z> -f dry_run=false
 ```
 
 ## Releases from main
@@ -123,8 +143,8 @@ node scripts/app-store.ts screenshots --version 3.0.0 --dry-run
 `plan` and `screenshots` stop with the version's state when App Store Connect
 won't edit it, such as while it waits for or is in review.
 
-The shipping listing and the workflows that run the tool live on protected
-`main`, whose `release` Environment holds the App Store Connect key.
+The shipping listing and its workflows live on protected `main`. Both lines
+read the App Store Connect key from the `release` Environment.
 
 `next` keeps the put.io next listing (app 6843272669) for both platforms on one
 record: [`Config/AppStore.json`](../Config/AppStore.json) with `metadata/ios/`
@@ -143,8 +163,7 @@ only through mise, never from Homebrew.
 asc sends command telemetry to rork.com by default. 5.15.0 turns it off when
 `ASC_TELEMETRY_DISABLED` or `DO_NOT_TRACK` is set. Every workflow that runs asc
 sets `ASC_TELEMETRY_DISABLED=1` before its first asc command, and the store
-tool sets it for each call and refuses to run while `asc telemetry status`
-reports telemetry on. The `App Store tooling` job in
+tool sets it for each call. The `App Store tooling` job in
 [Next CI](../.github/workflows/ci-next.yml) proves the pin and the opt-out on a
 fresh runner. Locally, run `asc telemetry disable` once after installing.
 

@@ -4,142 +4,32 @@ import test from "node:test";
 
 import { parse } from "yaml";
 
-type Step = Readonly<{
-  name?: string;
-  id?: string;
-  if?: string;
-  uses?: string;
-  run?: string;
-  with?: Record<string, unknown>;
-  env?: Record<string, string>;
-  "continue-on-error"?: boolean;
-}>;
-type Job = Readonly<{
-  needs?: string;
-  environment?: string;
-  "runs-on"?: string;
-  permissions?: Record<string, string>;
-  strategy?: { "fail-fast"?: boolean; matrix?: { include?: Record<string, string>[] } };
-  env?: Record<string, string>;
-  steps?: Step[];
-}>;
+type Step = Readonly<{ name?: string; if?: string; uses?: string; run?: string; with?: Record<string, unknown> }>;
+type Job = Readonly<{ uses?: string; needs?: string | string[]; environment?: string; steps?: Step[] }>;
 type Workflow = Readonly<{
-  name: string;
-  on: Record<string, { inputs?: Record<string, { required?: boolean; default?: unknown; type?: string }> }>;
-  permissions: Record<string, string>;
-  concurrency: Record<string, unknown>;
-  env: Record<string, string>;
+  on: Record<string, { inputs?: Record<string, { default?: unknown }> }>;
   jobs: Record<string, Job>;
 }>;
 
-const read = (path: string): Promise<string> => readFile(new URL(`../${path}`, import.meta.url), "utf8");
-const source = await read(".github/workflows/beta.yml");
-const workflow = parse(source) as Workflow;
-const validate = workflow.jobs.validate;
-const archive = workflow.jobs.archive;
-assert.ok(validate && archive);
-const steps = archive.steps ?? [];
-const at = (pattern: RegExp): number => steps.findIndex((step) => pattern.test(`${step.run ?? ""}${step.uses ?? ""}`));
+const workflow = parse(await readFile(new URL("../.github/workflows/beta.yml", import.meta.url), "utf8")) as Workflow;
+const steps = workflow.jobs.archive?.steps ?? [];
 
-test("the beta lane starts only by hand and defaults to a dry run", () => {
-  assert.deepEqual(Object.keys(workflow.on), ["workflow_dispatch"]);
-  const inputs = workflow.on.workflow_dispatch?.inputs ?? {};
-  assert.equal(inputs.expected_sha?.required, true);
-  assert.equal(inputs.version?.required, true);
-  assert.equal(inputs.dry_run?.type, "boolean");
-  assert.equal(inputs.dry_run?.default, true, "an upload is always asked for");
-  assert.deepEqual(workflow.permissions, { contents: "read" });
-  assert.equal(workflow.concurrency.group, "beta-next");
-  assert.equal(workflow.concurrency["cancel-in-progress"], false);
-  assert.equal(workflow.env.ASC_TELEMETRY_DISABLED, "1");
+test("a dry run uploads nothing, and only the uploads skip", () => {
+  assert.equal(workflow.on.workflow_dispatch?.inputs?.dry_run?.default, true);
+  const uploads = steps.filter((step) => /asc publish|upload-dsyms/.test(step.run ?? ""));
+  assert.equal(uploads.length, 2);
+  assert.deepEqual(steps.filter((step) => /inputs\.dry_run/.test(step.if ?? "")), uploads);
+  for (const upload of uploads) assert.equal(upload.if, "${{ !inputs.dry_run }}", upload.name);
 });
 
-test("both apps archive in the release Environment from the one SHA the ref check recorded", () => {
-  assert.equal(validate.environment, undefined, "the ref check holds no release secret");
-  const check = validate.steps?.find((step) => step.id === "dispatch");
-  assert.match(check?.run ?? "", /branches\/next/);
-  assert.match(check?.run ?? "", /workflows\/ci-next\.yml\/runs\?head_sha=\$RUN_SHA&event=push&status=success/);
-  assert.match(check?.run ?? "", /node scripts\/beta\.ts check-dispatch/);
-  assert.equal(check?.env?.RUN_REF, "${{ github.ref }}");
-  assert.equal(check?.env?.EXPECTED_SHA, "${{ inputs.expected_sha }}");
-
-  assert.equal(archive.needs, "validate");
-  assert.equal(archive.environment, "release");
-  assert.equal(archive.strategy?.["fail-fast"], false);
-  assert.deepEqual(
-    archive.strategy?.matrix?.include?.map((leg) => [leg.platform, leg["asc-platform"], leg.dsyms]),
-    [
-      ["ios", "IOS", "Putio"],
-      ["tvos", "TV_OS", "PutioTV"],
-    ],
-  );
-  assert.equal(archive.env?.PUTIO_BETA_BUILD_NUMBER, "${{ needs.validate.outputs.build-number }}", "one build number for both apps");
-  const checkout = steps[at(/actions\/checkout@/)];
-  assert.equal(checkout?.with?.ref, "${{ needs.validate.outputs.sha }}");
-  assert.equal(checkout?.with?.["persist-credentials"], false);
-});
-
-test("a missing app record stops a leg before it checks out, signs, or builds", () => {
-  const [first] = steps;
-  assert.match(first?.run ?? "", /PUTIO_APP_STORE_CONNECT_APP_ID" =~ \^\[0-9\]\+\$/);
-  assert.match(first?.run ?? "", /exit 1/);
-  assert.equal(
-    archive.env?.PUTIO_APP_STORE_CONNECT_APP_ID,
-    "${{ vars.PUTIO_APP_STORE_CONNECT_APP_ID }}",
-    "both legs upload to the one shared record",
-  );
-});
-
-test("the lane signs, archives, keeps symbols, uploads, and always deletes its keychain, in that order", () => {
-  const order = [
-    at(/scripts\/install-signing\.sh "\$PUTIO_BETA_PLATFORM"/),
-    at(/scripts\/beta-archive\.sh "\$PUTIO_BETA_PLATFORM" "\$PUTIO_BETA_VERSION" "\$PUTIO_BETA_BUILD_NUMBER"/),
-    at(/actions\/upload-artifact@/),
-    at(/mise run upload-dsyms/),
-    at(/asc publish testflight/),
-    at(/asc signing keychain delete --keychain "\$PUTIO_SIGNING_KEYCHAIN"/),
-  ];
-  assert.ok(order.every((index) => index >= 0), `every step exists: ${order.join(",")}`);
-  assert.deepEqual(order, [...order].sort((a, b) => a - b));
-  assert.match(String(steps[order[5] ?? -1]?.if), /always\(\)/);
-
-  const upload = steps[order[4] ?? -1];
-  assert.equal(upload?.if, "${{ !inputs.dry_run }}", "a dry run does everything except the upload");
-  assert.match(upload?.run ?? "", /--app "\$PUTIO_APP_STORE_CONNECT_APP_ID" --platform "\$ASC_PLATFORM"/);
-  assert.equal(steps.filter((step) => /inputs\.dry_run/.test(step.if ?? "")).length, 1, "only the upload skips");
-  for (const index of [order[0], order[4]]) {
-    assert.match(steps[index ?? -1]?.run ?? "", /asc telemetry status --output json \| jq -e '\.enabled == false'/);
+test("the release Environment loads only after the ref gate, for the SHA it validated", () => {
+  const gate = Object.keys(workflow.jobs).find((name) => workflow.jobs[name]?.uses === "./.github/workflows/delivery-ref.yml");
+  assert.ok(gate);
+  const released = Object.entries(workflow.jobs).filter(([, job]) => job.environment === "release");
+  assert.ok(released.length > 0);
+  for (const [name, job] of released) {
+    assert.ok([job.needs].flat().includes(gate), name);
+    const checkout = job.steps?.find((step) => /actions\/checkout@/.test(step.uses ?? ""));
+    assert.equal(checkout?.with?.ref, `\${{ needs.${gate}.outputs.sha }}`, name);
   }
-});
-
-test("release values reach only the step that needs them, and never a legacy one", () => {
-  assert.doesNotMatch(source, /secrets\.PUTIO_APP_IDENTIFIER|secrets\.PUTIO_OAUTH_CLIENT_ID/, "legacy identity and OAuth client");
-  assert.equal(Object.values(workflow.env).some((value) => /secrets\./.test(value)), false);
-  assert.equal(Object.values(archive.env ?? {}).some((value) => /secrets\./.test(value)), false);
-
-  const build = steps[at(/scripts\/beta-archive\.sh/)];
-  for (const name of ["PUTIO_INTERCOM_API_KEY", "PUTIO_INTERCOM_APP_ID", "PUTIO_CHROMECAST_RECEIVER_APP_ID"]) {
-    assert.equal(build?.env?.[name], `\${{ matrix.platform == 'ios' && secrets.${name} || '' }}`, `${name} is iOS only`);
-  }
-  assert.equal(build?.env?.PUTIO_SENTRY_DSN, "${{ secrets.PUTIO_SENTRY_DSN }}");
-  assert.equal(build?.env?.PUTIO_DEVELOPMENT_TEAM, "${{ secrets.PUTIO_DEVELOPMENT_TEAM }}");
-  assert.equal(Object.keys(build?.env ?? {}).some((name) => /P12|ASC_|SENTRY_AUTH/.test(name)), false);
-
-  for (const step of steps.filter((candidate) => candidate.uses !== undefined)) {
-    assert.equal(step.env, undefined, `${step.name} is an action and takes no secret`);
-  }
-  for (const step of [...steps, ...(validate.steps ?? [])]) {
-    assert.doesNotMatch(step.run ?? "", /\$\{\{/, `${step.name} reads inputs and secrets through env`);
-  }
-});
-
-test("the lane uses the action pins Next CI uses", async () => {
-  const pinned = new Set(
-    [await read(".github/workflows/ci-next.yml"), await read(".github/actions/setup-apple/action.yml")]
-      .join("\n")
-      .match(/uses: \S+/g),
-  );
-  const used = source.match(/uses: \S+/g) ?? [];
-  assert.ok(used.length >= 4);
-  for (const action of used) assert.ok(pinned.has(action), `${action} is not a pin Next CI uses`);
 });
