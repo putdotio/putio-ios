@@ -1,0 +1,71 @@
+{
+  "$comment": "Written by mise run store-images. Ties each committed marketing image to the capture it was rendered from, so a capture change without a re-render fails mise run verify-store-images instead of shipping stale artwork. Do not hand-edit.",
+  "inputs": {
+    "storeScreenshots": "abf068b41f8e239be3922ae441509fd0ea4be58dc3799d60537467ccffd42c05",
+    "storeCaptions": "8dc59f29d99f0802dd1e223e95634fc6f2a40686b77d9e49c7df81e59b14230b",
+    "template": "99cf8fdada6fa008f474863db67108f0a6531afa46e8a0af68fd5b2f993f0d6d",
+    "designTokens": "8377ebec6595042dce5f47db906a98f3c3f448d136addd5418c614bca1c3bc29"
+  },
+  "images": {
+    "ios/en-US/iphone-6.9-01-files.jpg": {
+      "capture": "Tests/StoreCaptures/iphone-6.9/rd-ios-02-folder.png",
+      "sha256": "30135a5b1ed3f4a026ac797567dc11b6b11e530a5b1b11c54454427cb5826026"
+    },
+    "ios/en-US/iphone-6.9-02-player.jpg": {
+      "capture": "Tests/StoreCaptures/iphone-6.9/rd-ios-pb-43-portrait-video.png",
+      "sha256": "703d86538dc1331ac017e742333eea0bf42d816b571388c11f55692effc6fa2a"
+    },
+    "ios/en-US/iphone-6.9-03-search.jpg": {
+      "capture": "Tests/StoreCaptures/iphone-6.9/rd-ios-07-search.png",
+      "sha256": "a2a32542c69eac9f72615bab4cf2e7480dcfca66c1564e19412e822174290c3a"
+    },
+    "ios/en-US/iphone-6.9-04-history.jpg": {
+      "capture": "Tests/StoreCaptures/iphone-6.9/rd-ios-hist-01-list.png",
+      "sha256": "22f5043084cd48d46ad1459f0b0ed10eef631cdf85203500e696811e9040a489"
+    },
+    "ios/en-US/iphone-6.9-05-downloads.jpg": {
+      "capture": "Tests/StoreCaptures/iphone-6.9/rd-ios-dl-01-list.png",
+      "sha256": "379c0c871295d9bd86b6018300821eeb416f53629bffb2f864433a5e6ac68027"
+    },
+    "ios/en-US/ipad-13-01-files.jpg": {
+      "capture": "Tests/StoreCaptures/ipad-13/rd-ios-12-ipad-split.png",
+      "sha256": "7ca423de824bed13033037284428d416f9c289af072c801757396fe764596287"
+    },
+    "ios/en-US/ipad-13-02-player.jpg": {
+      "capture": "Tests/StoreCaptures/ipad-13/rd-ios-pb-13-ipad-video.png",
+      "sha256": "3366943c6a58e608e69a51f02dd72e4e7cdd01c7ba092b8a9c216e7c86ca5977"
+    },
+    "ios/en-US/ipad-13-03-downloads.jpg": {
+      "capture": "Tests/StoreCaptures/ipad-13/rd-ios-dl-10-ipad.png",
+      "sha256": "68d797a8b1f0c3cdccb5d9b0cb4dfbdc6744d74ddaf1f819dbae703ce9c2f224"
+    },
+    "ios/en-US/ipad-13-04-search.jpg": {
+      "capture": "Tests/StoreCaptures/ipad-13/rd-ios-50-ipad-search.png",
+      "sha256": "01357c1636a40e868c6dc2577389d966b2a99fd29f71af312c5c71a7e0ab7754"
+    },
+    "ios/en-US/ipad-13-05-history.jpg": {
+      "capture": "Tests/StoreCaptures/ipad-13/rd-ios-hist-12-ipad.png",
+      "sha256": "a610bdd380355b5b8a6ba5bdf1be8412330c8de5096997ed529e3cf0a013d30c"
+    },
+    "tvos/en-US/appletv-01-home.jpg": {
+      "capture": "Tests/StoreCaptures/appletv/rd-tvos-home-02-card.png",
+      "sha256": "97d7973a14ca74de9829947c3f3d36f3c90d8ddab6c87865f0d3c9ce020f9b7d"
+    },
+    "tvos/en-US/appletv-02-files.jpg": {
+      "capture": "Tests/StoreCaptures/appletv/rd-tvos-files-01-root.png",
+      "sha256": "2db49521eaf269270c9561ac1b1b3b7206a4961aca5cbdbe13d544c11242b08a"
+    },
+    "tvos/en-US/appletv-03-player.jpg": {
+      "capture": "Tests/StoreCaptures/appletv/rd-tvos-pb-01-player.png",
+      "sha256": "54ceb9d9425d313fd78ca39deef3206346f327177d1c7697b2f0c81bfb43049b"
+    },
+    "tvos/en-US/appletv-04-search.jpg": {
+      "capture": "Tests/StoreCaptures/appletv/rd-tvos-srch-05-results.png",
+      "sha256": "d736e2058195c217fdc4e6509f3b1a08fde047cc5f03d54c9ba0fe0b6bf60422"
+    },
+    "tvos/en-US/appletv-05-history.jpg": {
+      "capture": "Tests/StoreCaptures/appletv/rd-tvos-hist-01-list.png",
+      "sha256": "319697c14758459eea66ec95427e5faa3c8c77041de2fb77c0c0c3a7c402f9c0"
+    }
+  }
+}

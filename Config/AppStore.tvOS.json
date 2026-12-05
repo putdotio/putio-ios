@@ -8,5 +8,14 @@
     "releaseType": "AFTER_APPROVAL",
     "phasedRelease": false
   },
-  "ageRating": {}
+  "ageRating": {},
+  "screenshots": {
+    "dir": "screenshots/tvos",
+    "sets": [
+      {
+        "deviceType": "APPLE_TV",
+        "prefix": "appletv-"
+      }
+    ]
+  }
 }

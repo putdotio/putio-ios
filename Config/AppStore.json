@@ -35,5 +35,18 @@
     "violenceCartoonOrFantasy": "NONE",
     "violenceRealistic": "NONE",
     "violenceRealisticProlongedGraphicOrSadistic": "NONE"
+  },
+  "screenshots": {
+    "dir": "screenshots/ios",
+    "sets": [
+      {
+        "deviceType": "IPHONE_69",
+        "prefix": "iphone-6.9-"
+      },
+      {
+        "deviceType": "IPAD_PRO_3GEN_129",
+        "prefix": "ipad-13-"
+      }
+    ]
   }
 }
