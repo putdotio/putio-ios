@@ -1,2 +1,2 @@
 minimumReleaseAgeExclude:
-  - '@putdotio/design@4.0.0'
+  - '@putdotio/*'
