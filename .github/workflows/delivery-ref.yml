@@ -20,7 +20,7 @@ permissions: {}
 
 jobs:
   validate:
-    name: Validate the delivery branch at the expected SHA
+    name: Validate main at the expected SHA
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -29,7 +29,7 @@ jobs:
     outputs:
       sha: ${{ steps.validate.outputs.sha }}
     steps:
-      - name: Require the delivery branch at the expected SHA with Next CI passed
+      - name: Require main at the expected SHA with Next CI passed
         id: validate
         shell: bash
         env:
@@ -39,11 +39,10 @@ jobs:
           RUN_REF: ${{ github.ref }}
           RUN_SHA: ${{ github.sha }}
         run: |
-          if [ "$RUN_REF" != "refs/heads/next" ] && [ "$RUN_REF" != "refs/heads/main" ]; then
-            echo "Delivery runs only from the protected delivery branch, not $RUN_REF" >&2
+          if [ "$RUN_REF" != "refs/heads/main" ]; then
+            echo "Delivery runs only from main, not $RUN_REF" >&2
             exit 1
           fi
-          branch="${RUN_REF#refs/heads/}"
 
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "version must look like 1.0.0" >&2
@@ -55,9 +54,9 @@ jobs:
             exit 1
           fi
 
-          head="$(gh api "repos/$GITHUB_REPOSITORY/branches/$branch" --jq .commit.sha)"
+          head="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)"
           if [ "$head" != "$RUN_SHA" ]; then
-            echo "$branch moved to $head after this run started" >&2
+            echo "main moved to $head after this run started" >&2
             exit 1
           fi
 

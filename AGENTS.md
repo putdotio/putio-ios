@@ -96,7 +96,7 @@ Upload reviewed screenshots or recordings with
   waits for a board.
 - Board wording is approved iOS copy. A board string with no Android key is
   `ios-only` with its reason; a string on no board stops the change.
-- Changes target `next`. No TestFlight build or release is part of the proof.
+- Changes target `main`. No TestFlight build or release is part of the proof.
 
 [verify]: .agents/skills/verify-putio-apple/SKILL.md
 [live-account]: .agents/skills/verify-putio-apple/references/live-account.md

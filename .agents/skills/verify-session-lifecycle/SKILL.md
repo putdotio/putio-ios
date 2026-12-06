@@ -60,7 +60,7 @@ The script fails when the covered files no longer hash to the sync digest
 below, and prints the new digest.
 
 1. Read the change's diff of each covered file, for example
-   `git diff origin/next -- <files>`.
+   `git diff origin/main -- <files>`.
 2. If the change alters a step, update the matching action in the model. Each
    action names its Swift function. A screen file matters only when it changes
    which session method it calls, or from which state.

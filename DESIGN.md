@@ -1,6 +1,6 @@
 # Design Principles
 
-These rules hold for the iOS redesign on `next`. The shared design package owns
+These rules hold for the iOS redesign on `main`. The shared design package owns
 colors, type families and weights, spacing, motion, and Phosphor icons;
 [package.json](package.json) pins it and the
 [generated adapter](Packages/PutioCore/Sources/PutioCore/Generated/PutioTheme+Generated.swift)
@@ -38,7 +38,7 @@ sets the platform rules. Change tokens through
 - **Product lines.** No Transfers UI. Moving to Trash never confirms; only
   permanent delete confirms.
 
-The redesign lands on `next` only.
+The 3.x app on `legacy` takes no redesign changes.
 
 ## tvOS and watchOS
 
