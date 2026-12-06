@@ -41,20 +41,22 @@ jobs:
     # A pull request or push skips a lane when every changed path is excluded
     # from its filter; unlisted paths count for every lane. A push compares with
     # the head of the last successful push run, so a push whose macOS jobs a
-    # later push replaced still reaches its lanes. Tooling runs on every pull
-    # request and push. This job also checks Markdown links and scans each
-    # pushed range. A link or scan failure fails this job without skipping the
-    # lanes, which use `!cancelled()`. A dispatch runs only this job unless
-    # `verify` is set; only pushes save compilation caches and Simulator
-    # templates.
+    # later push replaced still reaches its lanes. A push also skips Checks and
+    # a test lane that passed on the same tree in a pull request run; Builds
+    # stays, because its shells follow the pushed range and it saves the shared
+    # caches. Tooling runs on every pull request and push. This job also checks
+    # Markdown links and scans each pushed range. A link or scan failure fails
+    # this job without skipping the lanes, which use `!cancelled()`. A dispatch
+    # runs only this job unless `verify` is set; only pushes save compilation
+    # caches and Simulator templates.
     outputs:
       tooling: ${{ github.event_name != 'workflow_dispatch' || inputs.verify }}
       store: ${{ inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.store == 'true' }}
       linux: ${{ inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.linux == 'true' }}
-      checks: ${{ inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.checks == 'true' }}
+      checks: ${{ steps.passed.outputs.checks != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.checks == 'true') }}
       build: ${{ inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.build == 'true' }}
-      ios: ${{ inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.ios == 'true' }}
-      tvos: ${{ inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.tvos == 'true' }}
+      ios: ${{ steps.passed.outputs.ios != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.ios == 'true') }}
+      tvos: ${{ steps.passed.outputs.tvos != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.tvos == 'true') }}
       release-schemes: ${{ steps.release-schemes.outputs.schemes }}
     steps:
       - name: Check out repository
@@ -78,6 +80,33 @@ jobs:
           else
             echo "all=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Find lanes that passed on this tree
+        id: passed
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TREE: ${{ github.event.head_commit.tree_id }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          [[ "$TREE" =~ ^[0-9a-f]{40}$ && "$BEFORE" =~ ^[0-9a-f]{40}$ ]] || exit 0
+          gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&per_page=100" \
+            | jq -r --arg tree "$TREE" --arg repository "$REPOSITORY" '.workflow_runs[]
+                | select(.head_commit.tree_id == $tree and .head_repository.full_name == $repository)
+                | "\(.id) \(.head_sha)"' \
+            | while read -r run head; do
+                [[ "$run" =~ ^[0-9]+$ && "$head" =~ ^[0-9a-f]{40}$ ]] || continue
+                [[ "$(gh api "repos/$REPOSITORY/compare/$BEFORE...$head" --jq .behind_by || true)" == 0 ]] || continue
+                gh api "repos/$REPOSITORY/actions/runs/$run/jobs" --jq '.jobs[] | select(.conclusion == "success") | .name' || true
+              done \
+            | while read -r job; do
+                case "$job" in
+                  Checks) echo "checks=true" ;;
+                  "iOS tests") echo "ios=true" ;;
+                  "tvOS tests") echo "tvos=true" ;;
+                esac
+              done >> "$GITHUB_OUTPUT" || true
 
       - name: Classify changed paths
         id: filter
