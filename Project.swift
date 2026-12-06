@@ -124,10 +124,6 @@ private let versionBuildSettings: SettingsDictionary = [
 private let appIconBuildSettings: SettingsDictionary = [
   "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon"
 ]
-private let primaryAppIconBuildSettings: SettingsDictionary = [
-  "PUTIO_PRIMARY_APP_ICON": "AppIcon",
-  "ASSETCATALOG_COMPILER_APPICON_NAME": "$(PUTIO_PRIMARY_APP_ICON)",
-]
 private let identityBuildSettings: SettingsDictionary = [
   "PUTIO_IOS_BUNDLE_ID": "io.put.dev.ios",
   "PUTIO_TVOS_BUNDLE_ID": "io.put.dev.tvos",
@@ -255,13 +251,10 @@ let project = Project(
           .merging(appStoreBuildSettings) { $1 }
           .merging(sentryBuildSettings) { $1 }
           .merging(intercomBuildSettings) { $1 }
-          .merging(primaryAppIconBuildSettings) { $1 }
+          .merging(appIconBuildSettings) { $1 }
           .merging(provisioningProfile("PUTIO_IOS_PROVISIONING_PROFILE")) { $1 },
         configurations: sentrySettings(releaseEnvironment: "production"))
     ),
-    // The nightly flavor: same iOS sources, its own bundle ID so it installs
-    // beside the dev and production apps, and the starfield icon that only
-    // TestFlight ships. No watch companion; nightly is the phone app alone.
     .target(
       name: "PutioNightly",
       destinations: .iOS,
@@ -475,8 +468,7 @@ let project = Project(
         base: oauthBuildSettings.merging(sentryBuildSettings) { $1 }
           .merging(provisioningProfile("PUTIO_TVOS_PROVISIONING_PROFILE")) { $1 }
           .merging([
-            "PUTIO_PRIMARY_APP_ICON": "App Icon & Top Shelf Image",
-            "ASSETCATALOG_COMPILER_APPICON_NAME": "$(PUTIO_PRIMARY_APP_ICON)",
+            "ASSETCATALOG_COMPILER_APPICON_NAME": "App Icon & Top Shelf Image",
             "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "",
           ]) { $1 },
         configurations: sentrySettings(releaseEnvironment: "production"))
