@@ -19,15 +19,17 @@ export type Decision =
 
 export type VersionDecision =
   | Decision
-  | Readonly<{ action: "move"; name: string; message: string; from: string; fromBuild: string | undefined }>;
+  | Readonly<{ action: "move"; name: string; message: string; from: string; fromBuild: string }>;
 
 type Reply = Readonly<{ status: number; text: string }>;
 export type Request = (method: "GET" | "POST" | "PATCH", path: string, body?: Dictionary) => Promise<Reply>;
 
+const buildNumberPattern = /^\d{6}\.(0|[1-9]\d{0,3})$/;
+
 export const uploadProblems = ({ version, buildNumber }: Upload): string[] => {
   const problems: string[] = [];
   if (!/^\d+\.\d+\.\d+$/.test(version)) problems.push(`version must look like 4.0.0, got ${version}`);
-  if (!/^\d{6}\.(0|[1-9]\d{0,3})$/.test(buildNumber)) problems.push(`build number must look like 261205.2112, got ${buildNumber}`);
+  if (!buildNumberPattern.test(buildNumber)) problems.push(`build number must look like 261205.2112, got ${buildNumber}`);
   return problems;
 };
 
@@ -42,7 +44,6 @@ export const versionTagName = ({ version }: Upload): string => `v${version}`;
 
 const trailerKey = "Build-Number: ";
 const trailer = (buildNumber: string): string => `${trailerKey}${buildNumber}`;
-const namesBuild = (message: string, buildNumber: string): boolean => message.split("\n").includes(trailer(buildNumber));
 
 export const buildTagMessage = ({ version, buildNumber }: Upload): string =>
   `put.io ${version} (${buildNumber})\n\n${trailer(buildNumber)}`;
@@ -50,6 +51,16 @@ export const buildTagMessage = ({ version, buildNumber }: Upload): string =>
 const versionTagTitle = ({ version }: Upload): string => `put.io ${version}`;
 
 export const versionTagMessage = (upload: Upload): string => `${versionTagTitle(upload)}\n\n${trailer(upload.buildNumber)}`;
+
+const isBuildTagMessage = (message: string, upload: Upload): boolean => message.trimEnd() === buildTagMessage(upload);
+
+const versionTagBuild = (message: string, upload: Upload): string | undefined => {
+  const [title, blank, last, ...rest] = message.trimEnd().split("\n");
+  if (title !== versionTagTitle(upload) || blank !== "" || last === undefined || rest.length > 0) return undefined;
+  if (!last.startsWith(trailerKey)) return undefined;
+  const buildNumber = last.slice(trailerKey.length);
+  return buildNumberPattern.test(buildNumber) ? buildNumber : undefined;
+};
 
 export const decideBuildTag = (state: TagState, build: Build): Decision => {
   const name = buildTagName(build);
@@ -65,7 +76,7 @@ export const decideBuildTag = (state: TagState, build: Build): Decision => {
       if (state.target !== build.commit) {
         return { action: "refuse", reason: `${name} already points at ${state.target}, not ${build.commit}` };
       }
-      if (!namesBuild(state.message, build.buildNumber)) {
+      if (!isBuildTagMessage(state.message, build)) {
         return { action: "refuse", reason: `${name} exists and does not name build ${build.buildNumber}` };
       }
       return { action: "keep", name };
@@ -83,7 +94,7 @@ export const buildTagCommit = (state: TagState, upload: Upload): string => {
       if (state.name !== name || state.targetType !== "commit" || !/^[0-9a-f]{40}$/.test(state.target)) {
         throw new Error(`${name} is not the tag Beta creates for a commit`);
       }
-      if (!namesBuild(state.message, upload.buildNumber)) throw new Error(`${name} does not name build ${upload.buildNumber}`);
+      if (!isBuildTagMessage(state.message, upload)) throw new Error(`${name} does not name build ${upload.buildNumber}`);
       return state.target;
   }
 };
@@ -97,12 +108,11 @@ export const decideVersionTag = (state: TagState, build: Build): VersionDecision
     case "lightweight":
       return { action: "refuse", reason: `${name} exists as a lightweight tag, so Submit did not make it` };
     case "annotated": {
-      const lines = state.message.split("\n");
-      if (state.name !== name || state.targetType !== "commit" || lines[0] !== versionTagTitle(build)) {
+      const fromBuild = versionTagBuild(state.message, build);
+      if (state.name !== name || state.targetType !== "commit" || fromBuild === undefined) {
         return { action: "refuse", reason: `${name} exists and is not the tag Submit creates for a commit` };
       }
-      if (state.target === build.commit && namesBuild(state.message, build.buildNumber)) return { action: "keep", name };
-      const fromBuild = lines.find((line) => line.startsWith(trailerKey))?.slice(trailerKey.length);
+      if (state.target === build.commit && fromBuild === build.buildNumber) return { action: "keep", name };
       return { action: "move", name, message, from: state.target, fromBuild };
     }
   }
@@ -211,7 +221,7 @@ export const tagVersion = async (request: Request, upload: Upload, branch: strin
       return `- Tagged \`${decision.name}\` at \`${commit}\` (build ${upload.buildNumber})`;
     case "move":
       await moveTag(request, decision.name, decision.message, commit);
-      return `- Moved \`${decision.name}\` from build ${decision.fromBuild ?? "unknown"} at \`${decision.from}\` to build ${upload.buildNumber} at \`${commit}\``;
+      return `- Moved \`${decision.name}\` from build ${decision.fromBuild} at \`${decision.from}\` to build ${upload.buildNumber} at \`${commit}\``;
   }
 };
 

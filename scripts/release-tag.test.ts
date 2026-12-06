@@ -157,6 +157,7 @@ test("a tag that names another build, another name, or no commit stops the run",
   const cases: [TagObject, RegExp][] = [
     [{ tag: name, message: "put.io 4.0.0 (261205.2112)\n\nBuild-Number: 261205.2113", object: { type: "commit", sha: commit } }, /does not name build 261205\.2112$/],
     [{ tag: name, message: "Build-Number: 261205.21120", object: { type: "commit", sha: commit } }, /does not name build 261205\.2112$/],
+    [{ tag: name, message: "Release\n\nBuild-Number: 261205.2112", object: { type: "commit", sha: commit } }, /does not name build 261205\.2112$/],
     [{ tag: "v4.0.0", message, object: { type: "commit", sha: commit } }, /is not a build tag for a commit$/],
     [{ tag: name, message, object: { type: "tree", sha: commit } }, /is not a build tag for a commit$/],
   ];
@@ -258,6 +259,7 @@ test("Submit refuses a build with no Beta tag", async (t) => {
   await assert.rejects(github.requireBuild(), { message: `${name} is a lightweight tag, so it names no build` });
   const cases: [TagObject, RegExp][] = [
     [{ tag: name, message: "put.io 4.0.0 (261205.2112)\n\nBuild-Number: 261205.2113", object: { type: "commit", sha: commit } }, /does not name build 261205\.2112$/],
+    [{ tag: name, message: "Release\n\nBuild-Number: 261205.2112", object: { type: "commit", sha: commit } }, /does not name build 261205\.2112$/],
     [{ tag: "v4.0.0", message, object: { type: "commit", sha: commit } }, /is not the tag Beta creates for a commit$/],
     [{ tag: name, message, object: { type: "tree", sha: commit } }, /is not the tag Beta creates for a commit$/],
     [{ tag: name, message, object: { type: "commit", sha: "main" } }, /is not the tag Beta creates for a commit$/],
@@ -342,6 +344,10 @@ test("Submit never replaces a version tag it did not make", async (t) => {
   const cases: [TagObject | undefined, RegExp][] = [
     [undefined, /^v4\.0\.0 exists as a lightweight tag, so Submit did not make it$/],
     [{ tag: "v4.0.0", message: "Release 4.0.0\n\nBuild-Number: 261205.2112", object: { type: "commit", sha: commit } }, /is not the tag Submit creates for a commit$/],
+    [{ tag: "v4.0.0", message: "put.io 4.0.0", object: { type: "commit", sha: otherCommit } }, /is not the tag Submit creates for a commit$/],
+    [{ tag: "v4.0.0", message: "put.io 4.0.0\n\nBuild-Number: latest", object: { type: "commit", sha: otherCommit } }, /is not the tag Submit creates for a commit$/],
+    [{ tag: "v4.0.0", message: "put.io 4.0.0\n\nShipped by hand\n\nBuild-Number: 261101.900", object: { type: "commit", sha: otherCommit } }, /is not the tag Submit creates for a commit$/],
+    [{ tag: "v4.0.0", message: "put.io 4.0.0\nBuild-Number: 261101.900", object: { type: "commit", sha: otherCommit } }, /is not the tag Submit creates for a commit$/],
     [{ tag: "v4.0.1", message: versionMessage("261205.2112"), object: { type: "commit", sha: commit } }, /is not the tag Submit creates for a commit$/],
     [{ tag: "v4.0.0", message: versionMessage("261205.2112"), object: { type: "tree", sha: commit } }, /is not the tag Submit creates for a commit$/],
   ];
@@ -381,4 +387,13 @@ test("a failed move leaves the version tag where it was", async (t) => {
   assert.deepEqual(github.refs.get("refs/tags/v4.0.0"), before);
   github.failures.clear();
   assert.match(await github.tagVersion({ "build-number": "261207.930" }), /^- Moved /);
+});
+
+test("a tag message that git ended with a newline still names its build", async (t) => {
+  const github = await fakeGitHub(t);
+  github.seedTag({ tag: name, message: `${message}\n`, object: { type: "commit", sha: commit } });
+  github.seedTag({ tag: "v4.0.0", message: `${versionMessage("261205.2112")}\n`, object: { type: "commit", sha: commit } }, "v4.0.0");
+  assert.match(await github.run(), /already names build 261205\.2112/);
+  assert.match(await github.tagVersion(), /already names build 261205\.2112/);
+  assert.deepEqual(github.writes(), []);
 });
