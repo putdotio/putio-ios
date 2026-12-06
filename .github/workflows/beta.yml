@@ -64,8 +64,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" > /dev/null 2>&1; then
+          if ref="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" 2>/dev/null)"; then
             echo "v$VERSION already names an upload; one version is one upload, so dispatch the next version" >&2
+            exit 1
+          elif [ "$(jq -r .status <<< "$ref" 2>/dev/null)" != 404 ]; then
+            echo "could not look up v$VERSION" >&2
             exit 1
           fi
 

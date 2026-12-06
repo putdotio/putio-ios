@@ -138,11 +138,12 @@ esac
 
 const fakeTagGh = `#!/bin/bash
 echo "$*" >> "$GH_LOG"
+not_found='{"message":"Not Found","status":"404"}'
 case "$*" in
   *"/git/tags -f"*) echo '{"sha":"${"c".repeat(40)}"}' ;;
   *"/git/refs -f"*) exit "\${FAKE_REF_STATUS:-0}" ;;
   *"/git/matching-refs/tags/v --paginate"*) printf '%s\\n' $FAKE_REFS ;;
-  *"/git/ref/tags/"*) [ -n "$FAKE_REF" ] || { echo '{"message":"Not Found","status":"404"}'; exit 1; }; echo "$FAKE_REF" ;;
+  *"/git/ref/tags/"*) [ -n "$FAKE_REF" ] || { echo "\${FAKE_REF_ERROR-$not_found}"; exit 1; }; echo "$FAKE_REF" ;;
   *"/git/tags/"*)
     [ -n "$FAKE_TAG" ] || exit 1
     case "$*" in *"--jq .message"*) jq -r .message <<< "$FAKE_TAG" ;; *) echo "$FAKE_TAG" ;; esac ;;
@@ -270,6 +271,11 @@ test("Beta refuses a version that already has an upload, before it builds", asyn
   const taken = await execute({ ...tagEnv, FAKE_REF: annotatedRef });
   assert.equal(taken.status, 1);
   assert.match(taken.stderr, /^v4\.0\.1 already names an upload; one version is one upload, so dispatch the next version$/m);
+  for (const error of ['{"message":"API rate limit exceeded","status":"403"}', "<html>502</html>", ""]) {
+    const unknown = await execute({ ...tagEnv, FAKE_REF: "", FAKE_REF_ERROR: error });
+    assert.equal(unknown.status, 1, `a lookup that fails with ${error || "no body"} proves no free version`);
+    assert.match(unknown.stderr, /^could not look up v4\.0\.1$/m);
+  }
 });
 
 test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", async (t) => {
