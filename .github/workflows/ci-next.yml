@@ -6,22 +6,23 @@ on:
     types: [opened, synchronize, reopened, closed]
     branches:
       - next
-      - "next-rollout/**"
+      - main
   push:
     branches:
       - next
+      - main
   workflow_dispatch:
     inputs:
       verify:
-        description: Run every macOS lane, as a push to next does. Off runs only links and the full-history scan.
+        description: Run every macOS lane, as a push does. Off runs only links and the full-history scan.
         required: false
         default: false
         type: boolean
 
 # Pull requests share a group per number so a new push cancels the stale run,
-# and closing the pull request cancels it too; the push to next verifies a merged
-# commit. Each push to next and each dispatch gets its own group, so every merged
-# commit keeps its own result.
+# and closing the pull request cancels it too; the push verifies a merged commit.
+# Each push and each dispatch gets its own group, so every merged commit keeps
+# its own result.
 concurrency:
   group: next-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -70,8 +71,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
         run: |
-          sha="$(gh api "repos/$REPOSITORY/actions/workflows/ci-next.yml/runs?branch=next&event=push&status=success&per_page=1" \
+          sha="$(gh api "repos/$REPOSITORY/actions/workflows/ci-next.yml/runs?branch=$BRANCH&event=push&status=success&per_page=1" \
             --jq '.workflow_runs[0].head_sha // empty' || true)"
           if [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
             echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -252,8 +254,8 @@ jobs:
 
   # macOS jobs share the organization's concurrent macOS limit, so a run that
   # overlaps another, a `verify` dispatch included, queues until slots free up.
-  # On pushes to next each macOS job queues behind the same job of the running
-  # push, and a newer push replaces a waiting one.
+  # On pushes each macOS job queues behind the same job of the running push, and
+  # a newer push replaces a waiting one.
   checks:
     name: Checks
     needs: changes
@@ -442,8 +444,8 @@ jobs:
           cache_save: false
           install_args: node
 
-      - name: Delete superseded cache entries on next
+      - name: Delete superseded cache entries on the pushed branch
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          PRUNE_REF: refs/heads/next
+          PRUNE_REF: ${{ github.ref }}
         run: node scripts/prune-actions-caches.ts

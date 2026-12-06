@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       expected_sha:
-        description: Exact commit SHA at the head of protected next
+        description: Exact commit SHA at the head of the protected delivery branch
         required: true
         type: string
       version:
