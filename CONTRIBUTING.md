@@ -140,5 +140,5 @@ required journey or snapshot command. Proof and journey commands require a clean
 committed worktree. Publishing artifacts is a separate action; the pull request
 template names the upload route, and media never goes in the branch.
 
-For specific changes, consult [session recovery](docs/session.md),
-[deep-link behavior](docs/deep-links.md), or [distribution](docs/distribution.md).
+For specific changes, consult [session recovery](docs/session.md) or
+[deep-link behavior](docs/deep-links.md).
