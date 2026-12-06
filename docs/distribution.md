@@ -1,7 +1,7 @@
 # Distribution
 
 The native SwiftUI rewrite lives on `main`.
-[Next CI](../.github/workflows/ci-next.yml) verifies it without signing or publishing,
+[CI](../.github/workflows/ci.yml) verifies it without signing or publishing,
 its [Beta lane](#beta-from-main) signs it and uploads it to TestFlight, its
 [Store listing lane](#store-listing-from-main) applies its App Store listing, and
 its [Submit lane](#submit-from-main) sends a TestFlight build to App Review.
@@ -27,7 +27,7 @@ gh workflow run beta.yml --repo putdotio/putio-ios --ref main -f expected_sha="$
 
 [Delivery ref](../.github/workflows/delivery-ref.yml) fails the run unless it
 runs from `main`, `version` looks like `1.0.0`, `expected_sha` is still the head
-of `main`, and Next CI passed on that commit's push. It does not wait: dispatch
+of `main`, and CI passed on that commit's push. It does not wait: dispatch
 again once CI passes. [The beta tool](../scripts/beta.ts) owns the rest: the
 identities, the release values each app takes, and the archive checks.
 
@@ -63,7 +63,8 @@ artifact and, except on a dry run, to Sentry.
 One version is one upload. After both apps upload, the lane tags the commit
 `v<version>` as the `putio-ci` App, with an annotated tag that names the build
 number. It refuses a version that already has a tag, so another build takes the
-next version. A dry run creates no tag.
+next version. A dry run creates no tag. When an upload or the tag job fails, use
+**Re-run failed jobs** on that run: a new dispatch uploads a second build.
 
 Check the archive path without credentials; it validates the archive and
 exports nothing:
@@ -192,7 +193,7 @@ asc sends command telemetry to rork.com by default. 5.15.0 turns it off when
 `ASC_TELEMETRY_DISABLED` or `DO_NOT_TRACK` is set. Every workflow that runs asc
 sets `ASC_TELEMETRY_DISABLED=1` before its first asc command, and the store
 tool sets it for each call. The `App Store tooling` job in
-[Next CI](../.github/workflows/ci-next.yml) proves the pin and the opt-out on a
+[CI](../.github/workflows/ci.yml) proves the pin and the opt-out on a
 fresh runner. Locally, run `asc telemetry disable` once after installing.
 
 `asc web` subcommands use an Apple ID web session and private endpoints; they

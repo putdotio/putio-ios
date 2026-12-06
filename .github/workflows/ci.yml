@@ -1,5 +1,5 @@
-name: Next CI
-run-name: Next app CI for ${{ github.event_name }} on ${{ github.ref_name }}
+name: CI
+run-name: CI for ${{ github.event_name }} on ${{ github.ref_name }}
 
 on:
   pull_request:
@@ -22,7 +22,7 @@ on:
 # Each push and each dispatch gets its own group, so every merged commit keeps
 # its own result.
 concurrency:
-  group: next-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  group: main-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -71,7 +71,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
         run: |
-          sha="$(gh api "repos/$REPOSITORY/actions/workflows/ci-next.yml/runs?branch=$BRANCH&event=push&status=success&per_page=1" \
+          sha="$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?branch=$BRANCH&event=push&status=success&per_page=1" \
             --jq '.workflow_runs[0].head_sha // empty' || true)"
           if [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
             echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -93,7 +93,7 @@ jobs:
               - '!{docs,.agents,.claude,.github/ISSUE_TEMPLATE,Tests/Formal}/**'
               - '!{LICENSE,skills-lock.json,renovate.json,.github/dependabot.yml,.worktreeinclude,.periphery.yml,.oxfmtrc.json,tsconfig.json,mise-tasks.toml}'
               - '!{.gitignore,.github/actionlint.yaml,.github/zizmor.yml,package.json,pnpm-lock.yaml,pnpm-workspace.yaml}'
-              - '!.github/workflows/!(ci-next.yml)'
+              - '!.github/workflows/!(ci.yml)'
               - '!scripts/{dead-code,xcode-skills,beta-archive,install-signing,upload-dsyms}.sh'
               - '!scripts/{app-store,string-catalog,generate-design-tokens,formal-session,beta,prune-actions-caches}*.ts'
               - '!scripts/design-token-coverage.json'
@@ -129,13 +129,13 @@ jobs:
             # One pattern: predicate-quantifier every would require a file to
             # match every entry in a list.
             store:
-              - '{scripts/app-store*.ts,scripts/store-images*.ts,scripts/store-images/**,Config/{AppStore,Store}*.json,screenshots/**,Tests/StoreCaptures/**,metadata/**,mise.toml,mise.lock,.github/workflows/ci-next.yml}'
+              - '{scripts/app-store*.ts,scripts/store-images*.ts,scripts/store-images/**,Config/{AppStore,Store}*.json,screenshots/**,Tests/StoreCaptures/**,metadata/**,mise.toml,mise.lock,.github/workflows/ci.yml}'
             linux:
-              - '{Packages/PutioCore/**,.github/workflows/ci-next.yml}'
+              - '{Packages/PutioCore/**,.github/workflows/ci.yml}'
             # PutioNightly compiles Putio's sources with Putio's flags; only its
             # manifest, resources, and toolchain can break it alone.
             nightly:
-              - '{Project.swift,Tuist.swift,Tuist/**,Apps/iOS/Resources/**,Config/**,Packages/GoogleCastSDK/**,Packages/SentrySDK/**,mise.toml,mise.lock,.xcode-version,scripts/build.sh,scripts/generate.sh,.github/workflows/ci-next.yml,.github/actions/setup-apple/**}'
+              - '{Project.swift,Tuist.swift,Tuist/**,Apps/iOS/Resources/**,Config/**,Packages/GoogleCastSDK/**,Packages/SentrySDK/**,mise.toml,mise.lock,.xcode-version,scripts/build.sh,scripts/generate.sh,.github/workflows/ci.yml,.github/actions/setup-apple/**}'
 
       # The Release build compiles only the shells whose test lane runs. A change
       # that selects neither test lane, such as scripts/build.sh, builds all four.
@@ -260,7 +260,7 @@ jobs:
     name: Checks
     needs: changes
     concurrency:
-      group: next-ci-checks-${{ github.event_name == 'push' && 'next' || github.run_id }}
+      group: main-ci-checks-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.checks == 'true' }}
     runs-on: xcode-27
     timeout-minutes: 30
@@ -284,7 +284,7 @@ jobs:
     name: tvOS tests
     needs: changes
     concurrency:
-      group: next-ci-tvos-${{ github.event_name == 'push' && 'next' || github.run_id }}
+      group: main-ci-tvos-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.tvos == 'true' }}
     runs-on: xcode-27
     timeout-minutes: 30
@@ -324,7 +324,7 @@ jobs:
     name: iOS tests
     needs: changes
     concurrency:
-      group: next-ci-ios-${{ github.event_name == 'push' && 'next' || github.run_id }}
+      group: main-ci-ios-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.ios == 'true' }}
     runs-on: xcode-27
     timeout-minutes: 40
@@ -389,7 +389,7 @@ jobs:
     name: Builds
     needs: changes
     concurrency:
-      group: next-ci-build-${{ github.event_name == 'push' && 'next' || github.run_id }}
+      group: main-ci-build-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.build == 'true' }}
     runs-on: xcode-27
     timeout-minutes: 30

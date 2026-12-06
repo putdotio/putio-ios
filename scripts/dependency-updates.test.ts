@@ -28,8 +28,8 @@ const stringAt = (record: RecordValue, key: string, context: string): string => 
 const readRepoFile = (path: string): Promise<string> => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 const linuxSwiftTag = async (): Promise<string> => {
-  const workflow = asRecord(parse(await readRepoFile(".github/workflows/ci-next.yml")) as unknown, "ci-next.yml");
-  const images = Object.entries(asRecord(workflow.jobs, "ci-next.yml.jobs")).flatMap(([name, job]) => {
+  const workflow = asRecord(parse(await readRepoFile(".github/workflows/ci.yml")) as unknown, "ci.yml");
+  const images = Object.entries(asRecord(workflow.jobs, "ci.yml.jobs")).flatMap(([name, job]) => {
     const container = asRecord(job, name).container;
     if (container === undefined) return [];
     if (typeof container === "string") return [container];

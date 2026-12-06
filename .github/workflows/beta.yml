@@ -1,5 +1,5 @@
 name: Beta
-run-name: Next beta ${{ inputs.version }} from ${{ inputs.expected_sha }}${{ inputs.dry_run && ' (dry run)' || '' }}
+run-name: Beta ${{ inputs.version }} from ${{ inputs.expected_sha }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
 on:
   workflow_dispatch:
@@ -26,7 +26,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: beta-next
+  group: beta-main
   cancel-in-progress: false
 
 env:
@@ -138,7 +138,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dsyms-next-${{ matrix.platform }}-${{ inputs.version }}-${{ needs.inputs.outputs.build-number }}
+          name: dsyms-${{ matrix.platform }}-${{ inputs.version }}-${{ needs.inputs.outputs.build-number }}
           path: ${{ runner.temp }}/beta/dSYMs
           if-no-files-found: error
           retention-days: 90

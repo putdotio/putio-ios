@@ -1,5 +1,5 @@
 name: Submit
-run-name: Next submit ${{ inputs.version }}${{ inputs.dry_run && ' (dry run)' || '' }}
+run-name: Submit ${{ inputs.version }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: store-next
+  group: store-main
   cancel-in-progress: false
 
 env:

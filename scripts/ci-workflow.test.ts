@@ -38,28 +38,28 @@ const stringAt = (record: RecordValue, key: string, context: string): string => 
 const loadWorkflow = async (name: string): Promise<RecordValue> =>
   asRecord(parse(await readFile(workflowUrl(name), "utf8")) as unknown, name);
 
-test("next CI runs only for pull requests into and pushes to main", async () => {
-  const workflow = await loadWorkflow("ci-next.yml");
-  assert.equal(workflow.name, "Next CI");
-  assert.match(stringAt(workflow, "run-name", "ci-next.yml"), /^Next app CI/);
+test("CI runs only for pull requests into and pushes to main", async () => {
+  const workflow = await loadWorkflow("ci.yml");
+  assert.equal(workflow.name, "CI");
+  assert.match(stringAt(workflow, "run-name", "ci.yml"), /^CI/);
 
-  const triggers = recordAt(workflow, "on", "ci-next.yml");
-  const pullRequest = recordAt(triggers, "pull_request", "ci-next.yml.on");
-  assert.deepEqual(arrayAt(pullRequest, "branches", "ci-next.yml.on.pull_request"), ["main"]);
+  const triggers = recordAt(workflow, "on", "ci.yml");
+  const pullRequest = recordAt(triggers, "pull_request", "ci.yml.on");
+  assert.deepEqual(arrayAt(pullRequest, "branches", "ci.yml.on.pull_request"), ["main"]);
 
-  assert.deepEqual(arrayAt(pullRequest, "types", "ci-next.yml.on.pull_request"), [
+  assert.deepEqual(arrayAt(pullRequest, "types", "ci.yml.on.pull_request"), [
     "opened",
     "synchronize",
     "reopened",
     "closed",
   ]);
 
-  const push = recordAt(triggers, "push", "ci-next.yml.on");
-  assert.deepEqual(arrayAt(push, "branches", "ci-next.yml.on.push"), ["main"]);
+  const push = recordAt(triggers, "push", "ci.yml.on");
+  assert.deepEqual(arrayAt(push, "branches", "ci.yml.on.push"), ["main"]);
 
-  const jobs = recordAt(workflow, "jobs", "ci-next.yml");
+  const jobs = recordAt(workflow, "jobs", "ci.yml");
   assert.equal(
-    recordAt(jobs, "changes", "ci-next.yml.jobs").if,
+    recordAt(jobs, "changes", "ci.yml.jobs").if,
     "github.event.action != 'closed'",
     "a closed pull request only cancels its stale run",
   );
@@ -118,9 +118,9 @@ const pullRequestInto = (base: string): GitHubContext => ({
 
 const dispatchOn = (branch: string): GitHubContext => ({ ...pushTo(branch), event_name: "workflow_dispatch" });
 
-test("next CI cancels a stale pull request run but never a push to main", async () => {
-  const workflow = await loadWorkflow("ci-next.yml");
-  const concurrency = recordAt(workflow, "concurrency", "ci-next.yml");
+test("CI cancels a stale pull request run but never a push to main", async () => {
+  const workflow = await loadWorkflow("ci.yml");
+  const concurrency = recordAt(workflow, "concurrency", "ci.yml");
   const settle = (github: GitHubContext) => ({
     group: evaluate(concurrency.group, github),
     cancelInProgress: evaluate(concurrency["cancel-in-progress"], github),
@@ -140,7 +140,7 @@ test("next CI cancels a stale pull request run but never a push to main", async 
 });
 
 test("each macOS job of a push to main queues behind the running push's same job", async () => {
-  const jobs = recordAt(await loadWorkflow("ci-next.yml"), "jobs", "ci-next.yml");
+  const jobs = recordAt(await loadWorkflow("ci.yml"), "jobs", "ci.yml");
   const groups: unknown[] = [];
   for (const job of ["checks", "tvos", "ios", "build"]) {
     const concurrency = recordAt(recordAt(jobs, job, "jobs"), "concurrency", job);
@@ -156,7 +156,7 @@ test("each macOS job of a push to main queues behind the running push's same job
 });
 
 const stepIn = (workflow: RecordValue, job: string, match: (step: RecordValue) => boolean): RecordValue => {
-  const steps = arrayAt(recordAt(recordAt(workflow, "jobs", "ci-next.yml"), job, "jobs"), "steps", job);
+  const steps = arrayAt(recordAt(recordAt(workflow, "jobs", "ci.yml"), job, "jobs"), "steps", job);
   const step = steps.map((value) => asRecord(value, `${job} step`)).find(match);
   assert.ok(step, `${job} must have the step`);
   return step;
@@ -173,7 +173,7 @@ echo "$FAKE_HEAD_SHA"
 `;
 
 const stepRunner = async (t: test.TestContext, script: string) => {
-  const dir = await mkdtemp(join(tmpdir(), "putio-ci-next-step-"));
+  const dir = await mkdtemp(join(tmpdir(), "putio-ci-step-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   await writeFile(join(dir, "gh"), fakeGh);
   await chmod(join(dir, "gh"), 0o755);
@@ -191,7 +191,7 @@ const stepRunner = async (t: test.TestContext, script: string) => {
 };
 
 test("only a push looks up the last verified push on main", async (t) => {
-  const step = stepIn(await loadWorkflow("ci-next.yml"), "changes", (value) => value.id === "base");
+  const step = stepIn(await loadWorkflow("ci.yml"), "changes", (value) => value.id === "base");
   const verified = "a".repeat(40);
   const lookup = await stepRunner(t, stringAt(step, "run", "base"));
 
@@ -203,7 +203,7 @@ test("only a push looks up the last verified push on main", async (t) => {
   assert.equal(run.status, 0, run.stderr);
   assert.match(
     run.calls,
-    /^api repos\/putdotio\/putio-ios\/actions\/workflows\/ci-next\.yml\/runs\?branch=main&event=push&status=success&per_page=1 /,
+    /^api repos\/putdotio\/putio-ios\/actions\/workflows\/ci\.yml\/runs\?branch=main&event=push&status=success&per_page=1 /,
   );
   assert.equal(run.output, `sha=${verified}\n`);
 
@@ -212,8 +212,8 @@ test("only a push looks up the last verified push on main", async (t) => {
 });
 
 test("cache pruning runs only for a push and keeps the newest entries on main", async () => {
-  const workflow = await loadWorkflow("ci-next.yml");
-  const job = recordAt(recordAt(workflow, "jobs", "ci-next.yml"), "prune-caches", "jobs");
+  const workflow = await loadWorkflow("ci.yml");
+  const job = recordAt(recordAt(workflow, "jobs", "ci.yml"), "prune-caches", "jobs");
   const step = stepIn(workflow, "prune-caches", (value) => value.run === "node scripts/prune-actions-caches.ts");
   assert.equal(runs(job.if, pushTo("main")), true);
   assert.equal(stepEnv(step, pushTo("main")).PRUNE_REF, "refs/heads/main");
@@ -222,8 +222,8 @@ test("cache pruning runs only for a push and keeps the newest entries on main", 
 });
 
 const laneFilters = async (): Promise<Map<string, readonly string[]>> => {
-  const workflow = await loadWorkflow("ci-next.yml");
-  const changes = recordAt(recordAt(workflow, "jobs", "ci-next.yml"), "changes", "jobs");
+  const workflow = await loadWorkflow("ci.yml");
+  const changes = recordAt(recordAt(workflow, "jobs", "ci.yml"), "changes", "jobs");
   const step = arrayAt(changes, "steps", "changes")
     .map((value) => asRecord(value, "changes step"))
     .find((value) => value.id === "filter");
@@ -272,7 +272,7 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
     "mise.toml",
     "mise.lock",
     "scripts/sync-brand-fonts.ts",
-    ".github/workflows/ci-next.yml",
+    ".github/workflows/ci.yml",
     ".github/actions/setup-apple/action.yml",
     "an/unlisted/path",
   ]) {
@@ -293,7 +293,7 @@ test("no tracked path reaches a macOS lane unclassified", async () => {
     [...reached].sort(),
     [
       ".github/actions",
-      ".github/workflows/ci-next.yml",
+      ".github/workflows/ci.yml",
       ".xcode-version",
       "Apps",
       "Config",
@@ -317,7 +317,7 @@ test("no tracked path reaches a macOS lane unclassified", async () => {
       "scripts/test.sh",
       "scripts/verify.sh",
     ],
-    "exclude a new path from the lane filters in ci-next.yml, or list it here when a macOS lane reads it",
+    "exclude a new path from the lane filters in ci.yml, or list it here when a macOS lane reads it",
   );
 });
 
@@ -336,7 +336,7 @@ test("package.json keeps the scripts the macOS lanes run", async () => {
 
 test("a profile selector change runs its decode test on macOS", async () => {
   assert.deepEqual(selectedLanes(await laneFilters(), ["scripts/check-signing-profile.ts"]), ["checks"]);
-  const checks = recordAt(recordAt(await loadWorkflow("ci-next.yml"), "jobs", "ci-next.yml"), "checks", "jobs");
+  const checks = recordAt(recordAt(await loadWorkflow("ci.yml"), "jobs", "ci.yml"), "checks", "jobs");
   const runs = arrayAt(checks, "steps", "checks").map((step) => asRecord(step, "checks step").run);
   assert.ok(runs.includes("node --test scripts/check-signing-profile.test.ts"), "security and plutil exist only on macOS");
 });
@@ -345,7 +345,7 @@ test("the Linux lane runs only for PutioCore and its own workflow", async () => 
   const linux = (await laneFilters()).get("linux") ?? [];
   const runs = (path: string) => linux.every((pattern) => picomatch(pattern, { dot: true })(path));
 
-  for (const path of ["Packages/PutioCore/Sources/PutioDomain/Runtime/PutioRuntime.swift", ".github/workflows/ci-next.yml"]) {
+  for (const path of ["Packages/PutioCore/Sources/PutioDomain/Runtime/PutioRuntime.swift", ".github/workflows/ci.yml"]) {
     assert.equal(runs(path), true, path);
   }
   for (const path of ["Apps/iOS/Sources/Files/FileRow.swift", "Tools/PutioHarness/Package.swift", "docs/session.md"]) {
@@ -363,7 +363,7 @@ test("PutioNightly builds only when a path its sources share with Putio can't co
     "Apps/iOS/Resources/Nightly.xcassets/AppIcon.appiconset/Contents.json",
     "Packages/SentrySDK/Package.swift",
     "scripts/build.sh",
-    ".github/workflows/ci-next.yml",
+    ".github/workflows/ci.yml",
   ]) {
     assert.equal(builds(path), true, path);
   }

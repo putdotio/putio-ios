@@ -29,7 +29,7 @@ jobs:
     outputs:
       sha: ${{ steps.validate.outputs.sha }}
     steps:
-      - name: Require main at the expected SHA with Next CI passed
+      - name: Require main at the expected SHA with CI passed
         id: validate
         shell: bash
         env:
@@ -60,9 +60,9 @@ jobs:
             exit 1
           fi
 
-          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-next.yml/runs?head_sha=$RUN_SHA&event=push&status=success" --jq .total_count)"
+          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$RUN_SHA&event=push&status=success" --jq .total_count)"
           if [ "$passed" = 0 ]; then
-            echo "Next CI has not passed on $RUN_SHA; wait for its push run or rerun it" >&2
+            echo "CI has not passed on $RUN_SHA; wait for its push run or rerun it" >&2
             exit 1
           fi
 
