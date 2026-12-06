@@ -13,7 +13,7 @@ the shipping 3.x app; open its pull requests with `--base legacy`.
 
 ## Development
 
-Start with [Contributing](CONTRIBUTING.md) for setup, running the apps, and tests.
+Start with [Contributing](CONTRIBUTING.md) for setup, running the apps, and tests, and [Architecture](docs/architecture.md) for module boundaries and lifecycles.
 
 ## Security
 

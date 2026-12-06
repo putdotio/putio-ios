@@ -19,14 +19,13 @@ in `Apps`; shared models, session, API, and feature logic belong in
 - Follow [Design Principles](DESIGN.md) for UI. Change tokens through
   [the contributor workflow](CONTRIBUTING.md#design-tokens), then regenerate;
   never hand-edit generated Swift or asset catalogs.
-- For authentication changes, preserve [session recovery](docs/session.md).
-  For routing changes, check [deep-link behavior](docs/deep-links.md).
+- Module boundaries, session lifecycle, and deep-link routing live in
+  [architecture](docs/architecture.md).
 - Keep `PutioDomain` free of Apple-only imports: Linux CI runs its tests, and
   PutioCore declares its Apple targets only on Apple hosts.
-- Report crashes and errors only through the
-  [telemetry boundary](docs/telemetry.md); nothing else imports Sentry.
-- Reach Intercom only through `Apps/iOS/Sources/Support`
-  ([support messenger](docs/support.md)).
+- Keep `Sentry` imports inside `Apps/Shared/Telemetry/SentryTelemetry.swift` and
+  `Intercom` imports inside `Apps/iOS/Sources/Support/IntercomSupportClient.swift`
+  (`scripts/test.sh` enforces both).
 - Keep checked-in defaults, generation, and verification usable without accounts,
   tokens, secrets, or downloaded brand fonts.
 

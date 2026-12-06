@@ -41,14 +41,9 @@ dependencies. [Project.swift](Project.swift) owns targets, schemes, bundle
 identifiers, and build settings; generated Xcode projects and workspaces are
 disposable.
 
-Sources are grouped by domain, and the iOS and tvOS shells reuse PutioCore's
-folder names: `Files`, `Playback`, `Account`, `History`, `Trash`, `Session`. A
-shell adds a folder only for a domain the core lacks, such as iOS `Cast` and
-`Offline`. `App/` holds entry points, root and tab views, deep links, and
-wiring; `Components/` holds cross-domain UI; `Harness/` holds harness-only code.
-PutioCore also keeps `Runtime/` for the API client, plus `Generated/` and
-`Resources/`. PutioCore and iOS unit tests mirror their sources' folders; the
-tvOS, UI, and snapshot test targets stay flat.
+See [Architecture](docs/architecture.md) for module boundaries, session
+lifecycle, and deep-link routing. Unit tests for PutioCore and iOS mirror their
+source domain folders; tvOS, UI, and snapshot test targets stay flat.
 
 Run `mise run generate` after manifest or dependency changes. Files added inside
 existing `buildableFolders` appear without regeneration. The
@@ -139,6 +134,3 @@ For runtime changes, exercise the affected shell through the
 required journey or snapshot command. Proof and journey commands require a clean
 committed worktree. Publishing artifacts is a separate action; the pull request
 template names the upload route, and media never goes in the branch.
-
-For specific changes, consult [session recovery](docs/session.md) or
-[deep-link behavior](docs/deep-links.md).
