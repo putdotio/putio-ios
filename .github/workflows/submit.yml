@@ -1,15 +1,11 @@
 name: Submit
-run-name: Next submit ${{ inputs.version }} build ${{ inputs.build_number }}${{ inputs.dry_run && ' (dry run)' || '' }}
+run-name: Next submit ${{ inputs.version }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
 on:
   workflow_dispatch:
     inputs:
       version:
         description: App Store version to submit on iPhone, iPad, and Apple TV, such as 4.0.0
-        required: true
-        type: string
-      build_number:
-        description: Build number Beta uploaded for both platforms, such as 261205.2112
         required: true
         type: string
       dry_run:
@@ -37,12 +33,15 @@ jobs:
     name: Validate inputs
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      build_number: ${{ steps.tag.outputs.build_number }}
     steps:
-      - name: Require main, a version, and a Beta build number
+      - name: Require main and a version
         env:
           RUN_REF: ${{ github.ref }}
           VERSION: ${{ inputs.version }}
-          BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
           if [ "$RUN_REF" != "refs/heads/main" ]; then
             echo "Submit runs only from main, not $RUN_REF" >&2
@@ -54,44 +53,36 @@ jobs:
             exit 1
           fi
 
-          if ! [[ "$BUILD_NUMBER" =~ ^[0-9]{6}\.(0|[1-9][0-9]{0,3})$ ]]; then
-            echo "build_number must look like 261205.2112, as Beta numbers builds" >&2
+      - name: Require the newest upload's tag and read its build number
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          tag="v$VERSION"
+          newest="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate --jq '.[].ref' \
+            | sed 's|^refs/tags/||' | grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1 || true)"
+          if [ "$newest" != "$tag" ]; then
+            echo "$tag is not the newest upload; ${newest:-no version} is" >&2
             exit 1
           fi
-
-  build:
-    name: Require the Beta build tag
-    needs: inputs
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Node.js
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        with:
-          version: "2026.12.3"
-          cache_save: false
-          install_args: node
-
-      - name: Require the tag Beta created for this build
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          BUILD_NUMBER: ${{ inputs.build_number }}
-        run: |
-          node scripts/release-tag.ts require-build --version "$VERSION" --build-number "$BUILD_NUMBER" --branch main \
-            | tee -a "$GITHUB_STEP_SUMMARY"
+          ref="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag")"
+          if [ "$(jq -r .object.type <<< "$ref")" != tag ]; then
+            echo "$tag is not the annotated tag Beta creates, so it names no build" >&2
+            exit 1
+          fi
+          message="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<< "$ref")" --jq .message)"
+          build_number="$(sed -n 's/^Build-Number: //p' <<< "$message")"
+          if ! [[ "$build_number" =~ ^[0-9]{6}\.(0|[1-9][0-9]{0,3})$ ]]; then
+            echo "$tag names no build number" >&2
+            exit 1
+          fi
+          echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
+          echo "- \`$tag\` names build $build_number" >> "$GITHUB_STEP_SUMMARY"
 
   attach:
     name: ${{ matrix.name }} check
-    needs: build
+    needs: inputs
     runs-on: ubuntu-26.04
     environment: release
     timeout-minutes: 30
@@ -109,7 +100,7 @@ jobs:
     env:
       STORE_CONFIG: ${{ matrix.config }}
       STORE_VERSION: ${{ inputs.version }}
-      BUILD_NUMBER: ${{ inputs.build_number }}
+      BUILD_NUMBER: ${{ needs.inputs.outputs.build_number }}
       ASC_BYPASS_KEYCHAIN: "1"
 
     steps:
@@ -143,7 +134,7 @@ jobs:
 
   submit:
     name: ${{ matrix.name }} submit for App Review
-    needs: attach
+    needs: [inputs, attach]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-26.04
     environment: release
@@ -162,7 +153,7 @@ jobs:
     env:
       STORE_CONFIG: ${{ matrix.config }}
       STORE_VERSION: ${{ inputs.version }}
-      BUILD_NUMBER: ${{ inputs.build_number }}
+      BUILD_NUMBER: ${{ needs.inputs.outputs.build_number }}
       ASC_BYPASS_KEYCHAIN: "1"
 
     steps:
@@ -184,45 +175,3 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
         run: node scripts/app-store.ts submit --config "$STORE_CONFIG" --version "$STORE_VERSION" --build-number "$BUILD_NUMBER" --confirm
-
-  tag:
-    name: Tag the submitted version
-    needs: submit
-    if: ${{ !inputs.dry_run }}
-    runs-on: ubuntu-26.04
-    environment: release
-    timeout-minutes: 5
-    permissions:
-      contents: read
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Node.js
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        with:
-          version: "2026.12.3"
-          cache_save: false
-          install_args: node
-
-      - name: Mint a putio-ci token for tagging
-        id: token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: ${{ github.event.repository.name }}
-          permission-contents: write
-
-      - name: Create or move the version tag
-        env:
-          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
-          VERSION: ${{ inputs.version }}
-          BUILD_NUMBER: ${{ inputs.build_number }}
-        run: |
-          node scripts/release-tag.ts version --version "$VERSION" --build-number "$BUILD_NUMBER" --branch main \
-            | tee -a "$GITHUB_STEP_SUMMARY"

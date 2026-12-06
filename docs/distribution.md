@@ -60,16 +60,10 @@ its privacy manifest, every framework it links, and each release value, and
 carries no harness media, test bundle, or debug dylib. dSYMs go to a 90-day run
 artifact and, except on a dry run, to Sentry.
 
-After both apps upload, the lane tags the commit `v<version>-<build>` as the
-`putio-ci` App, with an annotated tag that names the build number. A dry run
-creates no tag. [The tag tool](../scripts/release-tag.ts) refuses a tag that
-exists for another commit or build. The tag maps a TestFlight build to its
-commit:
-
-```bash
-git fetch origin tag v<version>-<build>
-git rev-list -n 1 v<version>-<build>
-```
+One version is one upload. After both apps upload, the lane tags the commit
+`v<version>` as the `putio-ci` App, with an annotated tag that names the build
+number. It refuses a version that already has a tag, so another build takes the
+next version. A dry run creates no tag.
 
 Check the archive path without credentials; it validates the archive and
 exports nothing:
@@ -105,15 +99,13 @@ Review on iPhone, iPad, and Apple TV, and builds nothing. Neither platform
 submits until both pass strict validation with the build attached.
 
 ```bash
-gh workflow run submit.yml --repo putdotio/putio-ios --ref main -f version=<x.y.z> -f build_number=<build>
-gh workflow run submit.yml --repo putdotio/putio-ios --ref main -f version=<x.y.z> -f build_number=<build> -f dry_run=false
+gh workflow run submit.yml --repo putdotio/putio-ios --ref main -f version=<x.y.z>
+gh workflow run submit.yml --repo putdotio/putio-ios --ref main -f version=<x.y.z> -f dry_run=false
 ```
 
-Submit takes only a build Beta tagged: `v<version>-<build>` must be the
-annotated tag that names the build, on a commit of protected `main`. After both
-platforms submit, the lane tags that commit `v<version>` as the `putio-ci` App,
-with the build number. When a later build of the same version goes to App
-Review, the tag moves to it; build tags never move.
+Submit takes only the newest version Beta tagged, and reads the build number
+from `v<version>`. A build App Review rejects for its code ships as the next
+version.
 
 `dry_run` defaults to `true` and attaches nothing, so it can't prove the checks
 that need the build attached. After a rejection, answer App Review in App Store
