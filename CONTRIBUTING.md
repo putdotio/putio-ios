@@ -59,8 +59,10 @@ mise run run-simulator
 - `verify`, `e2e-simulator`, `screenshots-verify`, and `screenshots-record`
   each run on an ephemeral simulator. `PUTIO_SIMULATOR_ID=<udid>` reuses a
   device, which keeps its own locale.
-- No CI runs the full `e2e-simulator` suite; the
-  [weekly smoke](.github/workflows/e2e-simulator.yml) runs a few of its tests.
+- No CI runs the full `e2e-simulator` suite. The
+  [smoke workflow](.github/workflows/e2e-simulator.yml) runs a few of its tests
+  only on dispatch: run `gh workflow run e2e-simulator.yml --ref legacy` before
+  each Beta.
 
 ### Mocked e2e
 
@@ -117,6 +119,9 @@ The [workflows](.github/workflows) own CI, TestFlight, and App Store delivery.
 Maintainers keep secret rotation, App Privacy, and China mainland App
 Compliance answers outside this repository.
 
+- The default branch, `main`, holds the rewrite. Open pull requests with
+  `gh pr create --base legacy`. Dispatch workflows with
+  `gh workflow run <file> --ref legacy`.
 - The App Store listing is code: `metadata/`, `screenshots/`, and
   [`Config/AppStore.json`](Config/AppStore.json). Never edit those fields in
   App Store Connect; only the App Review contact lives there.
