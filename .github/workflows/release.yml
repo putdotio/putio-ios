@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       expected_sha:
-        description: Exact protected-main commit SHA to build
+        description: Exact head commit SHA of the protected delivery branch to build
         required: true
         type: string
       version:
@@ -30,7 +30,7 @@ defaults:
 
 jobs:
   validate-ref:
-    name: Validate protected main
+    name: Validate the delivery branch
     uses: ./.github/workflows/delivery-ref.yml # zizmor: ignore[self-repository]
     with:
       expected_sha: ${{ inputs.expected_sha }}
