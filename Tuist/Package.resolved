@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/intercom/intercom-ios-sp",
       "state" : {
-        "revision" : "b3f99b82a3ea9a7ebe7ec61aae2e97b9cecfbdd1",
-        "version" : "19.13.0"
+        "revision" : "5d11ce1a12b319ae5a2386cbd3bbaf7da3fec69c",
+        "version" : "19.14.0"
       }
     },
     {
