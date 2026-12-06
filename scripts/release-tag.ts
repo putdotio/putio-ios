@@ -4,7 +4,8 @@ import { parseArgs } from "node:util";
 type Environment = Readonly<Record<string, string | undefined>>;
 type Dictionary = Readonly<Record<string, unknown>>;
 
-export type Build = Readonly<{ version: string; buildNumber: string; commit: string }>;
+export type Upload = Readonly<{ version: string; buildNumber: string }>;
+export type Build = Upload & Readonly<{ commit: string }>;
 
 export type TagState =
   | Readonly<{ kind: "missing" }>
@@ -16,23 +17,50 @@ export type Decision =
   | Readonly<{ action: "keep"; name: string }>
   | Readonly<{ action: "refuse"; reason: string }>;
 
-type Reply = Readonly<{ status: number; text: string }>;
-export type Request = (method: "GET" | "POST", path: string, body?: Dictionary) => Promise<Reply>;
+export type VersionDecision =
+  | Decision
+  | Readonly<{ action: "move"; name: string; message: string; from: string; fromBuild: string }>;
 
-export const buildProblems = ({ version, buildNumber, commit }: Build): string[] => {
+type Reply = Readonly<{ status: number; text: string }>;
+export type Request = (method: "GET" | "POST" | "PATCH", path: string, body?: Dictionary) => Promise<Reply>;
+
+const buildNumberPattern = /^\d{6}\.(0|[1-9]\d{0,3})$/;
+
+export const uploadProblems = ({ version, buildNumber }: Upload): string[] => {
   const problems: string[] = [];
   if (!/^\d+\.\d+\.\d+$/.test(version)) problems.push(`version must look like 4.0.0, got ${version}`);
-  if (!/^\d{6}\.(0|[1-9]\d{0,3})$/.test(buildNumber)) problems.push(`build number must look like 261205.2112, got ${buildNumber}`);
-  if (!/^[0-9a-f]{40}$/.test(commit)) problems.push(`commit must be a full SHA, got ${commit}`);
+  if (!buildNumberPattern.test(buildNumber)) problems.push(`build number must look like 261205.2112, got ${buildNumber}`);
   return problems;
 };
 
-export const buildTagName = ({ version, buildNumber }: Build): string => `v${version}-${buildNumber}`;
+export const buildProblems = (build: Build): string[] => {
+  const problems = uploadProblems(build);
+  if (!/^[0-9a-f]{40}$/.test(build.commit)) problems.push(`commit must be a full SHA, got ${build.commit}`);
+  return problems;
+};
 
-const trailer = (buildNumber: string): string => `Build-Number: ${buildNumber}`;
+export const buildTagName = ({ version, buildNumber }: Upload): string => `v${version}-${buildNumber}`;
+export const versionTagName = ({ version }: Upload): string => `v${version}`;
 
-export const buildTagMessage = ({ version, buildNumber }: Build): string =>
+const trailerKey = "Build-Number: ";
+const trailer = (buildNumber: string): string => `${trailerKey}${buildNumber}`;
+
+export const buildTagMessage = ({ version, buildNumber }: Upload): string =>
   `put.io ${version} (${buildNumber})\n\n${trailer(buildNumber)}`;
+
+const versionTagTitle = ({ version }: Upload): string => `put.io ${version}`;
+
+export const versionTagMessage = (upload: Upload): string => `${versionTagTitle(upload)}\n\n${trailer(upload.buildNumber)}`;
+
+const isBuildTagMessage = (message: string, upload: Upload): boolean => message.trimEnd() === buildTagMessage(upload);
+
+const versionTagBuild = (message: string, upload: Upload): string | undefined => {
+  const [title, blank, last, ...rest] = message.trimEnd().split("\n");
+  if (title !== versionTagTitle(upload) || blank !== "" || last === undefined || rest.length > 0) return undefined;
+  if (!last.startsWith(trailerKey)) return undefined;
+  const buildNumber = last.slice(trailerKey.length);
+  return buildNumberPattern.test(buildNumber) ? buildNumber : undefined;
+};
 
 export const decideBuildTag = (state: TagState, build: Build): Decision => {
   const name = buildTagName(build);
@@ -48,10 +76,45 @@ export const decideBuildTag = (state: TagState, build: Build): Decision => {
       if (state.target !== build.commit) {
         return { action: "refuse", reason: `${name} already points at ${state.target}, not ${build.commit}` };
       }
-      if (!state.message.split("\n").includes(trailer(build.buildNumber))) {
+      if (!isBuildTagMessage(state.message, build)) {
         return { action: "refuse", reason: `${name} exists and does not name build ${build.buildNumber}` };
       }
       return { action: "keep", name };
+  }
+};
+
+export const buildTagCommit = (state: TagState, upload: Upload): string => {
+  const name = buildTagName(upload);
+  switch (state.kind) {
+    case "missing":
+      throw new Error(`${name} does not exist; Beta creates it after both apps upload`);
+    case "lightweight":
+      throw new Error(`${name} is a lightweight tag, so it names no build`);
+    case "annotated":
+      if (state.name !== name || state.targetType !== "commit" || !/^[0-9a-f]{40}$/.test(state.target)) {
+        throw new Error(`${name} is not the tag Beta creates for a commit`);
+      }
+      if (!isBuildTagMessage(state.message, upload)) throw new Error(`${name} does not name build ${upload.buildNumber}`);
+      return state.target;
+  }
+};
+
+export const decideVersionTag = (state: TagState, build: Build): VersionDecision => {
+  const name = versionTagName(build);
+  const message = versionTagMessage(build);
+  switch (state.kind) {
+    case "missing":
+      return { action: "create", name, message };
+    case "lightweight":
+      return { action: "refuse", reason: `${name} exists as a lightweight tag, so Submit did not make it` };
+    case "annotated": {
+      const fromBuild = versionTagBuild(state.message, build);
+      if (state.name !== name || state.targetType !== "commit" || fromBuild === undefined) {
+        return { action: "refuse", reason: `${name} exists and is not the tag Submit creates for a commit` };
+      }
+      if (state.target === build.commit && fromBuild === build.buildNumber) return { action: "keep", name };
+      return { action: "move", name, message, from: state.target, fromBuild };
+    }
   }
 };
 
@@ -101,12 +164,65 @@ export const readTag = async (request: Request, name: string): Promise<TagState>
   };
 };
 
-const createTag = async (request: Request, name: string, message: string, commit: string): Promise<void> => {
+const createTagObject = async (request: Request, name: string, message: string, commit: string): Promise<string> => {
   const created = await request("POST", "/git/tags", { tag: name, message, object: commit, type: "commit" });
   if (created.status !== 201) throw failed(`creating the tag object of ${name}`, created);
-  const sha = text(parsed(created, `the new tag object of ${name}`), "sha", `the new tag object of ${name}`);
+  return text(parsed(created, `the new tag object of ${name}`), "sha", `the new tag object of ${name}`);
+};
+
+const createTag = async (request: Request, name: string, message: string, commit: string): Promise<void> => {
+  const sha = await createTagObject(request, name, message, commit);
   const ref = await request("POST", "/git/refs", { ref: `refs/tags/${name}`, sha });
   if (ref.status !== 201) throw failed(`creating refs/tags/${name}`, ref);
+};
+
+const moveTag = async (request: Request, name: string, message: string, commit: string): Promise<void> => {
+  const sha = await createTagObject(request, name, message, commit);
+  const ref = await request("PATCH", `/git/refs/tags/${name}`, { sha, force: true });
+  if (ref.status !== 200) throw failed(`moving refs/tags/${name}`, ref);
+};
+
+const requireOnProtectedBranch = async (request: Request, commit: string, branch: string, name: string): Promise<void> => {
+  if (!/^[\w.-]+$/.test(branch)) throw new Error(`branch must be a plain branch name, got ${branch}`);
+  const fetched = await request("GET", `/branches/${branch}`);
+  if (fetched.status !== 200) throw failed(`reading the branch ${branch}`, fetched);
+  const details = parsed(fetched, `the branch ${branch}`);
+  if (details.protected !== true) throw new Error(`${branch} is not protected, so it vouches for no commit`);
+  const head = text(dictionary(details.commit, `the head of ${branch}`), "sha", `the head of ${branch}`);
+  if (!/^[0-9a-f]{40}$/.test(head)) throw new Error(`the head of ${branch} is not a full SHA`);
+  const compared = await request("GET", `/compare/${commit}...${head}?per_page=1`);
+  if (compared.status !== 200) throw failed(`comparing ${commit} with ${branch}`, compared);
+  const status = text(parsed(compared, `the comparison with ${branch}`), "status", `the comparison with ${branch}`);
+  if (status !== "ahead" && status !== "identical") {
+    throw new Error(`${name} points at ${commit}, which is not on protected ${branch} (${status} from ${head})`);
+  }
+};
+
+export const requireBuildTag = async (request: Request, upload: Upload, branch: string): Promise<string> => {
+  const problems = uploadProblems(upload);
+  if (problems.length > 0) throw new Error(problems.join("\n"));
+  const name = buildTagName(upload);
+  const commit = buildTagCommit(await readTag(request, name), upload);
+  await requireOnProtectedBranch(request, commit, branch, name);
+  return commit;
+};
+
+export const tagVersion = async (request: Request, upload: Upload, branch: string): Promise<string> => {
+  const commit = await requireBuildTag(request, upload, branch);
+  const build = { ...upload, commit };
+  const decision = decideVersionTag(await readTag(request, versionTagName(upload)), build);
+  switch (decision.action) {
+    case "refuse":
+      throw new Error(decision.reason);
+    case "keep":
+      return `- \`${decision.name}\` already names build ${upload.buildNumber} at \`${commit}\``;
+    case "create":
+      await createTag(request, decision.name, decision.message, commit);
+      return `- Tagged \`${decision.name}\` at \`${commit}\` (build ${upload.buildNumber})`;
+    case "move":
+      await moveTag(request, decision.name, decision.message, commit);
+      return `- Moved \`${decision.name}\` from build ${decision.fromBuild} at \`${decision.from}\` to build ${upload.buildNumber} at \`${commit}\``;
+  }
 };
 
 export const tagBuild = async (request: Request, build: Build): Promise<string> => {
@@ -159,13 +275,31 @@ export const main = async (argv: readonly string[], env: Environment): Promise<s
       version: { type: "string" },
       "build-number": { type: "string" },
       commit: { type: "string" },
+      branch: { type: "string" },
     },
   });
-  const usage = "usage: node scripts/release-tag.ts build --version X.Y.Z --build-number 261205.2112 --commit <sha>";
+  const usage = [
+    "usage: node scripts/release-tag.ts build --version X.Y.Z --build-number 261205.2112 --commit <sha>",
+    "       node scripts/release-tag.ts <require-build|version> --version X.Y.Z --build-number 261205.2112 --branch main",
+  ].join("\n");
   const [command] = positionals;
-  const { version, "build-number": buildNumber, commit } = values;
-  if (command !== "build" || positionals.length !== 1 || !version || !buildNumber || !commit) throw new Error(usage);
-  return tagBuild(githubRequest(env), { version, buildNumber, commit });
+  const { version, "build-number": buildNumber, commit, branch } = values;
+  if (positionals.length !== 1 || !version || !buildNumber) throw new Error(usage);
+  switch (command) {
+    case "build":
+      if (!commit || branch !== undefined) throw new Error(usage);
+      return tagBuild(githubRequest(env), { version, buildNumber, commit });
+    case "require-build": {
+      if (!branch || commit !== undefined) throw new Error(usage);
+      const found = await requireBuildTag(githubRequest(env), { version, buildNumber }, branch);
+      return `- \`${buildTagName({ version, buildNumber })}\` names build ${buildNumber} at \`${found}\` on protected \`${branch}\``;
+    }
+    case "version":
+      if (!branch || commit !== undefined) throw new Error(usage);
+      return tagVersion(githubRequest(env), { version, buildNumber }, branch);
+    default:
+      throw new Error(usage);
+  }
 };
 
 export const describeFailure = (error: unknown): string => {

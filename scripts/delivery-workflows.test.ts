@@ -77,32 +77,73 @@ test("Beta tags the build only after both platforms upload it, and never on a dr
 });
 
 test("a failed tag command fails its step", async (t) => {
-  assert.equal(beta.defaults?.run?.shell, "bash", "the bash shell runs steps with pipefail");
-  const create = beta.jobs.tag?.steps?.find((step) => /release-tag\.ts build /.test(step.run ?? ""));
-  const dir = await mkdtemp(join(tmpdir(), "putio-delivery-tag-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  await writeFile(join(dir, "node"), '#!/bin/bash\necho "$*" >> "$NODE_LOG"\nexit "$NODE_STATUS"\n');
-  await chmod(join(dir, "node"), 0o755);
-  await writeFile(join(dir, "step.sh"), create?.run ?? "");
-  const run = (status: string) =>
-    spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", join(dir, "step.sh")], {
-      encoding: "utf8",
-      env: {
-        PATH: `${dir}:${process.env.PATH}`,
-        NODE_LOG: join(dir, "node.log"),
-        NODE_STATUS: status,
-        GITHUB_STEP_SUMMARY: join(dir, "summary"),
-        VERSION: "4.0.0",
-        BUILD_NUMBER: "261205.2112",
-        SHA: "a".repeat(40),
-      },
-    });
-  assert.equal(run("0").status, 0);
-  assert.equal(run("1").status, 1);
-  assert.equal(
-    await readFile(join(dir, "node.log"), "utf8"),
-    `scripts/release-tag.ts build --version 4.0.0 --build-number 261205.2112 --commit ${"a".repeat(40)}\n`.repeat(2),
-  );
+  const identity = "--version 4.0.0 --build-number 261205.2112";
+  const commands: [Workflow, string, string, string][] = [
+    [beta, "tag", "build", `build ${identity} --commit ${"a".repeat(40)}`],
+    [submit, "build", "require-build", `require-build ${identity} --branch main`],
+    [submit, "tag", "version", `version ${identity} --branch main`],
+  ];
+  for (const [workflow, job, command, expected] of commands) {
+    assert.equal(workflow.defaults?.run?.shell, "bash", "the bash shell runs steps with pipefail");
+    const step = workflow.jobs[job]?.steps?.find((value) => new RegExp(`release-tag\\.ts ${command} `).test(value.run ?? ""));
+    const dir = await mkdtemp(join(tmpdir(), "putio-delivery-tag-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    await writeFile(join(dir, "node"), '#!/bin/bash\necho "$*" >> "$NODE_LOG"\nexit "$NODE_STATUS"\n');
+    await chmod(join(dir, "node"), 0o755);
+    await writeFile(join(dir, "step.sh"), step?.run ?? "");
+    const run = (status: string) =>
+      spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", join(dir, "step.sh")], {
+        encoding: "utf8",
+        env: {
+          PATH: `${dir}:${process.env.PATH}`,
+          NODE_LOG: join(dir, "node.log"),
+          NODE_STATUS: status,
+          GITHUB_STEP_SUMMARY: join(dir, "summary"),
+          VERSION: "4.0.0",
+          BUILD_NUMBER: "261205.2112",
+          SHA: "a".repeat(40),
+        },
+      });
+    assert.equal(run("0").status, 0, command);
+    assert.equal(run("1").status, 1, command);
+    assert.equal(await readFile(join(dir, "node.log"), "utf8"), `scripts/release-tag.ts ${expected}\n`.repeat(2));
+  }
+});
+
+test("Submit requires the Beta build tag before the release Environment loads", () => {
+  const job = submit.jobs.build;
+  assert.equal(job?.needs, "inputs");
+  assert.equal(job?.environment, undefined);
+  assert.equal(job?.if, undefined, "a dry run checks the build tag too");
+  assert.deepEqual(job?.permissions, { contents: "read" });
+  const require = job?.steps?.find((step) => /release-tag\.ts require-build /.test(step.run ?? ""));
+  assert.deepEqual(require?.env, {
+    GITHUB_TOKEN: "${{ github.token }}",
+    VERSION: "${{ inputs.version }}",
+    BUILD_NUMBER: "${{ inputs.build_number }}",
+  });
+  assert.equal(submit.jobs.attach?.needs, "build");
+  assert.equal(submit.jobs.attach?.env?.BUILD_NUMBER, require?.env?.BUILD_NUMBER, "the checked build is the attached build");
+});
+
+test("Submit tags the version only after both platforms submit, and never on a dry run", () => {
+  const job = submit.jobs.tag;
+  assert.equal(job?.needs, "submit");
+  assert.equal(job?.if, "${{ !inputs.dry_run }}", "a status function would tag a version one platform never submitted");
+  assert.deepEqual(job?.permissions, { contents: "read" });
+  const steps = job?.steps ?? [];
+  const mint = steps.find((step) => /actions\/create-github-app-token@/.test(step.uses ?? ""));
+  assert.equal(mint?.id, "token");
+  assert.equal(mint?.with?.["permission-contents"], "write");
+  assert.equal(mint?.with?.repositories, "${{ github.event.repository.name }}");
+  const tag = steps.find((step) => /release-tag\.ts version /.test(step.run ?? ""));
+  assert.deepEqual(tag?.env, {
+    GITHUB_TOKEN: "${{ steps.token.outputs.token }}",
+    VERSION: "${{ inputs.version }}",
+    BUILD_NUMBER: "${{ inputs.build_number }}",
+  });
+  assert.equal(submit.jobs.submit?.env?.BUILD_NUMBER, tag?.env?.BUILD_NUMBER, "the tagged build is the submitted build");
+  assert.equal(submit.jobs.submit?.env?.STORE_VERSION, tag?.env?.VERSION);
 });
 
 test("the putio-ci key reaches only the step that mints the tag token", () => {
@@ -116,7 +157,7 @@ test("the putio-ci key reaches only the step that mints the tag token", () => {
     }
     if (/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([workflow.env]))) reached.push(file);
   }
-  assert.deepEqual(reached, ["beta.yml tag token"]);
+  assert.deepEqual(reached, ["beta.yml tag token", "submit.yml tag token"]);
 });
 
 test("a listing dry run changes nothing in App Store Connect", () => {
@@ -279,8 +320,12 @@ test("Submit runs only from main, and the release Environment loads only after t
   }
 
   const released = Object.entries(submit.jobs).filter(([, job]) => job.environment === "release");
-  assert.deepEqual(released.map(([name]) => name), ["attach", "submit"]);
-  assert.equal(submit.jobs.attach?.needs, "inputs");
+  assert.deepEqual(released.map(([name]) => name), ["attach", "submit", "tag"]);
+  for (const [name, job] of released) {
+    let upstream = job.needs;
+    while (typeof upstream === "string" && upstream !== "inputs") upstream = submit.jobs[upstream]?.needs;
+    assert.equal(upstream, "inputs", name);
+  }
 });
 
 test("Store listing and Submit queue on one lock and never cancel each other", () => {

@@ -109,6 +109,12 @@ gh workflow run submit.yml --repo putdotio/putio-ios --ref main -f version=<x.y.
 gh workflow run submit.yml --repo putdotio/putio-ios --ref main -f version=<x.y.z> -f build_number=<build> -f dry_run=false
 ```
 
+Submit takes only a build Beta tagged: `v<version>-<build>` must be the
+annotated tag that names the build, on a commit of protected `main`. After both
+platforms submit, the lane tags that commit `v<version>` as the `putio-ci` App,
+with the build number. When a later build of the same version goes to App
+Review, the tag moves to it; build tags never move.
+
 `dry_run` defaults to `true` and attaches nothing, so it can't prove the checks
 that need the build attached. After a rejection, answer App Review in App Store
 Connect, then rerun. When one platform submits and the other fails, use **Re-run
