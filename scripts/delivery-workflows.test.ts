@@ -131,7 +131,7 @@ const fakeGh = `#!/bin/bash
 echo "$*" >> "$GH_LOG"
 case "$2" in
   */branches/*) echo "$FAKE_HEAD" ;;
-  */actions/workflows/ci-next.yml/runs*) echo "$FAKE_PASSED" ;;
+  */actions/workflows/ci.yml/runs*) echo "$FAKE_PASSED" ;;
   *) exit 1 ;;
 esac
 `;
@@ -248,7 +248,7 @@ test("Submit runs only from main, and the release Environment loads only after t
 });
 
 test("Store listing and Submit queue on one lock and never cancel each other", () => {
-  for (const workflow of [listing, submit]) assert.deepEqual(workflow.concurrency, { group: "store-next", "cancel-in-progress": false });
+  for (const workflow of [listing, submit]) assert.deepEqual(workflow.concurrency, { group: "store-main", "cancel-in-progress": false });
 });
 
 const tagSha = "a".repeat(40);
@@ -260,6 +260,11 @@ const tagObject = (commit: string, build: string) =>
 test("Beta refuses a version that already has an upload, before it builds", async (t) => {
   const job = beta.jobs.inputs;
   assert.equal(job?.needs, "ref", "the ref gate checks the version's shape first");
+  assert.deepEqual(
+    beta.concurrency,
+    { group: "beta-main", "cancel-in-progress": false },
+    "a second Beta of one version must queue until the first has tagged it",
+  );
   assert.ok([beta.jobs.archive?.needs].flat().includes("inputs"));
   const step = job?.steps?.find((value) => /git\/ref\/tags\/v\$VERSION/.test(value.run ?? ""));
   assert.equal(step?.if, "${{ !inputs.dry_run }}");

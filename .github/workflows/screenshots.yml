@@ -1,5 +1,5 @@
 name: Store listing
-run-name: Next store listing ${{ inputs.version }} from ${{ inputs.expected_sha }}${{ inputs.dry_run && ' (dry run)' || '' }}
+run-name: Store listing ${{ inputs.version }} from ${{ inputs.expected_sha }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: store-next
+  group: store-main
   cancel-in-progress: false
 
 env:
