@@ -176,4 +176,4 @@ Preconditions:
 - Sign-out asks once: an alert (`confirm-alert.confirm`) with no downloads,
   otherwise a dialog with `auth.sign-out-confirm` and
   `auth.sign-out-remove-downloads`.
-- Session rules live in [session lifecycle](../../../../docs/session.md).
+- Session rules live in [session lifecycle](../../../../docs/architecture.md#session-lifecycle).

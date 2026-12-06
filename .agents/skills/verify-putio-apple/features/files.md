@@ -191,7 +191,7 @@ Preconditions:
 - **Deep links.** Run `--only deep-links`. Screenshots:
   `runtime-deep-link-loading`, `runtime-deep-link-error`,
   `runtime-deep-link-folder`. Link rules live in
-  [deep-link behavior](../../../../docs/deep-links.md).
+  [deep-link behavior](../../../../docs/architecture.md#deep-link-routing-ios).
 - **Large text.** Run `--only accessibility-files`. Screenshots:
   `runtime-accessibility-files`, `runtime-accessibility-selection`,
   `runtime-accessibility-downloads`.

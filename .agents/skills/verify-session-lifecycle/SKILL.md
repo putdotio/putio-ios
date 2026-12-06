@@ -27,7 +27,7 @@ relaunches, and reinstalls within the bounds below.
   account saved under the credential it holds. Harm: a launch that cannot reach
   put.io opens another account's downloads.
 
-`NoOrphanGrant` allows the drops that [session lifecycle](../../../docs/session.md)
+`NoOrphanGrant` allows the drops that [session lifecycle](../../../docs/architecture.md#session-lifecycle)
 makes on purpose: the user discards an unrestorable credential, a best-effort
 revocation of an unsaved grant fails, or a new sign-in replaces the credential
 an unfinished sign-out kept for revocation.
