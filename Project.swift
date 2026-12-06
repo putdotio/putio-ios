@@ -255,9 +255,6 @@ let project = Project(
           .merging(provisioningProfile("PUTIO_IOS_PROVISIONING_PROFILE")) { $1 },
         configurations: sentrySettings(releaseEnvironment: "production"))
     ),
-    // The nightly flavor: same iOS sources, its own bundle ID so it installs
-    // beside the dev and production apps, and the starfield icon that only
-    // TestFlight ships. No watch companion; nightly is the phone app alone.
     .target(
       name: "PutioNightly",
       destinations: .iOS,
