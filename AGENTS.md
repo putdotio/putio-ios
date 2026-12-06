@@ -1,8 +1,9 @@
 # Agent Guide
 
-Native SwiftUI rewrite of the put.io apps for iOS, watchOS, and tvOS, on the
-`next` branch. Platform UI and lifecycle belong in `Apps`; shared models,
-session, API, and feature logic belong in `Packages/PutioCore`.
+Native SwiftUI rewrite of the put.io apps for iOS, watchOS, and tvOS, on
+`main`. The 3.x UIKit app lives on `legacy`. Platform UI and lifecycle belong
+in `Apps`; shared models, session, API, and feature logic belong in
+`Packages/PutioCore`.
 
 ## Work in this repository
 
