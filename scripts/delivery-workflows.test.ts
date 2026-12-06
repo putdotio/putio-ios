@@ -372,6 +372,32 @@ test("release refuses a version without a listing, or with a committed whatsNew,
   assert.equal(await status({ whatsNew: "Faster folders." }), 1);
 });
 
+test("beta builds the dispatched version and refuses a malformed one before building", async (t) => {
+  const workflow = await loadYaml(".github/workflows/beta.yml");
+  const inputs = recordAt(recordAt(recordAt(workflow, "on", "beta.yml"), "workflow_dispatch", "beta.yml.on"), "inputs", "beta.yml.on.workflow_dispatch");
+  assert.equal(recordAt(inputs, "version", "inputs").required, true);
+  const archive = await stepRun("beta.yml", "beta", "Archive and export beta ipa");
+  assert.match(archive, /archive-ios\.sh "\$PUTIO_BETA_APP_VERSION"/);
+  assert.doesNotMatch(archive, /MARKETING_VERSION|showBuildSettings/, "the project's version never reaches a TestFlight build");
+
+  const run = await stepRun("beta.yml", "beta", "Prepare beta metadata");
+  const prepare = async (version: string) => {
+    const dir = await tempDir(t);
+    await mkdir(join(dir, "scripts"));
+    await cp(fileURLToPath(new URL("build-number.sh", import.meta.url)), join(dir, "scripts/build-number.sh"));
+    await writeFile(join(dir, "env"), "");
+    const { status } = spawnSync("bash", ["-eo", "pipefail", "-c", run], {
+      cwd: dir,
+      env: { PATH: process.env.PATH, PUTIO_BETA_APP_VERSION: version, PUTIO_BETA_GROUPS: "Beta", PROCESSING_TIMEOUT_MINUTES: "20", GITHUB_ENV: join(dir, "env"), RUNNER_TEMP: dir },
+    });
+    return { status, env: await readFile(join(dir, "env"), "utf8") };
+  };
+  const built = await prepare("3.2.1");
+  assert.equal(built.status, 0);
+  assert.match(built.env, /^PUTIO_BETA_APP_VERSION=3\.2\.1$/m);
+  for (const version of ["", "3.2", "v3.2.1", "3.2.1\nX=1"]) assert.equal((await prepare(version)).status, 1, JSON.stringify(version));
+});
+
 const fakeGh = `#!/bin/bash
 args="$*"
 printf '%s\\n' "\${args//$'\\n'/\\\\n}" >> "$GH_LOG"
