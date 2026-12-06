@@ -1,0 +1,49 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: legacy
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions-patch-minor:
+        update-types: ["patch", "minor"]
+      actions-major:
+        update-types: ["major"]
+    commit-message:
+      prefix: "ci"
+  - package-ecosystem: swift
+    directory: /
+    target-branch: legacy
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: github.com/google/gtm-session-fetcher
+        update-types: ["version-update:semver-major"]
+    groups:
+      swift-patch-minor:
+        update-types: ["patch", "minor"]
+      swift-major:
+        update-types: ["major"]
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+  - package-ecosystem: npm
+    directory: /
+    target-branch: legacy
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      npm-patch-minor:
+        update-types: ["patch", "minor"]
+      npm-major:
+        update-types: ["major"]
+    commit-message:
+      prefix: "chore"
+      include: "scope"

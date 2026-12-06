@@ -1,4 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>putdotio/.github:renovate-config"]
+  "extends": ["github>putdotio/.github:renovate-config"],
+  "packageRules": [
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["swift"],
+      "allowedVersions": "/^6\\.[0-3]\\./"
+    }
+  ]
 }
