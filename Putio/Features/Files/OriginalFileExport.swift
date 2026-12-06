@@ -82,6 +82,13 @@ final class OriginalFileExport: NSObject {
         }
     }
 
+    nonisolated static func transferFailureMessage(for error: Error) -> String {
+        if (error as? HTTPStatusError)?.statusCode == 404 {
+            return NSLocalizedString("The original version of this file has been deleted from your put.io account.", comment: "")
+        }
+        return NSLocalizedString("The download didn't finish. Check your connection and try again.", comment: "")
+    }
+
     nonisolated static func outcome(location: URL?, response: URLResponse?, error: Error?, destination: URL) -> Outcome {
         if let error {
             if (error as? URLError)?.code == .cancelled { return .cancelled }
@@ -177,9 +184,7 @@ final class OriginalFileExport: NSObject {
 
         case .transferFailed(let error):
             log.error("[OriginalFileExport] Download failed: \(error)")
-            presentFailure(
-                message: NSLocalizedString("The download didn't finish. Check your connection and try again.", comment: "")
-            )
+            presentFailure(message: Self.transferFailureMessage(for: error))
             finish()
 
         case .saveFailed(let error):
