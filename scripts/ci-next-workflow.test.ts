@@ -38,14 +38,14 @@ const stringAt = (record: RecordValue, key: string, context: string): string => 
 const loadWorkflow = async (name: string): Promise<RecordValue> =>
   asRecord(parse(await readFile(workflowUrl(name), "utf8")) as unknown, name);
 
-test("next CI runs for pull requests into and pushes to both delivery branch names", async () => {
+test("next CI runs only for pull requests into and pushes to main", async () => {
   const workflow = await loadWorkflow("ci-next.yml");
   assert.equal(workflow.name, "Next CI");
   assert.match(stringAt(workflow, "run-name", "ci-next.yml"), /^Next app CI/);
 
   const triggers = recordAt(workflow, "on", "ci-next.yml");
   const pullRequest = recordAt(triggers, "pull_request", "ci-next.yml.on");
-  assert.deepEqual(arrayAt(pullRequest, "branches", "ci-next.yml.on.pull_request"), ["next", "main"]);
+  assert.deepEqual(arrayAt(pullRequest, "branches", "ci-next.yml.on.pull_request"), ["main"]);
 
   assert.deepEqual(arrayAt(pullRequest, "types", "ci-next.yml.on.pull_request"), [
     "opened",
@@ -55,7 +55,7 @@ test("next CI runs for pull requests into and pushes to both delivery branch nam
   ]);
 
   const push = recordAt(triggers, "push", "ci-next.yml.on");
-  assert.deepEqual(arrayAt(push, "branches", "ci-next.yml.on.push"), ["next", "main"]);
+  assert.deepEqual(arrayAt(push, "branches", "ci-next.yml.on.push"), ["main"]);
 
   const jobs = recordAt(workflow, "jobs", "ci-next.yml");
   assert.equal(
@@ -97,8 +97,6 @@ const runs = (condition: unknown, github: GitHubContext): unknown => {
   return evaluate(text.includes("${{") ? text : `\${{ ${text} }}`, github);
 };
 
-const deliveryBranches = ["next", "main"];
-
 const pushTo = (branch: string): GitHubContext => ({
   event_name: "push",
   ref: `refs/heads/${branch}`,
@@ -120,7 +118,7 @@ const pullRequestInto = (base: string): GitHubContext => ({
 
 const dispatchOn = (branch: string): GitHubContext => ({ ...pushTo(branch), event_name: "workflow_dispatch" });
 
-test("next CI cancels a stale pull request run but never a push to next", async () => {
+test("next CI cancels a stale pull request run but never a push to main", async () => {
   const workflow = await loadWorkflow("ci-next.yml");
   const concurrency = recordAt(workflow, "concurrency", "ci-next.yml");
   const settle = (github: GitHubContext) => ({
@@ -128,7 +126,7 @@ test("next CI cancels a stale pull request run but never a push to next", async 
     cancelInProgress: evaluate(concurrency["cancel-in-progress"], github),
   });
   const push = (runId: string) =>
-    settle({ event_name: "push", ref: "refs/heads/next", run_id: runId, event: {} });
+    settle({ event_name: "push", ref: "refs/heads/main", run_id: runId, event: {} });
   const pullRequest = (runId: string, ref = "refs/pull/7/merge") =>
     settle({ event_name: "pull_request", ref, run_id: runId, event: { pull_request: { number: 7 } } });
 
@@ -138,17 +136,17 @@ test("next CI cancels a stale pull request run but never a push to next", async 
   assert.notEqual(push("1").group, pullRequest("2").group);
   assert.equal(pullRequest("3").group, pullRequest("4").group);
   assert.equal(pullRequest("4").cancelInProgress, true);
-  assert.equal(pullRequest("5", "refs/heads/next").group, pullRequest("3").group, "merging cancels the open run");
+  assert.equal(pullRequest("5", "refs/heads/main").group, pullRequest("3").group, "merging cancels the open run");
 });
 
-test("each macOS job of a push to next queues behind the running push's same job", async () => {
+test("each macOS job of a push to main queues behind the running push's same job", async () => {
   const jobs = recordAt(await loadWorkflow("ci-next.yml"), "jobs", "ci-next.yml");
   const groups: unknown[] = [];
   for (const job of ["checks", "tvos", "ios", "build"]) {
     const concurrency = recordAt(recordAt(jobs, job, "jobs"), "concurrency", job);
     assert.equal(concurrency["cancel-in-progress"], undefined, `${job} never cancels a running push`);
     const group = (event_name: string, run_id: string) =>
-      evaluate(concurrency.group, { event_name, ref: "refs/heads/next", run_id, event: {} });
+      evaluate(concurrency.group, { event_name, ref: "refs/heads/main", run_id, event: {} });
     assert.equal(group("push", "1"), group("push", "2"), job);
     assert.notEqual(group("pull_request", "1"), group("pull_request", "2"), job);
     assert.notEqual(group("workflow_dispatch", "1"), group("push", "1"), job);
@@ -192,40 +190,35 @@ const stepRunner = async (t: test.TestContext, script: string) => {
   };
 };
 
-test("only a push looks up the last verified push, and on its own branch", async (t) => {
+test("only a push looks up the last verified push on main", async (t) => {
   const step = stepIn(await loadWorkflow("ci-next.yml"), "changes", (value) => value.id === "base");
   const verified = "a".repeat(40);
   const lookup = await stepRunner(t, stringAt(step, "run", "base"));
 
-  for (const branch of deliveryBranches) {
-    assert.equal(runs(step.if, pushTo(branch)), true, branch);
-    assert.equal(runs(step.if, pullRequestInto(branch)), false, "paths-filter diffs a pull request through the API");
-    assert.equal(runs(step.if, dispatchOn(branch)), false, "a dispatch classifies no paths");
+  assert.equal(runs(step.if, pushTo("main")), true);
+  assert.equal(runs(step.if, pullRequestInto("main")), false, "paths-filter diffs a pull request through the API");
+  assert.equal(runs(step.if, dispatchOn("main")), false, "a dispatch classifies no paths");
 
-    const run = await lookup({ ...stepEnv(step, pushTo(branch)), FAKE_HEAD_SHA: verified });
-    assert.equal(run.status, 0, run.stderr);
-    assert.match(
-      run.calls,
-      new RegExp(`^api repos/putdotio/putio-ios/actions/workflows/ci-next\\.yml/runs\\?branch=${branch}&event=push&status=success&per_page=1 `),
-      branch,
-    );
-    assert.equal(run.output, `sha=${verified}\n`, branch);
-  }
+  const run = await lookup({ ...stepEnv(step, pushTo("main")), FAKE_HEAD_SHA: verified });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(
+    run.calls,
+    /^api repos\/putdotio\/putio-ios\/actions\/workflows\/ci-next\.yml\/runs\?branch=main&event=push&status=success&per_page=1 /,
+  );
+  assert.equal(run.output, `sha=${verified}\n`);
 
   const firstPush = await lookup({ ...stepEnv(step, pushTo("main")), FAKE_HEAD_SHA: "" });
   assert.equal(firstPush.output, "all=true\n", "a branch with no verified push runs every lane");
 });
 
-test("cache pruning runs only for a push and keeps the newest entries on the branch that pushed", async () => {
+test("cache pruning runs only for a push and keeps the newest entries on main", async () => {
   const workflow = await loadWorkflow("ci-next.yml");
   const job = recordAt(recordAt(workflow, "jobs", "ci-next.yml"), "prune-caches", "jobs");
   const step = stepIn(workflow, "prune-caches", (value) => value.run === "node scripts/prune-actions-caches.ts");
-  for (const branch of deliveryBranches) {
-    assert.equal(runs(job.if, pushTo(branch)), true, branch);
-    assert.equal(stepEnv(step, pushTo(branch)).PRUNE_REF, `refs/heads/${branch}`);
-    assert.equal(runs(job.if, pullRequestInto(branch)), false, "a pull request ref names no branch to prune");
-    assert.equal(runs(job.if, dispatchOn(branch)), false, "a dispatch saves no caches");
-  }
+  assert.equal(runs(job.if, pushTo("main")), true);
+  assert.equal(stepEnv(step, pushTo("main")).PRUNE_REF, "refs/heads/main");
+  assert.equal(runs(job.if, pullRequestInto("main")), false, "a pull request ref names no branch to prune");
+  assert.equal(runs(job.if, dispatchOn("main")), false, "a dispatch saves no caches");
 });
 
 const laneFilters = async (): Promise<Map<string, readonly string[]>> => {

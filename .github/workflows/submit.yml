@@ -38,14 +38,14 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - name: Require the delivery branch, a version, and a Beta build number
+      - name: Require main, a version, and a Beta build number
         env:
           RUN_REF: ${{ github.ref }}
           VERSION: ${{ inputs.version }}
           BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
-          if [ "$RUN_REF" != "refs/heads/next" ] && [ "$RUN_REF" != "refs/heads/main" ]; then
-            echo "Submit runs only from the protected delivery branch, not $RUN_REF" >&2
+          if [ "$RUN_REF" != "refs/heads/main" ]; then
+            echo "Submit runs only from main, not $RUN_REF" >&2
             exit 1
           fi
 

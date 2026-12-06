@@ -8,9 +8,9 @@
   <p>SwiftUI apps for <a href="https://put.io">put.io</a> on iOS, watchOS, and tvOS</p>
 </div>
 
-This branch, `next`, contains the native rewrite; open its pull requests with
-`--base next`. The default branch, `main`, carries the shipping 3.x app; see
-[Distribution](docs/distribution.md) for its release workflow.
+This branch, `main`, contains the native rewrite. The `legacy` branch carries
+the shipping 3.x app; open its pull requests with `--base legacy`.
+[Distribution](docs/distribution.md) covers both lines' releases.
 
 ## Development
 
@@ -19,8 +19,8 @@ Start with [Contributing](CONTRIBUTING.md) for setup, running the apps, and test
 ## Security
 
 Report vulnerabilities through the [put.io security policy](https://github.com/putdotio/.github/blob/main/SECURITY.md).
-App Store app reports belong to [`main`](docs/distribution.md); rewrite
-reports belong to `next`.
+3.x app reports belong to [`legacy`](docs/distribution.md#releases-from-legacy);
+rewrite reports belong to `main`.
 
 ## License
 

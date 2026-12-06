@@ -3,11 +3,11 @@ import test from "node:test";
 
 import { type CacheEntry, staleCaches } from "./prune-actions-caches.ts";
 
-const next = "refs/heads/next";
+const main = "refs/heads/main";
 let id = 0;
-const entry = (key: string, createdAt: string, ref = next): CacheEntry => ({ id: ++id, key, ref, createdAt });
+const entry = (key: string, createdAt: string, ref = main): CacheEntry => ({ id: ++id, key, ref, createdAt });
 
-test("only the newest entry per key family on next survives, and two simulator templates", () => {
+test("only the newest entry per key family on main survives, and two simulator templates", () => {
   const entries = [
     entry("macOS-xcode-cas-ios-2026-48-f63a972406f01148cae6b048e58976da81bd20b6", "2026-11-24T15:47:00Z"),
     entry("macOS-xcode-cas-ios-2026-48-1f86bd362b2aee8ab6dccd1c75858fb3aaaaaaaa", "2026-11-24T15:22:00Z"),
@@ -30,7 +30,7 @@ test("only the newest entry per key family on next survives, and two simulator t
   ];
 
   assert.deepEqual(
-    staleCaches(entries, next)
+    staleCaches(entries, main)
       .map((stale) => stale.key)
       .sort(),
     [

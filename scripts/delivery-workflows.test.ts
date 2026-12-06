@@ -150,10 +150,16 @@ const stepRunner = async (t: test.TestContext, script: string) => {
   };
 };
 
-const deliveryBranches = ["refs/heads/next", "refs/heads/main"];
-const refusedRefs = ["refs/heads/feature/flip", "refs/heads/legacy", "refs/heads/mainline", "refs/tags/v4.0.0", "refs/pull/7/merge"];
+const refusedRefs = [
+  "refs/heads/next",
+  "refs/heads/legacy",
+  "refs/heads/feature/flip",
+  "refs/heads/mainline",
+  "refs/tags/v4.0.0",
+  "refs/pull/7/merge",
+];
 
-test("the delivery ref gate admits either delivery branch name at its head and refuses every other ref", async (t) => {
+test("the delivery ref gate admits main at its head and refuses every other ref", async (t) => {
   const gate = deliveryRef.jobs.validate?.steps?.find((step) => step.id === "validate");
   assert.equal(gate?.env?.RUN_REF, "${{ github.ref }}");
   assert.equal(gate?.env?.RUN_SHA, "${{ github.sha }}");
@@ -171,43 +177,38 @@ test("the delivery ref gate admits either delivery branch name at its head and r
       FAKE_PASSED: "1",
     });
 
-  for (const ref of deliveryBranches) {
-    const branch = ref.replace("refs/heads/", "");
-    const run = await validate(ref);
-    assert.equal(run.status, 0, `${ref}: ${run.stderr}`);
-    assert.match(run.calls, new RegExp(`^api repos/putdotio/putio-ios/branches/${branch} --jq \\.commit\\.sha$`, "m"), ref);
-    assert.equal(run.output, `sha=${sha}\n`, ref);
+  const admitted = await validate("refs/heads/main");
+  assert.equal(admitted.status, 0, admitted.stderr);
+  assert.match(admitted.calls, /^api repos\/putdotio\/putio-ios\/branches\/main --jq \.commit\.sha$/m);
+  assert.equal(admitted.output, `sha=${sha}\n`);
 
-    const moved = await validate(ref, "b".repeat(40));
-    assert.equal(moved.status, 1, ref);
-    assert.match(moved.stderr, new RegExp(`^${branch} moved to b{40} after this run started$`, "m"), ref);
-    assert.equal(moved.output, "", ref);
-  }
+  const moved = await validate("refs/heads/main", "b".repeat(40));
+  assert.equal(moved.status, 1);
+  assert.match(moved.stderr, /^main moved to b{40} after this run started$/m);
+  assert.equal(moved.output, "");
 
   for (const ref of refusedRefs) {
     const run = await validate(ref);
     assert.equal(run.status, 1, ref);
-    assert.match(run.stderr, /^Delivery runs only from the protected delivery branch, not /m, ref);
+    assert.match(run.stderr, /^Delivery runs only from main, not /m, ref);
     assert.equal(run.calls, "", `${ref} asks GitHub nothing`);
     assert.equal(run.output, "", ref);
   }
 });
 
-test("Submit runs only from either delivery branch name, and the release Environment loads only after that check", async (t) => {
+test("Submit runs only from main, and the release Environment loads only after that check", async (t) => {
   const gate = submit.jobs.inputs;
   assert.equal(gate?.environment, undefined);
   const step = gate?.steps?.find((value) => value.env?.RUN_REF !== undefined);
   assert.equal(step?.env?.RUN_REF, "${{ github.ref }}");
   const execute = await stepRunner(t, step?.run ?? "");
   const check = (ref: string) => execute({ RUN_REF: ref, VERSION: "4.0.0", BUILD_NUMBER: "261205.2112" });
-  for (const ref of deliveryBranches) {
-    const run = await check(ref);
-    assert.equal(run.status, 0, `${ref}: ${run.stderr}`);
-  }
+  const main = await check("refs/heads/main");
+  assert.equal(main.status, 0, main.stderr);
   for (const ref of refusedRefs) {
     const run = await check(ref);
     assert.equal(run.status, 1, ref);
-    assert.match(run.stderr, /^Submit runs only from the protected delivery branch, not /m, ref);
+    assert.match(run.stderr, /^Submit runs only from main, not /m, ref);
   }
 
   const released = Object.entries(submit.jobs).filter(([, job]) => job.environment === "release");
