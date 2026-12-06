@@ -250,7 +250,7 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
   assert.deepEqual(lanes("docs/session.md", ".agents/skills/verify-putio-apple/SKILL.md", "LICENSE"), []);
   assert.deepEqual(lanes("scripts/string-catalog.ts", "scripts/string-catalog.test.ts", "tsconfig.json"), []);
   assert.deepEqual(lanes("renovate.json", ".github/dependabot.yml"), []);
-  assert.deepEqual(lanes(".github/workflows/beta.yml", "scripts/beta.ts", "scripts/check-signing-profile.test.ts"), []);
+  assert.deepEqual(lanes(".github/workflows/beta.yml", "scripts/beta.ts", "scripts/beta.test.ts"), []);
   assert.deepEqual(lanes(".github/workflows/delivery-ref.yml", ".github/workflows/screenshots.yml", ".github/workflows/submit.yml"), []);
   assert.deepEqual(lanes("scripts/beta-archive.sh", "scripts/install-signing.sh", "scripts/upload-dsyms.sh"), []);
   assert.deepEqual(lanes(".github/workflows/a-new-workflow.yml", ".github/actionlint.yaml", ".github/zizmor.yml", ".gitignore"), []);
@@ -306,6 +306,7 @@ test("no tracked path reaches a macOS lane unclassified", async () => {
       "mise.lock",
       "mise.toml",
       "scripts/build.sh",
+      "scripts/check-signing-profile.test.ts",
       "scripts/check-signing-profile.ts",
       "scripts/doctor.sh",
       "scripts/generate.sh",
@@ -330,12 +331,42 @@ test("package.json keeps the scripts the macOS lanes run", async () => {
   const callers = ["../scripts/generate.sh", "../.github/actions/setup-apple/action.yml"];
   const called = (await Promise.all(callers.map((path) => readFile(new URL(path, import.meta.url), "utf8"))))
     .flatMap((source) => [...source.matchAll(/pnpm run ([\w:-]+)/g)].map((match) => match[1] ?? ""));
+  const pinned: Record<string, string> = {
+    "fonts:setup": "node scripts/sync-brand-fonts.ts",
+    "fonts:check": "node scripts/sync-brand-fonts.ts --check",
+  };
   assert.ok(called.includes("fonts:setup"), "generate.sh installs the brand fonts through pnpm");
-  for (const name of called) assert.equal(typeof scripts[name], "string", `package.json skips the macOS lanes, so it must keep ${name}`);
+  for (const name of called) {
+    assert.equal(scripts[name], pinned[name] ?? "", `package.json skips the macOS lanes, so ${name} changes only with this test`);
+  }
+});
+
+test("a path that reaches Builds without a test lane builds every shell", async (t) => {
+  const filters = await laneFilters();
+  const shells = filters.get("shells") ?? [];
+  const listed = spawnSync("git", ["ls-files"], { cwd: new URL("..", import.meta.url), encoding: "utf8" });
+  assert.equal(listed.status, 0, listed.stderr);
+  const buildOnly = listed.stdout
+    .split("\n")
+    .filter((path) => path !== "" && selectedLanes(filters, [path]).join() === "build");
+  assert.deepEqual(buildOnly, ["scripts/build.sh", "scripts/release-metadata.ts"]);
+  for (const path of buildOnly) {
+    assert.ok(shells.every((pattern) => picomatch(pattern, { dot: true })(path)), `${path} must select every shell`);
+  }
+
+  const step = stepIn(await loadWorkflow("ci.yml"), "changes", (value) => value.id === "release-schemes");
+  assert.match(stringAt(recordAt(step, "env", "release-schemes"), "VERIFY_ALL", "env"), /steps\.filter\.outputs\.shells == 'true'/);
+  const select = await stepRunner(t, stringAt(step, "run", "release-schemes"));
+  const every = "schemes=Putio:iOS PutioWatch:watchOS PutioNightly:iOS PutioTV:tvOS\n";
+  const tv = { IOS: "false", NIGHTLY: "false", TVOS: "true" };
+  assert.equal((await select({ ...tv, VERIFY_ALL: "false" })).output, "schemes=PutioTV:tvOS\n");
+  assert.equal((await select({ ...tv, VERIFY_ALL: "true" })).output, every, "a tvOS edit must not narrow a build.sh change");
 });
 
 test("a profile selector change runs its decode test on macOS", async () => {
-  assert.deepEqual(selectedLanes(await laneFilters(), ["scripts/check-signing-profile.ts"]), ["checks"]);
+  for (const path of ["scripts/check-signing-profile.ts", "scripts/check-signing-profile.test.ts"]) {
+    assert.deepEqual(selectedLanes(await laneFilters(), [path]), ["checks"], path);
+  }
   const checks = recordAt(recordAt(await loadWorkflow("ci.yml"), "jobs", "ci.yml"), "checks", "jobs");
   const runs = arrayAt(checks, "steps", "checks").map((step) => asRecord(step, "checks step").run);
   assert.ok(runs.includes("node --test scripts/check-signing-profile.test.ts"), "security and plutil exist only on macOS");

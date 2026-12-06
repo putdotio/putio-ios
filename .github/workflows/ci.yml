@@ -97,7 +97,7 @@ jobs:
               - '!scripts/{dead-code,xcode-skills,beta-archive,install-signing,upload-dsyms}.sh'
               - '!scripts/{app-store,string-catalog,generate-design-tokens,formal-session,beta,prune-actions-caches}*.ts'
               - '!scripts/design-token-coverage.json'
-              - '!scripts/*.test.ts'
+              - '!scripts/!(check-signing-profile).test.ts'
               - '!Config/{AndroidStrings,AppStore,AppStore.tvOS,StoreCaptions,StoreScreenshots,StoreImages.lock}.json'
               - '!{screenshots,Tests/StoreCaptures,scripts/store-images}/**'
               - '!scripts/store-images*.ts'
@@ -110,19 +110,19 @@ jobs:
             build:
               - *apple
               - '!scripts/{doctor,test,test-harness-interruption}.sh'
-              - '!scripts/check-signing-profile.ts'
+              - '!scripts/check-signing-profile*.ts'
               - '!{Tools,Tests/{iOS,iOSUITests,tvOS,tvOSUITests,ComponentSnapshots,Shared}}/**'
             ios:
               - *apple
               - '!scripts/{doctor,test,test-harness-interruption,build}.sh'
-              - '!scripts/{check-signing-profile,release-metadata}.ts'
+              - '!scripts/{check-signing-profile*,release-metadata}.ts'
               - '!Apps/tvOS/**'
               - '!Tests/{tvOS,tvOSUITests}/**'
               - '!**/__Snapshots__/**/*.tvos.png'
             tvos:
               - *apple
               - '!scripts/{doctor,test,test-harness-interruption,build}.sh'
-              - '!scripts/{check-signing-profile,release-metadata}.ts'
+              - '!scripts/{check-signing-profile*,release-metadata}.ts'
               - '!Apps/{iOS,watchOS}/**'
               - '!Tests/{iOS,iOSUITests}/**'
               - '!**/__Snapshots__/**/*.ios.png'
@@ -130,6 +130,8 @@ jobs:
             # match every entry in a list.
             store:
               - '{scripts/app-store*.ts,scripts/store-images*.ts,scripts/store-images/**,Config/{AppStore,Store}*.json,screenshots/**,Tests/StoreCaptures/**,metadata/**,mise.toml,mise.lock,.github/workflows/ci.yml}'
+            shells:
+              - 'scripts/{build.sh,release-metadata.ts}'
             linux:
               - '{Packages/PutioCore/**,.github/workflows/ci.yml}'
             # PutioNightly compiles Putio's sources with Putio's flags; only its
@@ -138,11 +140,11 @@ jobs:
               - '{Project.swift,Tuist.swift,Tuist/**,Apps/iOS/Resources/**,Config/**,Packages/GoogleCastSDK/**,Packages/SentrySDK/**,mise.toml,mise.lock,.xcode-version,scripts/build.sh,scripts/generate.sh,.github/workflows/ci.yml,.github/actions/setup-apple/**}'
 
       # The Release build compiles only the shells whose test lane runs. A change
-      # that selects neither test lane, such as scripts/build.sh, builds all four.
+      # to a script every shell's build runs, such as scripts/build.sh, builds all four.
       - name: Select Release shells
         id: release-schemes
         env:
-          VERIFY_ALL: ${{ github.event_name == 'workflow_dispatch' || steps.base.outputs.all == 'true' }}
+          VERIFY_ALL: ${{ github.event_name == 'workflow_dispatch' || steps.base.outputs.all == 'true' || steps.filter.outputs.shells == 'true' }}
           IOS: ${{ steps.filter.outputs.ios }}
           NIGHTLY: ${{ steps.filter.outputs.nightly }}
           TVOS: ${{ steps.filter.outputs.tvos }}
