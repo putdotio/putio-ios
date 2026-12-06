@@ -4,8 +4,8 @@ The put.io iOS app that ships on the App Store: UIKit with Swift packages.
 Feature code lives in `Putio/Features/<Area>`; code two areas share goes in
 `Putio/Common`.
 
-The SwiftUI rewrite of the iOS, watchOS and tvOS apps lives on `next`, with
-its own AGENTS.md. PRs for the rewrite target `next`.
+The SwiftUI rewrite of the iOS, watchOS and tvOS apps lives on `main`, the
+default branch, with its own AGENTS.md. PRs for this 3.x app target `legacy`.
 
 ## Work in this repository
 
