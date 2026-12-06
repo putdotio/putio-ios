@@ -125,8 +125,9 @@ Compliance answers outside this repository.
 - Each release needs `metadata/version/<version>/en-US.json` before Release
   runs. A field left out of `metadata/` stays unmanaged; to adopt one, copy it
   from the Screenshots dry run's artifact.
-- Leave the checked-in `CURRENT_PROJECT_VERSION` at `1`; Release sets the
-  version and build number.
+- Leave the checked-in `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`
+  alone: Beta and Release take the version as an input and set the build
+  number.
 - Change [`Putio/PrivacyInfo.xcprivacy`](Putio/PrivacyInfo.xcprivacy) and the
   App Privacy answers together.
 

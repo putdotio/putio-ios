@@ -7,6 +7,10 @@ on:
         description: Exact protected-main commit SHA to build
         required: true
         type: string
+      version:
+        description: TestFlight version to build, above the last shipped version, for example 3.2.1
+        required: true
+        type: string
       groups:
         description: Comma-separated TestFlight groups
         required: false
@@ -107,11 +111,17 @@ jobs:
       - name: Prepare beta metadata
         shell: bash
         env:
+          PUTIO_BETA_APP_VERSION: ${{ inputs.version }}
           PUTIO_BETA_GROUPS: ${{ inputs.groups }}
           PROCESSING_TIMEOUT_MINUTES: ${{ inputs.processing_timeout_minutes }}
           PUTIO_APP_DISPLAY_NAME: put.io
           PUTIO_PRIMARY_APP_ICON: AppIconNightly
         run: |
+          if ! [[ "$PUTIO_BETA_APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "version must be three period-separated integers, for example 3.2.1" >&2
+            exit 1
+          fi
+
           if ! [[ "$PROCESSING_TIMEOUT_MINUTES" =~ ^[0-9]+$ ]]; then
             echo "processing_timeout_minutes must be an integer number of minutes" >&2
             exit 1
@@ -135,6 +145,7 @@ jobs:
           export PUTIO_BETA_WAIT_TIMEOUT_DURATION
 
           {
+            echo "PUTIO_BETA_APP_VERSION=$PUTIO_BETA_APP_VERSION"
             echo "PUTIO_BETA_BUILD_NUMBER=$PUTIO_BETA_BUILD_NUMBER"
             echo "PUTIO_BETA_IPA_PATH=$PUTIO_BETA_IPA_PATH"
             echo "PUTIO_BETA_DSYM_PATH=$RUNNER_TEMP/putio-ios-beta-dsyms"
@@ -177,11 +188,7 @@ jobs:
         env:
           PUTIO_APP_DISPLAY_NAME: put.io
           PUTIO_PRIMARY_APP_ICON: AppIconNightly
-        run: |
-          version="$(xcodebuild -workspace Putio.xcworkspace -scheme Putio -configuration Release -showBuildSettings -json \
-            | jq -r '.[0].buildSettings.MARKETING_VERSION')"
-          echo "PUTIO_BETA_APP_VERSION=$version" >> "$GITHUB_ENV"
-          ./scripts/archive-ios.sh "$version" "$PUTIO_BETA_BUILD_NUMBER" "$PUTIO_BETA_IPA_PATH" "$PUTIO_BETA_DSYM_PATH"
+        run: ./scripts/archive-ios.sh "$PUTIO_BETA_APP_VERSION" "$PUTIO_BETA_BUILD_NUMBER" "$PUTIO_BETA_IPA_PATH" "$PUTIO_BETA_DSYM_PATH"
 
       - name: Keep the dSYMs
         continue-on-error: true
