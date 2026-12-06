@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import { parse } from "yaml";
 
 type Env = Readonly<Record<string, string>>;
 type Step = Readonly<{
+  id?: string;
   name?: string;
   if?: string;
   uses?: string;
@@ -35,6 +39,7 @@ const load = async (name: string): Promise<Workflow> =>
 const beta = await load("beta.yml");
 const listing = await load("screenshots.yml");
 const submit = await load("submit.yml");
+const deliveryRef = await load("delivery-ref.yml");
 const betaSteps = beta.jobs.archive?.steps ?? [];
 const listingSteps = listing.jobs.listing?.steps ?? [];
 const attachSteps = submit.jobs.attach?.steps ?? [];
@@ -118,10 +123,93 @@ test("both platforms pass strict validation before either submits", () => {
   assert.equal(submit.jobs.submit?.if, "${{ !inputs.dry_run }}", "a status function would let a failed leg submit");
 });
 
-test("Submit runs only from next, and the release Environment loads only after that check", () => {
+const fakeGh = `#!/bin/bash
+echo "$*" >> "$GH_LOG"
+case "$2" in
+  */branches/*) echo "$FAKE_HEAD" ;;
+  */actions/workflows/ci-next.yml/runs*) echo "$FAKE_PASSED" ;;
+  *) exit 1 ;;
+esac
+`;
+
+const stepRunner = async (t: test.TestContext, script: string) => {
+  const dir = await mkdtemp(join(tmpdir(), "putio-delivery-step-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(join(dir, "gh"), fakeGh);
+  await chmod(join(dir, "gh"), 0o755);
+  await writeFile(join(dir, "step.sh"), script);
+  const read = (file: string) => readFile(join(dir, file), "utf8");
+  return async (env: Env) => {
+    for (const file of ["gh.log", "output"]) await writeFile(join(dir, file), "");
+    const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", join(dir, "step.sh")], {
+      encoding: "utf8",
+      env: { ...env, PATH: `${dir}:${process.env.PATH}`, GH_LOG: join(dir, "gh.log"), GITHUB_OUTPUT: join(dir, "output") },
+    });
+    assert.equal(result.error, undefined, "bash must be installed");
+    return { status: result.status, stderr: result.stderr, calls: await read("gh.log"), output: await read("output") };
+  };
+};
+
+const deliveryBranches = ["refs/heads/next", "refs/heads/main"];
+const refusedRefs = ["refs/heads/feature/flip", "refs/heads/legacy", "refs/heads/mainline", "refs/tags/v4.0.0", "refs/pull/7/merge"];
+
+test("the delivery ref gate admits either delivery branch name at its head and refuses every other ref", async (t) => {
+  const gate = deliveryRef.jobs.validate?.steps?.find((step) => step.id === "validate");
+  assert.equal(gate?.env?.RUN_REF, "${{ github.ref }}");
+  assert.equal(gate?.env?.RUN_SHA, "${{ github.sha }}");
+  const sha = "a".repeat(40);
+  const execute = await stepRunner(t, gate?.run ?? "");
+  const validate = (ref: string, head = sha) =>
+    execute({
+      GH_TOKEN: "test-token",
+      GITHUB_REPOSITORY: "putdotio/putio-ios",
+      EXPECTED_SHA: sha,
+      VERSION: "4.0.0",
+      RUN_REF: ref,
+      RUN_SHA: sha,
+      FAKE_HEAD: head,
+      FAKE_PASSED: "1",
+    });
+
+  for (const ref of deliveryBranches) {
+    const branch = ref.replace("refs/heads/", "");
+    const run = await validate(ref);
+    assert.equal(run.status, 0, `${ref}: ${run.stderr}`);
+    assert.match(run.calls, new RegExp(`^api repos/putdotio/putio-ios/branches/${branch} --jq \\.commit\\.sha$`, "m"), ref);
+    assert.equal(run.output, `sha=${sha}\n`, ref);
+
+    const moved = await validate(ref, "b".repeat(40));
+    assert.equal(moved.status, 1, ref);
+    assert.match(moved.stderr, new RegExp(`^${branch} moved to b{40} after this run started$`, "m"), ref);
+    assert.equal(moved.output, "", ref);
+  }
+
+  for (const ref of refusedRefs) {
+    const run = await validate(ref);
+    assert.equal(run.status, 1, ref);
+    assert.match(run.stderr, /^Delivery runs only from the protected delivery branch, not /m, ref);
+    assert.equal(run.calls, "", `${ref} asks GitHub nothing`);
+    assert.equal(run.output, "", ref);
+  }
+});
+
+test("Submit runs only from either delivery branch name, and the release Environment loads only after that check", async (t) => {
   const gate = submit.jobs.inputs;
   assert.equal(gate?.environment, undefined);
-  assert.ok(gate?.steps?.some((step) => /"\$RUN_REF" != "refs\/heads\/next"/.test(step.run ?? "")));
+  const step = gate?.steps?.find((value) => value.env?.RUN_REF !== undefined);
+  assert.equal(step?.env?.RUN_REF, "${{ github.ref }}");
+  const execute = await stepRunner(t, step?.run ?? "");
+  const check = (ref: string) => execute({ RUN_REF: ref, VERSION: "4.0.0", BUILD_NUMBER: "261205.2112" });
+  for (const ref of deliveryBranches) {
+    const run = await check(ref);
+    assert.equal(run.status, 0, `${ref}: ${run.stderr}`);
+  }
+  for (const ref of refusedRefs) {
+    const run = await check(ref);
+    assert.equal(run.status, 1, ref);
+    assert.match(run.stderr, /^Submit runs only from the protected delivery branch, not /m, ref);
+  }
+
   const released = Object.entries(submit.jobs).filter(([, job]) => job.environment === "release");
   assert.deepEqual(released.map(([name]) => name), ["attach", "submit"]);
   assert.equal(submit.jobs.attach?.needs, "inputs");

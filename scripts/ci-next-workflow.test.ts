@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import picomatch from "picomatch";
@@ -35,17 +38,14 @@ const stringAt = (record: RecordValue, key: string, context: string): string => 
 const loadWorkflow = async (name: string): Promise<RecordValue> =>
   asRecord(parse(await readFile(workflowUrl(name), "utf8")) as unknown, name);
 
-test("next CI admits rollout PR bases without broadening push", async () => {
+test("next CI runs for pull requests into and pushes to both delivery branch names", async () => {
   const workflow = await loadWorkflow("ci-next.yml");
   assert.equal(workflow.name, "Next CI");
   assert.match(stringAt(workflow, "run-name", "ci-next.yml"), /^Next app CI/);
 
   const triggers = recordAt(workflow, "on", "ci-next.yml");
   const pullRequest = recordAt(triggers, "pull_request", "ci-next.yml.on");
-  assert.deepEqual(arrayAt(pullRequest, "branches", "ci-next.yml.on.pull_request"), [
-    "next",
-    "next-rollout/**",
-  ]);
+  assert.deepEqual(arrayAt(pullRequest, "branches", "ci-next.yml.on.pull_request"), ["next", "main"]);
 
   assert.deepEqual(arrayAt(pullRequest, "types", "ci-next.yml.on.pull_request"), [
     "opened",
@@ -55,7 +55,7 @@ test("next CI admits rollout PR bases without broadening push", async () => {
   ]);
 
   const push = recordAt(triggers, "push", "ci-next.yml.on");
-  assert.deepEqual(arrayAt(push, "branches", "ci-next.yml.on.push"), ["next"]);
+  assert.deepEqual(arrayAt(push, "branches", "ci-next.yml.on.push"), ["next", "main"]);
 
   const jobs = recordAt(workflow, "jobs", "ci-next.yml");
   assert.equal(
@@ -68,24 +68,57 @@ test("next CI admits rollout PR bases without broadening push", async () => {
 type GitHubContext = Readonly<{
   event_name: string;
   ref: string;
+  ref_name?: string;
+  base_ref?: string;
+  repository?: string;
+  token?: string;
   run_id: string;
   event: { pull_request?: { number: number } };
 }>;
 
-// Covers the expression subset concurrency settings use (`github.*`, quoted
-// strings, `==`, `!=`, `&&`, `||`, `!`). Property access is null-safe, as in
-// GitHub expressions.
+// Covers the expression subset these concurrency settings and conditions use
+// (`github.*`, quoted strings, `==`, `!=`, `&&`, `||`, `!`, and `cancelled()`,
+// which is false here). Property access is null-safe, as in GitHub expressions.
 const evaluate = (value: unknown, github: GitHubContext): unknown => {
   if (typeof value !== "string") return value;
   const run = (expression: string): unknown => {
-    assert.match(expression, /^[\w.\s'=!&|]+$/, `unsupported expression: ${expression}`);
+    assert.match(expression, /^(?:[\w.\s'=!&|]|cancelled\(\))+$/, `unsupported expression: ${expression}`);
     const nullSafe = expression.replace(/(\w)\.(?=\w)/g, "$1?.");
-    return new Function("github", `return (${nullSafe});`)(github) as unknown;
+    return new Function("github", "cancelled", `return (${nullSafe});`)(github, () => false) as unknown;
   };
   const whole = /^\$\{\{([^}]*)\}\}$/.exec(value);
   if (whole) return run(whole[1] ?? "");
   return value.replace(/\$\{\{([^}]*)\}\}/g, (_, expression: string) => String(run(expression)));
 };
+
+const runs = (condition: unknown, github: GitHubContext): unknown => {
+  if (condition === undefined) return true;
+  const text = String(condition);
+  return evaluate(text.includes("${{") ? text : `\${{ ${text} }}`, github);
+};
+
+const deliveryBranches = ["next", "main"];
+
+const pushTo = (branch: string): GitHubContext => ({
+  event_name: "push",
+  ref: `refs/heads/${branch}`,
+  ref_name: branch,
+  repository: "putdotio/putio-ios",
+  token: "test-token",
+  run_id: "1",
+  event: {},
+});
+
+const pullRequestInto = (base: string): GitHubContext => ({
+  ...pushTo(base),
+  event_name: "pull_request",
+  ref: "refs/pull/7/merge",
+  ref_name: "7/merge",
+  base_ref: base,
+  event: { pull_request: { number: 7 } },
+});
+
+const dispatchOn = (branch: string): GitHubContext => ({ ...pushTo(branch), event_name: "workflow_dispatch" });
 
 test("next CI cancels a stale pull request run but never a push to next", async () => {
   const workflow = await loadWorkflow("ci-next.yml");
@@ -122,6 +155,77 @@ test("each macOS job of a push to next queues behind the running push's same job
     groups.push(group("push", "1"), group("pull_request", "1"));
   }
   assert.equal(new Set(groups).size, groups.length, "lanes never share a group");
+});
+
+const stepIn = (workflow: RecordValue, job: string, match: (step: RecordValue) => boolean): RecordValue => {
+  const steps = arrayAt(recordAt(recordAt(workflow, "jobs", "ci-next.yml"), job, "jobs"), "steps", job);
+  const step = steps.map((value) => asRecord(value, `${job} step`)).find(match);
+  assert.ok(step, `${job} must have the step`);
+  return step;
+};
+
+const stepEnv = (step: RecordValue, github: GitHubContext): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(recordAt(step, "env", "step")).map(([key, value]) => [key, String(evaluate(value, github) ?? "")]),
+  );
+
+const fakeGh = `#!/bin/bash
+echo "$*" >> "$GH_LOG"
+echo "$FAKE_HEAD_SHA"
+`;
+
+const stepRunner = async (t: test.TestContext, script: string) => {
+  const dir = await mkdtemp(join(tmpdir(), "putio-ci-next-step-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(join(dir, "gh"), fakeGh);
+  await chmod(join(dir, "gh"), 0o755);
+  await writeFile(join(dir, "step.sh"), script);
+  const read = (file: string) => readFile(join(dir, file), "utf8");
+  return async (env: Record<string, string>) => {
+    for (const file of ["gh.log", "output"]) await writeFile(join(dir, file), "");
+    const result = spawnSync("bash", ["--noprofile", "--norc", "-e", join(dir, "step.sh")], {
+      encoding: "utf8",
+      env: { ...env, PATH: `${dir}:${process.env.PATH}`, GH_LOG: join(dir, "gh.log"), GITHUB_OUTPUT: join(dir, "output") },
+    });
+    assert.equal(result.error, undefined, "bash must be installed");
+    return { status: result.status, stderr: result.stderr, calls: await read("gh.log"), output: await read("output") };
+  };
+};
+
+test("only a push looks up the last verified push, and on its own branch", async (t) => {
+  const step = stepIn(await loadWorkflow("ci-next.yml"), "changes", (value) => value.id === "base");
+  const verified = "a".repeat(40);
+  const lookup = await stepRunner(t, stringAt(step, "run", "base"));
+
+  for (const branch of deliveryBranches) {
+    assert.equal(runs(step.if, pushTo(branch)), true, branch);
+    assert.equal(runs(step.if, pullRequestInto(branch)), false, "paths-filter diffs a pull request through the API");
+    assert.equal(runs(step.if, dispatchOn(branch)), false, "a dispatch classifies no paths");
+
+    const run = await lookup({ ...stepEnv(step, pushTo(branch)), FAKE_HEAD_SHA: verified });
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(
+      run.calls,
+      new RegExp(`^api repos/putdotio/putio-ios/actions/workflows/ci-next\\.yml/runs\\?branch=${branch}&event=push&status=success&per_page=1 `),
+      branch,
+    );
+    assert.equal(run.output, `sha=${verified}\n`, branch);
+  }
+
+  const firstPush = await lookup({ ...stepEnv(step, pushTo("main")), FAKE_HEAD_SHA: "" });
+  assert.equal(firstPush.output, "all=true\n", "a branch with no verified push runs every lane");
+});
+
+test("cache pruning runs only for a push and keeps the newest entries on the branch that pushed", async () => {
+  const workflow = await loadWorkflow("ci-next.yml");
+  const job = recordAt(recordAt(workflow, "jobs", "ci-next.yml"), "prune-caches", "jobs");
+  const step = stepIn(workflow, "prune-caches", (value) => value.run === "node scripts/prune-actions-caches.ts");
+  for (const branch of deliveryBranches) {
+    assert.equal(runs(job.if, pushTo(branch)), true, branch);
+    assert.equal(stepEnv(step, pushTo(branch)).PRUNE_REF, `refs/heads/${branch}`);
+    assert.equal(runs(job.if, pullRequestInto(branch)), false, "a pull request ref names no branch to prune");
+    assert.equal(runs(job.if, dispatchOn(branch)), false, "a dispatch saves no caches");
+  }
 });
 
 const laneFilters = async (): Promise<Map<string, readonly string[]>> => {
