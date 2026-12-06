@@ -73,7 +73,7 @@ type GitHubContext = Readonly<{
   repository?: string;
   token?: string;
   run_id: string;
-  event: { pull_request?: { number: number } };
+  event: { pull_request?: { number: number }; before?: string; head_commit?: { tree_id: string } };
 }>;
 
 // Covers the expression subset these concurrency settings and conditions use
@@ -172,10 +172,17 @@ echo "$*" >> "$GH_LOG"
 echo "$FAKE_HEAD_SHA"
 `;
 
-const stepRunner = async (t: test.TestContext, script: string) => {
+const fakeApiGh = `#!/bin/bash
+echo "$*" >> "$GH_LOG"
+body="$(jq -c --arg path "$2" '.[$path] // empty' <<< "$FAKE_API")"
+[[ -n "$body" ]] || exit 1
+if [[ "$3" == --jq ]]; then jq -r "$4" <<< "$body"; else echo "$body"; fi
+`;
+
+const stepRunner = async (t: test.TestContext, script: string, gh = fakeGh) => {
   const dir = await mkdtemp(join(tmpdir(), "putio-ci-step-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  await writeFile(join(dir, "gh"), fakeGh);
+  await writeFile(join(dir, "gh"), gh);
   await chmod(join(dir, "gh"), 0o755);
   await writeFile(join(dir, "step.sh"), script);
   const read = (file: string) => readFile(join(dir, file), "utf8");
@@ -209,6 +216,88 @@ test("only a push looks up the last verified push on main", async (t) => {
 
   const firstPush = await lookup({ ...stepEnv(step, pushTo("main")), FAKE_HEAD_SHA: "" });
   assert.equal(firstPush.output, "all=true\n", "a branch with no verified push runs every lane");
+});
+
+test("a push skips Checks and a test lane that passed on its tree in a pull request run", async (t) => {
+  const workflow = await loadWorkflow("ci.yml");
+  const step = stepIn(workflow, "changes", (value) => value.id === "passed");
+  assert.equal(runs(step.if, pushTo("main")), true);
+  assert.equal(runs(step.if, pullRequestInto("main")), false);
+  assert.equal(runs(step.if, dispatchOn("main")), false);
+
+  const outputs = recordAt(recordAt(recordAt(workflow, "jobs", "ci.yml"), "changes", "jobs"), "outputs", "changes");
+  for (const lane of ["checks", "ios", "tvos"]) {
+    assert.ok(
+      stringAt(outputs, lane, "outputs").startsWith(`\${{ steps.passed.outputs.${lane} != 'true' && (`),
+      `${lane} must skip when it passed on this tree`,
+    );
+  }
+  for (const lane of ["build", "store", "linux", "tooling"]) {
+    assert.doesNotMatch(stringAt(outputs, lane, "outputs"), /steps\.passed/, `${lane} follows only its paths`);
+  }
+
+  const repository = "putdotio/putio-ios";
+  const tree = "c".repeat(40);
+  const before = "b".repeat(40);
+  const head = "d".repeat(40);
+  const push: GitHubContext = { ...pushTo("main"), event: { before, head_commit: { tree_id: tree } } };
+  const runsPath = `repos/${repository}/actions/workflows/ci.yml/runs?event=pull_request&per_page=100`;
+  const run = (id: number, overrides: RecordValue = {}) => ({
+    id,
+    head_sha: head,
+    head_commit: { tree_id: tree },
+    head_repository: { full_name: repository },
+    ...overrides,
+  });
+  const jobs = (conclusions: Record<string, string>) => ({
+    jobs: Object.entries(conclusions).map(([name, conclusion]) => ({ name, conclusion })),
+  });
+  const passed = { Checks: "success", "iOS tests": "success", "tvOS tests": "skipped", Builds: "success", Tooling: "success" };
+  const api = (overrides: RecordValue = {}) => ({
+    [runsPath]: { workflow_runs: [run(1)] },
+    [`repos/${repository}/compare/${before}...${head}`]: { behind_by: 0 },
+    [`repos/${repository}/actions/runs/1/jobs`]: jobs(passed),
+    ...overrides,
+  });
+  const lookup = await stepRunner(t, stringAt(step, "run", "passed"), fakeApiGh);
+  const find = async (fake: RecordValue, github = push) => {
+    const result = await lookup({ ...stepEnv(step, github), FAKE_API: JSON.stringify(fake) });
+    assert.equal(result.status, 0, result.stderr);
+    return result;
+  };
+
+  assert.equal((await find(api())).output, "checks=true\nios=true\n", "Builds and a lane the run skipped still run");
+  assert.equal(
+    (await find(api({ [`repos/${repository}/actions/runs/1/jobs`]: jobs({ ...passed, "iOS tests": "cancelled" }) }))).output,
+    "checks=true\n",
+  );
+  assert.equal(
+    (
+      await find(
+        api({
+          [runsPath]: { workflow_runs: [run(1), run(2)] },
+          [`repos/${repository}/actions/runs/2/jobs`]: jobs({ "tvOS tests": "success" }),
+        }),
+      )
+    ).output,
+    "checks=true\nios=true\ntvos=true\n",
+  );
+
+  const none = async (fake: RecordValue, message: string, github = push) =>
+    assert.equal((await find(fake, github)).output, "", message);
+  await none(api({ [runsPath]: { workflow_runs: [run(1, { head_commit: { tree_id: "e".repeat(40) } })] } }), "another tree");
+  await none(api({ [runsPath]: { workflow_runs: [run(1, { head_repository: { full_name: "fork/putio-ios" } })] } }), "a fork");
+  await none(api({ [runsPath]: { workflow_runs: [run(1, { head_repository: null })] } }), "a deleted fork");
+  await none(
+    api({ [`repos/${repository}/compare/${before}...${head}`]: { behind_by: 1 } }),
+    "a head behind main was tested merged with a tree this push does not have",
+  );
+  await none(api({ [`repos/${repository}/compare/${before}...${head}`]: undefined }), "a failed comparison");
+  await none(api({ [`repos/${repository}/actions/runs/1/jobs`]: undefined }), "a failed jobs lookup");
+  await none({}, "a failed runs lookup");
+  const unknownTree = await find(api(), { ...pushTo("main"), event: { before } });
+  assert.equal(unknownTree.output, "");
+  assert.equal(unknownTree.calls, "", "a push without a tree looks nothing up");
 });
 
 test("cache pruning runs only for a push and keeps the newest entries on main", async () => {
