@@ -253,6 +253,9 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
   assert.deepEqual(lanes(".github/workflows/beta.yml", "scripts/beta.ts", "scripts/check-signing-profile.test.ts"), []);
   assert.deepEqual(lanes(".github/workflows/delivery-ref.yml", ".github/workflows/screenshots.yml", ".github/workflows/submit.yml"), []);
   assert.deepEqual(lanes("scripts/beta-archive.sh", "scripts/install-signing.sh", "scripts/upload-dsyms.sh"), []);
+  assert.deepEqual(lanes(".github/workflows/a-new-workflow.yml", ".github/actionlint.yaml", ".github/zizmor.yml", ".gitignore"), []);
+  assert.deepEqual(lanes("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"), [], "Tooling installs and runs the npm packages");
+  assert.deepEqual(lanes("scripts/prune-actions-caches.ts", "scripts/design-token-coverage.json"), []);
   assert.deepEqual(lanes("Apps/iOS/Sources/Files/FileRow.swift"), ["checks", "build", "ios"]);
   assert.deepEqual(lanes("Apps/tvOS/Sources/App.swift"), ["checks", "build", "tvos"]);
   assert.deepEqual(lanes("Tests/iOS/Sources/FileRowTests.swift"), ["checks", "ios"]);
@@ -262,13 +265,12 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
   assert.deepEqual(lanes("Tests/iOS/Sources/Files/__Snapshots__/FilesBrowserRenderingTests/root.1.png"), ["ios"]);
   assert.deepEqual(lanes("Tests/tvOS/Sources/__Snapshots__/TVPlaybackTests/overlay.1.png"), ["tvos"]);
   assert.deepEqual(lanes("Tests/HarnessMedia/audio/a.m4a"), ["build", "ios", "tvos"]);
-  assert.deepEqual(lanes("scripts/build.sh"), ["build"]);
+  assert.deepEqual(lanes("scripts/build.sh", "scripts/release-metadata.ts"), ["build"]);
+  assert.deepEqual(lanes("Tools/PutioHarness/Sources/PutioHarness/main.swift"), ["checks", "ios", "tvos"]);
   for (const path of [
     "Packages/PutioCore/Sources/Session.swift",
-    "Tools/PutioHarness/Sources/PutioHarness/main.swift",
     "mise.toml",
     "mise.lock",
-    "package.json",
     "scripts/sync-brand-fonts.ts",
     ".github/workflows/ci-next.yml",
     ".github/actions/setup-apple/action.yml",
@@ -276,6 +278,60 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
   ]) {
     assert.deepEqual(lanes(path), every, path);
   }
+});
+
+test("no tracked path reaches a macOS lane unclassified", async () => {
+  const filters = await laneFilters();
+  const listed = spawnSync("git", ["ls-files"], { cwd: new URL("..", import.meta.url), encoding: "utf8" });
+  assert.equal(listed.status, 0, listed.stderr);
+  const owner = (path: string) =>
+    /^(scripts|\.github\/workflows)\//.test(path) ? path : path.split("/").slice(0, path.startsWith(".github/") ? 2 : 1).join("/");
+  const reached = new Set(
+    listed.stdout.split("\n").filter((path) => path !== "" && selectedLanes(filters, [path]).length > 0).map(owner),
+  );
+  assert.deepEqual(
+    [...reached].sort(),
+    [
+      ".github/actions",
+      ".github/workflows/ci-next.yml",
+      ".xcode-version",
+      "Apps",
+      "Config",
+      "Packages",
+      "Project.swift",
+      "Tests",
+      "Tools",
+      "Tuist",
+      "Tuist.swift",
+      "mise.lock",
+      "mise.toml",
+      "scripts/build.sh",
+      "scripts/check-signing-profile.ts",
+      "scripts/doctor.sh",
+      "scripts/generate.sh",
+      "scripts/harness.sh",
+      "scripts/open-source-licenses.ts",
+      "scripts/release-metadata.ts",
+      "scripts/sync-brand-fonts.ts",
+      "scripts/test-harness-interruption.sh",
+      "scripts/test.sh",
+      "scripts/verify.sh",
+    ],
+    "exclude a new path from the lane filters in ci-next.yml, or list it here when a macOS lane reads it",
+  );
+});
+
+test("package.json keeps the scripts the macOS lanes run", async () => {
+  const scripts = recordAt(
+    asRecord(JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as unknown, "package.json"),
+    "scripts",
+    "package.json",
+  );
+  const callers = ["../scripts/generate.sh", "../.github/actions/setup-apple/action.yml"];
+  const called = (await Promise.all(callers.map((path) => readFile(new URL(path, import.meta.url), "utf8"))))
+    .flatMap((source) => [...source.matchAll(/pnpm run ([\w:-]+)/g)].map((match) => match[1] ?? ""));
+  assert.ok(called.includes("fonts:setup"), "generate.sh installs the brand fonts through pnpm");
+  for (const name of called) assert.equal(typeof scripts[name], "string", `package.json skips the macOS lanes, so it must keep ${name}`);
 });
 
 test("a profile selector change runs its decode test on macOS", async () => {

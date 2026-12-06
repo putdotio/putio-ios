@@ -92,9 +92,11 @@ jobs:
               - '!**/*.md'
               - '!{docs,.agents,.claude,.github/ISSUE_TEMPLATE,Tests/Formal}/**'
               - '!{LICENSE,skills-lock.json,renovate.json,.github/dependabot.yml,.worktreeinclude,.periphery.yml,.oxfmtrc.json,tsconfig.json,mise-tasks.toml}'
-              - '!.github/workflows/{beta,delivery-ref,screenshots,submit}.yml'
+              - '!{.gitignore,.github/actionlint.yaml,.github/zizmor.yml,package.json,pnpm-lock.yaml,pnpm-workspace.yaml}'
+              - '!.github/workflows/!(ci-next.yml)'
               - '!scripts/{dead-code,xcode-skills,beta-archive,install-signing,upload-dsyms}.sh'
-              - '!scripts/{app-store,string-catalog,generate-design-tokens,formal-session,beta}*.ts'
+              - '!scripts/{app-store,string-catalog,generate-design-tokens,formal-session,beta,prune-actions-caches}*.ts'
+              - '!scripts/design-token-coverage.json'
               - '!scripts/*.test.ts'
               - '!Config/{AndroidStrings,AppStore,AppStore.tvOS,StoreCaptions,StoreScreenshots,StoreImages.lock}.json'
               - '!{screenshots,Tests/StoreCaptures,scripts/store-images}/**'
@@ -102,25 +104,25 @@ jobs:
               - '!metadata/**'
             checks:
               - *apple
-              - '!scripts/build.sh'
+              - '!scripts/{build.sh,release-metadata.ts}'
               - '!Tests/HarnessMedia/**'
               - '!**/__Snapshots__/**'
             build:
               - *apple
               - '!scripts/{doctor,test,test-harness-interruption}.sh'
               - '!scripts/check-signing-profile.ts'
-              - '!Tests/{iOS,iOSUITests,tvOS,tvOSUITests,ComponentSnapshots,Shared}/**'
+              - '!{Tools,Tests/{iOS,iOSUITests,tvOS,tvOSUITests,ComponentSnapshots,Shared}}/**'
             ios:
               - *apple
               - '!scripts/{doctor,test,test-harness-interruption,build}.sh'
-              - '!scripts/check-signing-profile.ts'
+              - '!scripts/{check-signing-profile,release-metadata}.ts'
               - '!Apps/tvOS/**'
               - '!Tests/{tvOS,tvOSUITests}/**'
               - '!**/__Snapshots__/**/*.tvos.png'
             tvos:
               - *apple
               - '!scripts/{doctor,test,test-harness-interruption,build}.sh'
-              - '!scripts/check-signing-profile.ts'
+              - '!scripts/{check-signing-profile,release-metadata}.ts'
               - '!Apps/{iOS,watchOS}/**'
               - '!Tests/{iOS,iOSUITests}/**'
               - '!**/__Snapshots__/**/*.ios.png'
