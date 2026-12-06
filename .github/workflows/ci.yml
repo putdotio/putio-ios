@@ -4,7 +4,6 @@ on:
   pull_request:
   push:
     branches:
-      - main
       - legacy
 
 concurrency:
@@ -115,7 +114,7 @@ jobs:
         run: mise run verify
 
       - name: Save Swift packages and compilation cache
-        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/legacy') }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/legacy' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -124,7 +123,7 @@ jobs:
           key: verify-app-xcode27-${{ github.sha }}
 
       - name: Delete older compilation caches
-        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/legacy') }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/legacy' }}
         env:
           GH_TOKEN: ${{ github.token }}
           KEEP: verify-app-xcode27-${{ github.sha }}

@@ -32,7 +32,7 @@ its own AGENTS.md. PRs for the rewrite target `next`.
 ## Hazards
 
 - **App Store delivery.** `Beta`, `Release`, `Screenshots`, and `Submit` run from
-  `main` with production credentials and mutate TestFlight or App Store Connect
+  `legacy` with production credentials and mutate TestFlight or App Store Connect
   (`Screenshots` applies metadata, version settings, and screenshots unless run
   as a dry run). Dispatch them only when asked ([workflows](.github/workflows)).
 - **Baselines.** Record them only with `mise run screenshots-record`, on the

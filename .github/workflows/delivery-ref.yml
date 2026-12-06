@@ -49,7 +49,7 @@ jobs:
             exit 1
           fi
 
-          if [ "$RUN_REF" = "refs/heads/main" ] || [ "$RUN_REF" = "refs/heads/legacy" ]; then
+          if [ "$RUN_REF" = "refs/heads/legacy" ]; then
             if ! [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
               echo "Manual delivery requires an exact expected_sha" >&2
               exit 1
@@ -61,7 +61,7 @@ jobs:
               exit 1
             fi
 
-            branch_json="$(gh api "repos/$GITHUB_REPOSITORY/branches/${RUN_REF#refs/heads/}")"
+            branch_json="$(gh api "repos/$GITHUB_REPOSITORY/branches/legacy")"
             protected="$(jq -r '.protected' <<< "$branch_json")"
             current_sha="$(jq -r '.commit.sha' <<< "$branch_json")"
 
@@ -75,7 +75,7 @@ jobs:
               exit 1
             fi
           else
-            echo "Delivery accepts only the protected delivery branch or a published semantic v* release tag, not $RUN_REF" >&2
+            echo "Delivery accepts only protected legacy or a published semantic v* release tag, not $RUN_REF" >&2
             exit 1
           fi
 

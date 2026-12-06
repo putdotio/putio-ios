@@ -245,9 +245,9 @@ const evaluateIf = (condition: string, context: Record<string, string>): boolean
   return Boolean(new Function(`return (${js});`)());
 };
 
-test("CI verifies pushes to main and legacy, and only those pushes save and prune the compilation cache", async () => {
+test("CI verifies pushes to legacy, and only those pushes save and prune the compilation cache", async () => {
   const ci = await loadYaml(".github/workflows/ci.yml");
-  assert.deepEqual(recordAt(recordAt(ci, "on", "ci.yml"), "push", "ci.yml.on").branches, ["main", "legacy"]);
+  assert.deepEqual(recordAt(recordAt(ci, "on", "ci.yml"), "push", "ci.yml.on").branches, ["legacy"]);
   const writers: RecordValue[] = [];
   for (const name of (await readdir(new URL("../.github/workflows/", import.meta.url))).sort()) {
     if (!/\.ya?ml$/.test(name)) continue;
@@ -263,7 +263,7 @@ test("CI verifies pushes to main and legacy, and only those pushes save and prun
   assert.ok(writers.length >= 2, "the verify cache is saved and pruned");
   for (const step of writers) {
     for (const [event, ref, runs] of [
-      ["push", "refs/heads/main", true],
+      ["push", "refs/heads/main", false],
       ["push", "refs/heads/legacy", true],
       ["push", "refs/heads/next", false],
       ["push", "refs/heads/feature", false],
@@ -274,7 +274,7 @@ test("CI verifies pushes to main and legacy, and only those pushes save and prun
   }
 });
 
-test("beta queues in its own repo-wide group, apart from the next line's beta-next", async () => {
+test("beta queues in its own repo-wide group, apart from the rewrite's Beta", async () => {
   const concurrency = recordAt(await loadYaml(".github/workflows/beta.yml"), "concurrency", "beta.yml");
   assert.equal(concurrency.group, "beta-legacy");
   assert.equal(concurrency["cancel-in-progress"], false, "a second dispatch waits for the running upload");
@@ -457,7 +457,7 @@ case "$*" in
   *"--method POST"*) echo '{}' ;;
   *"/git/ref/tags/"*) [ -n "$FAKE_REF" ] || { echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; printf '%s\\n' "$FAKE_REF" ;;
   *"/git/tags/"*) printf '%s\\n' "$FAKE_TAG" ;;
-  *"/branches/\${RUN_REF#refs/heads/}") printf '%s\\n' "$FAKE_BRANCH" ;;
+  *"/branches/legacy") printf '%s\\n' "$FAKE_BRANCH" ;;
   *"/branches/"*) echo '{"message":"Branch not found","status":"404"}'; echo "gh: Branch not found (HTTP 404)" >&2; exit 1 ;;
   *"/compare/"*) printf '{"status":"%s"}\\n' "$FAKE_COMPARE" ;;
   *) exit 1 ;;
@@ -505,7 +505,7 @@ test("release tags with an annotated tag that names the uploaded build", async (
   }
 });
 
-test("delivery takes the protected main or legacy head it was dispatched on, or a published v* tag, and nothing else", async (t) => {
+test("delivery takes the protected legacy head it was dispatched on, or a published v* tag, and nothing else", async (t) => {
   const run = await stepRun("delivery-ref.yml", "validate", "Validate the workflow event ref and SHA");
   const valid = {
     RUN_SHA: SHA, EXPECTED_SHA: SHA, EVENT_NAME: "workflow_dispatch", ALLOW_RELEASE_TAG: "false", RELEASE_TAG: "",
@@ -519,12 +519,10 @@ test("delivery takes the protected main or legacy head it was dispatched on, or 
     return { ...result, output: await readFile(output, "utf8") };
   };
 
-  for (const branch of ["main", "legacy"]) {
-    const approved = await deliver({ RUN_REF: `refs/heads/${branch}` });
-    assert.equal(approved.status, 0, `${branch}: ${approved.stderr}`);
-    assert.equal(approved.output, `sha=${SHA}\n`, branch);
-    assert.deepEqual(approved.calls, [`api repos/putdotio/putio-ios/branches/${branch}`], `${branch} is checked against its own protected head`);
-  }
+  const approved = await deliver({ RUN_REF: "refs/heads/legacy" });
+  assert.equal(approved.status, 0, approved.stderr);
+  assert.equal(approved.output, `sha=${SHA}\n`);
+  assert.deepEqual(approved.calls, ["api repos/putdotio/putio-ios/branches/legacy"], "legacy is checked against its protected head");
   const release = { EVENT_NAME: "release", ALLOW_RELEASE_TAG: "true", EXPECTED_SHA: "" };
   const tag = await deliver({ ...release, RUN_REF: "refs/tags/v3.0.1", RELEASE_TAG: "v3.0.1" });
   assert.equal(tag.status, 0, tag.stderr);
@@ -532,9 +530,10 @@ test("delivery takes the protected main or legacy head it was dispatched on, or 
   assert.deepEqual(tag.calls, [], "a release tag needs no branch lookup");
 
   const refusals: [string, Record<string, string>, RegExp][] = [
-    ["a dispatch from next", { RUN_REF: "refs/heads/next" }, /accepts only the protected delivery branch.*, not refs\/heads\/next$/m],
-    ["a dispatch from a feature branch", { RUN_REF: "refs/heads/feature" }, /accepts only the protected delivery branch.*, not refs\/heads\/feature$/m],
-    ["a release tag the caller doesn't allow", { RUN_REF: "refs/tags/v3.0.1", EVENT_NAME: "release", RELEASE_TAG: "v3.0.1" }, /accepts only the protected delivery branch.*, not refs\/tags\/v3\.0\.1$/m],
+    ["a dispatch from main", { RUN_REF: "refs/heads/main" }, /accepts only protected legacy.*, not refs\/heads\/main$/m],
+    ["a dispatch from next", { RUN_REF: "refs/heads/next" }, /accepts only protected legacy.*, not refs\/heads\/next$/m],
+    ["a dispatch from a feature branch", { RUN_REF: "refs/heads/feature" }, /accepts only protected legacy.*, not refs\/heads\/feature$/m],
+    ["a release tag the caller doesn't allow", { RUN_REF: "refs/tags/v3.0.1", EVENT_NAME: "release", RELEASE_TAG: "v3.0.1" }, /accepts only protected legacy.*, not refs\/tags\/v3\.0\.1$/m],
     ["a release tag that isn't semantic", { ...release, RUN_REF: "refs/tags/vfoo", RELEASE_TAG: "vfoo" }, /exact semantic v\* tag ref/],
     ["a release tag that isn't the run ref", { ...release, RUN_REF: "refs/tags/v3.0.1", RELEASE_TAG: "v3.0.2" }, /exact semantic v\* tag ref/],
     ["a dispatch without expected_sha", { RUN_REF: "refs/heads/legacy", EXPECTED_SHA: "" }, /requires an exact expected_sha/],
@@ -550,11 +549,11 @@ test("delivery takes the protected main or legacy head it was dispatched on, or 
   }
 });
 
-test("submit takes the commit an annotated Release tag on the protected delivery branch names for the build", async (t) => {
-  const run = await stepRun("submit.yml", "validate-tag", "Resolve the release tag on the protected delivery branch");
+test("submit takes the commit an annotated Release tag on protected legacy names for the build", async (t) => {
+  const run = await stepRun("submit.yml", "validate-tag", "Resolve the release tag on protected legacy");
   const head = "c".repeat(40);
   const valid = {
-    RUN_REF: "refs/heads/main", VERSION: "3.0.1", BUILD_NUMBER: "261019.1230",
+    RUN_REF: "refs/heads/legacy", VERSION: "3.0.1", BUILD_NUMBER: "261019.1230",
     FAKE_REF: annotatedRef, FAKE_TAG: tagObject(SHA, "261019.1230"),
     FAKE_BRANCH: JSON.stringify({ protected: true, commit: { sha: head } }), FAKE_COMPARE: "ahead",
   };
@@ -566,14 +565,12 @@ test("submit takes the commit an annotated Release tag on the protected delivery
     return { ...result, output: await readFile(output, "utf8") };
   };
 
-  for (const branch of ["main", "legacy"]) {
-    const later = await submit({ RUN_REF: `refs/heads/${branch}` });
-    assert.equal(later.status, 0, `${branch}: ${later.stderr}`);
-    assert.equal(later.output, `sha=${SHA}\n`, `an unrelated commit on ${branch} after the tag doesn't block it, and Submit checks out the tag`);
-    assert.ok(later.calls.includes(`api repos/putdotio/putio-ios/branches/${branch}`), `${branch} vouches for the tags dispatched from it`);
-    assert.ok(later.calls.some((call) => call.includes(`/compare/${SHA}...${head}`)), `the tag must be an ancestor of the ${branch} head, not the reverse`);
-    assert.equal((await submit({ RUN_REF: `refs/heads/${branch}`, FAKE_COMPARE: "identical" })).status, 0, `the tag at the ${branch} head`);
-  }
+  const later = await submit({});
+  assert.equal(later.status, 0, later.stderr);
+  assert.equal(later.output, `sha=${SHA}\n`, "an unrelated commit on legacy after the tag doesn't block it, and Submit checks out the tag");
+  assert.ok(later.calls.includes("api repos/putdotio/putio-ios/branches/legacy"), "legacy vouches for the tag");
+  assert.ok(later.calls.some((call) => call.includes(`/compare/${SHA}...${head}`)), "the tag must be an ancestor of the legacy head, not the reverse");
+  assert.equal((await submit({ FAKE_COMPARE: "identical" })).status, 0, "the tag at the legacy head");
 
   const refusals: [string, Record<string, string>, RegExp][] = [
     ["a missing tag", { FAKE_REF: "" }, /does not exist/],
@@ -582,13 +579,12 @@ test("submit takes the commit an annotated Release tag on the protected delivery
     ["a tag message Release didn't write", { FAKE_TAG: tagObject(SHA, "261019.1230").replace("put.io 3.0.1", "hand-made") }, /not the tag Release creates/],
     ["a wrong Build-Number", { FAKE_TAG: tagObject(SHA, "261018.1200") }, /does not name build/],
     ["a longer Build-Number", { FAKE_TAG: tagObject(SHA, "261019.12300") }, /does not name build/],
-    ["a tagged commit behind no main head", { FAKE_COMPARE: "diverged" }, /not on the protected delivery branch main/],
-    ["a tagged commit ahead of main", { FAKE_COMPARE: "behind" }, /not on the protected delivery branch main/],
-    ["a tagged commit behind no legacy head", { RUN_REF: "refs/heads/legacy", FAKE_COMPARE: "diverged" }, /not on the protected delivery branch legacy/],
-    ["an unprotected main", { FAKE_BRANCH: JSON.stringify({ protected: false, commit: { sha: head } }) }, /main is not protected/],
-    ["an unprotected legacy", { RUN_REF: "refs/heads/legacy", FAKE_BRANCH: JSON.stringify({ protected: false, commit: { sha: head } }) }, /legacy is not protected/],
-    ["a dispatch from next", { RUN_REF: "refs/heads/next" }, /only from the protected delivery branch/],
-    ["a dispatch from a feature branch", { RUN_REF: "refs/heads/feature" }, /only from the protected delivery branch/],
+    ["a tagged commit behind no legacy head", { FAKE_COMPARE: "diverged" }, /not on protected legacy/],
+    ["a tagged commit ahead of legacy", { FAKE_COMPARE: "behind" }, /not on protected legacy/],
+    ["an unprotected legacy", { FAKE_BRANCH: JSON.stringify({ protected: false, commit: { sha: head } }) }, /legacy is not protected/],
+    ["a dispatch from main", { RUN_REF: "refs/heads/main" }, /only from protected legacy, not refs\/heads\/main$/m],
+    ["a dispatch from next", { RUN_REF: "refs/heads/next" }, /only from protected legacy, not refs\/heads\/next$/m],
+    ["a dispatch from a feature branch", { RUN_REF: "refs/heads/feature" }, /only from protected legacy, not refs\/heads\/feature$/m],
   ];
   for (const [name, overrides, reason] of refusals) {
     const refused = await submit(overrides);
