@@ -37,7 +37,7 @@ jobs:
       sha: ${{ steps.tag.outputs.sha }}
 
     steps:
-      - name: Resolve the release tag on protected main
+      - name: Resolve the release tag on the protected delivery branch
         id: tag
         env:
           GH_TOKEN: ${{ github.token }}
@@ -46,8 +46,8 @@ jobs:
           BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
           set -euo pipefail
-          if [ "$RUN_REF" != refs/heads/main ]; then
-            echo "Submit runs only from protected main, not $RUN_REF" >&2
+          if [ "$RUN_REF" != refs/heads/main ] && [ "$RUN_REF" != refs/heads/legacy ]; then
+            echo "Submit runs only from the protected delivery branch, not $RUN_REF" >&2
             exit 1
           fi
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || ! [[ "$BUILD_NUMBER" =~ ^[0-9]{1,6}(\.[0-9]{1,6}){0,2}$ ]]; then
@@ -76,15 +76,16 @@ jobs:
             exit 1
           fi
 
-          branch="$(gh api "repos/$GITHUB_REPOSITORY/branches/main")"
-          if [ "$(jq -r .protected <<< "$branch")" != true ]; then
-            echo "main is not protected, so it vouches for no commit" >&2
+          branch="${RUN_REF#refs/heads/}"
+          branch_json="$(gh api "repos/$GITHUB_REPOSITORY/branches/$branch")"
+          if [ "$(jq -r .protected <<< "$branch_json")" != true ]; then
+            echo "$branch is not protected, so it vouches for no commit" >&2
             exit 1
           fi
-          head="$(jq -r .commit.sha <<< "$branch")"
+          head="$(jq -r .commit.sha <<< "$branch_json")"
           status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$head?per_page=1" | jq -r .status)"
           if [ "$status" != ahead ] && [ "$status" != identical ]; then
-            echo "$tag points at $sha, which is not on protected main ($status from $head)" >&2
+            echo "$tag points at $sha, which is not on the protected delivery branch $branch ($status from $head)" >&2
             exit 1
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"

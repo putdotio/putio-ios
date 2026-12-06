@@ -205,7 +205,7 @@ test("install-signing exports the picked profile, keeps its secrets private, and
   assert.doesNotMatch(unmatched.env, /PUTIO_PROVISIONING_PROFILE_UUID/);
 });
 
-test("the signing check is a dispatch-only release job on protected main", async () => {
+test("the signing check is a dispatch-only release job on the protected delivery branch", async () => {
   const workflow = parse(await readFile(new URL("../.github/workflows/signing-check.yml", import.meta.url), "utf8")) as {
     on: Record<string, unknown>;
     jobs: Record<string, { uses?: string; needs?: string; environment?: string; steps?: { name?: string; run?: string; if?: string; env?: Record<string, string> }[] }>;
