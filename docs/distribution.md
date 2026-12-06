@@ -60,6 +60,17 @@ its privacy manifest, every framework it links, and each release value, and
 carries no harness media, test bundle, or debug dylib. dSYMs go to a 90-day run
 artifact and, except on a dry run, to Sentry.
 
+After both apps upload, the lane tags the commit `v<version>-<build>` as the
+`putio-ci` App, with an annotated tag that names the build number. A dry run
+creates no tag. [The tag tool](../scripts/release-tag.ts) refuses a tag that
+exists for another commit or build. The tag maps a TestFlight build to its
+commit:
+
+```bash
+git fetch origin tag v<version>-<build>
+git rev-list -n 1 v<version>-<build>
+```
+
 Check the archive path without credentials; it validates the archive and
 exports nothing:
 

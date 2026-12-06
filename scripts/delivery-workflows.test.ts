@@ -22,6 +22,7 @@ type Job = Readonly<{
   needs?: string | string[];
   if?: string;
   environment?: string;
+  permissions?: Record<string, string>;
   env?: Env;
   strategy?: { matrix?: { include?: { config?: string }[] } };
   steps?: Step[];
@@ -29,6 +30,7 @@ type Job = Readonly<{
 type Workflow = Readonly<{
   on: Record<string, { inputs?: Record<string, { default?: unknown }> }>;
   concurrency?: { group?: string; "cancel-in-progress"?: boolean };
+  defaults?: { run?: { shell?: string } };
   env?: Env;
   jobs: Record<string, Job>;
 }>;
@@ -50,6 +52,71 @@ test("a beta dry run uploads nothing, and only the uploads skip", () => {
   assert.equal(uploads.length, 2);
   assert.deepEqual(betaSteps.filter((step) => /inputs\.dry_run/.test(step.if ?? "")), uploads);
   for (const upload of uploads) assert.equal(upload.if, "${{ !inputs.dry_run }}", upload.name);
+});
+
+test("Beta tags the build only after both platforms upload it, and never on a dry run", () => {
+  const job = beta.jobs.tag;
+  assert.equal(job?.if, "${{ !inputs.dry_run }}", "a status function would tag a build one platform never uploaded");
+  assert.deepEqual(job?.needs, ["ref", "inputs", "archive"]);
+  assert.deepEqual(job?.permissions, { contents: "read" });
+  const steps = job?.steps ?? [];
+  const mint = steps.find((step) => /actions\/create-github-app-token@/.test(step.uses ?? ""));
+  assert.equal(mint?.id, "token");
+  assert.equal(mint?.with?.["permission-contents"], "write");
+  assert.equal(mint?.with?.repositories, "${{ github.event.repository.name }}");
+  const create = steps.find((step) => /release-tag\.ts build /.test(step.run ?? ""));
+  assert.deepEqual(create?.env, {
+    GITHUB_TOKEN: "${{ steps.token.outputs.token }}",
+    VERSION: "${{ inputs.version }}",
+    BUILD_NUMBER: "${{ needs.inputs.outputs.build-number }}",
+    SHA: "${{ needs.ref.outputs.sha }}",
+  });
+  assert.match(create?.run ?? "", /--version "\$VERSION" --build-number "\$BUILD_NUMBER" --commit "\$SHA"/);
+  assert.equal(beta.jobs.archive?.env?.PUTIO_BETA_BUILD_NUMBER, create?.env?.BUILD_NUMBER, "the tag names the archived build");
+  assert.equal(beta.jobs.archive?.env?.PUTIO_BETA_VERSION, create?.env?.VERSION);
+});
+
+test("a failed tag command fails its step", async (t) => {
+  assert.equal(beta.defaults?.run?.shell, "bash", "the bash shell runs steps with pipefail");
+  const create = beta.jobs.tag?.steps?.find((step) => /release-tag\.ts build /.test(step.run ?? ""));
+  const dir = await mkdtemp(join(tmpdir(), "putio-delivery-tag-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(join(dir, "node"), '#!/bin/bash\necho "$*" >> "$NODE_LOG"\nexit "$NODE_STATUS"\n');
+  await chmod(join(dir, "node"), 0o755);
+  await writeFile(join(dir, "step.sh"), create?.run ?? "");
+  const run = (status: string) =>
+    spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", join(dir, "step.sh")], {
+      encoding: "utf8",
+      env: {
+        PATH: `${dir}:${process.env.PATH}`,
+        NODE_LOG: join(dir, "node.log"),
+        NODE_STATUS: status,
+        GITHUB_STEP_SUMMARY: join(dir, "summary"),
+        VERSION: "4.0.0",
+        BUILD_NUMBER: "261205.2112",
+        SHA: "a".repeat(40),
+      },
+    });
+  assert.equal(run("0").status, 0);
+  assert.equal(run("1").status, 1);
+  assert.equal(
+    await readFile(join(dir, "node.log"), "utf8"),
+    `scripts/release-tag.ts build --version 4.0.0 --build-number 261205.2112 --commit ${"a".repeat(40)}\n`.repeat(2),
+  );
+});
+
+test("the putio-ci key reaches only the step that mints the tag token", () => {
+  const reached: string[] = [];
+  for (const [file, workflow] of [["beta.yml", beta], ["screenshots.yml", listing], ["submit.yml", submit], ["delivery-ref.yml", deliveryRef]] as const) {
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      for (const step of job.steps ?? []) {
+        if (/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([step.with, step.env, step.run]))) reached.push(`${file} ${name} ${step.id}`);
+      }
+      if (/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([job.env]))) reached.push(`${file} ${name}`);
+    }
+    if (/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([workflow.env]))) reached.push(file);
+  }
+  assert.deepEqual(reached, ["beta.yml tag token"]);
 });
 
 test("a listing dry run changes nothing in App Store Connect", () => {
