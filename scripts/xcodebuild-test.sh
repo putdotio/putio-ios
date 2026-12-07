@@ -14,6 +14,7 @@ bundle=""
 label=""
 workers=""
 filters=""
+skip_build=0
 
 fatal() {
     echo "xcodebuild-test: $*" >&2
@@ -54,12 +55,16 @@ while [ $# -gt 0 ]; do
 -skip-testing:$2"
             shift 2
             ;;
+        --skip-build)
+            skip_build=1
+            shift
+            ;;
         -h|--help)
             cat <<'USAGE'
 Builds one test scheme and runs it on an ephemeral iPhone simulator.
 
   scripts/xcodebuild-test.sh --scheme <scheme> --result-bundle <path.xcresult> --label <label>
-      [--parallel-workers N] [--only-testing <id>]... [--skip-testing <id>]...
+      [--parallel-workers N] [--only-testing <id>]... [--skip-testing <id>]... [--skip-build]
 
 PUTIO_SIMULATOR_ID targets an existing device, which is never deleted.
 USAGE
@@ -115,9 +120,14 @@ destination="platform=iOS Simulator,id=$device_id"
 echo "Using iPhone simulator destination: $destination"
 
 rm -rf "$bundle"
-xcodebuild -workspace "$WORKSPACE" -scheme "$scheme" -configuration Debug \
-    -xcconfig "$XCCONFIG" -destination "$destination" -onlyUsePackageVersionsFromResolvedFile \
-    build-for-testing -quiet
+if [ "$skip_build" = 0 ]; then
+    set -- -workspace "$WORKSPACE" -scheme "$scheme" -configuration Debug \
+        -xcconfig "$XCCONFIG" -destination "$destination" -onlyUsePackageVersionsFromResolvedFile
+    if [ "${PUTIO_PACKAGES_CACHED:-0}" = "1" ]; then
+        set -- "$@" -disableAutomaticPackageResolution -skipPackageUpdates
+    fi
+    xcodebuild "$@" build-for-testing -quiet
+fi
 
 if [ -n "$boot_pid" ]; then
     wait "$boot_pid" || fatal "booting $device_id failed"
@@ -129,6 +139,9 @@ set -- -collect-test-diagnostics never -enableCodeCoverage NO \
     -maximum-test-execution-time-allowance 300
 if [ -n "$workers" ]; then
     set -- "$@" -parallel-testing-enabled YES -parallel-testing-worker-count "$workers"
+fi
+if [ "${PUTIO_PACKAGES_CACHED:-0}" = "1" ]; then
+    set -- "$@" -disableAutomaticPackageResolution -skipPackageUpdates
 fi
 set -f
 old_ifs=$IFS

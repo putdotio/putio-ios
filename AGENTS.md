@@ -47,9 +47,9 @@ when they apply:
 | Change                             | Proof                                                                                                                                                     |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Packages or build settings         | `mise run release-launch`; also before dispatching Beta or Release                                                                                        |
-| SDK-backed app flow                | `mise run e2e-simulator` before live-account checks; pull-request CI doesn't run it                                                                       |
+| SDK-backed app flow                | `mise run e2e-simulator` before live-account checks; pull-request CI also runs it                                                                         |
 | Auth, keychain, or signed-in state | `mise run verify` and `mise run run-simulator`                                                                                                            |
-| Screen layout or copy              | `mise run screenshots-verify`; `e2e-simulator` skips the screenshot walk                                                                                  |
+| Screen layout or copy              | `mise run screenshots-verify`; pull-request CI also runs the screenshot walk                                                                              |
 | Intentional visual change          | Re-record [visual baselines](CONTRIBUTING.md#visual-baselines); also refresh [App Store images](CONTRIBUTING.md#app-store-images) if a store slot changed |
 | File previews                      | Smoke-test in a simulator with real image and PDF files                                                                                                   |
 | Performance-sensitive work         | Profile it as [Measure Performance](CONTRIBUTING.md#measure-performance) says; run `mise run verify` and `mise run e2e-simulator`                         |

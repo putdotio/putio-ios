@@ -245,12 +245,20 @@ const evaluateIf = (condition: string, context: Record<string, string>): boolean
   return Boolean(new Function(`return (${js});`)());
 };
 
-test("CI verifies pushes to legacy, only those pushes save the compilation cache, and verify-app holds no actions: write", async () => {
+test("CI verifies pushes to legacy, only those pushes save the compilation cache, and verify jobs hold no actions: write", async () => {
   const ci = await loadYaml(".github/workflows/ci.yml");
   assert.deepEqual(recordAt(recordAt(ci, "on", "ci.yml"), "push", "ci.yml.on").branches, ["legacy"]);
-  const verifyApp = recordAt(recordAt(ci, "jobs", "ci.yml"), "verify-app", "ci.yml.jobs");
-  const verifyPerms = recordAt(verifyApp, "permissions", "ci.yml.jobs.verify-app");
-  assert.equal(verifyPerms.actions, undefined, "verify-app must not hold actions: write");
+  const ciJobs = recordAt(ci, "jobs", "ci.yml");
+  for (const jobName of ["verify-app", "verify-e2e"] as const) {
+    const job = recordAt(ciJobs, jobName, "ci.yml.jobs");
+    const perms = recordAt(job, "permissions", `ci.yml.jobs.${jobName}`);
+    assert.equal(perms.actions, undefined, `${jobName} must not hold actions: write`);
+  }
+  const verifyE2eSteps = arrayAt(recordAt(ciJobs, "verify-e2e", "ci.yml.jobs"), "steps", "ci.yml.jobs.verify-e2e").map((entry) =>
+    asRecord(entry, "step"),
+  );
+  assert.ok(verifyE2eSteps.some((step) => /\bmise run e2e-simulator\b/.test(String(step.run ?? ""))), "verify-e2e runs the mocked E2E suite");
+  assert.ok(verifyE2eSteps.some((step) => /\bmise run screenshots-verify\b/.test(String(step.run ?? ""))), "verify-e2e runs the screenshot walk");
   const writers: RecordValue[] = [];
   for (const name of (await readdir(new URL("../.github/workflows/", import.meta.url))).sort()) {
     if (!/\.ya?ml$/.test(name)) continue;
