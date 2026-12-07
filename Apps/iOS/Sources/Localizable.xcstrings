@@ -544,7 +544,7 @@
       }
     },
     "Chromecast" : {
-      "comment" : "ios-only: no Android string for the fallback Cast receiver name (putio-android#847)",
+      "comment" : "android: mobile_cast_unnamed_receiver",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1780,7 +1780,7 @@
       }
     },
     "It may have been moved or deleted." : {
-      "comment" : "android: mobile_downloads_status_failed_unavailable | differs: iOS board wording",
+      "comment" : "android: mobile_state_error_not_found",
       "localizations" : {
         "en" : {
           "stringUnit" : {
