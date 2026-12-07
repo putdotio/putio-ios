@@ -58,7 +58,7 @@ jobs:
       ios: ${{ steps.passed.outputs.ios != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.ios == 'true') }}
       tvos: ${{ steps.passed.outputs.tvos != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.tvos == 'true') }}
       release-schemes: ${{ steps.release-schemes.outputs.schemes }}
-      macos-runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !startsWith(github.head_ref, 'dependabot/') && !startsWith(github.head_ref, 'renovate/') && !endsWith(github.actor, '[bot]') && vars.CI_RUNNER_MACOS || 'xcode-27' }}
+      macos-runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !startsWith(github.head_ref || github.ref_name, 'dependabot/') && !startsWith(github.head_ref || github.ref_name, 'renovate/') && !endsWith(github.actor, '[bot]') && vars.CI_RUNNER_MACOS || 'xcode-27' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -294,7 +294,7 @@ jobs:
     concurrency:
       group: main-ci-checks-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.checks == 'true' }}
-    runs-on: ${{ needs.changes.outputs.macos-runner }}
+    runs-on: ${{ needs.changes.outputs.macos-runner || 'xcode-27' }}
     timeout-minutes: 30
 
     steps:
@@ -318,7 +318,7 @@ jobs:
     concurrency:
       group: main-ci-tvos-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.tvos == 'true' }}
-    runs-on: ${{ needs.changes.outputs.macos-runner }}
+    runs-on: ${{ needs.changes.outputs.macos-runner || 'xcode-27' }}
     timeout-minutes: 30
 
     steps:
@@ -358,7 +358,7 @@ jobs:
     concurrency:
       group: main-ci-ios-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.ios == 'true' }}
-    runs-on: ${{ needs.changes.outputs.macos-runner }}
+    runs-on: ${{ needs.changes.outputs.macos-runner || 'xcode-27' }}
     timeout-minutes: 30
 
     steps:
@@ -423,7 +423,7 @@ jobs:
     concurrency:
       group: main-ci-build-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.build == 'true' }}
-    runs-on: ${{ needs.changes.outputs.macos-runner }}
+    runs-on: ${{ needs.changes.outputs.macos-runner || 'xcode-27' }}
     timeout-minutes: 30
 
     steps:
@@ -455,8 +455,8 @@ jobs:
   # template from the repository's 10 GB budget.
   prune-caches:
     name: Prune superseded caches
-    needs: [checks, tvos, ios, build]
-    if: ${{ !cancelled() && github.event_name == 'push' }}
+    needs: [changes, checks, tvos, ios, build]
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.changes.outputs.macos-runner == 'xcode-27' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
