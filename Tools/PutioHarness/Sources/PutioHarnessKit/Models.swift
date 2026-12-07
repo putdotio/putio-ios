@@ -2123,6 +2123,10 @@ enum BrowserJourneyContract {
       "InactiveAccountJourneyTests/testPlaybackOnAnInactiveAccountShowsTheAccountNotice",
       attachmentNames: ["runtime-inactive-playback"], timeAllowance: 90),
     JourneyPreflight(
+      "inactive-corrupt-download",
+      "InactiveAccountJourneyTests/testACorruptDownloadOnAnInactiveAccountKeepsTryAgain",
+      attachmentNames: ["runtime-inactive-corrupt-download"], timeAllowance: 90),
+    JourneyPreflight(
       "inactive-family",
       "InactiveAccountJourneyTests/testFamilyMemberSeesTheFamilyPlanNoticeWithoutADate"),
     JourneyPreflight(
