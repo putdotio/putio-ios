@@ -460,7 +460,7 @@ struct TVAccountScreen: View {
           .padding(.horizontal, -TVAccountLayout.focusOverflow)
           .padding(.bottom, -TVAccountLayout.focusOverflow)
       }
-      .defaultFocus($focusedRow, Self.firstRow(for: account))
+      .defaultFocus($focusedRow, restingRow)
       TVAccountPanel(content: panel(for: shownRow))
         .frame(width: TVAccountLayout.panelWidth)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -488,6 +488,11 @@ struct TVAccountScreen: View {
 
   private var shownRow: TVAccountRow {
     panelRow ?? initialRow ?? Self.firstRow(for: account)
+  }
+
+  private var restingRow: TVAccountRow {
+    guard let panelRow, !panelRow.opensMenu else { return Self.firstRow(for: account) }
+    return panelRow
   }
 
   static func firstRow(for account: PutioAccountSnapshot) -> TVAccountRow {
@@ -664,6 +669,13 @@ struct TVAccountScreen: View {
 }
 
 extension TVAccountRow {
+  var opensMenu: Bool {
+    switch self {
+    case .defaultSort, .playedThreshold, .proxy: true
+    default: false
+    }
+  }
+
   /// Show Home and autoplay are kept apart from the account's settings, so
   /// a stale account doesn't block them.
   var savesToAccount: Bool {
