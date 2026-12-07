@@ -79,22 +79,31 @@ type GitHubContext = Readonly<{
 // Covers the expression subset these concurrency settings and conditions use
 // (`github.*`, quoted strings, `==`, `!=`, `&&`, `||`, `!`, and `cancelled()`,
 // which is false here). Property access is null-safe, as in GitHub expressions.
-const evaluate = (value: unknown, github: GitHubContext): unknown => {
+const evaluate = (
+  value: unknown,
+  github: GitHubContext,
+  needs: Record<string, { outputs?: Record<string, string> }> = {},
+): unknown => {
   if (typeof value !== "string") return value;
   const run = (expression: string): unknown => {
-    assert.match(expression, /^(?:[\w.\s'=!&|]|cancelled\(\))+$/, `unsupported expression: ${expression}`);
-    const nullSafe = expression.replace(/(\w)\.(?=\w)/g, "$1?.");
-    return new Function("github", "cancelled", `return (${nullSafe});`)(github, () => false) as unknown;
+    assert.match(expression, /^(?:[\w.\-\s'=!&|]|cancelled\(\))+$/, `unsupported expression: ${expression}`);
+    const bracketed = expression.replace(/\.([A-Za-z_][\w-]*-[\w-]*)/g, '?.["$1"]');
+    const nullSafe = bracketed.replace(/(\w)\.(?=\w)/g, "$1?.");
+    return new Function("github", "needs", "cancelled", `return (${nullSafe});`)(github, needs, () => false) as unknown;
   };
   const whole = /^\$\{\{([^}]*)\}\}$/.exec(value);
   if (whole) return run(whole[1] ?? "");
   return value.replace(/\$\{\{([^}]*)\}\}/g, (_, expression: string) => String(run(expression)));
 };
 
-const runs = (condition: unknown, github: GitHubContext): unknown => {
+const runs = (
+  condition: unknown,
+  github: GitHubContext,
+  needs: Record<string, { outputs?: Record<string, string> }> = {},
+): unknown => {
   if (condition === undefined) return true;
   const text = String(condition);
-  return evaluate(text.includes("${{") ? text : `\${{ ${text} }}`, github);
+  return evaluate(text.includes("${{") ? text : `\${{ ${text} }}`, github, needs);
 };
 
 const pushTo = (branch: string): GitHubContext => ({
@@ -300,14 +309,17 @@ test("a push skips Checks and a test lane that passed on its tree in a pull requ
   assert.equal(unknownTree.calls, "", "a push without a tree looks nothing up");
 });
 
-test("cache pruning runs only for a push and keeps the newest entries on main", async () => {
+test("cache pruning runs only for a hosted push and keeps the newest entries on main", async () => {
   const workflow = await loadWorkflow("ci.yml");
   const job = recordAt(recordAt(workflow, "jobs", "ci.yml"), "prune-caches", "jobs");
   const step = stepIn(workflow, "prune-caches", (value) => value.run === "node scripts/prune-actions-caches.ts");
-  assert.equal(runs(job.if, pushTo("main")), true);
+  const hosted = { changes: { outputs: { "macos-runner": "xcode-27" } } };
+  const pool = { changes: { outputs: { "macos-runner": "zebroid-oss-macos" } } };
+  assert.equal(runs(job.if, pushTo("main"), hosted), true);
+  assert.equal(runs(job.if, pushTo("main"), pool), false, "pool pushes write Falcondev caches, not GitHub Actions caches");
   assert.equal(stepEnv(step, pushTo("main")).PRUNE_REF, "refs/heads/main");
-  assert.equal(runs(job.if, pullRequestInto("main")), false, "a pull request ref names no branch to prune");
-  assert.equal(runs(job.if, dispatchOn("main")), false, "a dispatch saves no caches");
+  assert.equal(runs(job.if, pullRequestInto("main"), hosted), false, "a pull request ref names no branch to prune");
+  assert.equal(runs(job.if, dispatchOn("main"), hosted), false, "a dispatch saves no caches");
 });
 
 const laneFilters = async (): Promise<Map<string, readonly string[]>> => {

@@ -37,8 +37,18 @@ runs:
         version: "2026.12.3"
         cache_save: ${{ github.event_name == 'push' }}
 
-    - name: Restore pnpm store cache
+    - name: Restore and save pnpm store cache
+      if: github.event_name == 'push'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/Library/pnpm/store
+        key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: |
+          ${{ runner.os }}-pnpm-
+
+    - name: Restore pnpm store cache
+      if: github.event_name != 'push'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/Library/pnpm/store
         key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
@@ -73,9 +83,18 @@ runs:
 
     # SwiftPM rebuilds a restored .build because checkout resets file times, so
     # the finished harness binary is cached instead, keyed on its sources.
-    - name: Restore the harness binary
+    - name: Restore and save the harness binary
       id: harness-binary
+      if: github.event_name == 'push'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/putio-harness
+        key: ${{ runner.os }}-${{ runner.arch }}-putio-harness-${{ hashFiles('Tools/PutioHarness/Package.swift', 'Tools/PutioHarness/Sources/**') }}
+
+    - name: Restore the harness binary
+      id: harness-binary-restore
+      if: github.event_name != 'push'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/putio-harness
         key: ${{ runner.os }}-${{ runner.arch }}-putio-harness-${{ hashFiles('Tools/PutioHarness/Package.swift', 'Tools/PutioHarness/Sources/**') }}
@@ -90,7 +109,7 @@ runs:
           ${{ runner.os }}-swiftpm-
 
     - name: Restore SwiftPM repository cache
-      if: github.event_name != 'push' && (env.PUTIO_TUIST_DEPENDENCIES_CACHED != '1' || steps.harness-binary.outputs.cache-hit != 'true')
+      if: github.event_name != 'push' && (env.PUTIO_TUIST_DEPENDENCIES_CACHED != '1' || steps.harness-binary-restore.outputs.cache-hit != 'true')
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/Library/Caches/org.swift.swiftpm
@@ -99,7 +118,7 @@ runs:
           ${{ runner.os }}-swiftpm-
 
     - name: Build the harness binary
-      if: steps.harness-binary.outputs.cache-hit != 'true'
+      if: steps.harness-binary.outputs.cache-hit != 'true' && steps.harness-binary-restore.outputs.cache-hit != 'true'
       shell: bash
       run: |
         swift build --package-path Tools/PutioHarness --product putio-harness
