@@ -111,31 +111,44 @@ final class InactiveAccountNoticeTests: XCTestCase {
   func testALocalFileThatFailsOnAnInactiveAccountKeepsItsOwnError() async {
     let owner = account(.inactive, deletion: deletion)
     let member = account(.inactive, subAccount: true)
-    let stored = PutioPlaybackSource(
+    let original = PutioPlaybackSource(
       url: URL(fileURLWithPath: "/offline/441.mkv"), startFromSeconds: 0,
       original: PutioOriginalPlayback(player: .engine))
+    let standard = PutioPlaybackSource(
+      url: URL(fileURLWithPath: "/offline/441.mp4"), startFromSeconds: 0)
     let streamed = PutioPlaybackSource(
       url: URL(string: "https://api.example.test/v2/files/441/stream")!, startFromSeconds: 0)
 
-    let local = PutioVideoPlaybackModel(
-      fileID: PutioFileID(rawValue: 441), initialResolution: .ready(stored),
-      resolveConverted: { _ in .ready(streamed) }, resolve: { _ in .ready(streamed) })
-    await local.loadIfNeeded()
-    await local.playerFailed(.playback, heldSeconds: nil, beforeFirstFrame: true)
+    for stored in [original, standard] {
+      let local = PutioVideoPlaybackModel(
+        fileID: PutioFileID(rawValue: 441), initialResolution: .ready(stored),
+        resolveConverted: { _ in .ready(streamed) }, resolve: { _ in .ready(streamed) })
+      await local.loadIfNeeded()
+      await local.playerFailed(.playback, heldSeconds: nil, beforeFirstFrame: true)
 
-    guard case .failed(let failure) = local.state else {
-      return XCTFail("\(local.state)")
-    }
-    XCTAssertTrue(local.failedSourceIsStored)
-    XCTAssertEqual(failure.recovery, .retry)
-    for account in [owner, member] {
-      XCTAssertNil(
-        failure.inactiveAccountNotice(for: account, sourceIsStored: local.failedSourceIsStored))
+      guard case .failed(let failure) = local.state else {
+        return XCTFail("\(local.state)")
+      }
+      XCTAssertTrue(local.failedSourceIsStored, stored.url.lastPathComponent)
+      XCTAssertEqual(failure.recovery, .retry)
+      for account in [owner, member] {
+        XCTAssertNil(
+          failure.inactiveAccountNotice(for: account, sourceIsStored: local.failedSourceIsStored),
+          stored.url.lastPathComponent)
+      }
+
+      await local.retry()
+      XCTAssertFalse(local.failedSourceIsStored, stored.url.lastPathComponent)
     }
 
-    await local.retry()
-    XCTAssertEqual(local.state, .ready(stored))
-    XCTAssertFalse(local.failedSourceIsStored)
+    let kept = PutioVideoPlaybackModel(
+      fileID: PutioFileID(rawValue: 441), initialResolution: .ready(original),
+      resolve: { _ in .ready(streamed) })
+    await kept.loadIfNeeded()
+    kept.playerFailed()
+    XCTAssertTrue(kept.failedSourceIsStored)
+    await kept.retry()
+    XCTAssertEqual(kept.state, .ready(original))
 
     let remote = PutioVideoPlaybackModel(
       fileID: PutioFileID(rawValue: 441), resolve: { _ in .ready(streamed) })
