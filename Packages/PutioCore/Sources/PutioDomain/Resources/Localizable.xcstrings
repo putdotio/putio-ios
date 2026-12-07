@@ -2306,7 +2306,7 @@
       }
     },
     "It may have been moved or deleted." : {
-      "comment" : "ios-only: no Android message under the file browser and player not-found titles (putio-android#847)",
+      "comment" : "android: mobile_state_error_not_found",
       "localizations" : {
         "en" : {
           "stringUnit" : {
