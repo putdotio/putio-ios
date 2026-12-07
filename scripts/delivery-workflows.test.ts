@@ -245,9 +245,12 @@ const evaluateIf = (condition: string, context: Record<string, string>): boolean
   return Boolean(new Function(`return (${js});`)());
 };
 
-test("CI verifies pushes to legacy, and only those pushes save and prune the compilation cache", async () => {
+test("CI verifies pushes to legacy, only those pushes save the compilation cache, and verify-app holds no actions: write", async () => {
   const ci = await loadYaml(".github/workflows/ci.yml");
   assert.deepEqual(recordAt(recordAt(ci, "on", "ci.yml"), "push", "ci.yml.on").branches, ["legacy"]);
+  const verifyApp = recordAt(recordAt(ci, "jobs", "ci.yml"), "verify-app", "ci.yml.jobs");
+  const verifyPerms = recordAt(verifyApp, "permissions", "ci.yml.jobs.verify-app");
+  assert.equal(verifyPerms.actions, undefined, "verify-app must not hold actions: write");
   const writers: RecordValue[] = [];
   for (const name of (await readdir(new URL("../.github/workflows/", import.meta.url))).sort()) {
     if (!/\.ya?ml$/.test(name)) continue;
@@ -256,11 +259,12 @@ test("CI verifies pushes to legacy, and only those pushes save and prune the com
       const jobRecord = asRecord(job, `${name}.${jobName}`);
       if (jobRecord.steps === undefined) continue;
       for (const step of arrayAt(jobRecord, "steps", jobName).map((entry) => asRecord(entry, "step"))) {
-        if (String(step.uses ?? "").startsWith("actions/cache/save@") || /gh cache delete/.test(String(step.run ?? ""))) writers.push(step);
+        assert.ok(!/gh cache delete/.test(String(step.run ?? "")), `${name}.${jobName} must not prune caches with gh cache delete`);
+        if (String(step.uses ?? "").startsWith("actions/cache/save@")) writers.push(step);
       }
     }
   }
-  assert.ok(writers.length >= 2, "the verify cache is saved and pruned");
+  assert.ok(writers.length >= 1, "the verify cache is saved on legacy pushes");
   for (const step of writers) {
     for (const [event, ref, runs] of [
       ["push", "refs/heads/main", false],
