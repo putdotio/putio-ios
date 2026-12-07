@@ -61,7 +61,7 @@ stateDiagram-v2
 
 ## Deep-link routing (iOS)
 
-Owned by [DeepLinks.swift](../Apps/iOS/Sources/App/DeepLinks.swift); only the `Putio` target registers the `putio` scheme in [Project.swift](../Project.swift).
+Owned by [DeepLinks.swift](../Apps/iOS/Sources/App/DeepLinks.swift); only the `Putio` target registers the `putio` scheme and the `applinks` associated domains in [Project.swift](../Project.swift).
 
 ```mermaid
 flowchart LR

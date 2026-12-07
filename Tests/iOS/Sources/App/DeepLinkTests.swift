@@ -55,6 +55,33 @@ final class DeepLinkTests: XCTestCase {
     }
   }
 
+  func testWebLinkPrefillsTheDeviceCodeWithoutSubmittingAsThePutioSchemeDoes() async throws {
+    let scheme = PutioDeepLink.parse(try XCTUnwrap(URL(string: "putio://link?code=ab12cd")))
+    XCTAssertEqual(scheme, .linkDevice(code: "AB12CD"))
+    for value in ["https://put.io/link?code=ab12cd", "https://app.put.io/link?code=ab12cd"] {
+      let web = try XCTUnwrap(URL(string: value))
+      XCTAssertEqual(PutioDeepLink.parse(web), scheme, value)
+      let model = signedInModel()
+      model.receive(web)
+      await model.resolve(historyEnabled: true) { _ in throw PutioRuntimeError.unknown }
+      guard case .linkDevice(let code) = model.destination else {
+        return XCTFail("\(value) resolved to \(String(describing: model.destination))")
+      }
+      var submissions = 0
+      let form = PutioLinkDeviceModel(
+        actions: PutioAccountSecurityActions(linkDevice: { _ in
+          submissions += 1
+          throw PutioRuntimeError.unknown
+        }), code: code)
+      await Task.yield()
+      XCTAssertEqual(form.code, "AB12CD", value)
+      XCTAssertTrue(form.canLink, value)
+      XCTAssertFalse(form.isLinking, value)
+      XCTAssertNil(form.linkedApp, value)
+      XCTAssertEqual(submissions, 0, value)
+    }
+  }
+
   func testForeignHostsAndAuthenticationCallbacksAreNotConsumed() throws {
     for value in [
       "https://evilput.io/files/1", "https://put.io.invalid/files/1", "http://put.io/files/1",

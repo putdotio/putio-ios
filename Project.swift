@@ -142,13 +142,23 @@ private let releaseInfoPlist: [String: Plist.Value] = [
 private func appInfoPlist(_ entries: [String: Plist.Value]) -> InfoPlist {
   .extendingDefault(with: releaseInfoPlist.merging(entries) { $1 })
 }
-private func sentrySettings(releaseEnvironment: String) -> [Configuration] {
+private func sentrySettings(
+  releaseEnvironment: String, debug: SettingsDictionary = [:], release: SettingsDictionary = [:]
+) -> [Configuration] {
   [
-    .debug(name: .debug, settings: ["PUTIO_SENTRY_ENVIRONMENT": "development"]),
+    .debug(
+      name: .debug, settings: debug.merging(["PUTIO_SENTRY_ENVIRONMENT": "development"]) { $1 }),
     .release(
-      name: .release, settings: ["PUTIO_SENTRY_ENVIRONMENT": .string(releaseEnvironment)]),
+      name: .release,
+      settings: release.merging(["PUTIO_SENTRY_ENVIRONMENT": .string(releaseEnvironment)]) { $1 }),
   ]
 }
+private let pushEntitlementKey = "aps-environment"
+private let pushEnvironmentSetting = "PUTIO_APS_ENVIRONMENT"
+private let iosEntitlements: Entitlements = .dictionary([
+  pushEntitlementKey: "$(\(pushEnvironmentSetting))",
+  "com.apple.developer.associated-domains": ["applinks:put.io", "applinks:*.put.io"],
+])
 
 let project = Project(
   name: "Putio",
@@ -207,6 +217,7 @@ let project = Project(
         ]
       ),
       buildableFolders: ["Apps/iOS/Sources", "Apps/Shared/Sources", "Apps/Shared/Telemetry"],
+      entitlements: iosEntitlements,
       scripts: [
         .post(
           script: """
@@ -253,7 +264,10 @@ let project = Project(
           .merging(intercomBuildSettings) { $1 }
           .merging(appIconBuildSettings) { $1 }
           .merging(provisioningProfile("PUTIO_IOS_PROVISIONING_PROFILE")) { $1 },
-        configurations: sentrySettings(releaseEnvironment: "production"))
+        configurations: sentrySettings(
+          releaseEnvironment: "production",
+          debug: [pushEnvironmentSetting: "development"],
+          release: [pushEnvironmentSetting: "production"]))
     ),
     .target(
       name: "PutioNightly",
