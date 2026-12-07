@@ -82,7 +82,7 @@ struct SessionRootView: View {
     #endif
     .overlay(alignment: .topLeading) {
       #if DEBUG
-        if scenario == .filesBrowser {
+        if scenario == .filesBrowser || scenario == .live {
           Color.clear
             .frame(width: 1, height: 1)
             .accessibilityElement()

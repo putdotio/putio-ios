@@ -95,7 +95,15 @@ enum PutioOfflineQueueFactory {
         }
       }
     } else {
-      queue.observeNetwork()
+      #if DEBUG
+        if scenario == .live, HarnessLiveNetworkCut.isCut {
+          queue.setOnline(false)
+        } else {
+          queue.observeNetwork()
+        }
+      #else
+        queue.observeNetwork()
+      #endif
     }
     return queue
   }

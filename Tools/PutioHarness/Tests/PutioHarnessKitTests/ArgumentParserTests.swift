@@ -169,6 +169,10 @@ import Testing
     ]) == .journey(platform: .ios, scenario: .liveFilesBrowser, runID: nil, output: .text))
   #expect(
     try HarnessArgumentParser.parse([
+      "journey", "--platform", "ios", "--scenario", "live-downloads",
+    ]) == .journey(platform: .ios, scenario: .liveDownloads, runID: nil, output: .text))
+  #expect(
+    try HarnessArgumentParser.parse([
       "journey", "--platform", "tvos", "--scenario", "live-device-sign-in",
     ]) == .journey(platform: .tvos, scenario: .liveDeviceSignIn, runID: nil, output: .text))
   #expect(throws: HarnessFailure.self) {

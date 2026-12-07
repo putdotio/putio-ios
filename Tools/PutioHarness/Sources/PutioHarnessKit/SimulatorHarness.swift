@@ -1267,19 +1267,33 @@ public struct SimulatorHarness {
     // The account and fixtures are checked before anything is built.
     var testEnvironment = [LiveSessionContract.testEnvironment: "1"]
     let fixture = scenario == .liveFilesBrowser ? try live.provisionLiveFixture() : nil
+    let downloads = scenario == .liveDownloads ? try live.resolveDownloadsFixture() : nil
+    let knownCopies = downloads == nil ? [] : try live.sharedFileCopies()
     if let fixture {
       testEnvironment[LiveSessionContract.folderEnvironment] = String(fixture.folderID)
       testEnvironment[LiveSessionContract.fileEnvironment] = String(fixture.fileID)
+    } else if let downloads {
+      testEnvironment.merge(downloads.environment) { _, new in new }
     } else {
       _ = try live.authStatus()
     }
-    let (testIdentifier, attachmentNames) =
-      scenario == .liveFilesBrowser
-      ? (LiveFilesJourneyContract.testIdentifier, LiveFilesJourneyContract.attachmentNames)
-      : (
-        LiveDeviceSignInJourneyContract.testIdentifier,
-        LiveDeviceSignInJourneyContract.attachmentNames
-      )
+    let testIdentifier: String
+    let attachmentNames: [String]
+    var dataAttachmentNames: [String] = []
+    var timeAllowance = (default: 300, maximum: 360)
+    switch scenario {
+    case .liveDownloads:
+      testIdentifier = LiveDownloadsJourneyContract.testIdentifier
+      attachmentNames = LiveDownloadsJourneyContract.attachmentNames
+      dataAttachmentNames = [LiveDownloadsJourneyContract.resultsAttachmentName]
+      timeAllowance = (default: 2_400, maximum: 2_700)
+    case .liveDeviceSignIn:
+      testIdentifier = LiveDeviceSignInJourneyContract.testIdentifier
+      attachmentNames = LiveDeviceSignInJourneyContract.attachmentNames
+    default:
+      testIdentifier = LiveFilesJourneyContract.testIdentifier
+      attachmentNames = LiveFilesJourneyContract.attachmentNames
+    }
 
     try requireCleanSource()
     try requireRevision(sourceRevision)
@@ -1316,9 +1330,10 @@ public struct SimulatorHarness {
             environment: testEnvironment,
             resultBundle: resultBundle,
             attachmentNames: attachmentNames,
+            dataAttachmentNames: dataAttachmentNames,
             artifactDirectory: platformDirectory,
-            defaultExecutionTimeAllowance: 300,
-            maximumExecutionTimeAllowance: 360
+            defaultExecutionTimeAllowance: timeAllowance.default,
+            maximumExecutionTimeAllowance: timeAllowance.maximum
           ) { process in
             try approveDisplayedDeviceCode(
               platform: platform, session: session, process: process, live: live, grant: grant)
@@ -1334,14 +1349,32 @@ public struct SimulatorHarness {
         case .failure(let error):
           cleanupSummary = "cleanup launch failed: \(error); \(LiveCleanup.possiblyLive)"
         }
-        let screenshots: [URL]
+        var copySummary = ""
+        var copyFailure: String?
+        if downloads != nil {
+          switch Result(catching: { try live.removeSharedFileCopies(notIn: knownCopies) }) {
+          case .success(let removed) where removed.isEmpty:
+            copySummary = "; no copy of the shared file reached the account"
+            copyFailure = "the shared file copy never reached the account"
+          case .success(let removed):
+            copySummary =
+              "; removed shared file copies \(removed.map(String.init).joined(separator: ", "))"
+          case .failure(let error):
+            copySummary = "; shared file copies were not removed: \(error)"
+            copyFailure = "shared file copies were not removed: \(error)"
+          }
+        }
+        let artifacts: [URL]
         switch journey {
-        case .success(let urls): screenshots = urls
-        case .failure(let error): throw HarnessFailure("\(error)\nlive session: \(cleanupSummary)")
+        case .success(let urls): artifacts = urls
+        case .failure(let error):
+          throw HarnessFailure("\(error)\nlive session: \(cleanupSummary)\(copySummary)")
         }
         guard case .success(let result?) = cleanup, result.isRevoked else {
-          throw HarnessFailure("live session: \(cleanupSummary)")
+          throw HarnessFailure("live session: \(cleanupSummary)\(copySummary)")
         }
+        if let copyFailure { throw HarnessFailure(copyFailure) }
+        let screenshots = Array(artifacts.prefix(attachmentNames.count))
 
         let pixels = try zip(attachmentNames, screenshots).map {
           try requireMeaningfulScreenshot($1, context: "\($0) attachment")
@@ -1360,16 +1393,17 @@ public struct SimulatorHarness {
           runID: runID,
           commit: sourceRevision,
           session: session,
-          artifactURLs: screenshots,
+          artifactURLs: artifacts,
           directory: platformDirectory,
           fixtureSet: scenario.fixtureSet
         )
         return SurfaceRun(
           platform: platform,
-          artifacts: screenshots + [manifest],
+          artifacts: artifacts + [manifest],
           message:
             "\(scenario.rawValue) journey passed 1/1 tests against \(LiveFixtureContract.profile)"
-            + "\(fixture.map { " (\($0.summary))" } ?? ""); \(cleanupSummary) in "
+            + "\((fixture?.summary ?? downloads?.summary).map { " (\($0))" } ?? ""); "
+            + "\(cleanupSummary)\(copySummary) in "
             + context.relativePath(for: platformDirectory)
         )
       }

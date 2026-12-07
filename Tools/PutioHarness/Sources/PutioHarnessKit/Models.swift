@@ -124,6 +124,7 @@ public enum JourneyScenario: String, CaseIterable, Equatable, Sendable {
   case filesBrowser = "files-browser"
   case deviceSignIn = "device-sign-in"
   case liveFilesBrowser = "live-files-browser"
+  case liveDownloads = "live-downloads"
   case liveDeviceSignIn = "live-device-sign-in"
 
   var fixtureSet: String {
@@ -131,20 +132,21 @@ public enum JourneyScenario: String, CaseIterable, Equatable, Sendable {
     case .filesBrowser: "seeded-runtime-loop-v5"
     case .deviceSignIn: "seeded-device-sign-in-v4"
     case .liveFilesBrowser: "live-devs-auto-fixture-folder-v1"
+    case .liveDownloads: "live-devs-auto-downloads-v1"
     case .liveDeviceSignIn: "live-devs-auto-device-code-v1"
     }
   }
 
   public var platform: HarnessPlatform {
     switch self {
-    case .filesBrowser, .liveFilesBrowser: .ios
+    case .filesBrowser, .liveFilesBrowser, .liveDownloads: .ios
     case .deviceSignIn, .liveDeviceSignIn: .tvos
     }
   }
 
   /// Live scenarios sign in to the devs-auto account; the rest are seeded.
   public var isLive: Bool {
-    self == .liveFilesBrowser || self == .liveDeviceSignIn
+    self == .liveFilesBrowser || self == .liveDownloads || self == .liveDeviceSignIn
   }
 }
 
@@ -378,6 +380,30 @@ enum LiveFilesJourneyContract {
     "live-signed-in", "live-fixture-folder", "live-preview", "live-authorized-apps",
     "live-signed-out",
   ]
+}
+
+enum LiveDownloadsJourneyContract {
+  static let testIdentifier =
+    "PutioUITests/LiveDownloadsJourneyTests/testDownloadsPlayOfflineAndASharedFileCopies"
+  static let attachmentNames = [
+    "live-downloads-signed-in", "live-downloads-finished", "live-downloads-info",
+    "live-downloads-offline-list", "live-downloads-offline-video",
+    "live-downloads-offline-audio", "live-downloads-offline-direct-play",
+    "live-downloads-copied", "live-downloads-signed-out",
+  ]
+  static let resultsAttachmentName = "live-downloads-results"
+  static let multiAudioVideo = ["playback-method-proof-1609", "qa1609-1794499787-5-multi.mkv"]
+  static let mp3 = ["test-files", "audio", "music", "smoke.mp3"]
+  static let flac = ["Demo Library", "Static Bloom – Main Theme.flac"]
+  static let sharedRootID = -2
+  static let sharedFile = "putio-typescript-sdk-shared-friend-fixture.txt"
+  static let videoEnvironment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_VIDEO_PATH"
+  static let videoBytesEnvironment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_VIDEO_BYTES"
+  static let mp3Environment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_MP3_PATH"
+  static let flacEnvironment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_FLAC_PATH"
+  static let sharedEnvironment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_SHARED_PATH"
+  static let sharedNameEnvironment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_SHARED_NAME"
+  static let sharedBytesEnvironment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_SHARED_BYTES"
 }
 
 enum LiveDeviceSignInJourneyContract {
