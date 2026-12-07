@@ -443,7 +443,7 @@ final class LiveDownloadsJourneyTests: XCTestCase {
     try require(item.appears(within: 20), "download \(id) never queued")
     var last = ""
     let finished = waits(timeout) {
-      last = value(item)
+      last = value(item).split(separator: ";").first.map(String.init) ?? ""
       return last == "completed" || last.hasPrefix("failed") || last == "missing"
     }
     try require(finished && last == "completed", "download \(id) reads “\(last)”")
