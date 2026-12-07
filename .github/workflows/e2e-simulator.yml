@@ -36,6 +36,9 @@ jobs:
         with:
           xcode-version: "27"
 
+      - name: Compute cache week
+        run: echo "PUTIO_CAS_WEEK=$(date -u +%G-%V)" >> "$GITHUB_ENV"
+
       - name: Restore Swift packages and compilation cache
         id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -43,11 +46,25 @@ jobs:
           path: |
             ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
             ~/Library/Developer/Xcode/DerivedData/Putio-*/SourcePackages
-          key: verify-e2e-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          key: verify-e2e-xcode27-${{ env.PUTIO_CAS_WEEK }}-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
           restore-keys: |
+            verify-e2e-xcode27-${{ env.PUTIO_CAS_WEEK }}-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
             verify-e2e-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+            verify-app-xcode27-${{ env.PUTIO_CAS_WEEK }}-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
             verify-app-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
             verify-app-xcode27-
+
+      - name: Check package cache match
+        id: packages
+        env:
+          MATCHED_KEY: ${{ steps.cache.outputs.cache-matched-key }}
+          PKG_HASH: ${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+        run: |
+          if [ -n "$PKG_HASH" ] && [ -n "$MATCHED_KEY" ] && [[ "$MATCHED_KEY" == *"-${PKG_HASH}-"* ]]; then
+            echo "cached=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "cached=0" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install mise
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
@@ -57,12 +74,18 @@ jobs:
 
       - name: Install Swift packages and SwiftLint
         env:
-          PUTIO_PACKAGES_CACHED: ${{ contains(steps.cache.outputs.cache-matched-key, hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved')) && '1' || '0' }}
+          PUTIO_PACKAGES_CACHED: ${{ steps.packages.outputs.cached }}
         run: mise run bootstrap-ci
+
+      - name: Sync licensed brand fonts
+        run: |
+          mise run fonts-setup
+          mise run verify-fonts
 
       - name: Run mocked simulator smoke
         env:
-          PUTIO_PACKAGES_CACHED: ${{ contains(steps.cache.outputs.cache-matched-key, hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved')) && '1' || '0' }}
+          PUTIO_PACKAGES_CACHED: ${{ steps.packages.outputs.cached }}
+          PUTIO_SKIP_SWIFTLINT: "1"
         run: >-
           mise run e2e-simulator --
           --parallel-workers 1

@@ -59,10 +59,10 @@ mise run run-simulator
 - `verify`, `e2e-simulator`, `screenshots-verify`, and `screenshots-record`
   each run on an ephemeral simulator. `PUTIO_SIMULATOR_ID=<udid>` reuses a
   device, which keeps its own locale.
-- No CI runs the full `e2e-simulator` suite. The
-  [smoke workflow](.github/workflows/e2e-simulator.yml) runs a few of its tests
-  only on dispatch: run `gh workflow run e2e-simulator.yml --ref legacy` before
-  each Beta.
+- Pull-request and `legacy` CI run `e2e-simulator` and `screenshots-verify`
+  in the `verify-e2e` job alongside `verify-app`. The
+  [smoke workflow](.github/workflows/e2e-simulator.yml) also allows manual
+  dispatch of a small smoke subset: run `gh workflow run e2e-simulator.yml --ref legacy`.
 
 ### Mocked e2e
 

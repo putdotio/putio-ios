@@ -253,12 +253,14 @@ test("CI verifies pushes to legacy, only those pushes save the compilation cache
     const job = recordAt(ciJobs, jobName, "ci.yml.jobs");
     const perms = recordAt(job, "permissions", `ci.yml.jobs.${jobName}`);
     assert.equal(perms.actions, undefined, `${jobName} must not hold actions: write`);
+    assert.match(String(job["runs-on"] ?? ""), /\|\|\s*'xcode-27'/, `${jobName} falls back to xcode-27 if changes fails`);
   }
   const verifyE2eSteps = arrayAt(recordAt(ciJobs, "verify-e2e", "ci.yml.jobs"), "steps", "ci.yml.jobs.verify-e2e").map((entry) =>
     asRecord(entry, "step"),
   );
-  assert.ok(verifyE2eSteps.some((step) => /\bmise run e2e-simulator\b/.test(String(step.run ?? ""))), "verify-e2e runs the mocked E2E suite");
-  assert.ok(verifyE2eSteps.some((step) => /\bmise run screenshots-verify\b/.test(String(step.run ?? ""))), "verify-e2e runs the screenshot walk");
+  const e2eIndex = verifyE2eSteps.findIndex((step) => /\bmise run e2e-simulator\b/.test(String(step.run ?? "")));
+  const walkIndex = verifyE2eSteps.findIndex((step) => /\bmise run screenshots-verify\b.*--skip-build/.test(String(step.run ?? "")));
+  assert.ok(e2eIndex >= 0 && walkIndex > e2eIndex, "verify-e2e builds via e2e-simulator before screenshots-verify -- --skip-build");
   const writers: RecordValue[] = [];
   for (const name of (await readdir(new URL("../.github/workflows/", import.meta.url))).sort()) {
     if (!/\.ya?ml$/.test(name)) continue;
@@ -272,7 +274,7 @@ test("CI verifies pushes to legacy, only those pushes save the compilation cache
       }
     }
   }
-  assert.ok(writers.length >= 1, "the verify cache is saved on legacy pushes");
+  assert.ok(writers.length >= 2, "verify-app and verify-e2e both save their caches on legacy pushes");
   for (const step of writers) {
     for (const [event, ref, runs] of [
       ["push", "refs/heads/main", false],
