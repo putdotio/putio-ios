@@ -1218,7 +1218,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "export PATH=\"$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin\"\nif ! swiftlint=\"$(mise which swiftlint 2>/dev/null)\"; then\n  echo \"warning: SwiftLint skipped: run mise install for the pinned swiftlint\"\n  exit 0\nfi\n\"$swiftlint\"\n";
+			shellScript = "if [ \"${PUTIO_SKIP_SWIFTLINT:-0}\" = \"1\" ]; then exit 0; fi\nexport PATH=\"$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin\"\nif ! swiftlint=\"$(mise which swiftlint 2>/dev/null)\"; then\n  echo \"warning: SwiftLint skipped: run mise install for the pinned swiftlint\"\n  exit 0\nfi\n\"$swiftlint\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

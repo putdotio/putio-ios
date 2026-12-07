@@ -34,4 +34,4 @@ if grep -nE '\$[({]' Putio/en.lproj/*.strings; then
     exit 1
 fi
 
-xcodebuild -list -workspace Putio.xcworkspace
+xcodebuild -list -workspace Putio.xcworkspace -disableAutomaticPackageResolution

@@ -37,13 +37,17 @@ jobs:
           xcode-version: "27"
 
       - name: Restore Swift packages and compilation cache
+        id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
             ~/Library/Developer/Xcode/DerivedData/Putio-*/SourcePackages
-          key: verify-app-xcode27-${{ github.sha }}
-          restore-keys: verify-app-xcode27-
+          key: verify-e2e-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            verify-e2e-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+            verify-app-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+            verify-app-xcode27-
 
       - name: Install mise
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
@@ -52,9 +56,13 @@ jobs:
           cache: false
 
       - name: Install Swift packages and SwiftLint
+        env:
+          PUTIO_PACKAGES_CACHED: ${{ contains(steps.cache.outputs.cache-matched-key, hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved')) && '1' || '0' }}
         run: mise run bootstrap-ci
 
       - name: Run mocked simulator smoke
+        env:
+          PUTIO_PACKAGES_CACHED: ${{ contains(steps.cache.outputs.cache-matched-key, hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved')) && '1' || '0' }}
         run: >-
           mise run e2e-simulator --
           --parallel-workers 1
