@@ -83,6 +83,13 @@ done
 case "$workers" in
     "") ;;
     *[!0-9]*|0) fatal "--parallel-workers must be a positive integer; got '$workers'" ;;
+    1) workers="" ;;
+    *)
+        mem_bytes="$(/usr/sbin/sysctl -n hw.memsize 2>/dev/null || echo 0)"
+        if [ "$mem_bytes" -gt 0 ] && [ "$mem_bytes" -lt 12884901888 ]; then
+            workers=""
+        fi
+        ;;
 esac
 
 case "$bundle" in
@@ -103,8 +110,10 @@ else
     device_id="$(./scripts/simctl-ephemeral-device.sh --label "$label" --no-boot)" || exit 1
     ephemeral_id="$device_id"
     echo "Using ephemeral simulator: $device_id"
-    ./scripts/simctl-ephemeral-device.sh --boot "$device_id" &
-    boot_pid=$!
+    if [ -z "$workers" ]; then
+        ./scripts/simctl-ephemeral-device.sh --boot "$device_id" &
+        boot_pid=$!
+    fi
 fi
 
 cleanup() {
