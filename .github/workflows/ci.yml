@@ -25,7 +25,7 @@ jobs:
     outputs:
       app: ${{ steps.classify.outputs.app }}
       tooling: ${{ steps.classify.outputs.tooling }}
-      macos-runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !startsWith(github.head_ref, 'dependabot/') && !startsWith(github.head_ref, 'renovate/') && !endsWith(github.actor, '[bot]') && vars.CI_RUNNER_MACOS || 'xcode-27' }}
+      macos-runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !startsWith(github.head_ref || github.ref_name, 'dependabot/') && !startsWith(github.head_ref || github.ref_name, 'renovate/') && !endsWith(github.actor, '[bot]') && vars.CI_RUNNER_MACOS || 'xcode-27' }}
 
     steps:
       - name: Check out repository
@@ -71,7 +71,7 @@ jobs:
     name: Verify iOS app
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
-    runs-on: ${{ needs.changes.outputs.macos-runner }}
+    runs-on: ${{ needs.changes.outputs.macos-runner || 'xcode-27' }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -87,6 +87,9 @@ jobs:
         with:
           xcode-version: "27"
 
+      - name: Compute cache week
+        run: echo "PUTIO_CAS_WEEK=$(date -u +%G-%V)" >> "$GITHUB_ENV"
+
       - name: Restore Swift packages and compilation cache
         id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -94,10 +97,23 @@ jobs:
           path: |
             ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
             ~/Library/Developer/Xcode/DerivedData/Putio-*/SourcePackages
-          key: verify-app-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          key: verify-app-xcode27-${{ env.PUTIO_CAS_WEEK }}-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
           restore-keys: |
+            verify-app-xcode27-${{ env.PUTIO_CAS_WEEK }}-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
             verify-app-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
             verify-app-xcode27-
+
+      - name: Check package cache match
+        id: packages
+        env:
+          MATCHED_KEY: ${{ steps.cache.outputs.cache-matched-key }}
+          PKG_HASH: ${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+        run: |
+          if [ -n "$PKG_HASH" ] && [ -n "$MATCHED_KEY" ] && [[ "$MATCHED_KEY" == *"-${PKG_HASH}-"* ]]; then
+            echo "cached=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "cached=0" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install mise
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
@@ -107,7 +123,7 @@ jobs:
 
       - name: Install Swift packages and SwiftLint
         env:
-          PUTIO_PACKAGES_CACHED: ${{ contains(steps.cache.outputs.cache-matched-key, hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved')) && '1' || '0' }}
+          PUTIO_PACKAGES_CACHED: ${{ steps.packages.outputs.cached }}
         run: mise run bootstrap-ci
 
       - name: Sync licensed brand fonts
@@ -117,7 +133,7 @@ jobs:
 
       - name: Verify repository
         env:
-          PUTIO_PACKAGES_CACHED: ${{ contains(steps.cache.outputs.cache-matched-key, hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved')) && '1' || '0' }}
+          PUTIO_PACKAGES_CACHED: ${{ steps.packages.outputs.cached }}
         run: mise run verify
 
       - name: Save Swift packages and compilation cache
@@ -127,7 +143,7 @@ jobs:
           path: |
             ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
             ~/Library/Developer/Xcode/DerivedData/Putio-*/SourcePackages
-          key: verify-app-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          key: verify-app-xcode27-${{ env.PUTIO_CAS_WEEK }}-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
 
       - name: Upload test result bundle
         if: failure()
@@ -141,7 +157,7 @@ jobs:
     name: Verify iOS E2E and screenshots
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
-    runs-on: ${{ needs.changes.outputs.macos-runner }}
+    runs-on: ${{ needs.changes.outputs.macos-runner || 'xcode-27' }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -157,6 +173,9 @@ jobs:
         with:
           xcode-version: "27"
 
+      - name: Compute cache week
+        run: echo "PUTIO_CAS_WEEK=$(date -u +%G-%V)" >> "$GITHUB_ENV"
+
       - name: Restore Swift packages and compilation cache
         id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -164,11 +183,25 @@ jobs:
           path: |
             ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
             ~/Library/Developer/Xcode/DerivedData/Putio-*/SourcePackages
-          key: verify-e2e-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          key: verify-e2e-xcode27-${{ env.PUTIO_CAS_WEEK }}-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
           restore-keys: |
+            verify-e2e-xcode27-${{ env.PUTIO_CAS_WEEK }}-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
             verify-e2e-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+            verify-app-xcode27-${{ env.PUTIO_CAS_WEEK }}-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
             verify-app-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
             verify-app-xcode27-
+
+      - name: Check package cache match
+        id: packages
+        env:
+          MATCHED_KEY: ${{ steps.cache.outputs.cache-matched-key }}
+          PKG_HASH: ${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+        run: |
+          if [ -n "$PKG_HASH" ] && [ -n "$MATCHED_KEY" ] && [[ "$MATCHED_KEY" == *"-${PKG_HASH}-"* ]]; then
+            echo "cached=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "cached=0" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install mise
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
@@ -178,7 +211,7 @@ jobs:
 
       - name: Install Swift packages and SwiftLint
         env:
-          PUTIO_PACKAGES_CACHED: ${{ contains(steps.cache.outputs.cache-matched-key, hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved')) && '1' || '0' }}
+          PUTIO_PACKAGES_CACHED: ${{ steps.packages.outputs.cached }}
         run: mise run bootstrap-ci
 
       - name: Sync licensed brand fonts
@@ -188,12 +221,14 @@ jobs:
 
       - name: Run mocked E2E suite
         env:
-          PUTIO_PACKAGES_CACHED: ${{ contains(steps.cache.outputs.cache-matched-key, hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved')) && '1' || '0' }}
+          PUTIO_PACKAGES_CACHED: ${{ steps.packages.outputs.cached }}
+          PUTIO_SKIP_SWIFTLINT: "1"
         run: mise run e2e-simulator
 
       - name: Verify screenshot walk
         env:
-          PUTIO_PACKAGES_CACHED: ${{ contains(steps.cache.outputs.cache-matched-key, hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved')) && '1' || '0' }}
+          PUTIO_PACKAGES_CACHED: ${{ steps.packages.outputs.cached }}
+          PUTIO_SKIP_SWIFTLINT: "1"
         run: mise run screenshots-verify -- --skip-build
 
       - name: Save Swift packages and compilation cache
@@ -203,7 +238,7 @@ jobs:
           path: |
             ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
             ~/Library/Developer/Xcode/DerivedData/Putio-*/SourcePackages
-          key: verify-e2e-xcode27-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          key: verify-e2e-xcode27-${{ env.PUTIO_CAS_WEEK }}-${{ hashFiles('Putio.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
 
       - name: Upload test result bundles
         if: failure()

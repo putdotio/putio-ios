@@ -17,7 +17,4 @@ PUTIO_BUNDLE_BRAND_FONTS = YES
 // build never carries them (see Putio/E2EMedia/ATTRIBUTION.md).
 PUTIO_BUNDLE_E2E_MEDIA = YES
 
-// `mise run verify` runs `mise run lint` once before invoking xcodebuild.
-PUTIO_SKIP_SWIFTLINT = 1
-
 COMPILATION_CACHE_ENABLE_CACHING = YES

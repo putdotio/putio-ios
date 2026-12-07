@@ -80,7 +80,7 @@ run = "./scripts/verify-fast.sh"
 description = "Lint, build and run the unit test suite on an ephemeral simulator"
 depends = ["verify-fast", "lint"]
 run = [
-    "./scripts/xcodebuild-test.sh --scheme Putio --result-bundle build/verify.xcresult --label verify",
+    "PUTIO_SKIP_SWIFTLINT=1 ./scripts/xcodebuild-test.sh --scheme Putio --result-bundle build/verify.xcresult --label verify",
     "mise run verify-acknowledgements",
 ]
 

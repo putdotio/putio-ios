@@ -82,11 +82,16 @@ done
 [ -n "$label" ] || fatal "--label is required"
 case "$workers" in
     "") ;;
-    *[!0-9]*|0) fatal "--parallel-workers must be a positive integer; got '$workers'" ;;
+    0* | *[!0-9]*) fatal "--parallel-workers must be a positive integer; got '$workers'" ;;
     1) workers="" ;;
     *)
+        min_parallel_ram_bytes=12884901888
         mem_bytes="$(/usr/sbin/sysctl -n hw.memsize 2>/dev/null || echo 0)"
-        if [ "$mem_bytes" -gt 0 ] && [ "$mem_bytes" -lt 12884901888 ]; then
+        case "$mem_bytes" in
+            *[!0-9]*|"") mem_bytes=0 ;;
+        esac
+        if [ "$mem_bytes" -lt "$min_parallel_ram_bytes" ]; then
+            echo "xcodebuild-test: capping --parallel-workers $workers to serial on <12 GiB host (hw.memsize=$mem_bytes)" >&2
             workers=""
         fi
         ;;
@@ -101,8 +106,29 @@ case "$bundle" in
     *..*) fatal "--result-bundle must not traverse upward; got '$bundle'" ;;
 esac
 
+if [ "$skip_build" = 1 ]; then
+    if ! ls "$HOME"/Library/Developer/Xcode/DerivedData/Putio-*/Build/Products/"${scheme}"_*.xctestrun >/dev/null 2>&1; then
+        fatal "--skip-build requires existing build-for-testing products for scheme '$scheme'"
+    fi
+fi
+
 ephemeral_id=""
 boot_pid=""
+cleanup() {
+    status=$?
+    trap - EXIT INT TERM
+    if [ -n "$boot_pid" ]; then
+        kill "$boot_pid" 2>/dev/null || true
+        wait "$boot_pid" 2>/dev/null || true
+    fi
+    if [ -n "$ephemeral_id" ]; then
+        xcrun simctl shutdown "$ephemeral_id" >/dev/null 2>&1 || true
+        xcrun simctl delete "$ephemeral_id" >/dev/null 2>&1 || true
+    fi
+    exit "$status"
+}
+trap cleanup EXIT INT TERM
+
 if [ -n "${PUTIO_SIMULATOR_ID:-}" ]; then
     device_id="$PUTIO_SIMULATOR_ID"
     echo "Using simulator from PUTIO_SIMULATOR_ID: $device_id"
@@ -116,15 +142,6 @@ else
     fi
 fi
 
-cleanup() {
-    [ -z "$boot_pid" ] || wait "$boot_pid" 2>/dev/null || true
-    if [ -n "$ephemeral_id" ]; then
-        xcrun simctl shutdown "$ephemeral_id" >/dev/null 2>&1 || true
-        xcrun simctl delete "$ephemeral_id" >/dev/null 2>&1 || true
-    fi
-}
-trap cleanup EXIT
-
 destination="platform=iOS Simulator,id=$device_id"
 echo "Using iPhone simulator destination: $destination"
 
@@ -134,6 +151,9 @@ if [ "$skip_build" = 0 ]; then
         -xcconfig "$XCCONFIG" -destination "$destination" -onlyUsePackageVersionsFromResolvedFile
     if [ "${PUTIO_PACKAGES_CACHED:-0}" = "1" ]; then
         set -- "$@" -disableAutomaticPackageResolution -skipPackageUpdates
+    fi
+    if [ "${PUTIO_SKIP_SWIFTLINT:-0}" = "1" ]; then
+        set -- "$@" PUTIO_SKIP_SWIFTLINT=1
     fi
     xcodebuild "$@" build-for-testing -quiet
 fi
@@ -148,6 +168,8 @@ set -- -collect-test-diagnostics never -enableCodeCoverage NO \
     -maximum-test-execution-time-allowance 300
 if [ -n "$workers" ]; then
     set -- "$@" -parallel-testing-enabled YES -parallel-testing-worker-count "$workers"
+else
+    set -- "$@" -parallel-testing-enabled NO
 fi
 if [ "${PUTIO_PACKAGES_CACHED:-0}" = "1" ]; then
     set -- "$@" -disableAutomaticPackageResolution -skipPackageUpdates
