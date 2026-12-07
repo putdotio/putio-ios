@@ -25,6 +25,7 @@ jobs:
     outputs:
       app: ${{ steps.classify.outputs.app }}
       tooling: ${{ steps.classify.outputs.tooling }}
+      macos-runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !startsWith(github.head_ref, 'dependabot/') && !startsWith(github.head_ref, 'renovate/') && !endsWith(github.actor, '[bot]') && vars.CI_RUNNER_MACOS || 'xcode-27' }}
 
     steps:
       - name: Check out repository
@@ -70,11 +71,10 @@ jobs:
     name: Verify iOS app
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
-    runs-on: xcode-27
-    timeout-minutes: 45
+    runs-on: ${{ needs.changes.outputs.macos-runner }}
+    timeout-minutes: 30
     permissions:
       contents: read
-      actions: write
 
     steps:
       - name: Check out repository
@@ -121,18 +121,6 @@ jobs:
             ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
             ~/Library/Developer/Xcode/DerivedData/Putio-*/SourcePackages
           key: verify-app-xcode27-${{ github.sha }}
-
-      - name: Delete older compilation caches
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/legacy' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          KEEP: verify-app-xcode27-${{ github.sha }}
-        run: |
-          # shellcheck disable=SC2016
-          gh cache list --repo "$GITHUB_REPOSITORY" --key verify-app-xcode27- --limit 100 --json id,key,createdAt \
-            --jq '(map(select(.key == env.KEEP)) | first | .createdAt) as $saved
-              | .[] | select($saved != null and .createdAt < $saved) | .id' |
-            xargs -n1 gh cache delete --repo "$GITHUB_REPOSITORY"
 
       - name: Upload test result bundle
         if: failure()
