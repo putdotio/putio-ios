@@ -96,12 +96,72 @@ final class InactiveAccountNoticeTests: XCTestCase {
       .conversion,
     ] as [PutioVideoPlaybackFailure] {
       XCTAssertEqual(
-        failure.inactiveAccountNotice(for: owner), .deactivated(filesDeletionDate: deletion),
+        failure.inactiveAccountNotice(for: owner, sourceIsStored: false),
+        .deactivated(filesDeletionDate: deletion), "\(failure.kind)")
+      XCTAssertEqual(
+        failure.inactiveAccountNotice(for: member, sourceIsStored: false), .familyPlanExpired)
+      XCTAssertNil(
+        failure.inactiveAccountNotice(for: account(.active), sourceIsStored: false),
         "\(failure.kind)")
-      XCTAssertEqual(failure.inactiveAccountNotice(for: member), .familyPlanExpired)
-      XCTAssertNil(failure.inactiveAccountNotice(for: account(.active)), "\(failure.kind)")
-      XCTAssertNil(failure.inactiveAccountNotice(for: nil))
+      XCTAssertNil(failure.inactiveAccountNotice(for: nil, sourceIsStored: false))
     }
+  }
+
+  @MainActor
+  func testALocalFileThatFailsOnAnInactiveAccountKeepsItsOwnError() async {
+    let owner = account(.inactive, deletion: deletion)
+    let member = account(.inactive, subAccount: true)
+    let original = PutioPlaybackSource(
+      url: URL(fileURLWithPath: "/offline/441.mkv"), startFromSeconds: 0,
+      original: PutioOriginalPlayback(player: .engine))
+    let standard = PutioPlaybackSource(
+      url: URL(fileURLWithPath: "/offline/441.mp4"), startFromSeconds: 0)
+    let streamed = PutioPlaybackSource(
+      url: URL(string: "https://api.example.test/v2/files/441/stream")!, startFromSeconds: 0)
+
+    for stored in [original, standard] {
+      let local = PutioVideoPlaybackModel(
+        fileID: PutioFileID(rawValue: 441), initialResolution: .ready(stored),
+        resolveConverted: { _ in .ready(streamed) }, resolve: { _ in .ready(streamed) })
+      await local.loadIfNeeded()
+      await local.playerFailed(.playback, heldSeconds: nil, beforeFirstFrame: true)
+
+      guard case .failed(let failure) = local.state else {
+        return XCTFail("\(local.state)")
+      }
+      XCTAssertTrue(local.failedSourceIsStored, stored.url.lastPathComponent)
+      XCTAssertEqual(failure.recovery, .retry)
+      for account in [owner, member] {
+        XCTAssertNil(
+          failure.inactiveAccountNotice(for: account, sourceIsStored: local.failedSourceIsStored),
+          stored.url.lastPathComponent)
+      }
+
+      await local.retry()
+      XCTAssertFalse(local.failedSourceIsStored, stored.url.lastPathComponent)
+    }
+
+    let kept = PutioVideoPlaybackModel(
+      fileID: PutioFileID(rawValue: 441), initialResolution: .ready(original),
+      resolve: { _ in .ready(streamed) })
+    await kept.loadIfNeeded()
+    kept.playerFailed()
+    XCTAssertTrue(kept.failedSourceIsStored)
+    await kept.retry()
+    XCTAssertEqual(kept.state, .ready(original))
+
+    let remote = PutioVideoPlaybackModel(
+      fileID: PutioFileID(rawValue: 441), resolve: { _ in .ready(streamed) })
+    await remote.loadIfNeeded()
+    await remote.playerFailed(.playback, heldSeconds: nil, beforeFirstFrame: true)
+
+    guard case .failed(let refusal) = remote.state else {
+      return XCTFail("\(remote.state)")
+    }
+    XCTAssertFalse(remote.failedSourceIsStored)
+    XCTAssertEqual(
+      refusal.inactiveAccountNotice(for: owner, sourceIsStored: remote.failedSourceIsStored),
+      .deactivated(filesDeletionDate: deletion))
   }
 
   func testFailuresTheAccountDoesNotCauseKeepTheirOwnMessage() throws {
@@ -112,7 +172,8 @@ final class InactiveAccountNoticeTests: XCTestCase {
       try XCTUnwrap(PutioVideoPlaybackFailure.resolving(PutioRuntimeError.transient)),
       .connectionLost, .unsupported, .conversionUnavailable,
     ] as [PutioVideoPlaybackFailure] {
-      XCTAssertNil(failure.inactiveAccountNotice(for: owner), "\(failure.kind)")
+      XCTAssertNil(
+        failure.inactiveAccountNotice(for: owner, sourceIsStored: false), "\(failure.kind)")
     }
   }
 

@@ -247,7 +247,9 @@ struct TVVideoPlaybackView: View {
       )
       .putioToast($toast)
     case .failed(let failure):
-      if let notice = failure.inactiveAccountNotice(for: account) {
+      if let notice = failure.inactiveAccountNotice(
+        for: account, sourceIsStored: model.failedSourceIsStored)
+      {
         TVPlaybackAccountNotice(notice: notice)
       } else {
         TVPlaybackFailureScreen(

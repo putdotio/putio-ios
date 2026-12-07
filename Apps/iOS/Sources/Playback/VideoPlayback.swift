@@ -461,7 +461,9 @@ struct PutioVideoPlaybackView: View {
       conversionGate(.converting(progress: 1))
         .accessibilityIdentifier("video.conversion-completed")
     case .failed(let failure):
-      if let notice = failure.inactiveAccountNotice(for: account) {
+      if let notice = failure.inactiveAccountNotice(
+        for: account, sourceIsStored: model.failedSourceIsStored)
+      {
         PutioErrorStateView(
           title: notice.title,
           message: notice.daysUntilFilesDeleted().map(

@@ -94,6 +94,29 @@ final class InactiveAccountJourneyTests: XCTestCase {
     signOut()
   }
 
+  func testACorruptDownloadOnAnInactiveAccountKeepsTryAgain() {
+    app.launchArguments += [
+      "--putio-harness-account-inactive", "owner", "--putio-harness-downloads", "corrupt",
+    ]
+    app.launch()
+    signIn()
+
+    app.buttons["Downloads"].tap()
+    let download = app.buttons["downloads.item.441"].firstMatch
+    XCTAssertTrue(download.appears(within: 10), "the corrupt download is not listed")
+    download.tap()
+    XCTAssertTrue(
+      element("video.error").appears(within: 20), "the corrupt download showed no error")
+    XCTAssertFalse(
+      element("video.account-notice").exists, "a local file failure blames the account")
+    XCTAssertTrue(app.buttons["Try again"].exists, "the local file failure offers no retry")
+    addScreenshot(named: "runtime-inactive-corrupt-download")
+
+    app.videoClose.tap()
+    XCTAssertTrue(download.appears(within: 10))
+    signOut()
+  }
+
   func testFamilyMemberSeesTheFamilyPlanNoticeWithoutADate() {
     app.launchArguments += ["--putio-harness-account-inactive", "family"]
     app.launch()

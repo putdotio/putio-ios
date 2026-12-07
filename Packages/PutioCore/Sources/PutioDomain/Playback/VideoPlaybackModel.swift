@@ -211,6 +211,7 @@ public final class PutioVideoPlaybackModel {
   public private(set) var state: PutioVideoPlaybackState = .loading
   public private(set) var playerAttempt: UInt64 = 0
   public private(set) var playsConvertedFallback = false
+  public private(set) var failedSourceIsStored = false
   public private(set) var cancelsConversion = false
   @ObservationIgnored private var hasLeft = false
 
@@ -319,6 +320,7 @@ public final class PutioVideoPlaybackModel {
   }
 
   private func recover() async {
+    failedSourceIsStored = false
     switch recovery {
     case .resolve:
       await resolveSource()
@@ -353,9 +355,14 @@ public final class PutioVideoPlaybackModel {
   }
 
   public func playerFailed(_ fault: PutioVideoPlayerFault = .playback) {
-    guard case .ready = state else { return }
+    guard case .ready(let source) = state else { return }
     generation &+= 1
-    state = .failed(.player(fault))
+    fail(.player(fault), playing: source)
+  }
+
+  private func fail(_ failure: PutioVideoPlaybackFailure, playing source: PutioPlaybackSource) {
+    failedSourceIsStored = source.isStored
+    state = .failed(failure)
   }
 
   public func fallsBack(after fault: PutioVideoPlayerFault, beforeFirstFrame: Bool) -> Bool {
@@ -406,7 +413,7 @@ public final class PutioVideoPlaybackModel {
   ) async -> PutioPlaybackFailureReport? {
     let refreshReport = refreshFailureReport
     refreshFailureReport = nil
-    guard case .ready = state else { return nil }
+    guard case .ready(let source) = state else { return nil }
     if accessRefresh == .usedThenReady {
       accessRefresh = beforeFirstFrame ? .used : .unused
     }
@@ -420,7 +427,7 @@ public final class PutioVideoPlaybackModel {
     }
     guard refreshesAccess(after: fault, beforeFirstFrame: beforeFirstFrame) else {
       generation &+= 1
-      state = .failed(.player(fault))
+      fail(.player(fault), playing: source)
       return nil
     }
     accessRefresh = .used
@@ -433,6 +440,7 @@ public final class PutioVideoPlaybackModel {
     generation &+= 1
     let requestGeneration = generation
     recovery = .resolve
+    failedSourceIsStored = false
     if showsLoading { state = .loading }
 
     do {
