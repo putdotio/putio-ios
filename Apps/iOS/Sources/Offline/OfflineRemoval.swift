@@ -41,8 +41,8 @@ struct PutioOfflineRemovalCopy: Equatable {
 
   func failureTitle(count: Int) -> String {
     count == 1
-      ? String(localized: "Could not remove download")
-      : String(localized: "Could not remove downloads")
+      ? String(localized: "Couldn’t remove download")
+      : String(localized: "Couldn’t remove downloads")
   }
 
   func failureMessage(count: Int) -> String {
@@ -50,22 +50,22 @@ struct PutioOfflineRemovalCopy: Equatable {
     case (true, true):
       String(
         localized:
-          "Nothing was removed because this iPad could not save the change. Remove the download again."
+          "Nothing was removed because this iPad couldn’t save the change. Remove the download again."
       )
     case (true, false):
       String(
         localized:
-          "Nothing was removed because this iPhone could not save the change. Remove the download again."
+          "Nothing was removed because this iPhone couldn’t save the change. Remove the download again."
       )
     case (false, true):
       String(
         localized:
-          "Nothing was removed because this iPad could not save the change. Remove the downloads again."
+          "Nothing was removed because this iPad couldn’t save the change. Remove the downloads again."
       )
     case (false, false):
       String(
         localized:
-          "Nothing was removed because this iPhone could not save the change. Remove the downloads again."
+          "Nothing was removed because this iPhone couldn’t save the change. Remove the downloads again."
       )
     }
   }

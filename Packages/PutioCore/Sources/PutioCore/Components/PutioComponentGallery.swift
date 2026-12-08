@@ -800,7 +800,7 @@ private struct StatesPage: View {
       }
       GallerySection(caption: "Error") {
         PutioErrorStateView(
-          title: "Could not load files",
+          title: "Couldn’t load files",
           message: "The request timed out.",
           retryTitle: "Retry",
           retry: {}
@@ -1392,7 +1392,7 @@ enum GalleryFixtures {
         title: "Rename",
         initialText: "Low Tide – Episode 1.en.srt",
         submitTitle: "Rename",
-        failureText: "Couldn’t rename."
+        failureText: "Couldn’t rename"
       ) { [log] name in
         log.sent.append(name)
         throw SaveFailure()

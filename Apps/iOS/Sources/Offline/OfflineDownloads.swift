@@ -975,7 +975,7 @@ final class PutioOfflineQueue {
         PutioOfflineFailure.resolving(error)
           ?? PutioOfflineFailure(
             kind: .unexpected,
-            message: String(localized: "put.io could not prepare this file. Try again.")),
+            message: String(localized: "put.io couldn’t prepare this file. Try again.")),
         after: error)
     }
   }

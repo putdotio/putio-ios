@@ -263,7 +263,7 @@ struct PutioVideoPlaybackView: View {
   private var waitState: some View {
     switch transport.wait.state {
     case .preparing:
-      PutioLoadingStateView(title: String(localized: "Preparing video"))
+      PutioLoadingStateView(title: String(localized: "Preparing video…"))
         .accessibilityIdentifier("video.preparing")
     case .stalled:
       ZStack {
@@ -402,7 +402,7 @@ struct PutioVideoPlaybackView: View {
   private var content: some View {
     switch model.state {
     case .loading:
-      PutioLoadingStateView(title: String(localized: "Preparing video"))
+      PutioLoadingStateView(title: String(localized: "Preparing video…"))
         .accessibilityIdentifier("video.loading")
     case .ready(let source):
       let callbacks = playerCallbacks

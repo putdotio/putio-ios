@@ -136,7 +136,7 @@ final class AccountHistoryTrashJourneyTests: XCTestCase {
     attach("runtime-tv-trash-modal")
     XCTAssertTrue(selectModalButton("trash.delete-confirm"))
     XCTAssertTrue(
-      label(containing: "The request could not start").waitForExistence(timeout: 5),
+      label(containing: "The request couldn’t start").waitForExistence(timeout: 5),
       "a failed delete must say so")
     XCTAssertTrue(waitUntil(timeout: 10) { !self.element("trash.progress").exists })
     XCTAssertTrue(element("trash.item.420").exists, "a failed delete keeps the row")

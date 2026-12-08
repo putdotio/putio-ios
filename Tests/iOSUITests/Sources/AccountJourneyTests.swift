@@ -325,7 +325,7 @@ final class AccountJourneyTests: XCTestCase {
     continueAfterFailure = false
     let app = launchSignedIn(settings: "slow-load")
     XCTAssertTrue(element(app, "account.settings-loading").appears(within: 5))
-    XCTAssertTrue(app.staticTexts["Loading account settings"].exists)
+    XCTAssertTrue(app.staticTexts["Loading account settings…"].exists)
     XCTAssertTrue(element(app, "account.storage-used").exists)
     XCTAssertTrue(element(app, "account.trash").exists)
     XCTAssertFalse(element(app, "settings.default-sort").exists)

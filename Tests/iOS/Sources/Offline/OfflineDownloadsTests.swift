@@ -2903,15 +2903,15 @@ final class OfflineDownloadsTests: XCTestCase {
   func testRemovalFailureCopyCountsAndNamesTheDevice() {
     let phone = PutioOfflineRemovalCopy(isPad: false)
     let pad = PutioOfflineRemovalCopy(isPad: true)
-    XCTAssertEqual(phone.failureTitle(count: 3), "Could not remove downloads")
+    XCTAssertEqual(phone.failureTitle(count: 3), "Couldn’t remove downloads")
     XCTAssertEqual(
       phone.failureMessage(count: 3),
-      "Nothing was removed because this iPhone could not save the change. Remove the downloads again."
+      "Nothing was removed because this iPhone couldn’t save the change. Remove the downloads again."
     )
-    XCTAssertEqual(pad.failureTitle(count: 1), "Could not remove download")
+    XCTAssertEqual(pad.failureTitle(count: 1), "Couldn’t remove download")
     XCTAssertEqual(
       pad.failureMessage(count: 1),
-      "Nothing was removed because this iPad could not save the change. Remove the download again.")
+      "Nothing was removed because this iPad couldn’t save the change. Remove the download again.")
   }
 
   func testSelectedSizeCountsOnlyBytesOnTheDevice() {

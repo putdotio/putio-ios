@@ -59,7 +59,7 @@ final class FileItemActionsTests: XCTestCase {
     guard case .failed(.rename, let failure) = model.outcome else {
       return XCTFail("expected a rename failure")
     }
-    XCTAssertEqual(failure.title, "Could not rename item")
+    XCTAssertEqual(failure.title, "Couldn’t rename item")
   }
   func testFailedTrashMoveKeepsTheSearchRowShown() async {
     let item = BrowserTestFixtures.item(id: 7, parentID: 42, name: "Episode.mkv")

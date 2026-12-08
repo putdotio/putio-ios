@@ -230,9 +230,9 @@ struct PutioOfflineFailure: Codable, Equatable, Sendable {
     kind: .authentication, message: String(localized: "Sign in again to continue this download."))
 
   static let download = Self(
-    kind: .download, message: String(localized: "The download could not finish. Try again."))
+    kind: .download, message: String(localized: "The download couldn’t finish. Try again."))
   static let conversion = Self(
-    kind: .conversion, message: String(localized: "The conversion did not finish. Try again."))
+    kind: .conversion, message: String(localized: "The conversion didn’t finish. Try again."))
   static let storage = Self(
     kind: .storage,
     message: String(localized: "Not enough space on this device. Free up storage and try again."))
@@ -256,7 +256,7 @@ struct PutioOfflineFailure: Codable, Equatable, Sendable {
     case .unknown, nil:
       Self(
         kind: .unexpected,
-        message: String(localized: "put.io could not prepare this file. Try again."))
+        message: String(localized: "put.io couldn’t prepare this file. Try again."))
     }
   }
 }
@@ -275,7 +275,7 @@ enum PutioOfflinePersistenceFailure: Equatable, Sendable {
 
   var title: String {
     switch self {
-    case .unsaved: String(localized: "Could not save downloads")
+    case .unsaved: String(localized: "Couldn’t save downloads")
     }
   }
 
@@ -285,10 +285,10 @@ enum PutioOfflinePersistenceFailure: Equatable, Sendable {
       outOfSpace
         ? String(
           localized:
-            "This device is out of space, so changes to your downloads were not saved. Free up storage and try again."
+            "This device is out of space, so changes to your downloads weren’t saved. Free up storage and try again."
         )
         : String(
-          localized: "Changes to your downloads could not be saved on this device. Try again.")
+          localized: "Changes to your downloads couldn’t be saved on this device. Try again.")
     }
   }
 }

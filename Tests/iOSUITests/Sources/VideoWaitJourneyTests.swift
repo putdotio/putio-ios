@@ -22,7 +22,7 @@ final class VideoWaitJourneyTests: XCTestCase {
   func testPlayerSaysWhatItWaitsForAndRecovers() throws {
     let start = play(holding: .start)
     XCTAssertTrue(element("video.preparing").appears(within: 15), "no Preparing video")
-    XCTAssertTrue(app.staticTexts["Preparing video"].exists)
+    XCTAssertTrue(app.staticTexts["Preparing video…"].exists)
     screenshot("runtime-video-preparing")
     start.release()
     XCTAssertTrue(element("video.preparing").disappears(within: 15), "preparing never ended")

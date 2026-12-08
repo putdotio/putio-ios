@@ -6,7 +6,7 @@ from a sign-out that did not finish.
 
 ## Sub-features
 
-- `sign-out-recovery` shows "Signing out", lands a failed sign-out on the
+- `sign-out-recovery` shows "Signing out…", lands a failed sign-out on the
   welcome, and never restores the account on relaunch; the cleanup finishes
   once the fault clears.
 - `sign-out-downloads` keeps a download through sign-out and back, removes it

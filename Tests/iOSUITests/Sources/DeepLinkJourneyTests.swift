@@ -19,7 +19,7 @@ final class DeepLinkJourneyTests: XCTestCase {
     signIn()
     XCTAssertTrue(element("link.loading").appears(within: 5))
     screenshot("runtime-deep-link-loading")
-    XCTAssertTrue(app.staticTexts["Cannot open link"].appears(within: 10))
+    XCTAssertTrue(app.staticTexts["Can’t open link"].appears(within: 10))
     screenshot("runtime-deep-link-error")
     app.buttons["link.retry"].tap()
     XCTAssertTrue(element("files.screen.410").appears(within: 10))
@@ -53,7 +53,7 @@ final class DeepLinkJourneyTests: XCTestCase {
     XCTAssertTrue(element("downloads.screen").appears(within: 10))
     try open("putio:///downloads/abc")
     XCTAssertTrue(
-      app.staticTexts["This link cannot be opened in this app yet."].appears(within: 5))
+      app.staticTexts["This link can’t be opened in this app yet."].appears(within: 5))
     app.buttons["link.close"].tap()
 
     // The PDF lives in the root, so its link resets the Files stack to root.

@@ -93,7 +93,7 @@ final class SessionRecoveryJourneyTests: XCTestCase {
   private var discard: XCUIElement { element("auth.discard-credential").firstMatch }
   private var notice: XCUIElement { element("auth.notice").firstMatch }
   private var filesRoot: XCUIElement { element("files.screen.0").firstMatch }
-  private var restoring: XCUIElement { app.staticTexts["Restoring your session"].firstMatch }
+  private var restoring: XCUIElement { app.staticTexts["Restoring your session…"].firstMatch }
 
   private func relaunch(_ arguments: [String]) {
     app.terminate()
