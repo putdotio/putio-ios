@@ -150,7 +150,7 @@ struct FilesBrowserView: View {
     .task(id: navigationRequest?.id) {
       if let navigationRequest, appliedNavigationRequest != navigationRequest.id {
         appliedNavigationRequest = navigationRequest.id
-        layout.replacePath()
+        layout.replacePath(for: navigationRequest.id)
         if horizontalSizeClass == .compact { selectedFile = nil }
         path = navigationRequest.path
         didRestoreNavigation = true
@@ -208,6 +208,7 @@ struct FilesBrowserView: View {
     let folders = $path
     let selection = $selectedFile
     let layout = layout
+    let stack = PutioFilesStack(showsColumns: inColumns, request: appliedNavigationRequest)
     let pushesSelection = !inColumns && horizontalSizeClass == .compact
     return Binding(
       get: {
@@ -215,7 +216,7 @@ struct FilesBrowserView: View {
           + (pushesSelection && selection.wrappedValue != nil ? [.openFile] : [])
       },
       set: { routes in
-        guard layout.accepts(routes, from: inColumns, replacing: folders.wrappedValue) else {
+        guard layout.accepts(routes, from: stack, replacing: folders.wrappedValue) else {
           return
         }
         folders.wrappedValue = routes.filter { $0 != .openFile }
@@ -294,7 +295,9 @@ struct FilesBrowserView: View {
   }
 
   private func stack(showsDetail: Bool) -> some View {
-    NavigationStack(path: stackPath(inColumns: showsDetail)) {
+    let layout = layout
+    let stack = PutioFilesStack(showsColumns: showsDetail, request: appliedNavigationRequest)
+    return NavigationStack(path: stackPath(inColumns: showsDetail)) {
       PutioFolderScreen(
         route: .root,
         load: load,
@@ -311,6 +314,7 @@ struct FilesBrowserView: View {
         accountNotice: accountNotice,
         offlineFiles: offlineFiles
       )
+      .onDisappear { layout.rootCovered(in: stack) }
       .modifier(
         PutioFileDetailColumn(
           selection: showsDetail ? selectedFile : nil, select: showsDetail ? detailSelect : nil,
@@ -444,28 +448,42 @@ struct PutioFileDetailSelection {
   }
 }
 
-@MainActor
-private final class PutioFilesLayout {
-  private static let settleTime: TimeInterval = 0.5
-  private var showsColumns = false
-  private var switchedAt = Date.distantPast
+struct PutioFilesStack: Equatable {
+  var showsColumns = false
+  var request: UUID?
+}
 
-  func show(columns: Bool) {
-    guard columns != showsColumns else { return }
-    showsColumns = columns
-    switchedAt = .now
+@MainActor
+final class PutioFilesLayout {
+  private enum Phase {
+    case settled
+    case presenting
   }
 
-  func replacePath() {
-    switchedAt = .now
+  private var stack = PutioFilesStack()
+  private var phase = Phase.settled
+
+  func show(columns: Bool) {
+    guard columns != stack.showsColumns else { return }
+    stack.showsColumns = columns
+    phase = .presenting
+  }
+
+  func replacePath(for request: UUID) {
+    stack.request = request
+    phase = .presenting
+  }
+
+  func rootCovered(in stack: PutioFilesStack) {
+    guard stack == self.stack else { return }
+    phase = .settled
   }
 
   func accepts(
-    _ routes: [PutioFolderRoute], from columns: Bool, replacing path: [PutioFolderRoute]
+    _ routes: [PutioFolderRoute], from stack: PutioFilesStack, replacing path: [PutioFolderRoute]
   ) -> Bool {
-    guard columns == showsColumns else { return false }
-    let settling = Date.now.timeIntervalSince(switchedAt) < Self.settleTime
-    return !(settling && routes.isEmpty && !path.isEmpty)
+    guard stack == self.stack else { return false }
+    return phase == .settled || !routes.isEmpty || path.isEmpty
   }
 }
 
