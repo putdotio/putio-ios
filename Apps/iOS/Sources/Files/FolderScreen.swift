@@ -1040,10 +1040,6 @@ struct PutioFolderScreen: View {
     retryRequest = nil
   }
 
-  private var deleteActionTitle: String {
-    PutioFileDeletionPresentation(trashEnabled: trashEnabled).actionTitle
-  }
-
   private var deletionPresentation: PutioFileDeletionPresentation {
     PutioFileDeletionPresentation(trashEnabled: trashEnabled)
   }

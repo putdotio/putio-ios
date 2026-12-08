@@ -167,11 +167,6 @@ struct TVVideoPlaybackView: View {
         }))
   }
 
-  private var readySource: PutioPlaybackSource? {
-    if case .ready(let source) = model.state { return source }
-    return nil
-  }
-
   var body: some View {
     content
       .frame(maxWidth: .infinity, maxHeight: .infinity)

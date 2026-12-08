@@ -77,8 +77,6 @@ public final class PutioProxyChooserModel {
   public private(set) var loadFailure: String?
   public private(set) var isLoadingRoutes = false
   public private(set) var pendingRoute: String?
-  /// The last route chosen, kept through failed saves and their retries.
-  public private(set) var requestedRoute: String?
   public let preferences: PutioAccountPreferencesModel
   @ObservationIgnored private let actions: PutioProxyChooserActions
   @ObservationIgnored private var generation = 0
@@ -132,19 +130,11 @@ public final class PutioProxyChooserModel {
     }
   }
 
-  /// The chosen route is the account's confirmed route, once any retry of
-  /// its save or refresh has settled.
-  public var isRequestConfirmed: Bool {
-    guard let requestedRoute else { return false }
-    return currentRoute == requestedRoute && !preferences.isStale && !preferences.isBusy
-  }
-
   /// Saves `name` as the account's route. Choosing the current route, or
   /// choosing while another save runs, is skipped.
   @discardableResult
   public func select(_ name: String) async -> PutioSettingSaveOutcome {
     guard canSelect, name != currentRoute else { return .skipped }
-    requestedRoute = name
     pendingRoute = name
     defer { pendingRoute = nil }
     return await preferences.save(.route(name))

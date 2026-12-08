@@ -61,7 +61,6 @@ final class ProxyChooserModelTests: XCTestCase {
     XCTAssertEqual(outcome, .unavailable)
     XCTAssertEqual(session.account?.routeName, "default")
     XCTAssertEqual(model.selection, "default")
-    XCTAssertFalse(model.isRequestConfirmed)
   }
 
   func testChoosingTheCurrentRouteSavesNothing() async {
@@ -79,9 +78,7 @@ final class ProxyChooserModelTests: XCTestCase {
     XCTAssertEqual(saves, 0)
   }
 
-  /// A save whose account reload fails leaves the account stale; the chosen
-  /// route is confirmed only after the retry refreshes it.
-  func testTheRequestIsConfirmedOnlyOnceTheAccountShowsItAndIsFresh() async {
+  func testAnUnconfirmedRouteSaveSettlesOnRetry() async {
     var fixture: ProxySessionFixture?
     let (model, session) = makeModel(
       route: "default", routes: routes,
@@ -99,11 +96,13 @@ final class ProxyChooserModelTests: XCTestCase {
 
     let outcome = await model.select("London")
     XCTAssertEqual(outcome, .savedUnconfirmed)
-    XCTAssertEqual(model.requestedRoute, "London")
-    XCTAssertFalse(model.isRequestConfirmed)
+    XCTAssertEqual(model.selection, "London")
+    XCTAssertTrue(model.preferences.isStale)
 
     await model.retry()
-    XCTAssertTrue(model.isRequestConfirmed)
+    XCTAssertFalse(model.preferences.isStale)
+    XCTAssertFalse(model.preferences.isBusy)
+    XCTAssertEqual(model.selection, "London")
   }
 
   private func makeModel(
