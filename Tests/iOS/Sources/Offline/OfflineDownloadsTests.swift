@@ -337,22 +337,33 @@ final class OfflineDownloadsTests: XCTestCase {
       playedRule: { self.playedRule },
       isLive: isLive,
       isSessionConfirmed: { self.sessionConfirmed },
-      deletePackages: deletePackages,
+      deletePackages: deletePackages ?? Self.deleteOnMain,
+      measurePackage: Self.measureOnMain,
       watchedChanges: watchedChanges,
       watchedStatus: watchedStatus,
       now: now ?? { .now }
     )
   }
 
-  private func settle() async {
-    for _ in 0..<40 { await Task.yield() }
-    try? await Task.sleep(for: .milliseconds(50))
-    for _ in 0..<40 { await Task.yield() }
+  private static let deleteOnMain: PutioOfflinePackageDeletion = { @MainActor urls in
+    for url in urls { try? FileManager.default.removeItem(at: url) }
+  }
+  private static let measureOnMain: PutioOfflinePackageMeasure = { @MainActor url in
+    PutioOfflineQueue.directorySize(url, fileManager: .default)
   }
 
-  private func settle(until done: () -> Bool) async throws {
+  private func settle() async {
+    for _ in 0..<200 { await Task.yield() }
+  }
+
+  private func settle(
+    until done: () -> Bool, file: StaticString = #filePath, line: UInt = #line
+  ) async throws {
     let deadline = ContinuousClock.now + .seconds(5)
-    while !done(), ContinuousClock.now < deadline {
+    while !done() {
+      guard ContinuousClock.now < deadline else {
+        return XCTFail("the condition never held", file: file, line: line)
+      }
       try await Task.sleep(for: .milliseconds(10))
     }
   }
@@ -385,7 +396,9 @@ final class OfflineDownloadsTests: XCTestCase {
         },
         fetchSubtitle: { Data("WEBVTT \($0.lastPathComponent)".utf8) },
         startConversion: { _ in }, conversionStatus: { _ in .completed },
-        reportPosition: { _, _ in })
+        reportPosition: { _, _ in },
+        deletePackages: Self.deleteOnMain,
+        measurePackage: Self.measureOnMain)
     }
     let standard = PutioFileID(rawValue: 411)
     let directPlay = PutioFileID(rawValue: 412)
@@ -649,7 +662,9 @@ final class OfflineDownloadsTests: XCTestCase {
           PutioPlaybackSource(url: URL(string: "https://media.test/x.m3u8")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.setConcurrencyLimit(3)
     let ids = (1...3).map { PutioFileID(rawValue: $0) }
     for id in ids {
@@ -696,7 +711,9 @@ final class OfflineDownloadsTests: XCTestCase {
           PutioPlaybackSource(url: URL(string: "https://media.test/x.m3u8")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     await restored.restore()
     await settle()
     XCTAssertEqual(restored.item(for: ids[1])?.stage, .completed)
@@ -733,7 +750,9 @@ final class OfflineDownloadsTests: XCTestCase {
           PutioPlaybackSource(url: URL(string: "https://media.test/x.m3u8")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.setConcurrencyLimit(2)
     queue.enqueue(fileID: PutioFileID(rawValue: 1), parentID: .root, name: "a", kind: .video)
     queue.enqueue(fileID: PutioFileID(rawValue: 2), parentID: .root, name: "b", kind: .video)
@@ -760,7 +779,9 @@ final class OfflineDownloadsTests: XCTestCase {
           PutioPlaybackSource(url: URL(string: "https://media.test/x.m3u8")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.setConcurrencyLimit(2)
     let ids = (1...3).map { PutioFileID(rawValue: $0) }
     for id in ids.prefix(2) {
@@ -787,7 +808,9 @@ final class OfflineDownloadsTests: XCTestCase {
           PutioPlaybackSource(url: URL(string: "https://media.test/x.m3u8")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.setConcurrencyLimit(2)
     queue.enqueue(fileID: PutioFileID(rawValue: 1), parentID: .root, name: "a", kind: .video)
     queue.enqueue(fileID: PutioFileID(rawValue: 2), parentID: .root, name: "b", kind: .video)
@@ -811,7 +834,9 @@ final class OfflineDownloadsTests: XCTestCase {
           PutioPlaybackSource(url: URL(string: "https://media.test/x.m3u8")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.setConcurrencyLimit(2)
     queue.enqueue(fileID: PutioFileID(rawValue: 1), parentID: .root, name: "a", kind: .video)
     queue.enqueue(fileID: PutioFileID(rawValue: 2), parentID: .root, name: "b", kind: .video)
@@ -884,7 +909,9 @@ final class OfflineDownloadsTests: XCTestCase {
           PutioPlaybackSource(url: URL(string: "https://media.test/x.m3u8")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     let restoring = Task { await restored.restore() }
     try await gate.waitUntilEntered()
     XCTAssertEqual(
@@ -1000,7 +1027,9 @@ final class OfflineDownloadsTests: XCTestCase {
         throw PutioRuntimeError.sessionExpired
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.enqueue(fileID: PutioFileID(rawValue: 3), parentID: .root, name: "c", kind: .video)
     await settle()
     XCTAssertEqual(attempts, 1)
@@ -1019,7 +1048,9 @@ final class OfflineDownloadsTests: XCTestCase {
         throw PutioRuntimeError.sessionExpired
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in }, isLive: { live })
+      reportPosition: { _, _ in }, isLive: { live },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     let fileID = PutioFileID(rawValue: 3)
     queue.enqueue(fileID: fileID, parentID: .root, name: "c", kind: .video)
     await settle()
@@ -1100,7 +1131,9 @@ final class OfflineDownloadsTests: XCTestCase {
           PutioPlaybackSource(url: URL(string: "https://media.test/x.m3u8")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.enqueue(fileID: PutioFileID(rawValue: 4), parentID: .root, name: "d", kind: .video)
     try await gate.waitUntilEntered()
     queue.pause(fileID: PutioFileID(rawValue: 4))
@@ -1170,7 +1203,9 @@ final class OfflineDownloadsTests: XCTestCase {
           subtitles: [], startFromSeconds: 0, defaultSubtitleKey: nil, durationSeconds: 5400)
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     let fileID = PutioFileID(rawValue: 412)
     queue.enqueue(
       fileID: fileID, parentID: .root, name: "Movie.mp4", kind: .video,
@@ -1622,7 +1657,9 @@ final class OfflineDownloadsTests: XCTestCase {
           PutioPlaybackSource(url: URL(string: "https://media.test/x.m3u8")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.enqueue(fileID: PutioFileID(rawValue: 7), parentID: .root, name: "g", kind: .video)
     try await gate.waitUntilEntered()
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 7))?.stage, .downloading(progress: 0))
@@ -1720,7 +1757,9 @@ final class OfflineDownloadsTests: XCTestCase {
         await gate.wait()
         return .converting(progress: 0.4)
       },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.enqueue(fileID: PutioFileID(rawValue: 9), parentID: .root, name: "i", kind: .video)
     try await gate.waitUntilEntered()
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 9))?.stage, .waitingToConvert)
@@ -1755,7 +1794,9 @@ final class OfflineDownloadsTests: XCTestCase {
       },
       startConversion: { _ in },
       conversionStatus: { _ in .converting(progress: 0.5) },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.enqueue(
       fileID: PutioFileID(rawValue: 12), parentID: .root, name: "l", kind: .video,
       estimatedBytes: 1_000)
@@ -1778,7 +1819,9 @@ final class OfflineDownloadsTests: XCTestCase {
         throw PutioRuntimeError.transient
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.enqueue(fileID: PutioFileID(rawValue: 12), parentID: .root, name: "l", kind: .video)
     try await gate.waitUntilEntered()
     queue.pause(fileID: PutioFileID(rawValue: 12))
@@ -1837,7 +1880,9 @@ final class OfflineDownloadsTests: XCTestCase {
             url: URL(string: "https://media.test/\(fileID.rawValue)")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     await queue.restore()
     await settle()
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 20))?.stage, .completed)
@@ -1922,7 +1967,9 @@ final class OfflineDownloadsTests: XCTestCase {
         .ready(PutioPlaybackSource(url: URL(string: "https://media.test/x")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     await queue.restore()
     await settle()
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 40))?.stage, .completed)
@@ -2046,7 +2093,9 @@ final class OfflineDownloadsTests: XCTestCase {
         .ready(PutioPlaybackSource(url: URL(string: "https://media.test/x")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.enqueue(fileID: PutioFileID(rawValue: 61), parentID: .root, name: "s", kind: .video)
     await settle()
     engine.onProgress?(PutioFileID(rawValue: 61), 0.9)
@@ -2074,7 +2123,9 @@ final class OfflineDownloadsTests: XCTestCase {
             url: URL(string: "https://media.test/\(fileID.rawValue)")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     engine.estimates = [1: 1_000_000_000, 2: 1_000_000_000]
     queue.enqueue(
       fileID: PutioFileID(rawValue: 1), parentID: .root, name: "a", kind: .video,
@@ -2105,7 +2156,9 @@ final class OfflineDownloadsTests: XCTestCase {
             url: URL(string: "https://media.test/\(fileID.rawValue)")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     engine.estimates = [1: 4_500_000_000, 2: 1_000_000_000]
     queue.enqueue(fileID: PutioFileID(rawValue: 1), parentID: .root, name: "a", kind: .video)
     await settle()
@@ -2190,7 +2243,9 @@ final class OfflineDownloadsTests: XCTestCase {
           PutioPlaybackSource(url: URL(string: "https://media.test/x")!, startFromSeconds: 0))
       },
       startConversion: { _ in }, conversionStatus: { _ in .completed },
-      reportPosition: { _, _ in })
+      reportPosition: { _, _ in },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.enqueue(fileID: PutioFileID(rawValue: 80), parentID: .root, name: "w", kind: .video)
     try await gate.waitUntilEntered()
     queue.pause(fileID: PutioFileID(rawValue: 80))
@@ -2255,7 +2310,9 @@ final class OfflineDownloadsTests: XCTestCase {
             PutioPlaybackSource(url: URL(string: "https://media.test/x")!, startFromSeconds: 0))
         },
         startConversion: { _ in }, conversionStatus: { _ in .completed },
-        reportPosition: { _, _ in })
+        reportPosition: { _, _ in },
+        deletePackages: Self.deleteOnMain,
+        measurePackage: Self.measureOnMain)
       let fileID = PutioFileID(rawValue: 80)
       queue.enqueue(fileID: fileID, parentID: .root, name: "w", kind: .video)
       try await gate.waitUntilEntered()
@@ -2282,7 +2339,9 @@ final class OfflineDownloadsTests: XCTestCase {
         polls += 1
         return polls == 1 ? .queued : .failed
       },
-      reportPosition: { _, _ in }, isLive: { live })
+      reportPosition: { _, _ in }, isLive: { live },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     let fileID = PutioFileID(rawValue: 81)
     queue.enqueue(fileID: fileID, parentID: .root, name: "w", kind: .video)
     try await gate.waitUntilEntered()
@@ -2311,7 +2370,9 @@ final class OfflineDownloadsTests: XCTestCase {
         guard syncing else { throw PutioRuntimeError.transient }
         synced.append(id)
         await gate.wait()
-      }, isLive: { live })
+      }, isLive: { live },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     for rawID in 1...2 {
       let id = PutioFileID(rawValue: rawID)
       queue.enqueue(fileID: id, parentID: .root, name: "w", kind: .video)
@@ -2503,7 +2564,9 @@ final class OfflineDownloadsTests: XCTestCase {
         attempts += 1
         if attempts == 1 { throw PutioRuntimeError.transient }
         if attempts == 2 { await gate.wait() }
-      })
+      },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.enqueue(fileID: PutioFileID(rawValue: 1), parentID: .root, name: "a", kind: .video)
     await settle()
     try engine.finish(PutioFileID(rawValue: 1), at: directory)
@@ -2555,7 +2618,9 @@ final class OfflineDownloadsTests: XCTestCase {
           await followUp.wait()
           if fails { throw PutioRuntimeError.transient }
         }
-      })
+      },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.enqueue(fileID: PutioFileID(rawValue: 1), parentID: .root, name: "a", kind: .video)
     await settle()
     try engine.finish(PutioFileID(rawValue: 1), at: directory)
@@ -2685,7 +2750,8 @@ final class OfflineDownloadsTests: XCTestCase {
       resolve: { _, _ in
         .ready(PutioPlaybackSource(url: URL(string: "https://m/1")!, startFromSeconds: 0))
       },
-      startConversion: { _ in }, conversionStatus: { _ in .completed }, reportPosition: { _, _ in })
+      startConversion: { _ in }, conversionStatus: { _ in .completed }, reportPosition: { _, _ in },
+      measurePackage: Self.measureOnMain)
     queue.enqueue(fileID: PutioFileID(rawValue: 1), parentID: .root, name: "a", kind: .video)
     await settle()
     // Outside the store directory, where AVFoundation keeps real packages.
@@ -3068,7 +3134,9 @@ final class OfflineDownloadsTests: XCTestCase {
         attempts += 1
         if attempts <= 2 { throw PutioRuntimeError.transient }
         if attempts == 3 { await gate.wait() }
-      })
+      },
+      deletePackages: Self.deleteOnMain,
+      measurePackage: Self.measureOnMain)
     queue.enqueue(fileID: PutioFileID(rawValue: 1), parentID: .root, name: "a", kind: .video)
     queue.enqueue(fileID: PutioFileID(rawValue: 2), parentID: .root, name: "b", kind: .video)
     await settle()
