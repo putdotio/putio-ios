@@ -367,6 +367,7 @@ struct PutioOfflineDownloadsView: View {
     Button(role: role, action: action) {
       PutioMenuLabel(title, icon: icon)
     }
+    .tint(role == .destructive ? nil : PutioTheme.Colors.textPrimary)
     .accessibilityIdentifier("downloads.\(id).\(item.id.rawValue)")
   }
 
