@@ -1900,7 +1900,8 @@ final class FilesBrowserJourneyTests: XCTestCase {
     season.tap()
 
     let reasons = [
-      "put.io is temporarily unavailable. Try again."
+      "put.io is receiving too many requests. Try again shortly.",
+      "put.io is temporarily unavailable. Try again.",
     ]
     for reason in reasons {
       XCTAssertTrue(app.staticTexts[reason].appears(within: 10), "never said: \(reason)")
