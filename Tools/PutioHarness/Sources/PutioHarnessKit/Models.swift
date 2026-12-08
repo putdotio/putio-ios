@@ -847,7 +847,7 @@ enum BoardCaptureContract {
         "duo-downloads-selection", .duoOpen, "testDownloadsDetail",
         environment: ["PUTIO_DOWNLOADS_DETAIL": "duo-selection"]),
       BoardCapture(
-        "rd-ios-dl-27-duo-folded", .duoFolded, "testDownloadsFixture",
+        "rd-ios-dl-30-duo-folded", .duoFolded, "testDownloadsFixture",
         environment: ["PUTIO_DOWNLOADS_FIXTURE": "list"]),
       BoardCapture(
         "ipad-downloads-long-press", .ipad, "testDownloadsMenu", screenBase: false,
@@ -902,7 +902,7 @@ enum BoardCaptureContract {
       BoardCapture("rd-ios-pv-11-trashed", .iphone, "testPreviewTrashed"),
       BoardCapture("rd-ios-pv-18-more-trash-off", .iphone, "testPreviewMoreTrashOff"),
       BoardCapture("rd-ios-pv-19-delete-confirm", .iphone, "testPreviewDeleteConfirm"),
-      BoardCapture("rd-ios-pv-17-duo-folded-image", .duoFolded, "testDuoPreviewImage"),
+      BoardCapture("rd-ios-pv-22-duo-folded-image", .duoFolded, "testDuoPreviewImage"),
       BoardCapture("rd-ios-pv-16-duo-image", .duoOpen, "testDuoPreviewImage"),
       BoardCapture("rd-ios-pv-14-ipad-image", .ipad, "testIPadPreviewImage"),
       BoardCapture("rd-ios-pv-15-ipad-pdf", .ipad, "testIPadPreviewDocument"),
