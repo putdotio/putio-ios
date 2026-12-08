@@ -23,7 +23,7 @@ final class ConversionGateJourneyTests: XCTestCase {
     XCTAssertEqual(
       element("video.conversion-history").value as? String, "queued,converting",
       "the gate did not wait in the queue before converting")
-    XCTAssertTrue(app.staticTexts["Converting to MP4"].exists)
+    XCTAssertTrue(app.staticTexts["Converting to MP4…"].exists)
     XCTAssertEqual(progress.value as? String, "62%")
     XCTAssertTrue(
       app.staticTexts[

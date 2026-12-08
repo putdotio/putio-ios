@@ -113,7 +113,7 @@ struct WelcomeScreen: View {
         WelcomeButton(
           primaryTitle,
           prominent: true,
-          busyTitle: isCheckingSession ? String(localized: "Checking your session") : nil,
+          busyTitle: isCheckingSession ? String(localized: "Checking your session…") : nil,
           action: signIn
         )
         .accessibilityIdentifier("auth.sign-in")
@@ -193,7 +193,7 @@ struct SignInView: View {
 
   var body: some View {
     if isRetryingRestore {
-      SessionProgressScreen(title: String(localized: "Restoring your session"))
+      SessionProgressScreen(title: String(localized: "Restoring your session…"))
     } else {
       welcome
     }

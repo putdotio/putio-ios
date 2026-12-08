@@ -580,7 +580,7 @@ struct TVFolderView: View {
 
 enum TVFolderCopy {
   static var yourFiles: String { String(localized: "Your files", bundle: .putioCore) }
-  static var loading: String { String(localized: "Loading files", bundle: .putioCore) }
+  static var loading: String { String(localized: "Loading files…", bundle: .putioCore) }
   static var loadingMore: String { String(localized: "Loading more files", bundle: .putioCore) }
   static var loadFailed: String {
     String(localized: "Couldn’t load your files.", bundle: .putioCore)

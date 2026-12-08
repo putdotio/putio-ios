@@ -47,7 +47,7 @@ final class TVTrashBoardCaptureTests: XCTestCase {
     XCTAssertTrue(
       waitUntil(timeout: 5) {
         self.label(containing: "Restore started").exists
-          || self.label(containing: "Restore could not start").exists
+          || self.label(containing: "Restore couldn’t start").exists
       })
     capture("rd-tvos-trash-06-restore-all", after: 0)
   }
@@ -78,7 +78,7 @@ final class TVTrashBoardCaptureTests: XCTestCase {
     remote.press(.select)
     XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("trash.panel.restore") })
     remote.press(.select)
-    XCTAssertTrue(label(containing: "Restore could not start").waitForExistence(timeout: 5))
+    XCTAssertTrue(label(containing: "Restore couldn’t start").waitForExistence(timeout: 5))
     capture("rd-tvos-trash-10-restore-failed", after: 0)
   }
 

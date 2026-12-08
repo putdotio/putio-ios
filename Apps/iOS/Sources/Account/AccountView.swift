@@ -67,7 +67,7 @@ struct AccountView: View {
       switch settingsState {
       case .loading:
         AccountUntitledSection {
-          PutioSettingsLoadingRow(String(localized: "Loading account settings"))
+          PutioSettingsLoadingRow(String(localized: "Loading account settings…"))
             .accessibilityIdentifier("account.settings-loading")
         }
         downloadsSection

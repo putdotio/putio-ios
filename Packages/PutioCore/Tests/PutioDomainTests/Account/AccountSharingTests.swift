@@ -163,7 +163,7 @@ final class AccountPreferencesStatusTests: XCTestCase {
         isStale: { stale }, isUpdating: { false }))
 
     XCTAssertEqual(
-      model.statusMessage, "Account settings could not be confirmed. Refresh to continue.")
+      model.statusMessage, "Account settings couldn’t be confirmed. Refresh to continue.")
     XCTAssertEqual(model.retryTitle, "Refresh account")
 
     await model.retry()

@@ -49,7 +49,7 @@ public struct PutioBrowserErrorPresentation: Equatable, Sendable {
       String(localized: "Folder not found", bundle: .module)
     default:
       #if os(tvOS)
-        String(localized: "Could not load files", bundle: .module)
+        String(localized: "Couldn’t load files", bundle: .module)
       #else
         (kind == .offline ? PutioScreenErrorKind.offline : .failed).title
       #endif
@@ -78,7 +78,7 @@ public struct PutioBrowserErrorPresentation: Equatable, Sendable {
     case .invalidResponse:
       String(localized: "put.io returned an invalid response. Try again.", bundle: .module)
     case .unknown:
-      String(localized: "put.io could not complete the request. Try again.", bundle: .module)
+      String(localized: "put.io couldn’t complete the request. Try again.", bundle: .module)
     }
   }
 }

@@ -32,7 +32,7 @@ public enum PutioVideoConversionPhase: Equatable, Sendable {
   public var title: String {
     switch self {
     case .waiting: String(localized: "Waiting to convert", bundle: .module)
-    case .converting: String(localized: "Converting to MP4", bundle: .module)
+    case .converting: String(localized: "Converting to MP4…", bundle: .module)
     }
   }
 }

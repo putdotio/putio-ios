@@ -55,7 +55,7 @@ final class AccountSecurityJourneyTests: XCTestCase {
     enter("zzz", into: linkCode)
     tap("security.link-submit")
     XCTAssertTrue(
-      app.staticTexts["That device code was not found. Check the code on the device and try again."]
+      app.staticTexts["That device code wasn’t found. Check the code on the device and try again."]
         .appears(within: 10))
     XCTAssertEqual(linkCode.value as? String, "ZZZZZZ", "a rejected code was not kept for editing")
     assertRequests([Self.revokeTV, Self.revokeTV, Self.link("ZZZZZZ")])

@@ -322,7 +322,7 @@ final class PlaybackJourneyTests: XCTestCase {
     remote.press(.select)
 
     XCTAssertTrue(element("video.retry").waitForExistence(timeout: 30))
-    XCTAssertTrue(label(containing: "Could not convert video").exists)
+    XCTAssertTrue(label(containing: "Couldn’t convert video").exists)
     attach("runtime-tv-playback-conversion-failure")
     XCTAssertTrue(
       waitUntil(timeout: 5) { self.hasFocus("video.retry") },

@@ -10,7 +10,7 @@ public enum PutioVLCHandoff {
   public static let appStoreURL = URL(string: "https://apps.apple.com/app/id650377962")!
 
   public static var missingTitle: String {
-    String(localized: "VLC is not installed", bundle: .module)
+    String(localized: "VLC isn’t installed", bundle: .module)
   }
 
   public static func streamURL(for source: URL, returnTo folderID: PutioFileID?) -> URL? {
