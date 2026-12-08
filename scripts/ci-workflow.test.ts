@@ -47,22 +47,42 @@ test("CI runs only for pull requests into and pushes to main", async () => {
   const pullRequest = recordAt(triggers, "pull_request", "ci.yml.on");
   assert.deepEqual(arrayAt(pullRequest, "branches", "ci.yml.on.pull_request"), ["main"]);
 
-  assert.deepEqual(arrayAt(pullRequest, "types", "ci.yml.on.pull_request"), [
-    "opened",
-    "synchronize",
-    "reopened",
-    "closed",
-  ]);
+  assert.deepEqual(
+    arrayAt(pullRequest, "types", "ci.yml.on.pull_request"),
+    ["opened", "synchronize", "reopened"],
+    "a closing pull request must not cancel the run that verifies its head",
+  );
 
   const push = recordAt(triggers, "push", "ci.yml.on");
   assert.deepEqual(arrayAt(push, "branches", "ci.yml.on.push"), ["main"]);
+});
 
+test("CI result passes only when every lane passed or was skipped", async (t) => {
+  const workflow = await loadWorkflow("ci.yml");
   const jobs = recordAt(workflow, "jobs", "ci.yml");
-  assert.equal(
-    recordAt(jobs, "changes", "ci.yml.jobs").if,
-    "github.event.action != 'closed'",
-    "a closed pull request only cancels its stale run",
-  );
+  const result = recordAt(jobs, "result", "ci.yml.jobs");
+  assert.equal(result.name, "CI result");
+  assert.equal(result.if, "always()", "a failed or cancelled lane must still report");
+  const lanes = Object.keys(jobs).filter((job) => job !== "result" && job !== "prune-caches");
+  assert.deepEqual([...arrayAt(result, "needs", "result")].sort(), lanes.sort(), "CI result needs every lane");
+
+  const step = stepIn(workflow, "result", (value) => typeof value.run === "string");
+  assert.equal(recordAt(step, "env", "result step").NEEDS, "${{ toJSON(needs) }}");
+  const gate = await stepRunner(t, stringAt(step, "run", "result step"));
+  const check = (results: Record<string, string>) =>
+    gate({
+      PATH: process.env.PATH ?? "",
+      NEEDS: JSON.stringify(
+        Object.fromEntries(Object.entries(results).map(([job, value]) => [job, { result: value, outputs: {} }])),
+      ),
+    });
+
+  assert.equal((await check({ changes: "success", tooling: "success", ios: "skipped" })).status, 0);
+  assert.equal((await check({ changes: "skipped", tooling: "skipped" })).status, 0);
+  for (const blocked of ["failure", "cancelled"]) {
+    const run = await check({ changes: "success", tooling: "success", ios: blocked });
+    assert.equal(run.status, 1, blocked);
+  }
 });
 
 type GitHubContext = Readonly<{
@@ -145,7 +165,6 @@ test("CI cancels a stale pull request run but never a push to main", async () =>
   assert.notEqual(push("1").group, pullRequest("2").group);
   assert.equal(pullRequest("3").group, pullRequest("4").group);
   assert.equal(pullRequest("4").cancelInProgress, true);
-  assert.equal(pullRequest("5", "refs/heads/main").group, pullRequest("3").group, "merging cancels the open run");
 });
 
 test("each macOS job of a push to main queues behind the running push's same job", async () => {

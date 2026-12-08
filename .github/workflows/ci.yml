@@ -3,7 +3,7 @@ run-name: CI for ${{ github.event_name }} on ${{ github.ref_name }}
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened]
     branches:
       - main
   push:
@@ -17,8 +17,8 @@ on:
         default: false
         type: boolean
 
-# Pull requests share a group per number so a new push cancels the stale run,
-# and closing the pull request cancels it too; the push verifies a merged commit.
+# Pull requests share a group per number so a new push cancels the stale run.
+# Closing a pull request starts no run, so a merge keeps its head's result.
 # Each push and each dispatch gets its own group, so every merged commit keeps
 # its own result.
 concurrency:
@@ -31,7 +31,6 @@ permissions:
 jobs:
   changes:
     name: Select affected lanes
-    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -481,3 +480,22 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PRUNE_REF: ${{ github.ref }}
         run: node scripts/prune-actions-caches.ts
+
+  result:
+    name: CI result
+    needs: [changes, tooling, linux, app-store, checks, tvos, ios, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Require every lane to pass or skip
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          blocked="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped")
+            | "\(.key): \(.value.result)"' <<< "$NEEDS")"
+          if [[ -n "$blocked" ]]; then
+            while read -r lane; do echo "::error::$lane"; done <<< "$blocked"
+            exit 1
+          fi

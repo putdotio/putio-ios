@@ -3,6 +3,7 @@
 // covers. See .agents/skills/verify-session-lifecycle/SKILL.md.
 //
 //   node scripts/formal-session.ts [--variant <name>]
+//   node scripts/formal-session.ts --digest
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -67,6 +68,7 @@ const steps: Readonly<Record<string, string>> = {
 const { values } = parseArgs({
   options: {
     variant: { type: "string", default: "shipped" },
+    digest: { type: "boolean", default: false },
   },
 });
 const variant = values.variant ?? "shipped";
@@ -185,13 +187,15 @@ const drift = async (): Promise<string | undefined> => {
   return current === sync ? undefined : current;
 };
 
-await ensureJar();
-console.log(`TLC ${tlc.version}, variant ${variant}, bounds ${JSON.stringify(bounds)}`);
 const outcomes: Outcome[] = [];
-for (const property of properties) {
-  const outcome = await runTLC(property);
-  console.log(outcome.report);
-  outcomes.push(outcome);
+if (!values.digest) {
+  await ensureJar();
+  console.log(`TLC ${tlc.version}, variant ${variant}, bounds ${JSON.stringify(bounds)}`);
+  for (const property of properties) {
+    const outcome = await runTLC(property);
+    console.log(outcome.report);
+    outcomes.push(outcome);
+  }
 }
 const changed = await drift();
 if (changed) {
@@ -200,4 +204,5 @@ if (changed) {
       `Check the model against the covered files, then set the skill's sync digest to ${changed}.`,
   );
 }
+if (values.digest && !changed) console.log("The covered files match the sync digest.");
 if (changed || outcomes.some((outcome) => !outcome.passed)) process.exitCode = 1;
