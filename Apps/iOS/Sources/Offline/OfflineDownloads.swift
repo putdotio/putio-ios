@@ -278,6 +278,15 @@ final class PutioOfflineQueue {
     guard isLive() else { return }
     var lostWaiters: [(PutioFileID, String)] = []
     for index in items.indices {
+      if downloadsAudioAsAnAsset(items[index], alive: alive) {
+        let fileID = items[index].id
+        let held = !isWaitingForSlot(fileID) && isPaused(items[index].stage)
+        resumeWhenFree.removeAll { $0 == fileID }
+        items[index].stage = held ? .paused(progress: 0) : .queued
+        engine.cancel(fileID: fileID)
+        deleteLocalAsset(for: fileID)
+        continue
+      }
       switch items[index].stage {
       case .downloading(let progress) where !alive.contains(items[index].id),
         .waitingForNetwork(let progress) where !alive.contains(items[index].id):
@@ -336,6 +345,20 @@ final class PutioOfflineQueue {
     persist()
     recomputeStorage()
     schedule()
+  }
+
+  private func downloadsAudioAsAnAsset(_ item: PutioOfflineItem, alive: Set<PutioFileID>) -> Bool {
+    guard item.kind == .audio else { return false }
+    switch item.stage {
+    case .downloading:
+      guard let localPath = item.localPath else { return true }
+      return localPath != Self.relativePath(for: engine.originalDirectory(for: item.id))
+    case .waitingForNetwork, .paused:
+      guard let localPath = item.localPath else { return alive.contains(item.id) }
+      return localPath != Self.relativePath(for: engine.originalDirectory(for: item.id))
+    default:
+      return false
+    }
   }
 
   private func packageIsFinished(fileID: PutioFileID, localPath: String) async -> Bool {

@@ -1009,6 +1009,43 @@ final class OfflineDownloadsTests: XCTestCase {
     XCTAssertFalse(FileManager.default.fileExists(atPath: location.path))
   }
 
+  func testRestoreRestartsAnAudioAssetDownloadAsAPlainFile() async throws {
+    let song = PutioFileID(rawValue: 408)
+    let held = PutioFileID(rawValue: 409)
+    let location = directory.appending(path: "408.movpkg")
+    try FileManager.default.createDirectory(at: location, withIntermediateDirectories: true)
+    try Data(count: 512).write(to: location.appending(path: "segment.bin"))
+    func row(
+      _ id: PutioFileID, _ stage: PutioOfflineItem.Stage, _ path: String?
+    ) -> PutioOfflineItem {
+      PutioOfflineItem(
+        id: id, parentID: .root, name: "\(id.rawValue).mp3", kind: .audio, createdAt: .now,
+        stage: stage, localPath: path, storedBytes: 0, storedAudioTracks: [],
+        storedSubtitleTracks: [], resumePositionSeconds: 0, pendingPositionSeconds: nil,
+        estimatedBytes: 512)
+    }
+    try PutioOfflineStore(directory: directory).save(
+      items: [
+        row(song, .downloading(progress: 0.6), location.path),
+        row(held, .paused(progress: 0.3), nil),
+      ], concurrencyLimit: 2)
+    engine.alive = [song, held]
+    let queue = makeQueue()
+    await queue.restore()
+    try await settle { queue.item(for: song)?.stage == .downloading(progress: 0) }
+
+    XCTAssertEqual(Set(engine.cancelled), [song, held])
+    XCTAssertFalse(FileManager.default.fileExists(atPath: location.path))
+    XCTAssertTrue(engine.started.isEmpty)
+    XCTAssertEqual(engine.startedOriginals.map(\.0), [song])
+    XCTAssertEqual(queue.item(for: held)?.stage, .paused(progress: 0))
+    XCTAssertTrue(engine.resumed.isEmpty)
+
+    try engine.finishOriginal(song)
+    try await settle { queue.item(for: song)?.stage == .completed }
+    XCTAssertEqual(queue.localSource(for: song)?.url.lastPathComponent, "original.mp3")
+  }
+
   func testQueuePersistsAndRestoresPausingOrphanedDownloads() async throws {
     let queue = makeQueue()
     queue.enqueue(fileID: PutioFileID(rawValue: 1), parentID: .root, name: "a", kind: .video)
