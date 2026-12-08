@@ -8,15 +8,6 @@ extension PutioRuntimeTests {
   private static let reportRoute = "GET /v2/files/411"
   private static let reportFileID = PutioFileID(rawValue: 411)
 
-  private static let contractTags: Set<String> = [
-    "telemetry_event", "schema_version", "platform", "player", "playback_outcome",
-    "playback_terminal", "playback_started", "failure_mode", "streaming_method", "source_kind",
-    "device_check", "rescue_reason", "rescue_to", "engine_error_domain", "engine_error_category",
-    "engine_error_code", "source_request_status", "file_id", "container_family", "video_codec",
-    "video_profile", "video_level", "video_bit_depth", "video_resolution", "video_hdr",
-    "audio_codec", "audio_channels", "error_reference",
-  ]
-
   private static func reportFile(
     mp4Available: Bool, videoFields: String = "", lastAudioFields: String = ""
   ) -> String {
@@ -62,7 +53,8 @@ extension PutioRuntimeTests {
     let report = try XCTUnwrap(
       model.failureReport(decode, beforeFirstFrame: true, platform: .ios))
 
-    XCTAssertEqual(Set(report.tags.keys), Self.contractTags)
+    XCTAssertEqual(Set(report.tags.keys), PlaybackFailureContract.tagKeys)
+    XCTAssertEqual(PutioPlaybackFailureReport.tagKeys, PlaybackFailureContract.tagKeys)
     XCTAssertEqual(
       report.tags,
       [
@@ -101,6 +93,114 @@ extension PutioRuntimeTests {
     XCTAssertEqual(converted.tags["engine_error_code"], "-11821")
     XCTAssertEqual(converted.tags["video_codec"], "hevc", "media facts describe the original")
     XCTAssertEqual(converted.message, "playback failed: decode")
+  }
+
+  func testARefusedOriginalTheConvertedCopyTakesOverIsAFailedLoadNotARescue() async throws {
+    let (runtime, _) = await makeSignedInRuntime()
+    fixtures.setFixture(Self.reportFile(mp4Available: true), for: Self.reportRoute)
+    fixtures.setFixture(#"{"default":"en","subtitles":[]}"#, for: "GET /v2/files/411/subtitles")
+    let model = directPlayModel(runtime)
+    await model.loadIfNeeded()
+    let refused = PutioPlayerError(aetherKind: "sourceRefused", domain: "HTTP", code: 403)
+
+    XCTAssertNil(model.failureReport(refused, beforeFirstFrame: true, platform: .ios))
+    await model.playerFailed(refused.fault, heldSeconds: nil, beforeFirstFrame: true)
+    XCTAssertTrue(model.fallsBack(after: refused.fault, beforeFirstFrame: true))
+    let report = try XCTUnwrap(
+      model.failureReport(refused, beforeFirstFrame: true, platform: .ios))
+
+    XCTAssertEqual(PlaybackFailureContract.violations(report.tags), [])
+    XCTAssertEqual(report.tags["playback_outcome"], "failed")
+    XCTAssertEqual(report.tags["playback_terminal"], "true")
+    XCTAssertEqual(report.tags["failure_mode"], "load")
+    XCTAssertEqual(report.tags["source_request_status"], "403")
+    XCTAssertEqual(report.tags["rescue_reason"], "none")
+    XCTAssertEqual(report.tags["rescue_to"], "none")
+    XCTAssertEqual(report.message, "playback failed: load")
+
+    await model.playerFailed(refused.fault, heldSeconds: nil, beforeFirstFrame: true)
+    XCTAssertTrue(model.playsConvertedFallback, "the converted copy did not take over")
+  }
+
+  func testEveryReportStaysInsideTheContract() async throws {
+    let (runtime, _) = await makeSignedInRuntime()
+    fixtures.setFixture(
+      Self.reportFile(
+        mp4Available: true, videoFields: #", "bit_depth": 10, "hdr": true"#,
+        lastAudioFields: #", "default": true"#),
+      for: Self.reportRoute)
+    fixtures.setFixture(#"{"default":"en","subtitles":[]}"#, for: "GET /v2/files/411/subtitles")
+    let statuses = [400, 401, 402, 403, 404, 408, 410, 429, 500, 503]
+    let errors =
+      PutioPlayerError.aetherModes.keys.map {
+        PutioPlayerError(aetherKind: $0, domain: nil, code: nil)
+      }
+      + statuses.flatMap { status in
+        ["sourceRefused", "sourceRateLimited"].map {
+          PutioPlayerError(aetherKind: $0, domain: "HTTP", code: status)
+        }
+      }
+      + PutioPlayerError.avFoundationModes.keys.map {
+        PutioPlayerError(avPlayerError: NSError(domain: "AVFoundationErrorDomain", code: $0))
+      }
+      + [
+        PutioPlayerError(avPlayerError: NSError(domain: "CoreMediaErrorDomain", code: -12660)),
+        PutioPlayerError(
+          avPlayerError: NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled)),
+        PutioPlayerError(avPlayerError: nil),
+      ]
+
+    var reports: [PutioPlaybackFailureReport] = []
+    for error in errors {
+      for platform in [PutioPlaybackFailureReport.Platform.ios, .tvos] {
+        let model = directPlayModel(runtime)
+        await model.loadIfNeeded()
+        for _ in 0..<3 {
+          if let report = model.failureReport(error, beforeFirstFrame: true, platform: platform) {
+            reports.append(report)
+          }
+          await model.playerFailed(error.fault, heldSeconds: nil, beforeFirstFrame: true)
+        }
+      }
+    }
+
+    XCTAssertEqual(reports.flatMap { PlaybackFailureContract.violations($0.tags) }, [])
+    XCTAssertEqual(Set(reports.map { $0.tags["playback_outcome"] }), ["failed", "rescued"])
+    XCTAssertTrue(
+      reports.contains { $0.tags["source_request_status"] == "403" && !$0.isRescue },
+      "no refused fallback was reported")
+  }
+
+  func testAValueOutsideTheContractIsAViolation() async throws {
+    let (runtime, _) = await makeSignedInRuntime()
+    fixtures.setFixture(Self.reportFile(mp4Available: true), for: Self.reportRoute)
+    fixtures.setFixture(#"{"default":"en","subtitles":[]}"#, for: "GET /v2/files/411/subtitles")
+    let model = directPlayModel(runtime)
+    await model.loadIfNeeded()
+    let rescue = try XCTUnwrap(
+      model.failureReport(
+        PutioPlayerError(aetherKind: "softwarePipelineFailed", domain: nil, code: nil),
+        beforeFirstFrame: true, platform: .ios)
+    ).tags
+    XCTAssertEqual(PlaybackFailureContract.violations(rescue), [])
+
+    let outside = [
+      ("source_request_status", "403", "source_request_status=403 on rescued"),
+      ("rescue_reason", "source", "rescue_reason=source"),
+      ("failure_mode", "source", "failure_mode=source"),
+      ("rescue_to", "none", "rescue_to=none on rescued"),
+      ("playback_terminal", "true", "playback_terminal=true on rescued"),
+      ("video_codec", "HEVC", "video_codec=HEVC"),
+      ("surface", "tv", "surface=tv"),
+    ]
+    for (tag, value, violation) in outside {
+      var tags = rescue
+      tags[tag] = value
+      XCTAssertEqual(PlaybackFailureContract.violations(tags), [violation], "\(tag)=\(value)")
+    }
+    var missing = rescue
+    missing["file_id"] = nil
+    XCTAssertEqual(PlaybackFailureContract.violations(missing), ["file_id is missing"])
   }
 
   func testFailureReportDistinguishesSDRFromLegacyMissingVideoFacts() async throws {
