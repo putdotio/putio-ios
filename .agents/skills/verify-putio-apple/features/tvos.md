@@ -5,20 +5,24 @@ History and Trash, and plays video with the system player and Siri Remote.
 
 ## Sub-features
 
-- `device-sign-in` lets a code expire, shows a new one, signs in on approval,
-  restores the session on relaunch, and signs out.
+- `sign-in` lets a code expire, shows a new one, and signs in on approval.
+  `session-recovery` restores the session on relaunch and signs out.
 - `history-trash` shows History and Trash modals with empty, error, and recovery
   states.
 - `settings` cycles the proxy chooser and the Trash toggle.
 - `browse` sorts from the menu and recovers a failed load.
 - `search` shows empty, error, and result states from system search.
-- `playback` offers resume choices, continues episodes, keeps the audio track
-  while subtitles and speed change, and waits for conversion.
-- `home` feeds Continue playing from playback, resumes and removes cards,
-  opens and unpins pins, and clears the cards on sign-out.
-- `inactive-account` shows the owner and family notices on Home, Account, and
-  a refused video, clears them after renewal, and shows nothing to an active
-  account.
+- `playback-continuation` offers resume choices and continues episodes.
+  `playback-controls` keeps the audio track while subtitles and speed change.
+  `playback-conversion` waits for conversion. `playback-direct-play` plays
+  through the direct-play engine with put.io controls. `audio` shows Now
+  Playing, the sleep timer, and the mini player. `audio-background` keeps audio
+  playing in the background until it stops.
+- `home-feed` feeds Continue playing from playback. `home-cards` resumes and
+  removes cards, opens and unpins pins, and clears the cards on sign-out.
+- `inactive-owner` and `inactive-family` show the notices on Home, Account, and
+  a refused video, and clear them after renewal. `active-account` shows nothing
+  to an active account.
 
 ## How to get to it (user POV)
 
@@ -38,6 +42,8 @@ Preconditions:
   runs every tvOS test in
   [TVJourneyContract](../../../../Tools/PutioHarness/Sources/PutioHarnessKit/Models.swift)
   and keeps their screenshots under `build/proof/<run-id>/tvos/`.
+- **One sub-feature.** Add `--only <step>[,<step>...]` with the step names
+  above.
 
 ## Gotchas
 

@@ -12,7 +12,9 @@ Read this index, then use the matching feature file as the recipe.
   `mise run harness -- journey --platform ios --scenario files-browser --only <preflight>`.
   The preflight names come from `BrowserJourneyContract.preflights` in
   [Models.swift](../../../../Tools/PutioHarness/Sources/PutioHarnessKit/Models.swift).
-- tvOS recipes run the whole `device-sign-in` journey; it has no `--only`.
+- Every tvOS recipe runs through
+  `mise run harness -- journey --platform tvos --scenario device-sign-in --only <step>`.
+  The step names come from `TVJourneyContract.steps` in the same file.
 - No other journey runs on the host while you measure flakes.
 
 ## Driving conventions

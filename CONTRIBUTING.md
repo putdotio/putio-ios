@@ -13,7 +13,8 @@ mise run bootstrap
 mise run open
 ```
 
-[mise.toml](mise.toml) pins the tooling and defines the tasks. Bootstrap installs
+[mise.toml](mise.toml) pins the tooling, and [mise-tasks.toml](mise-tasks.toml)
+defines the tasks. Bootstrap installs
 dependencies, generates the workspace, and checks the host. It needs no Tuist
 account, application secret, or signing material.
 
@@ -79,7 +80,7 @@ User-facing strings live in String Catalogs, keyed by their English text: the
 which PutioDomain looks up with `bundle: .module` and PutioCore, the tvOS
 and shared app code with `bundle: .putioCore`. Each key's comment records its
 Android string as `android: <key>`, `android: <key> | differs: <reason>`, or
-`ios-only: <reason>`. The `checks` lane runs
+`ios-only: <reason>`. The `tooling` lane runs
 [the catalog check](scripts/string-catalog.ts) against the
 [Android snapshot](Config/AndroidStrings.json); refresh the snapshot from a
 putio-android checkout:
