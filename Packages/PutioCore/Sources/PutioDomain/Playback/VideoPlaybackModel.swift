@@ -125,7 +125,7 @@ public struct PutioVideoPlaybackFailure: Equatable, Sendable {
   public static let accessExpired = PutioVideoPlaybackFailure(
     kind: .accessExpired,
     title: String(localized: "Couldn’t play this video", bundle: .module),
-    message: String(localized: "Playback access expired. Retry to refresh it.", bundle: .module)
+    message: String(localized: "Playback access expired. Try again to refresh it.", bundle: .module)
   )
 
   public static let connectionLost = PutioVideoPlaybackFailure(

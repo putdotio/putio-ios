@@ -3527,13 +3527,13 @@
         }
       }
     },
-    "Playback access expired. Retry to refresh it." : {
-      "comment" : "android: mobile_playback_error_credential",
+    "Playback access expired. Try again to refresh it." : {
+      "comment" : "android: mobile_playback_error_credential | differs: iOS names the Try again button",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Playback access expired. Retry to refresh it."
+            "value" : "Playback access expired. Try again to refresh it."
           }
         }
       }

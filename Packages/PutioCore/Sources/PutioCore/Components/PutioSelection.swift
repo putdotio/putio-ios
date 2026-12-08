@@ -442,7 +442,9 @@ private struct PutioRowActions<Swipe: View, Menu: View>: ViewModifier {
           .lineLimit(1)
           .minimumScaleFactor(PutioSelectionLayout.barLabelMinimumScale)
       }
-      .foregroundStyle(isDestructive ? Color.red : PutioTheme.Colors.textPrimary)
+      .foregroundStyle(
+        isDestructive ? PutioTheme.Colors.destructive : PutioTheme.Colors.textPrimary
+      )
       .opacity(isEnabled ? 1 : PutioDisabledRole.opacity)
       .frame(maxWidth: .infinity, minHeight: PutioSelectionLayout.barItemMinHeight)
       .contentShape(.rect)

@@ -291,10 +291,14 @@ struct PutioCastBar: View {
   let model: PutioCastModel
   let onOpen: () -> Void
 
+  private static let glyph = PutioMetricRole(value: 20, relativeTo: .body)
+  private static let toggleGlyph = PutioMetricRole(value: 24, relativeTo: .title3)
+
   var body: some View {
     HStack(spacing: PutioTheme.Spacing.space3) {
-      Image(systemName: "tv")
-        .foregroundStyle(PutioTheme.Colors.accent)
+      PutioIconView(.screencast, size: Self.glyph)
+        .foregroundStyle(PutioTheme.Colors.textSecondary)
+        .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
         Text(verbatim: model.currentTitle ?? "")
           .putioFont(PutioTheme.Typography.body)
@@ -312,15 +316,14 @@ struct PutioCastBar: View {
         Button {
           model.togglePlayback()
         } label: {
-          Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-            .font(.title3)
+          PutioIconView(model.isPlaying ? .pauseFill : .playFill, size: Self.toggleGlyph)
         }
         .accessibilityLabel(
           model.isPlaying ? String(localized: "Pause") : String(localized: "Play")
         )
         .accessibilityIdentifier("cast.bar.toggle")
       } else if case .failed = model.phase {
-        Image(systemName: "exclamationmark.triangle.fill")
+        PutioIconView(.warningCircleFill, size: Self.glyph)
           .foregroundStyle(PutioTheme.Colors.destructive)
       } else {
         ProgressView()

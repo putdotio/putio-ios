@@ -2225,7 +2225,7 @@ final class BoardCaptureTests: XCTestCase {
   func testVideoAccessExpired() throws {
     openFailingEpisode(faults: "forbidden,forbidden")
     XCTAssertTrue(app.staticTexts["Couldn’t play this video"].exists)
-    XCTAssertTrue(app.staticTexts["Playback access expired. Retry to refresh it."].exists)
+    XCTAssertTrue(app.staticTexts["Playback access expired. Try again to refresh it."].exists)
     try captureBoard("rd-ios-pb-18-link-expired")
   }
 
