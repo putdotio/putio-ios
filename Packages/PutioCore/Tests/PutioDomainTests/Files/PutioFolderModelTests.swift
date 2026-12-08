@@ -624,7 +624,7 @@ final class PutioFolderModelTests: XCTestCase {
         "put.io could not complete the request. Try again."
       ),
       (
-        PutioFolderLoadError.forbidden, "Couldn’t load this",
+        PutioFolderLoadError.forbidden, "No access",
         "You don’t have access to this folder."
       ),
       (
@@ -645,6 +645,10 @@ final class PutioFolderModelTests: XCTestCase {
       XCTAssertEqual(presentation?.title, title, "\(error)")
       XCTAssertEqual(presentation?.message, message, "\(error)")
       XCTAssertEqual(presentation?.isOffline, error as? PutioFolderLoadError == .offline)
+      XCTAssertEqual(
+        presentation?.canRetry,
+        error as? PutioFolderLoadError != .offline && error as? PutioFolderLoadError != .forbidden,
+        "\(error)")
     }
   }
 

@@ -82,8 +82,8 @@ final class BoardCaptureTests: XCTestCase {
 
   func testFolderNoAccess() throws {
     try captureFolderFailure(
-      fault: "403", reason: "You don’t have access to this folder.",
-      board: "rd-ios-44-no-access")
+      fault: "403", title: "No access", reason: "You don’t have access to this folder.",
+      retries: false, board: "rd-ios-44-no-access")
   }
 
   func testFolderRateLimited() throws {
@@ -119,18 +119,16 @@ final class BoardCaptureTests: XCTestCase {
     if signIn.appears(within: 10) { signIn.tap() }
     let files = tabButton("Files")
     if files.appears(within: 5) { files.tap() }
-    XCTAssertTrue(
-      app.staticTexts["put.io is out of reach"].appears(within: 15), "Files never went offline")
     let device =
       ProcessInfo.processInfo.environment["PUTIO_BOARD_DEVICE"] == "ipad"
       ? "iPad" : "iPhone"
     XCTAssertTrue(
-      app.staticTexts["Offline. Showing what’s on this \(device)."].exists,
+      app.staticTexts["Offline. Showing what’s on this \(device)."].appears(within: 15),
       "the offline banner is missing")
-    XCTAssertTrue(
-      app.staticTexts["Your connection dropped, or we did. Retrying on its own."].exists,
-      "the offline state does not say it retries")
     XCTAssertTrue(element("files.offline-item.408").exists, "the finished download is missing")
+    XCTAssertFalse(
+      app.staticTexts["put.io is out of reach"].exists, "the banner came with an error block")
+    XCTAssertFalse(element("files.retry.0").exists, "the offline list offers Try again")
     try captureBoard("rd-ios-43-offline")
   }
 
@@ -182,8 +180,7 @@ final class BoardCaptureTests: XCTestCase {
     guard fixture == "offline" else { return }
     tabButton("Files").tap()
     XCTAssertTrue(
-      app.staticTexts["put.io is out of reach"].appears(within: 15),
-      "the offline fixture left the network up")
+      filesOfflineState.appears(within: 15), "the offline fixture left the network up")
   }
 
   func testDownloadsSwipe() throws {
@@ -6103,7 +6100,18 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(folderScreen.appears(within: 10), "folder did not open")
   }
 
-  private func captureFolderFailure(fault: String, reason: String, board: String) throws {
+  private var filesOfflineState: XCUIElement {
+    app.descendants(matching: .any).matching(
+      NSPredicate(
+        format: "label == %@ OR identifier == %@", "put.io is out of reach",
+        "files.offline-banner")
+    ).firstMatch
+  }
+
+  private func captureFolderFailure(
+    fault: String, title: String = "Couldn’t load this", reason: String, retries: Bool = true,
+    board: String
+  ) throws {
     orientForBoardDevice()
     app.launchArguments += ["--putio-harness-folder-fault", "\(fault),\(fault),\(fault)@440"]
     app.launch()
@@ -6112,10 +6120,10 @@ final class BoardCaptureTests: XCTestCase {
     let season = element("files.item.440")
     XCTAssertTrue(season.appears(within: 10), "seeded season folder never appeared")
     season.tap()
-    XCTAssertTrue(
-      app.staticTexts["Couldn’t load this"].appears(within: 10), "the folder never failed")
+    XCTAssertTrue(app.staticTexts[title].appears(within: 10), "the folder never failed")
     XCTAssertTrue(app.staticTexts[reason].exists, "the failure names the wrong reason")
-    XCTAssertTrue(element("files.retry.440").exists, "the failure offers no Try again")
+    XCTAssertEqual(
+      element("files.retry.440").exists, retries, "the failure's Try again is wrong")
     try captureBoard(board)
   }
 

@@ -17,6 +17,7 @@ public struct PutioBrowserErrorPresentation: Equatable, Sendable {
   public let message: String
 
   public var isOffline: Bool { kind == .offline }
+  public var canRetry: Bool { kind != .forbidden && kind != .offline }
 
   public init?(error: Error) {
     let kind: PutioBrowserErrorKind
@@ -51,7 +52,11 @@ public struct PutioBrowserErrorPresentation: Equatable, Sendable {
       #if os(tvOS)
         String(localized: "Could not load files", bundle: .module)
       #else
-        (kind == .offline ? PutioScreenErrorKind.offline : .failed).title
+        switch kind {
+        case .forbidden: String(localized: "No access", bundle: .module)
+        case .offline: PutioScreenErrorKind.offline.title
+        default: PutioScreenErrorKind.failed.title
+        }
       #endif
     }
   }

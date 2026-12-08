@@ -953,11 +953,10 @@ struct PutioFolderScreen: View {
     PutioErrorStateView(
       title: failure.title,
       message: failure.message,
-      retryTitle: String(localized: "Try again"),
-      retryIdentifier: "files.retry.\(route.id.rawValue)"
-    ) {
-      requestRetry(.load)
-    }
+      retryTitle: failure.canRetry ? String(localized: "Try again") : nil,
+      retryIdentifier: "files.retry.\(route.id.rawValue)",
+      retry: failure.canRetry ? { requestRetry(.load) } : nil
+    )
   }
 
   private func offlineContent(_ failure: PutioBrowserErrorPresentation) -> some View {
@@ -971,9 +970,10 @@ struct PutioFolderScreen: View {
             ForEach(items) { item in
               offlineRow(item, open: offlineFiles.open)
             }
+          } else {
+            failureState(failure)
+              .frame(maxHeight: .infinity, alignment: .top)
           }
-          failureState(failure)
-            .frame(maxHeight: .infinity, alignment: .top)
         }
         .padding(.horizontal, PutioTheme.Spacing.space3)
         .frame(minHeight: geometry.size.height, alignment: .top)

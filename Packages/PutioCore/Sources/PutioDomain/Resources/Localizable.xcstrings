@@ -2613,6 +2613,17 @@
         }
       }
     },
+    "No access" : {
+      "comment" : "ios-only: the Files title for a folder the account can't open, as rd-ios-44-no-access draws it",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No access"
+          }
+        }
+      }
+    },
     "No folders here." : {
       "comment" : "android: tv_files_move_empty_title",
       "localizations" : {
