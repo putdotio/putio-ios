@@ -437,11 +437,15 @@ final class AudioJourneyTests: XCTestCase {
 
   private func tapRow(_ identifier: String) {
     let row = app.revealed(identifier)
+    let miniPlayer = app.buttons["audio.mini.open"]
+    let playerTop: () -> CGFloat = { miniPlayer.exists ? miniPlayer.frame.minY : .infinity }
     var swipes = 0
-    while !row.becomesHittable(within: 1), swipes < 3 {
+    while row.exists, row.frame.maxY > playerTop(), swipes < 3 {
       app.swipeUp()
       swipes += 1
     }
+    XCTAssertLessThanOrEqual(row.frame.maxY, playerTop(), "the mini player covers \(identifier)")
+    XCTAssertTrue(row.appears(within: 5), "\(identifier) never settled")
     row.tap()
   }
 
