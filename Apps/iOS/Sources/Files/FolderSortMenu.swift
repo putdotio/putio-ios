@@ -36,19 +36,19 @@ struct PutioFolderSortMenuItems: View {
   }
 
   var body: some View {
-    Section("Sort by") {
+    Section(String(localized: "Sort by", bundle: .putioCore)) {
       ForEach(PutioFolderSortChoices.fields, id: \.self) { field in
         row(field.menuTitle, isChecked: choices.checkedField == field) {
           choices.selecting(field)
         }
       }
     }
-    Section("Order") {
+    Section(String(localized: "Order", bundle: .putioCore)) {
       ForEach(choices.orders, id: \.self) { order in
         row(order.orderTitle, isChecked: choices.isChecked(order)) { order }
       }
     }
-    Section("Videos") {
+    Section(String(localized: "Videos", bundle: .putioCore)) {
       ForEach(PutioFolderSortChoices.videoOrders, id: \.self) { order in
         row(order.orderTitle, isChecked: choices.isChecked(order)) { order }
       }

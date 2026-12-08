@@ -146,12 +146,14 @@ struct PutioPinnedRows: View {
           switch row {
           case .unpin:
             PutioItemAction(
-              id: "unpin", title: String(localized: "Unpin"), icon: .pushPinSlash,
+              id: "unpin", title: String(localized: "Unpin", bundle: .putioCore),
+              icon: .pushPinSlash,
               isDisabled: isDisabled
             ) { Task { await model.unpin(item) } }
           case .move:
             PutioItemAction(
-              id: "move", title: String(localized: "Move"), icon: .folderSimpleDashed,
+              id: "move", title: String(localized: "Move", bundle: .putioCore),
+              icon: .folderSimpleDashed,
               isDisabled: isDisabled
             ) { onMove(item) }
           case .exclusiveLink:

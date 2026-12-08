@@ -48,7 +48,7 @@ struct PutioAudioPlayerView: View {
     case .failed where model.isOnReceiver:
       PutioErrorStateView(
         title: String(localized: "Can’t play this on \(receiverLabel)."),
-        retryTitle: String(localized: "Try again"),
+        retryTitle: String(localized: "Try again", bundle: .putioCore),
         retryIdentifier: "audio.retry"
       ) {
         Task { await model.retry() }
@@ -58,9 +58,9 @@ struct PutioAudioPlayerView: View {
       }
     case .failed(_, let failure):
       PutioErrorStateView(
-        title: String(localized: "Couldn’t play this audio"),
+        title: String(localized: "Couldn’t play this audio", bundle: .putioCore),
         message: failure.audioMessage,
-        retryTitle: String(localized: "Try again"),
+        retryTitle: String(localized: "Try again", bundle: .putioCore),
         retryIdentifier: "audio.retry"
       ) {
         Task { await model.retry() }
@@ -92,7 +92,7 @@ struct PutioAudioPlayerView: View {
           .scaledToFit()
           .frame(width: 18, height: 18)
       }
-      .accessibilityLabel(Text("Back"))
+      .accessibilityLabel(Text("Back", bundle: .putioCore))
       .accessibilityIdentifier("audio.collapse")
     }
     if showsRoutes {
@@ -287,7 +287,7 @@ private struct PutioNowPlayingDetails: View {
       .sliderThumbVisibility(.hidden)
       .tint(PutioTheme.Colors.accent)
       .disabled(model.durationSeconds == nil)
-      .accessibilityLabel(Text("Playback position"))
+      .accessibilityLabel(Text("Playback position", bundle: .putioCore))
       .accessibilityValue(Text(PutioAudioClock.text(elapsed)))
       .accessibilityIdentifier("audio.scrubber")
       HStack {
@@ -328,12 +328,15 @@ private struct PutioNowPlayingDetails: View {
       .buttonBorderShape(.circle)
       .tint(PutioTheme.Colors.textPrimary)
       .accessibilityLabel(
-        Text(model.isPlaying ? String(localized: "Pause") : String(localized: "Play"))
+        Text(
+          model.isPlaying
+            ? String(localized: "Pause") : String(localized: "Play", bundle: .putioCore))
       )
       .accessibilityIdentifier("audio.play-pause")
       Spacer(minLength: PutioTheme.Spacing.space2)
       trackButton(
-        .skipForwardFill, label: String(localized: "Next file"), identifier: "audio.next",
+        .skipForwardFill, label: String(localized: "Next file", bundle: .putioCore),
+        identifier: "audio.next",
         enabled: model.canSkipToNext
       ) { model.skipToNext() }
       Spacer(minLength: PutioTheme.Spacing.space2)
@@ -377,7 +380,8 @@ private struct PutioNowPlayingDetails: View {
     .accessibilityLabel(
       Text(
         forward
-          ? String(localized: "Forward \(step) seconds") : String(localized: "Back \(step) seconds")
+          ? String(localized: "Forward \(step) seconds", bundle: .putioCore)
+          : String(localized: "Back \(step) seconds", bundle: .putioCore)
       )
     )
     .accessibilityIdentifier(forward ? "audio.skip-forward" : "audio.skip-back")
@@ -395,7 +399,7 @@ private struct PutioNowPlayingDetails: View {
     if receiverName == nil { speedChip }
     PutioSleepTimerChip(timer: sleepTimer)
     Button(action: showUpNext) {
-      PutioNowPlayingChipLabel(icon: .list, title: String(localized: "Up next"))
+      PutioNowPlayingChipLabel(icon: .list, title: String(localized: "Up next", bundle: .putioCore))
     }
     .putioNowPlayingChip()
     .disabled(model.queue.count < 2)
@@ -420,7 +424,7 @@ private struct PutioNowPlayingDetails: View {
       PutioNowPlayingChipLabel(icon: .gauge, title: model.speed.title)
     }
     .putioNowPlayingChip()
-    .accessibilityLabel(Text("Playback speed"))
+    .accessibilityLabel(Text("Playback speed", bundle: .putioCore))
     .accessibilityValue(Text(model.speed.title))
     .accessibilityIdentifier("audio.speed")
   }
@@ -461,8 +465,8 @@ private struct PutioSleepTimerChip: View {
   var body: some View {
     let left = timer.remainingSeconds.map(PutioAudioClock.text)
     Menu {
-      Section("Sleep timer") {
-        row(String(localized: "Off"), isChecked: !timer.isRunning) {
+      Section(String(localized: "Sleep timer", bundle: .putioCore)) {
+        row(String(localized: "Off", bundle: .putioCore), isChecked: !timer.isRunning) {
           timer.cancel()
         }
         ForEach(PutioSleepTimerChoice.allCases) { choice in
@@ -473,7 +477,8 @@ private struct PutioSleepTimerChip: View {
       }
     } label: {
       PutioNowPlayingChipLabel(
-        icon: left == nil ? .moon : .moonFill, title: left ?? String(localized: "Sleep timer"),
+        icon: left == nil ? .moon : .moonFill,
+        title: left ?? String(localized: "Sleep timer", bundle: .putioCore),
         isNumeric: left != nil,
         iconColor: left == nil ? nil : PutioTheme.Colors.accent
       )
@@ -487,7 +492,8 @@ private struct PutioSleepTimerChip: View {
 
   private func accessibilityLabel(left: String?) -> Text {
     Text(
-      left.map { String(localized: "Sleep timer, \($0) left") } ?? String(localized: "Sleep timer"))
+      left.map { String(localized: "Sleep timer, \($0) left", bundle: .putioCore) }
+        ?? String(localized: "Sleep timer", bundle: .putioCore))
   }
 
   private func row(

@@ -56,6 +56,7 @@ struct CastView: View {
       .accessibilityIdentifier("cast.retry")
     Text(String(localized: "Loading on \\(device)"))
     Text(String(localized: "Deleted \\(count) items."))
+    Text("Watched", bundle: .putioCore)
   }
   var title: String { String(localized: "Could not cast") }
 }
@@ -139,6 +140,11 @@ test("keys that differ only in their format specifiers are both used", async () 
   assert.equal(result.status, 0, result.stderr);
 });
 
+test("iOS lookups with the PutioCore bundle resolve in the PutioCore catalog", async () => {
+  const result = await run({ core: "enum Badge {}\n", tv: "enum TVBadge {}\n" });
+  assert.equal(result.status, 0, result.stderr);
+});
+
 test("check fails on each broken rule", async (t) => {
   const cases: [string, Parameters<typeof run>[0], RegExp][] = [
     ["key without a record", { ios: { ...baseIOS, "Try again": {} } }, /"Try again" needs a comment/],
@@ -201,6 +207,31 @@ test("check fails on each broken rule", async (t) => {
       "tvOS lookup without the PutioCore bundle",
       { tv: baseTV.replace(", bundle: .putioCore", "") },
       /TVBadge.swift:\d+: "Watched" must look up in PutioCore with bundle: .putioCore/,
+    ],
+    [
+      "key in both catalogs",
+      { ios: { ...baseIOS, Watched: { comment: "android: mobile_files_watched" } } },
+      /"Watched" is in Apps\/iOS\/Sources\/Localizable.xcstrings and Packages\/PutioCore\/Sources\/PutioDomain\/Resources\/Localizable.xcstrings; keep one copy/,
+    ],
+    [
+      "unused PutioCore key",
+      { coreCatalog: { Watched: { comment: "android: mobile_files_watched" }, Gone: { comment: "ios-only: a removed screen" } } },
+      /PutioCore\/Sources\/PutioDomain\/Resources\/Localizable.xcstrings: "Gone" is not used in Apps\/iOS\/Sources, Packages\/PutioCore\/Sources\/PutioDomain,/,
+    ],
+    [
+      "shared iOS lookup without the PutioCore bundle",
+      { swift: baseSwift.replace('Text("Watched", bundle: .putioCore)', 'Text("Watched")') },
+      /CastView.swift:\d+: "Watched" is not in Apps\/iOS\/Sources\/Localizable.xcstrings/,
+    ],
+    [
+      "iOS lookup in an undeclared bundle",
+      { swift: baseSwift.replace("bundle: .putioCore", "bundle: .main") },
+      /CastView.swift:\d+: "Watched" looks up in bundle .main, which no catalog in iOS declares/,
+    ],
+    [
+      "PutioCore lookup with the wrong bundle",
+      { core: baseCore.replace("bundle: .module", "bundle: .putioCore") },
+      /"Watched" must look up in PutioCore with bundle: .module/,
     ],
     ["PutioCore lookup without its bundle", { core: baseCore.replace(", bundle: .module", "") }, /"Watched" must look up in PutioCore with bundle: .module/],
     [

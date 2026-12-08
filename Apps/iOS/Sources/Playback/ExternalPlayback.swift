@@ -35,7 +35,7 @@ struct PutioExternalPlaybackPresentation: ViewModifier {
       message: String(
         localized: "Install VLC for iOS from the App Store to stream this file there."),
       actions: [
-        PutioAlertAction(String(localized: "Cancel"), tier: .cancel),
+        PutioAlertAction(String(localized: "Cancel", bundle: .putioCore), tier: .cancel),
         PutioAlertAction(String(localized: "Get VLC"), tier: .primary, id: "vlc.get") {
           Task { await model.openAppStore() }
         },

@@ -35,7 +35,7 @@
       }
     },
     "%@ of %@" : {
-      "comment" : "android: account_storage_full_value",
+      "comment" : "android: mobile_playback_position_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -318,7 +318,7 @@
       }
     },
     "A file or folder named “%@” already exists there. Choose another folder." : {
-      "comment" : "android: tv_files_move_collision",
+      "comment" : "android: mobile_files_move_collision",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -759,7 +759,7 @@
       }
     },
     "Close" : {
-      "comment" : "ios-only: the board's Up next dismissal with autoplay off; Android TV has no key",
+      "comment" : "android: mobile_action_close",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1243,7 +1243,7 @@
       }
     },
     "Couldn’t load subtitles" : {
-      "comment" : "android: tv_player_subtitles_failed",
+      "comment" : "android: mobile_playback_subtitles_failed",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2603,7 +2603,7 @@
       }
     },
     "Next file" : {
-      "comment" : "android: tv_player_next_track",
+      "comment" : "android: mobile_now_playing_next",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2625,7 +2625,7 @@
       }
     },
     "No folders here." : {
-      "comment" : "android: tv_files_move_empty_title",
+      "comment" : "android: mobile_files_move_empty",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2658,7 +2658,7 @@
       }
     },
     "Play next" : {
-      "comment" : "ios-only: the board's Up next action with autoplay off; Android TV has no key",
+      "comment" : "android: mobile_playback_play_now | differs: Up next board wording",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3021,7 +3021,7 @@
       }
     },
     "Up next" : {
-      "comment" : "android: tv_player_up_next",
+      "comment" : "android: mobile_now_playing_up_next",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3032,7 +3032,7 @@
       }
     },
     "Up next in %@" : {
-      "comment" : "android: tv_player_up_next_in",
+      "comment" : "android: mobile_playback_up_next_in",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3098,7 +3098,7 @@
       }
     },
     "More" : {
-      "comment" : "android: mobile_action_more_options | differs: one-word iOS label for the action bar overflow",
+      "comment" : "android: mobile_action_more_options | differs: one-word iOS label for menus and the action bar overflow",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3119,8 +3119,8 @@
         }
       }
     },
-    "Moved %lld items to Trash." : {
-      "comment" : "android: mobile_files_trash_done_many | differs: iOS capitalizes Trash",
+    "Moved %lld items to trash" : {
+      "comment" : "android: mobile_files_trash_done_many",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -3128,13 +3128,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Moved %lld item to Trash."
+                  "value" : "Moved %lld item to trash"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Moved %lld items to Trash."
+                  "value" : "Moved %lld items to trash"
                 }
               }
             }
@@ -3418,7 +3418,7 @@
       }
     },
     "On this iPhone" : {
-      "comment" : "android: mobile_files_downloaded | differs: iOS board wording",
+      "comment" : "android: mobile_files_downloaded | differs: names the iPhone",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3792,7 +3792,7 @@
       }
     },
     "Resume" : {
-      "comment" : "android: playback_resume",
+      "comment" : "android: mobile_downloads_resume",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5235,7 +5235,7 @@
       }
     },
     "put.io returned an invalid response. Try again." : {
-      "comment" : "ios-only: no Android string for the shared account settings errors",
+      "comment" : "ios-only: no Android string for the shared account settings and iOS deep-link errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {

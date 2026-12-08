@@ -80,10 +80,13 @@ struct PutioVideoConversionGate: View {
 
   @ViewBuilder
   private var actionButtons: some View {
-    gateButton(String(localized: "Cancel"), identifier: "video.conversion.cancel", action: onCancel)
+    gateButton(
+      String(localized: "Cancel", bundle: .putioCore), identifier: "video.conversion.cancel",
+      action: onCancel)
     if let onOpenInVLC {
       gateButton(
-        String(localized: "Open in VLC"), identifier: "video.conversion.vlc", action: onOpenInVLC)
+        String(localized: "Open in VLC", bundle: .putioCore), identifier: "video.conversion.vlc",
+        action: onOpenInVLC)
     }
   }
 

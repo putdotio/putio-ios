@@ -82,7 +82,9 @@ struct PutioCastPicker: View {
     PutioSheetScaffold(
       title: String(localized: "Cast to"),
       dismissButton: nil,
-      trailingButton: PutioSheetIconButton(icon: .x, label: String(localized: "Close")) {
+      trailingButton: PutioSheetIconButton(
+        icon: .x, label: String(localized: "Close", bundle: .putioCore)
+      ) {
         model.presentsPicker = false
       }
     ) {
@@ -273,7 +275,8 @@ private struct PutioCastLocalNetworkAlert: ViewModifier {
       message: String(localized: "Turn it on in Settings to find Cast devices."),
       actions: [
         PutioAlertAction(
-          String(localized: "Cancel"), tier: .cancel, id: "cast.local-network.cancel"),
+          String(localized: "Cancel", bundle: .putioCore), tier: .cancel,
+          id: "cast.local-network.cancel"),
         PutioAlertAction(
           String(localized: "Open Settings"), tier: .primary, id: "cast.local-network.settings"
         ) {
@@ -319,7 +322,8 @@ struct PutioCastBar: View {
           PutioIconView(model.isPlaying ? .pauseFill : .playFill, size: Self.toggleGlyph)
         }
         .accessibilityLabel(
-          model.isPlaying ? String(localized: "Pause") : String(localized: "Play")
+          model.isPlaying
+            ? String(localized: "Pause") : String(localized: "Play", bundle: .putioCore)
         )
         .accessibilityIdentifier("cast.bar.toggle")
       } else if case .failed = model.phase {

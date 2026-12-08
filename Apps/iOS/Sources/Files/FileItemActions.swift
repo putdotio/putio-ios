@@ -67,9 +67,9 @@ struct PutioFileItemActionsHost: ViewModifier {
     for item: PutioFileItem, model: PutioFileItemActionModel
   ) -> PutioTextAlert {
     PutioTextAlert(
-      title: String(localized: "Rename"),
+      title: String(localized: "Rename", bundle: .putioCore),
       initialText: item.name,
-      submitTitle: String(localized: "Rename"),
+      submitTitle: String(localized: "Rename", bundle: .putioCore),
       failureText: String(localized: "Couldn’t rename")
     ) { name in
       await model.rename(item, to: name)

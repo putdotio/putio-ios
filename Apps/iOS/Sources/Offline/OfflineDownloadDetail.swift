@@ -196,7 +196,7 @@ struct PutioOfflineDetailFacts: Equatable {
       size = PutioDownloadPresentation.bytesText(received, of: totalBytes, locale: locale)
       let fraction = totalBytes > 0 ? Double(received) / Double(totalBytes) : 0
       status = Status(
-        text: String(localized: "Downloading"),
+        text: String(localized: "Downloading", bundle: .putioCore),
         numeric: PutioDownloadPresentation.percentText(min(max(fraction, 0), 1), locale: locale),
         isFailure: false)
     case .paused(let received, let totalBytes):
@@ -347,20 +347,23 @@ struct PutioOfflineDownloadDetailView: View {
         queue.pause(fileID: item.id)
       }
     case .resume:
-      PutioOfflineDetailButton(String(localized: "Resume"), icon: .playFill, id: "resume") {
+      PutioOfflineDetailButton(
+        String(localized: "Resume", bundle: .putioCore), icon: .playFill, id: "resume"
+      ) {
         queue.resume(fileID: item.id)
       }
     case .retry:
       PutioOfflineDetailButton(
-        String(localized: "Try again"), icon: .arrowCounterClockwise, id: "retry"
+        String(localized: "Try again", bundle: .putioCore), icon: .arrowCounterClockwise,
+        id: "retry"
       ) { queue.retry(fileID: item.id) }
     case .downloadAgain:
       PutioOfflineDetailButton(
-        String(localized: "Download again"), icon: .arrowCircleDown, id: "retry"
+        String(localized: "Download again", bundle: .putioCore), icon: .arrowCircleDown, id: "retry"
       ) { queue.retry(fileID: item.id) }
     case .cancel:
       PutioOfflineDetailButton(
-        String(localized: "Cancel download"), icon: .xCircle, id: "cancel",
+        String(localized: "Cancel download", bundle: .putioCore), icon: .xCircle, id: "cancel",
         role: .destructive
       ) { queue.remove(fileIDs: [item.id]) }
     case .remove:
@@ -371,9 +374,11 @@ struct PutioOfflineDownloadDetailView: View {
   }
 
   private func playTitle(_ facts: PutioOfflineDetailFacts) -> String {
-    guard let resume = facts.resumeSeconds else { return String(localized: "Play") }
+    guard let resume = facts.resumeSeconds else {
+      return String(localized: "Play", bundle: .putioCore)
+    }
     let time = PutioFileDetailText.clock(seconds: resume)
-    return String(localized: "Resume from \(time)")
+    return String(localized: "Resume from \(time)", bundle: .putioCore)
   }
 
   private func factGrid(_ facts: PutioOfflineDetailFacts) -> some View {
@@ -382,8 +387,11 @@ struct PutioOfflineDownloadDetailView: View {
       horizontalSpacing: PutioTheme.Spacing.space3,
       verticalSpacing: PutioTheme.Spacing.space2
     ) {
-      fact("size", label: String(localized: "Size"), Text(verbatim: facts.size), numeric: true)
-        .accessibilityValue(Text(verbatim: facts.size))
+      fact(
+        "size", label: String(localized: "Size", bundle: .putioCore), Text(verbatim: facts.size),
+        numeric: true
+      )
+      .accessibilityValue(Text(verbatim: facts.size))
       if let downloaded = facts.downloaded {
         fact("downloaded", label: String(localized: "Downloaded"), Text(verbatim: downloaded))
           .accessibilityValue(Text(verbatim: downloaded))
@@ -398,16 +406,22 @@ struct PutioOfflineDownloadDetailView: View {
       }
       if let lengthSeconds {
         let length = PutioFileDetailText.clock(seconds: lengthSeconds)
-        fact("length", label: String(localized: "Length"), Text(verbatim: length), numeric: true)
-          .accessibilityValue(Text(verbatim: length))
+        fact(
+          "length", label: String(localized: "Length", bundle: .putioCore), Text(verbatim: length),
+          numeric: true
+        )
+        .accessibilityValue(Text(verbatim: length))
       }
       if let audio = facts.audio {
-        fact("audio", label: String(localized: "Audio"), Text(verbatim: audio))
+        fact("audio", label: String(localized: "Audio", bundle: .putioCore), Text(verbatim: audio))
           .accessibilityValue(Text(verbatim: audio))
       }
       if let subtitles = facts.subtitles {
-        fact("subtitles", label: String(localized: "Subtitles"), Text(verbatim: subtitles))
-          .accessibilityValue(Text(verbatim: subtitles))
+        fact(
+          "subtitles", label: String(localized: "Subtitles", bundle: .putioCore),
+          Text(verbatim: subtitles)
+        )
+        .accessibilityValue(Text(verbatim: subtitles))
       }
     }
   }

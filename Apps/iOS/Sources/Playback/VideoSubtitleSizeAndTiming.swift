@@ -7,15 +7,17 @@ struct PutioSubtitleSizeAndTimingPanel: View {
 
   var body: some View {
     PutioSheetScaffold(
-      title: String(localized: "Size and timing"),
+      title: String(localized: "Size and timing", bundle: .putioCore),
       dismissButton: nil,
-      trailingButton: PutioSheetIconButton(icon: .x, label: String(localized: "Close")) {
+      trailingButton: PutioSheetIconButton(
+        icon: .x, label: String(localized: "Close", bundle: .putioCore)
+      ) {
         dismiss()
       }
     ) {
       Form {
         Section {
-          Picker(String(localized: "Text size"), selection: size) {
+          Picker(String(localized: "Text size", bundle: .putioCore), selection: size) {
             ForEach(PutioSubtitleTextSize.allCases) { size in
               Text(size.title).tag(size)
             }
@@ -26,7 +28,7 @@ struct PutioSubtitleSizeAndTimingPanel: View {
           .listRowInsets(EdgeInsets())
           .accessibilityIdentifier("video.subtitle-size")
         } header: {
-          Text(String(localized: "Text size"))
+          Text(String(localized: "Text size", bundle: .putioCore))
             .putioFont(PutioTheme.Typography.caption)
             .textCase(nil)
         }
@@ -42,7 +44,7 @@ struct PutioSubtitleSizeAndTimingPanel: View {
           .accessibilityLabel(String(localized: "Timing"))
           .accessibilityValue(transport.subtitleTiming.text)
           .accessibilityIdentifier("video.subtitle-timing")
-          Button(String(localized: "Reset")) {
+          Button(String(localized: "Reset", bundle: .putioCore)) {
             transport.resetSubtitleTiming()
           }
           .frame(maxWidth: .infinity)

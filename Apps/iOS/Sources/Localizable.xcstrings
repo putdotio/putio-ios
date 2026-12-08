@@ -23,17 +23,6 @@
         }
       }
     },
-    "%@ of %@" : {
-      "comment" : "android: mobile_playback_position_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ of %@"
-          }
-        }
-      }
-    },
     "%@ on this iPad" : {
       "comment" : "android: mobile_downloads_storage | differs: names the iPad",
       "localizations" : {
@@ -89,29 +78,6 @@
         }
       }
     },
-    "%lld items" : {
-      "comment" : "android: mobile_files_item_count",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld item"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld items"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld items are still in Files." : {
       "comment" : "android: mobile_files_delete_still_present_many | differs: the iOS toast carries Try again in place of the select hint",
       "localizations" : {
@@ -157,17 +123,6 @@
         }
       }
     },
-    "A file or folder named “%@” already exists there. Choose another folder." : {
-      "comment" : "android: mobile_files_move_collision",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A file or folder named “%@” already exists there. Choose another folder."
-          }
-        }
-      }
-    },
     "A folder can’t be moved into itself or a folder inside it." : {
       "comment" : "android: mobile_files_move_into_itself",
       "localizations" : {
@@ -175,28 +130,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A folder can’t be moved into itself or a folder inside it."
-          }
-        }
-      }
-    },
-    "About" : {
-      "comment" : "android: mobile_settings_section_about",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "About"
-          }
-        }
-      }
-    },
-    "Account" : {
-      "comment" : "android: mobile_destination_account",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Account"
           }
         }
       }
@@ -245,17 +178,6 @@
         }
       }
     },
-    "Always on" : {
-      "comment" : "android: privacy_strictly_necessary_state",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Always on"
-          }
-        }
-      }
-    },
     "Anyone who has the link to “%@” loses access." : {
       "comment" : "android: mobile_public_links_revoke_message",
       "localizations" : {
@@ -274,28 +196,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anyone with a link can open the file for 72 hours"
-          }
-        }
-      }
-    },
-    "App info" : {
-      "comment" : "android: mobile_settings_about",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App info"
-          }
-        }
-      }
-    },
-    "Audio" : {
-      "comment" : "android: mobile_playback_audio_control",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Audio"
           }
         }
       }
@@ -333,51 +233,6 @@
         }
       }
     },
-    "Autoplay next video" : {
-      "comment" : "android: mobile_settings_autoplay_next",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autoplay next video"
-          }
-        }
-      }
-    },
-    "Back" : {
-      "comment" : "android: mobile_action_back",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back"
-          }
-        }
-      }
-    },
-    "Back %lld seconds" : {
-      "comment" : "android: mobile_playback_seek_back",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Back %lld second"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Back %lld seconds"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "Buffering…" : {
       "comment" : "android: mobile_playback_buffering",
       "localizations" : {
@@ -385,28 +240,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buffering…"
-          }
-        }
-      }
-    },
-    "Cancel" : {
-      "comment" : "android: mobile_action_cancel",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel"
-          }
-        }
-      }
-    },
-    "Cancel download" : {
-      "comment" : "android: mobile_downloads_ring_cancel",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel download"
           }
         }
       }
@@ -499,17 +332,6 @@
         }
       }
     },
-    "Check your connection and try again." : {
-      "comment" : "android: mobile_state_error_message",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check your connection and try again."
-          }
-        }
-      }
-    },
     "Checking your session…" : {
       "comment" : "android: mobile_auth_validating | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
@@ -532,17 +354,6 @@
         }
       }
     },
-    "Choose your proxy" : {
-      "comment" : "android: mobile_settings_tunnel_route",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose your proxy"
-          }
-        }
-      }
-    },
     "Chromecast" : {
       "comment" : "android: mobile_cast_unnamed_receiver",
       "localizations" : {
@@ -550,39 +361,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chromecast"
-          }
-        }
-      }
-    },
-    "Clear" : {
-      "comment" : "android: mobile_history_clear_confirm",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear"
-          }
-        }
-      }
-    },
-    "Clear history" : {
-      "comment" : "android: mobile_history_clear",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear history"
-          }
-        }
-      }
-    },
-    "Clear history?" : {
-      "comment" : "android: mobile_history_clear_title",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear history?"
           }
         }
       }
@@ -609,17 +387,6 @@
         }
       }
     },
-    "Close" : {
-      "comment" : "android: mobile_action_close",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Close"
-          }
-        }
-      }
-    },
     "Connected" : {
       "comment" : "ios-only: no Android string for the iOS account security, devices, data and About screens",
       "localizations" : {
@@ -627,17 +394,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connected"
-          }
-        }
-      }
-    },
-    "Connection lost" : {
-      "comment" : "android: mobile_downloads_meta_failed_network",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connection lost"
           }
         }
       }
@@ -752,28 +508,6 @@
         }
       }
     },
-    "Couldn’t clear history" : {
-      "comment" : "android: mobile_history_clear_error_title",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t clear history"
-          }
-        }
-      }
-    },
-    "Couldn’t create folder" : {
-      "comment" : "ios-only: the New folder failure toast is drawn on an iOS board; Android has no key for it",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t create folder"
-          }
-        }
-      }
-    },
     "Couldn’t delete" : {
       "comment" : "ios-only: History single-delete failure toast; Android has no key (epic #735 decision)",
       "localizations" : {
@@ -851,39 +585,6 @@
         }
       }
     },
-    "Couldn’t load proxies" : {
-      "comment" : "android: mobile_settings_tunnel_route_error",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t load proxies"
-          }
-        }
-      }
-    },
-    "Couldn’t load subtitles" : {
-      "comment" : "android: mobile_playback_subtitles_failed",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t load subtitles"
-          }
-        }
-      }
-    },
-    "Couldn’t play this audio" : {
-      "comment" : "android: mobile_playback_error_title_audio",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t play this audio"
-          }
-        }
-      }
-    },
     "Couldn’t rename" : {
       "comment" : "android: mobile_files_rename_error | differs: the toast carries Try again as its action",
       "localizations" : {
@@ -891,17 +592,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t rename"
-          }
-        }
-      }
-    },
-    "Couldn’t switch audio track" : {
-      "comment" : "android: mobile_playback_audio_failed",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t switch audio track"
           }
         }
       }
@@ -957,95 +647,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Danger zone"
-          }
-        }
-      }
-    },
-    "Default sort order" : {
-      "comment" : "android: mobile_settings_default_sort",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Default sort order"
-          }
-        }
-      }
-    },
-    "Delete" : {
-      "comment" : "android: mobile_files_delete",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete"
-          }
-        }
-      }
-    },
-    "Delete %lld items permanently?" : {
-      "comment" : "android: mobile_files_delete_permanently_title",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Delete %lld item permanently?"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Delete %lld items permanently?"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Delete permanently" : {
-      "comment" : "android: mobile_files_delete_permanently",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete permanently"
-          }
-        }
-      }
-    },
-    "Delete permanently?" : {
-      "comment" : "android: mobile_trash_delete_title",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete permanently?"
-          }
-        }
-      }
-    },
-    "“%@” will be removed from trash right away. This can’t be undone." : {
-      "comment" : "android: mobile_trash_delete_message | differs: iOS copy uses contractions",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” will be removed from trash right away. This can’t be undone."
-          }
-        }
-      }
-    },
-    "Deleted items stay 14 days" : {
-      "comment" : "android: mobile_trash_retention | differs: iOS board wording; Android lowercases it after the size",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deleted items stay 14 days"
           }
         }
       }
@@ -1138,28 +739,6 @@
         }
       }
     },
-    "Download" : {
-      "comment" : "android: mobile_files_download_action",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Download"
-          }
-        }
-      }
-    },
-    "Download again" : {
-      "comment" : "android: mobile_downloads_download_again",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Download again"
-          }
-        }
-      }
-    },
     "Download failed" : {
       "comment" : "android: mobile_downloads_notification_failed",
       "localizations" : {
@@ -1226,17 +805,6 @@
         }
       }
     },
-    "Downloading" : {
-      "comment" : "android: mobile_downloads_section_downloading",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Downloading"
-          }
-        }
-      }
-    },
     "Downloads" : {
       "comment" : "android: mobile_destination_downloads",
       "localizations" : {
@@ -1270,28 +838,6 @@
         }
       }
     },
-    "Empty trash" : {
-      "comment" : "android: mobile_trash_empty_action",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empty trash"
-          }
-        }
-      }
-    },
-    "Empty trash?" : {
-      "comment" : "android: mobile_trash_empty_confirm_title",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empty trash?"
-          }
-        }
-      }
-    },
     "Enter the code shown on your device to link it to your put.io account." : {
       "comment" : "ios-only: no Android string for the iOS account security, devices, data and About screens",
       "localizations" : {
@@ -1299,17 +845,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter the code shown on your device to link it to your put.io account."
-          }
-        }
-      }
-    },
-    "Every item in trash will be removed right away. This can’t be undone." : {
-      "comment" : "android: mobile_trash_empty_confirm_message | differs: iOS copy uses contractions",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every item in trash will be removed right away. This can’t be undone."
           }
         }
       }
@@ -1325,17 +860,6 @@
         }
       }
     },
-    "Exclusive link" : {
-      "comment" : "android: mobile_files_exclusive_link",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exclusive link"
-          }
-        }
-      }
-    },
     "Exclusive links" : {
       "comment" : "android: mobile_settings_exclusive_links",
       "localizations" : {
@@ -1343,39 +867,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exclusive links"
-          }
-        }
-      }
-    },
-    "Expires within 72 hours" : {
-      "comment" : "android: mobile_public_links_expiry_unknown",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Expires within 72 hours"
-          }
-        }
-      }
-    },
-    "Files" : {
-      "comment" : "android: mobile_destination_files",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Files"
-          }
-        }
-      }
-    },
-    "Files you move to trash stay here for 14 days." : {
-      "comment" : "android: mobile_trash_empty_message",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Files you move to trash stay here for 14 days."
           }
         }
       }
@@ -1402,29 +893,6 @@
         }
       }
     },
-    "Forward %lld seconds" : {
-      "comment" : "android: mobile_playback_seek_forward",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Forward %lld second"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Forward %lld seconds"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "Free" : {
       "comment" : "android: mobile_downloads_free | differs: a row label beside the size",
       "localizations" : {
@@ -1443,17 +911,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Get VLC"
-          }
-        }
-      }
-    },
-    "History" : {
-      "comment" : "android: mobile_destination_history",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "History"
           }
         }
       }
@@ -1779,17 +1236,6 @@
         }
       }
     },
-    "It may have been moved or deleted." : {
-      "comment" : "android: mobile_state_error_not_found",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It may have been moved or deleted."
-          }
-        }
-      }
-    },
     "It will be removed from trash right away. This can’t be undone." : {
       "comment" : "android: mobile_trash_delete_selected_message | differs: iOS keys each plural form apart because the message prints no count",
       "localizations" : {
@@ -1797,39 +1243,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "It will be removed from trash right away. This can’t be undone."
-          }
-        }
-      }
-    },
-    "Keep account history" : {
-      "comment" : "android: mobile_settings_history",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keep account history"
-          }
-        }
-      }
-    },
-    "Length" : {
-      "comment" : "android: mobile_files_detail_length",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Length"
-          }
-        }
-      }
-    },
-    "Library" : {
-      "comment" : "android: mobile_settings_section_library",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Library"
           }
         }
       }
@@ -2032,17 +1445,6 @@
         }
       }
     },
-    "Loading proxies…" : {
-      "comment" : "android: mobile_settings_tunnel_route_loading",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loading proxies…"
-          }
-        }
-      }
-    },
     "Loading Trash…" : {
       "comment" : "android: mobile_trash_loading | differs: iOS board wording",
       "localizations" : {
@@ -2061,28 +1463,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Logged-in apps"
-          }
-        }
-      }
-    },
-    "More" : {
-      "comment" : "android: mobile_action_more_options | differs: one-word iOS menu label",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More"
-          }
-        }
-      }
-    },
-    "Move" : {
-      "comment" : "android: mobile_files_move",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Move"
           }
         }
       }
@@ -2110,17 +1490,6 @@
         }
       }
     },
-    "Move deleted files to trash" : {
-      "comment" : "android: mobile_settings_trash",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Move deleted files to trash"
-          }
-        }
-      }
-    },
     "Move to %@" : {
       "comment" : "android: mobile_files_move_to",
       "localizations" : {
@@ -2128,29 +1497,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Move to %@"
-          }
-        }
-      }
-    },
-    "Moved %lld items to trash" : {
-      "comment" : "android: mobile_files_trash_done_many",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Moved %lld item to trash"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Moved %lld items to trash"
-                }
-              }
-            }
           }
         }
       }
@@ -2177,17 +1523,6 @@
         }
       }
     },
-    "Next file" : {
-      "comment" : "android: mobile_now_playing_next",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next file"
-          }
-        }
-      }
-    },
     "No exclusive links" : {
       "comment" : "android: mobile_public_links_empty_title",
       "localizations" : {
@@ -2206,17 +1541,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No file selected"
-          }
-        }
-      }
-    },
-    "No folders here." : {
-      "comment" : "android: mobile_files_move_empty",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No folders here."
           }
         }
       }
@@ -2309,83 +1633,6 @@
         }
       }
     },
-    "Off" : {
-      "comment" : "android: mobile_playback_subtitles_disabled",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Off"
-          }
-        }
-      }
-    },
-    "OK" : {
-      "comment" : "android: mobile_action_ok",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OK"
-          }
-        }
-      }
-    },
-    "On" : {
-      "comment" : "ios-only: two-factor state value on the iOS Account list",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On"
-          }
-        }
-      }
-    },
-    "On this iPad" : {
-      "comment" : "android: mobile_downloads_section_on_device | differs: names the iPad",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On this iPad"
-          }
-        }
-      }
-    },
-    "On this iPhone" : {
-      "comment" : "android: mobile_downloads_section_on_device | differs: names the iPhone",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On this iPhone"
-          }
-        }
-      }
-    },
-    "Open" : {
-      "comment" : "android: mobile_files_detail_open",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open"
-          }
-        }
-      }
-    },
-    "Open in VLC" : {
-      "comment" : "android: mobile_files_open_in_vlc",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open in VLC"
-          }
-        }
-      }
-    },
     "Open it on put.io from a browser instead." : {
       "comment" : "ios-only: Android mobile_viewer_failed has no detail line; the iOS cannot-show state adds one",
       "localizations" : {
@@ -2404,17 +1651,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open link"
-          }
-        }
-      }
-    },
-    "Open player" : {
-      "comment" : "android: mobile_now_playing_open",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open player"
           }
         }
       }
@@ -2474,17 +1710,6 @@
         }
       }
     },
-    "Order" : {
-      "comment" : "android: mobile_files_sort_order",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Order"
-          }
-        }
-      }
-    },
     "Pause" : {
       "comment" : "android: mobile_now_playing_pause",
       "localizations" : {
@@ -2507,17 +1732,6 @@
         }
       }
     },
-    "Pick matching subtitles" : {
-      "comment" : "android: mobile_settings_auto_select_subtitles",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick matching subtitles"
-          }
-        }
-      }
-    },
     "Picture in Picture" : {
       "comment" : "android: mobile_playback_picture_in_picture | differs: Apple writes Picture in Picture in title case",
       "localizations" : {
@@ -2525,39 +1739,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Picture in Picture"
-          }
-        }
-      }
-    },
-    "Pin" : {
-      "comment" : "android: mobile_files_pin",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pin"
-          }
-        }
-      }
-    },
-    "Pinned" : {
-      "comment" : "android: mobile_files_pinned",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pinned"
-          }
-        }
-      }
-    },
-    "Play" : {
-      "comment" : "android: mobile_now_playing_play",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Play"
           }
         }
       }
@@ -2584,17 +1765,6 @@
         }
       }
     },
-    "Playback" : {
-      "comment" : "android: mobile_settings_section_playback",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Playback"
-          }
-        }
-      }
-    },
     "Playback method" : {
       "comment" : "android: mobile_settings_playback_method",
       "localizations" : {
@@ -2602,28 +1772,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Playback method"
-          }
-        }
-      }
-    },
-    "Playback position" : {
-      "comment" : "android: mobile_playback_position",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Playback position"
-          }
-        }
-      }
-    },
-    "Playback speed" : {
-      "comment" : "android: mobile_playback_speed",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Playback speed"
           }
         }
       }
@@ -2716,28 +1864,6 @@
         }
       }
     },
-    "Privacy" : {
-      "comment" : "android: mobile_settings_section_privacy",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privacy"
-          }
-        }
-      }
-    },
-    "Privacy policy" : {
-      "comment" : "android: privacy_policy",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privacy policy"
-          }
-        }
-      }
-    },
     "Proxy" : {
       "comment" : "android: mobile_settings_proxy",
       "localizations" : {
@@ -2749,17 +1875,6 @@
         }
       }
     },
-    "Reset" : {
-      "comment" : "android: playback_subtitle_reset",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reset"
-          }
-        }
-      }
-    },
     "Resume all" : {
       "comment" : "android: mobile_downloads_resume_all",
       "localizations" : {
@@ -2767,17 +1882,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Resume all"
-          }
-        }
-      }
-    },
-    "Resume from %@" : {
-      "comment" : "android: mobile_files_detail_resume",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resume from %@"
           }
         }
       }
@@ -2826,50 +1930,6 @@
         }
       }
     },
-    "Size and timing" : {
-      "comment" : "android: playback_size_and_timing",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Size and timing"
-          }
-        }
-      }
-    },
-    "Sleep timer" : {
-      "comment" : "android: mobile_now_playing_sleep_timer",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sleep timer"
-          }
-        }
-      }
-    },
-    "Sleep timer, %@ left" : {
-      "comment" : "android: mobile_now_playing_sleep_timer_left",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sleep timer, %@ left"
-          }
-        }
-      }
-    },
-    "Sort by" : {
-      "comment" : "android: mobile_files_sort_by",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sort by"
-          }
-        }
-      }
-    },
     "Sort files" : {
       "comment" : "android: mobile_files_sort",
       "localizations" : {
@@ -2903,17 +1963,6 @@
         }
       }
     },
-    "Stop playback" : {
-      "comment" : "android: mobile_now_playing_dismiss",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stop playback"
-          }
-        }
-      }
-    },
     "Subtitles: %@" : {
       "comment" : "android: playback_subtitles_chip",
       "localizations" : {
@@ -2932,17 +1981,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tap a file to see it here."
-          }
-        }
-      }
-    },
-    "Text size" : {
-      "comment" : "android: playback_text_size",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text size"
           }
         }
       }
@@ -3068,17 +2106,6 @@
         }
       }
     },
-    "This removes all activity from your put.io history." : {
-      "comment" : "android: mobile_history_clear_message",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This removes all activity from your put.io history."
-          }
-        }
-      }
-    },
     "This video can’t play in its original format, so put.io started a conversion. It keeps going if you leave." : {
       "comment" : "android: mobile_playback_conversion_message",
       "localizations" : {
@@ -3119,17 +2146,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Turn it on in Settings to find Cast devices."
-          }
-        }
-      }
-    },
-    "Unpin" : {
-      "comment" : "android: mobile_files_unpin",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unpin"
           }
         }
       }
@@ -3189,17 +2205,6 @@
         }
       }
     },
-    "Videos" : {
-      "comment" : "android: mobile_files_sort_videos",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Videos"
-          }
-        }
-      }
-    },
     "put.io" : {
       "comment" : "android: app_name",
       "localizations" : {
@@ -3218,28 +2223,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "put.io couldn’t prepare this file. Try again."
-          }
-        }
-      }
-    },
-    "put.io is receiving too many requests. Try again shortly." : {
-      "comment" : "android: mobile_state_error_rate_limited",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "put.io is receiving too many requests. Try again shortly."
-          }
-        }
-      }
-    },
-    "put.io returned an invalid response. Try again." : {
-      "comment" : "ios-only: no Android string for the iOS deep-link errors",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "put.io returned an invalid response. Try again."
           }
         }
       }
@@ -3266,17 +2249,6 @@
         }
       }
     },
-    "Refresh account" : {
-      "comment" : "ios-only: no Android string for the iOS account security, devices, data and About screens",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Refresh account"
-          }
-        }
-      }
-    },
     "Remove" : {
       "comment" : "android: mobile_downloads_remove_confirm",
       "localizations" : {
@@ -3284,17 +2256,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove"
-          }
-        }
-      }
-    },
-    "Rename" : {
-      "comment" : "android: mobile_files_rename",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rename"
           }
         }
       }
@@ -3310,28 +2271,6 @@
         }
       }
     },
-    "Restore" : {
-      "comment" : "android: mobile_trash_restore",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restore"
-          }
-        }
-      }
-    },
-    "Restore all" : {
-      "comment" : "android: mobile_trash_restore_all",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restore all"
-          }
-        }
-      }
-    },
     "Restoring your session…" : {
       "comment" : "android: mobile_auth_restoring | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
@@ -3339,28 +2278,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restoring your session…"
-          }
-        }
-      }
-    },
-    "Resume" : {
-      "comment" : "android: mobile_downloads_resume",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resume"
-          }
-        }
-      }
-    },
-    "Resume where you left off" : {
-      "comment" : "android: mobile_settings_resume_playback",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resume where you left off"
           }
         }
       }
@@ -3398,17 +2315,6 @@
         }
       }
     },
-    "Search" : {
-      "comment" : "android: mobile_shortcut_search",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search"
-          }
-        }
-      }
-    },
     "Security" : {
       "comment" : "ios-only: no Android string for the iOS account security, devices, data and About screens",
       "localizations" : {
@@ -3416,17 +2322,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Security"
-          }
-        }
-      }
-    },
-    "Select" : {
-      "comment" : "android: mobile_files_select",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select"
           }
         }
       }
@@ -3453,17 +2348,6 @@
         }
       }
     },
-    "Share" : {
-      "comment" : "android: mobile_files_share_action",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share"
-          }
-        }
-      }
-    },
     "Shared by %@" : {
       "comment" : "android: mobile_files_shared_by",
       "localizations" : {
@@ -3471,17 +2355,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shared by %@"
-          }
-        }
-      }
-    },
-    "Show subtitles" : {
-      "comment" : "android: mobile_settings_show_subtitles",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show subtitles"
           }
         }
       }
@@ -3508,17 +2381,6 @@
         }
       }
     },
-    "Sign in again" : {
-      "comment" : "android: mobile_downloads_meta_failed_authentication",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in again"
-          }
-        }
-      }
-    },
     "Sign in again to continue this download." : {
       "comment" : "android: mobile_downloads_status_failed_authentication",
       "localizations" : {
@@ -3530,17 +2392,6 @@
         }
       }
     },
-    "Sign out" : {
-      "comment" : "android: mobile_account_sign_out",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign out"
-          }
-        }
-      }
-    },
     "Signing out…" : {
       "comment" : "android: mobile_auth_signing_out | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
@@ -3548,17 +2399,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signing out…"
-          }
-        }
-      }
-    },
-    "Size" : {
-      "comment" : "android: mobile_files_sort_field_size",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Size"
           }
         }
       }
@@ -3614,17 +2454,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stream it anywhere."
-          }
-        }
-      }
-    },
-    "Subtitles" : {
-      "comment" : "android: mobile_playback_subtitles_title",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subtitles"
           }
         }
       }
@@ -3717,28 +2546,6 @@
         }
       }
     },
-    "Trash" : {
-      "comment" : "android: mobile_trash_title",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trash"
-          }
-        }
-      }
-    },
-    "Try again" : {
-      "comment" : "android: mobile_action_retry",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Try again"
-          }
-        }
-      }
-    },
     "Turn on" : {
       "comment" : "android: mobile_downloads_notifications_turn_on",
       "localizations" : {
@@ -3768,17 +2575,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unsupported file"
-          }
-        }
-      }
-    },
-    "Up next" : {
-      "comment" : "android: mobile_now_playing_up_next",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Up next"
           }
         }
       }
@@ -3927,28 +2723,6 @@
         }
       }
     },
-    "Your trash is empty" : {
-      "comment" : "android: mobile_trash_empty_title",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your trash is empty"
-          }
-        }
-      }
-    },
-    "Couldn’t find the next video" : {
-      "comment" : "android: mobile_playback_next_error_title",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t find the next video"
-          }
-        }
-      }
-    },
     "Next episode" : {
       "comment" : "android: playback_next_episode",
       "localizations" : {
@@ -3956,17 +2730,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Next episode"
-          }
-        }
-      }
-    },
-    "Play next" : {
-      "comment" : "android: mobile_playback_play_now | differs: Up next board wording",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Play next"
           }
         }
       }
@@ -3989,28 +2752,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "That’s too many files to copy at once."
-          }
-        }
-      }
-    },
-    "Up next in %@" : {
-      "comment" : "android: mobile_playback_up_next_in",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Up next in %@"
-          }
-        }
-      }
-    },
-    "Played" : {
-      "comment" : "android: mobile_files_watched | differs: played-state wording, Android renames it in its played-state change",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Played"
           }
         }
       }

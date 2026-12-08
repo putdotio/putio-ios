@@ -974,7 +974,7 @@ struct PutioPreviewView: View {
             PutioPreviewBackLabel(fill: .clearGlass)
           }
           .buttonStyle(.plain)
-          .accessibilityLabel(String(localized: "Back"))
+          .accessibilityLabel(String(localized: "Back", bundle: .putioCore))
           .accessibilityIdentifier("preview.back")
           VStack(spacing: 0) {
             shareButton(model)
@@ -1011,7 +1011,7 @@ struct PutioPreviewView: View {
     }
     .buttonStyle(.plain)
     .foregroundStyle(PutioTheme.Colors.textPrimary)
-    .accessibilityLabel(Text("Share"))
+    .accessibilityLabel(Text("Share", bundle: .putioCore))
     .accessibilityIdentifier("preview.share")
   }
 
@@ -1028,7 +1028,7 @@ struct PutioPreviewView: View {
       .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxX }) {
         titleSpan.leading = $0
       }
-      .accessibilityLabel(String(localized: "Back"))
+      .accessibilityLabel(String(localized: "Back", bundle: .putioCore))
       .accessibilityIdentifier("preview.back")
     }
     .sharedBackgroundVisibility(.hidden)
@@ -1075,13 +1075,18 @@ struct PutioPreviewView: View {
     var actions: [PutioItemAction] = []
     if rows.contains(.rename) {
       actions.append(
-        PutioItemAction(id: "rename", title: String(localized: "Rename"), icon: .pencilSimple) {
+        PutioItemAction(
+          id: "rename", title: String(localized: "Rename", bundle: .putioCore), icon: .pencilSimple
+        ) {
           request(.rename(item))
         })
     }
     if rows.contains(.move) {
       actions.append(
-        PutioItemAction(id: "move", title: String(localized: "Move"), icon: .folderSimpleDashed) {
+        PutioItemAction(
+          id: "move", title: String(localized: "Move", bundle: .putioCore),
+          icon: .folderSimpleDashed
+        ) {
           request(.move(item))
         })
     }
@@ -1566,7 +1571,7 @@ final class PutioTextPreviewContainer: UIView, UITextViewDelegate {
     let body = PutioTheme.Typography.body.scaledUIFont(
       compatibleWith: traitCollection, fallback: UIFont.systemFont(ofSize:weight:)
     ).font
-    shareButton.configuration?.title = String(localized: "Share")
+    shareButton.configuration?.title = String(localized: "Share", bundle: .putioCore)
     shareButton.configuration?.titleTextAttributesTransformer =
       UIConfigurationTextAttributesTransformer { incoming in
         var outgoing = incoming

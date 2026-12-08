@@ -48,14 +48,14 @@ struct PutioAudioMiniPlayer: View {
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
       }
-      .accessibilityLabel(Text(String(localized: "Open player")))
+      .accessibilityLabel(Text(String(localized: "Open player", bundle: .putioCore)))
       .accessibilityValue(Text(verbatim: "\(model.track.title), \(status)"))
       .accessibilityIdentifier("audio.mini.open")
       transport
       Button(action: onStop) {
         icon(.x, size: Self.stopGlyph)
       }
-      .accessibilityLabel(Text(String(localized: "Stop playback")))
+      .accessibilityLabel(Text(String(localized: "Stop playback", bundle: .putioCore)))
       .accessibilityIdentifier("audio.mini.stop")
     }
     .buttonStyle(.plain)
@@ -80,7 +80,9 @@ struct PutioAudioMiniPlayer: View {
         icon(model.isPlaying ? .pauseFill : .playFill, size: Self.playGlyph)
       }
       .accessibilityLabel(
-        Text(model.isPlaying ? String(localized: "Pause") : String(localized: "Play"))
+        Text(
+          model.isPlaying
+            ? String(localized: "Pause") : String(localized: "Play", bundle: .putioCore))
       )
       .accessibilityIdentifier("audio.mini.toggle")
     }
@@ -115,12 +117,12 @@ struct PutioAudioMiniPlayer: View {
   private var status: String {
     switch model.state {
     case .loading: return String(localized: "Preparing audio…")
-    case .failed: return String(localized: "Couldn’t play this audio")
+    case .failed: return String(localized: "Couldn’t play this audio", bundle: .putioCore)
     case .playing, .paused, .interrupted, .ended:
       let elapsed = PutioAudioClock.text(model.elapsedSeconds)
       guard let duration = model.durationSeconds else { return elapsed }
       let total = PutioAudioClock.text(duration)
-      return String(localized: "\(elapsed) of \(total)")
+      return String(localized: "\(elapsed) of \(total)", bundle: .putioCore)
     }
   }
 

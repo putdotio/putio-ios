@@ -275,7 +275,8 @@ struct PutioVideoPlaybackView: View {
           transport.reload()
         }
         .secondaryAction(
-          String(localized: "Back"), identifier: "video.stalled.back", perform: onDismiss
+          String(localized: "Back", bundle: .putioCore), identifier: "video.stalled.back",
+          perform: onDismiss
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("video.stalled")
@@ -324,13 +325,14 @@ struct PutioVideoPlaybackView: View {
     ZStack {
       Color.black.opacity(0.75).ignoresSafeArea()
       PutioErrorStateView(
-        icon: .warningCircle, title: String(localized: "Couldn’t find the next video"),
+        icon: .warningCircle,
+        title: String(localized: "Couldn’t find the next video", bundle: .putioCore),
         message: nil, retryIdentifier: "video.next-error.retry"
       ) {
         startNextVideoTask { await nextVideoModel.retry() }
       }
       .secondaryAction(
-        String(localized: "Cancel"), identifier: "video.next-error.cancel",
+        String(localized: "Cancel", bundle: .putioCore), identifier: "video.next-error.cancel",
         perform: cancelNextVideo
       )
       .accessibilityElement(children: .contain)
@@ -517,7 +519,7 @@ struct PutioVideoPlaybackView: View {
       PutioErrorStateView(
         icon: .warningCircle, title: failure.title,
         message: failure.kind == .unsupported ? unsupportedMessage(failure) : failure.message,
-        actionTitle: String(localized: "Open in VLC"),
+        actionTitle: String(localized: "Open in VLC", bundle: .putioCore),
         actionIdentifier: failure.kind == .unsupported
           ? "video.unsupported.vlc" : "video.conversion.vlc",
         prominent: false, action: onOpenInVLC)

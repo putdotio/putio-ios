@@ -400,7 +400,8 @@ final class PutioCastModel {
       } else if latest {
         if let track { subtitleMemory?.forget(track) }
         toast = PutioToast(
-          String(localized: "Couldn’t load subtitles"), icon: .warning, width: .fit)
+          String(localized: "Couldn’t load subtitles", bundle: .putioCore), icon: .warning,
+          width: .fit)
       }
     }
   }
@@ -413,7 +414,8 @@ final class PutioCastModel {
     return switchTracks(to: ids) { [weak self] succeeded, latest in
       guard !succeeded, latest else { return }
       self?.toast = PutioToast(
-        String(localized: "Couldn’t switch audio track"), icon: .warning, width: .fit)
+        String(localized: "Couldn’t switch audio track", bundle: .putioCore), icon: .warning,
+        width: .fit)
     }
   }
 

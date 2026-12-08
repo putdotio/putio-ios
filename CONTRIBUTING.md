@@ -78,7 +78,9 @@ User-facing strings live in String Catalogs, keyed by their English text: the
 [iOS catalog](Apps/iOS/Sources/Localizable.xcstrings) and the
 [PutioCore catalog](Packages/PutioCore/Sources/PutioDomain/Resources/Localizable.xcstrings),
 which PutioDomain looks up with `bundle: .module` and PutioCore, the tvOS
-and shared app code with `bundle: .putioCore`. Each key's comment records its
+and shared app code with `bundle: .putioCore`. iOS looks up a string that
+PutioCore already has with `bundle: .putioCore`; a key lives in one catalog
+only. Each key's comment records its
 Android string as `android: <key>`, `android: <key> | differs: <reason>`, or
 `ios-only: <reason>`. The `tooling` lane runs
 [the catalog check](scripts/string-catalog.ts) against the

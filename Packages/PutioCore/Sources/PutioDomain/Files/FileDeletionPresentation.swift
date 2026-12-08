@@ -83,15 +83,15 @@ public struct PutioFileDeletionPresentation: Equatable, Sendable {
   }
 
   public func outcomeMessage(succeeded: Int, failed: Int) -> String {
-    let successText =
-      trashEnabled
-      ? String(localized: "Moved \(succeeded) items to Trash.", bundle: .module)
-      : String(localized: "Deleted \(succeeded) items.", bundle: .module)
+    guard trashEnabled else {
+      let successText = String(localized: "Deleted \(succeeded) items.", bundle: .module)
+      guard failed > 0 else { return successText }
+      return
+        "\(successText) \(String(localized: "\(failed) couldn’t be deleted.", bundle: .module))"
+    }
+    let successText = String(localized: "Moved \(succeeded) items to trash", bundle: .module)
     guard failed > 0 else { return successText }
-    let failureText =
-      trashEnabled
-      ? String(localized: "\(failed) couldn’t be moved to Trash.", bundle: .module)
-      : String(localized: "\(failed) couldn’t be deleted.", bundle: .module)
-    return "\(successText) \(failureText)"
+    return
+      "\(successText). \(String(localized: "\(failed) couldn’t be moved to Trash.", bundle: .module))"
   }
 }
