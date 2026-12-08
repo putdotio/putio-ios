@@ -376,6 +376,8 @@ public final class PutioVideoPlaybackModel {
 
   /// The report for a player failure, before `playerFailed` acts on it: a
   /// rescue when the converted copy takes over, otherwise a terminal failure.
+  /// A source the server refused is a failure even when the converted copy
+  /// takes over.
   /// A failure a silent access refresh retries is `nil` here, and
   /// `playerFailed` returns it if that refresh ends the playback.
   public func failureReport(
@@ -384,7 +386,9 @@ public final class PutioVideoPlaybackModel {
   ) -> PutioPlaybackFailureReport? {
     guard case .ready(let source) = state else { return nil }
     let outcome: PutioPlaybackFailureReport.Outcome
-    if fallsBack(after: error.fault, beforeFirstFrame: beforeFirstFrame) {
+    if fallsBack(after: error.fault, beforeFirstFrame: beforeFirstFrame),
+      error.requestStatus == nil
+    {
       outcome = .rescued(reason: PutioPlaybackReason.decoderError.rawValue, to: .converted)
     } else {
       outcome = .failed
