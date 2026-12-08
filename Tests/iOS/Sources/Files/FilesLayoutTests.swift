@@ -5,16 +5,13 @@ import XCTest
 
 @MainActor
 final class FilesLayoutTests: XCTestCase {
-  private static let slowRebuild = Duration.milliseconds(600)
   private let folder = [PutioFolderRoute(id: PutioFileID(rawValue: 440), title: "Low Tide")]
 
-  func testRequestedPathSurvivesAnEmptyReportFromASlowRebuild() async throws {
+  func testRequestedPathSurvivesAnEmptyReportFromASlowRebuild() {
     let layout = PutioFilesLayout()
     let request = UUID()
     layout.replacePath(for: request)
     let stack = PutioFilesStack(showsColumns: false, request: request)
-
-    try await Task.sleep(for: Self.slowRebuild)
 
     XCTAssertFalse(
       layout.accepts([], from: stack, replacing: folder),
@@ -25,12 +22,10 @@ final class FilesLayoutTests: XCTestCase {
       "Back to the root stayed blocked after the stack showed the path")
   }
 
-  func testPathSurvivesAnEmptyReportFromASlowLayoutSwitch() async throws {
+  func testPathSurvivesAnEmptyReportFromASlowLayoutSwitch() {
     let layout = PutioFilesLayout()
     layout.show(columns: true)
     let columns = PutioFilesStack(showsColumns: true, request: nil)
-
-    try await Task.sleep(for: Self.slowRebuild)
 
     XCTAssertFalse(layout.accepts([], from: columns, replacing: folder))
     layout.rootCovered(in: columns)

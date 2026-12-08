@@ -1,7 +1,7 @@
 import XCTest
 
-final class TVSearchBoardCaptureTests: XCTestCase {
-  private var app: XCUIApplication!
+final class TVSearchBoardCaptureTests: XCTestCase, TVFocusDriving {
+  var app: XCUIApplication!
   private let remote = XCUIRemote.shared
 
   override func setUp() {
@@ -128,35 +128,6 @@ final class TVSearchBoardCaptureTests: XCTestCase {
   private func label(containing text: String) -> XCUIElement {
     app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text))
       .firstMatch
-  }
-
-  private func hasFocus(_ identifier: String) -> Bool {
-    app.descendants(matching: .any)
-      .matching(NSPredicate(format: "identifier == %@ AND hasFocus == true", identifier))
-      .firstMatch.exists
-  }
-
-  private func focus(
-    _ identifier: String, moving direction: XCUIRemote.Button, limit: Int
-  ) -> Bool {
-    for _ in 0..<limit {
-      if waitUntil(timeout: 0.75, { self.hasFocus(identifier) }) { return true }
-      remote.press(direction)
-    }
-    return waitUntil(timeout: 1.5) { self.hasFocus(identifier) }
-  }
-
-  private func pause(_ seconds: TimeInterval) {
-    RunLoop.current.run(until: Date().addingTimeInterval(seconds))
-  }
-
-  private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if condition() { return true }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-    }
-    return condition()
   }
 
   private func capture(_ name: String) {

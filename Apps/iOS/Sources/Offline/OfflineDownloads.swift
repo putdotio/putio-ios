@@ -10,6 +10,7 @@ typealias PutioOfflineConversionStatus =
   @MainActor @Sendable (PutioFileID) async throws -> PutioVideoConversionStatus
 typealias PutioOfflinePositionReport = @MainActor @Sendable (PutioFileID, Int) async throws -> Void
 typealias PutioOfflinePackageDeletion = @Sendable ([URL]) async -> Void
+typealias PutioOfflinePackageMeasure = @Sendable (URL) async -> Int64
 typealias PutioOfflineWatchedStatus = @MainActor @Sendable (PutioFileID) async throws -> Bool
 
 @MainActor
@@ -63,6 +64,7 @@ final class PutioOfflineQueue {
   @ObservationIgnored private let isSessionConfirmed: @MainActor () -> Bool
   @ObservationIgnored private let playbackURL: @MainActor (String) -> URL
   @ObservationIgnored private let deletePackages: PutioOfflinePackageDeletion?
+  @ObservationIgnored private let measurePackage: PutioOfflinePackageMeasure?
   @ObservationIgnored private let watchedStatus: PutioOfflineWatchedStatus?
   @ObservationIgnored private var watchedEpochs: [PutioFileID: Int] = [:]
   @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
@@ -142,6 +144,7 @@ final class PutioOfflineQueue {
     isSessionConfirmed: @escaping @MainActor () -> Bool = { true },
     playbackURL: @escaping @MainActor (String) -> URL = PutioOfflineQueue.localURL(for:),
     deletePackages: PutioOfflinePackageDeletion? = nil,
+    measurePackage: PutioOfflinePackageMeasure? = nil,
     watchedChanges: AsyncStream<PutioWatchedChange>? = nil,
     watchedStatus: PutioOfflineWatchedStatus? = nil,
     now: @escaping @MainActor () -> ContinuousClock.Instant = { .now }
@@ -174,6 +177,7 @@ final class PutioOfflineQueue {
     self.isSessionConfirmed = isSessionConfirmed
     self.playbackURL = playbackURL
     self.deletePackages = deletePackages
+    self.measurePackage = measurePackage
     self.watchedStatus = watchedStatus
     self.now = now
     try? store.excludeFromBackup(fileManager: fileManager)
@@ -356,6 +360,7 @@ final class PutioOfflineQueue {
     let readOriginalTracks = readOriginalTracks
     let original = item(for: fileID).flatMap { $0.isOriginal ? $0.name : nil }
     let fileManager = fileManager
+    let measure = measurePackage
     Task { @MainActor [weak self] in
       let tracks: (audio: [PutioOfflineTrack], subtitles: [PutioOfflineTrack])
       if let original {
@@ -363,7 +368,12 @@ final class PutioOfflineQueue {
       } else {
         tracks = await readTracks(url)
       }
-      let storedBytes = await Self.measuredSize(url, fileManager: fileManager)
+      let storedBytes =
+        if let measure {
+          await measure(url)
+        } else {
+          await Self.measuredSize(url, fileManager: fileManager)
+        }
       guard let self else { return }
       completing.remove(fileID)
       // Resume, retry, or remove may have run during the read; only a row

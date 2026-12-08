@@ -3,8 +3,8 @@ import XCTest
 /// Plays seeded videos from loopback HLS fixtures with the Siri Remote: the
 /// pre-play resume decision, episodic continuation, subtitle and speed
 /// controls in the system player, and the conversion gate.
-final class PlaybackJourneyTests: XCTestCase {
-  private var app: XCUIApplication!
+final class PlaybackJourneyTests: XCTestCase, TVFocusDriving {
+  var app: XCUIApplication!
   private let remote = XCUIRemote.shared
 
   override func setUp() {
@@ -465,12 +465,6 @@ final class PlaybackJourneyTests: XCTestCase {
       .firstMatch.exists
   }
 
-  private func hasFocus(_ identifier: String) -> Bool {
-    app.descendants(matching: .any)
-      .matching(NSPredicate(format: "identifier == %@ AND hasFocus == true", identifier))
-      .firstMatch.exists
-  }
-
   private func focus(_ identifier: String) -> Bool {
     if focus(identifier, moving: .down, limit: 14) || focus(identifier, moving: .up, limit: 20) {
       return true
@@ -497,19 +491,6 @@ final class PlaybackJourneyTests: XCTestCase {
     tree.name = name
     tree.lifetime = .keepAlways
     add(tree)
-  }
-
-  private func pause(_ seconds: TimeInterval) {
-    RunLoop.current.run(until: Date().addingTimeInterval(seconds))
-  }
-
-  private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if condition() { return true }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-    }
-    return condition()
   }
 
   private func attach(_ name: String) {

@@ -1,7 +1,7 @@
 import XCTest
 
-final class TVHistoryBoardCaptureTests: XCTestCase {
-  private var app: XCUIApplication!
+final class TVHistoryBoardCaptureTests: XCTestCase, TVFocusDriving {
+  var app: XCUIApplication!
   private let remote = XCUIRemote.shared
 
   override func setUp() {
@@ -109,25 +109,9 @@ final class TVHistoryBoardCaptureTests: XCTestCase {
       .firstMatch
   }
 
-  private func hasFocus(_ identifier: String) -> Bool {
-    app.descendants(matching: .any)
-      .matching(NSPredicate(format: "identifier == %@ AND hasFocus == true", identifier))
-      .firstMatch.exists
-  }
-
   private func focusRow(_ id: Int) -> Bool {
     focus("history.item.\(id)", moving: .down, limit: 10)
       || focus("history.item.\(id)", moving: .up, limit: 14)
-  }
-
-  private func focus(
-    _ identifier: String, moving direction: XCUIRemote.Button, limit: Int = 10
-  ) -> Bool {
-    for _ in 0..<limit {
-      if waitUntil(timeout: 0.75, { self.hasFocus(identifier) }) { return true }
-      remote.press(direction)
-    }
-    return waitUntil(timeout: 1.5) { self.hasFocus(identifier) }
   }
 
   private func selectModalButton(_ identifier: String) -> Bool {
@@ -151,19 +135,6 @@ final class TVHistoryBoardCaptureTests: XCTestCase {
       pause(0.5)
     }
     return false
-  }
-
-  private func pause(_ seconds: TimeInterval) {
-    RunLoop.current.run(until: Date().addingTimeInterval(seconds))
-  }
-
-  private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if condition() { return true }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-    }
-    return condition()
   }
 
   private func capture(_ name: String) {

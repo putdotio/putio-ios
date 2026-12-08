@@ -3,8 +3,8 @@ import XCTest
 /// Home's Continue playing and Pinned rows with the Siri Remote: playback
 /// feeds the cards, a card resumes its video, long-press menus remove and
 /// unpin, and sign-out clears what the account watched.
-final class HomeJourneyTests: XCTestCase {
-  private var app: XCUIApplication!
+final class HomeJourneyTests: XCTestCase, TVFocusDriving {
+  var app: XCUIApplication!
   private let remote = XCUIRemote.shared
 
   override func setUp() {
@@ -328,12 +328,6 @@ final class HomeJourneyTests: XCTestCase {
       .firstMatch
   }
 
-  private func hasFocus(_ identifier: String) -> Bool {
-    app.descendants(matching: .any)
-      .matching(NSPredicate(format: "identifier == %@ AND hasFocus == true", identifier))
-      .firstMatch.exists
-  }
-
   private func focusIsSettled() -> Bool {
     app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true"))
       .firstMatch.exists
@@ -353,19 +347,6 @@ final class HomeJourneyTests: XCTestCase {
     tree.lifetime = .keepAlways
     add(tree)
     return false
-  }
-
-  private func pause(_ seconds: TimeInterval) {
-    RunLoop.current.run(until: Date().addingTimeInterval(seconds))
-  }
-
-  private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if condition() { return true }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-    }
-    return condition()
   }
 
   private func attach(_ name: String) {

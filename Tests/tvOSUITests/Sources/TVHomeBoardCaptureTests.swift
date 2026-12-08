@@ -1,7 +1,7 @@
 import XCTest
 
-final class TVHomeBoardCaptureTests: XCTestCase {
-  private var app: XCUIApplication!
+final class TVHomeBoardCaptureTests: XCTestCase, TVFocusDriving {
+  var app: XCUIApplication!
   private let remote = XCUIRemote.shared
   private let cards = ["--putio-harness-continue-watching", "home"]
   private let pins = ["--putio-harness-pins", "home"]
@@ -95,25 +95,6 @@ final class TVHomeBoardCaptureTests: XCTestCase {
 
   private func element(_ identifier: String) -> XCUIElement {
     app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-  }
-
-  private func hasFocus(_ identifier: String) -> Bool {
-    app.descendants(matching: .any)
-      .matching(NSPredicate(format: "identifier == %@ AND hasFocus == true", identifier))
-      .firstMatch.exists
-  }
-
-  private func pause(_ seconds: TimeInterval) {
-    RunLoop.current.run(until: Date().addingTimeInterval(seconds))
-  }
-
-  private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if condition() { return true }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-    }
-    return condition()
   }
 
   private func capture(_ name: String) {
