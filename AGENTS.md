@@ -62,6 +62,7 @@ the focused proof below; runtime changes also exercise the affected shell
 through the [verify-putio-apple][verify] skill. Proof and journey
 commands need a clean committed worktree and write under ignored `build/proof/`.
 Report skipped or unavailable checks.
+Merge a pull request only when `CI result` is green on its final head.
 
 | Change                              | Focused proof                                                                                                          |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
