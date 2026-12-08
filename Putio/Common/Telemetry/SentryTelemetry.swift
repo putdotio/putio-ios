@@ -325,7 +325,7 @@ enum SentryTelemetry {
                 .playbackOutcome: Self.outcome,
                 .playbackTerminal: String(true),
                 .playbackStarted: String(started),
-                .failureMode: Mode(engine).rawValue,
+                .failureMode: failureMode(engine).rawValue,
                 .streamingMethod: streamingMethod.rawValue,
                 .sourceKind: sourceKind.rawValue,
                 .deviceCheck: deviceCheck.rawValue,
@@ -339,6 +339,21 @@ enum SentryTelemetry {
             ]
             for fact in Tag.mediaFacts { tags[fact] = Self.unknown }
             return tags
+        }
+
+        private func failureMode(_ engine: NSError?) -> Mode {
+            let mode = Mode(engine)
+            guard sourceKind == .localFile, mode == .sourceGone || Self.isFileReadError(engine) else { return mode }
+            return .load
+        }
+
+        private static func isFileReadError(_ error: NSError?) -> Bool {
+            guard let error else { return false }
+            switch error.domain {
+            case NSCocoaErrorDomain: return (NSFileReadUnknownError..<NSFileWriteUnknownError).contains(error.code)
+            case NSPOSIXErrorDomain: return [POSIXErrorCode.EACCES, .EPERM, .EIO].contains { Int($0.rawValue) == error.code }
+            default: return false
+            }
         }
 
         static func message(failureMode: String) -> String {
@@ -576,6 +591,7 @@ enum SentryTelemetry {
     private static func allowlistedPlaybackFailure(_ event: Event, tags: [String: String]) -> Event {
         let sentTags = tags.filter { key, value in PlaybackFailure.Tag(rawValue: key)?.allows(value) == true }
         let sent = allowlistedBase(event, level: .error)
+        sent.breadcrumbs = nil
         sent.tags = sentTags
         sent.message = SentryMessage(formatted: PlaybackFailure.message(
             failureMode: sentTags[PlaybackFailure.Tag.failureMode.rawValue] ?? PlaybackFailure.unknown

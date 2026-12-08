@@ -242,14 +242,14 @@ final class SentryTelemetryTests: XCTestCase {
                 "source_request_status": "unknown", "file_id": "41"
             ]),
             playbackTags([
-                "player": "avplayer", "playback_started": "false", "failure_mode": "source_gone", "streaming_method": "hls", "source_kind": "local_file",
+                "player": "avplayer", "playback_started": "false", "failure_mode": "load", "streaming_method": "hls", "source_kind": "local_file",
                 "device_check": "skipped", "engine_error_domain": "NSURLErrorDomain", "engine_error_code": "-1100",
                 "source_request_status": "none", "file_id": "42"
             ])
         ])
         XCTAssertEqual(sent().map(\.level), [.error, .error])
-        XCTAssertEqual(sent().map { $0.message?.formatted }, ["playback failed: unknown", "playback failed: source_gone"])
-        XCTAssertEqual(sent().map(\.fingerprint), [["ios", "failed", "unknown", "-12971"], ["ios", "failed", "source_gone", "-1100"]])
+        XCTAssertEqual(sent().map { $0.message?.formatted }, ["playback failed: unknown", "playback failed: load"])
+        XCTAssertEqual(sent().map(\.fingerprint), [["ios", "failed", "unknown", "-12971"], ["ios", "failed", "load", "-1100"]])
         XCTAssertEqual(sent().map { $0.user == nil }, [true, true])
         XCTAssertEqual(sent().map { $0.exceptions == nil }, [true, true])
         let json = String(decoding: try JSONSerialization.data(withJSONObject: sent().map { $0.serialize() }), as: UTF8.self)
@@ -341,9 +341,14 @@ final class SentryTelemetryTests: XCTestCase {
         ]) { _, new in new }
         event.user = Sentry.User(userId: "synthetic-installation")
         event.exceptions = [Exception(value: fileName, type: AVFoundationErrorDomain)]
+        let screen = Breadcrumb(level: .info, category: "ui.lifecycle")
+        screen.data = ["screen": "VideoPlayerViewController"]
+        event.breadcrumbs = [screen]
 
         allowCapture()
-        let sent = try XCTUnwrap(SentryTelemetry.options(dsn: dsn).beforeSend?(event))
+        let options = SentryTelemetry.options(dsn: dsn)
+        XCTAssertNotNil(options.beforeBreadcrumb?(screen), "the breadcrumb is one other events keep")
+        let sent = try XCTUnwrap(options.beforeSend?(event))
 
         var expected = playbackTags(["playback_started": "false", "failure_mode": "decode", "streaming_method": "file", "device_check": "skipped"])
         for dropped in ["player", "source_kind", "engine_error_domain", "engine_error_code", "source_request_status", "file_id", "video_codec", "playback_outcome"] {
@@ -355,6 +360,35 @@ final class SentryTelemetryTests: XCTestCase {
         XCTAssertEqual(sent.fingerprint, ["ios", "unknown", "decode", "unknown"])
         XCTAssertNil(sent.user)
         XCTAssertNil(sent.exceptions)
+        XCTAssertNil(sent.breadcrumbs)
+    }
+
+    func testAnUnreadableLocalFileReportsALoadFailureWithNoRequestStatus() {
+        let unreadable = [
+            NSError(domain: NSURLErrorDomain, code: NSURLErrorFileDoesNotExist),
+            NSError(domain: NSURLErrorDomain, code: NSURLErrorNoPermissionsToReadFile),
+            NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError),
+            NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError),
+            NSError(domain: NSCocoaErrorDomain, code: NSFileReadCorruptFileError),
+            NSError(domain: NSPOSIXErrorDomain, code: Int(POSIXErrorCode.ENOENT.rawValue)),
+            NSError(domain: NSPOSIXErrorDomain, code: Int(POSIXErrorCode.EACCES.rawValue)),
+            NSError(domain: AVFoundationErrorDomain, code: AVError.Code.unknown.rawValue, userInfo: [
+                NSUnderlyingErrorKey: NSError(domain: NSURLErrorDomain, code: NSURLErrorFileDoesNotExist)
+            ])
+        ]
+        func tags(_ method: AnalyticsEvent.StreamMethod, _ error: NSError) -> [SentryTelemetry.PlaybackFailure.Tag: String] {
+            SentryTelemetry.PlaybackFailure(
+                playback: AnalyticsEvent.Playback(media: .video, streamMethod: method, player: .avplayer), fileID: 42, started: false
+            ).tags(error: error)
+        }
+
+        for error in unreadable {
+            let local = tags(.localFile, error)
+            XCTAssertEqual(local[.failureMode], "load", "\(error)")
+            XCTAssertEqual(local[.sourceRequestStatus], "none", "\(error)")
+        }
+        XCTAssertEqual(tags(.progressive, unreadable[0])[.failureMode], "source_gone", "a stream's missing source stays source_gone")
+        XCTAssertEqual(tags(.localFile, NSError(domain: AVFoundationErrorDomain, code: AVError.Code.decodeFailed.rawValue))[.failureMode], "decode")
     }
 
     func testAPlaybackFailureThatOutlivesItsSessionSendsNothing() throws {
