@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import PutioSDK
 
@@ -80,6 +81,71 @@ extension MediaPlayerItem {
         case (.online, .audio): streamMethod = .progressive
         }
         return AnalyticsEvent.Playback(media: fileType == .video ? .video : .audio, streamMethod: streamMethod, player: .avplayer)
+    }
+}
+
+extension MediaPlayerItem {
+    func withMediaToken(_ mediaToken: String) -> MediaPlayerItem? {
+        guard consumptionType == .online,
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let index = components.queryItems?.firstIndex(where: { $0.name == "oauth_token" }) else { return nil }
+        components.queryItems?[index].value = mediaToken
+        guard let url = components.url else { return nil }
+        var item = self
+        item.url = url
+        return item
+    }
+}
+
+struct MediaTokenRetry {
+    enum State {
+        case available, recovering, spent
+    }
+
+    enum Decision {
+        case retry, wait, fail
+    }
+
+    private(set) var state = State.available
+
+    mutating func decide(for item: MediaPlayerItem, error: Error?, httpStatusCode: Int?) -> Decision {
+        switch state {
+        case .recovering:
+            return .wait
+        case .spent:
+            return .fail
+        case .available:
+            guard item.consumptionType == .online, Self.isRefusedToken(error, httpStatusCode: httpStatusCode) else { return .fail }
+            state = .recovering
+            return .retry
+        }
+    }
+
+    mutating func finish() {
+        state = .spent
+    }
+
+    static func isRefusedToken(_ error: Error?, httpStatusCode: Int?) -> Bool {
+        httpStatusCode == 401 || URLError(in: error)?.code == .userAuthenticationRequired
+    }
+
+    static func httpStatusCode(of playerItem: AVPlayerItem?) -> Int? {
+        playerItem?.errorLog()?.events.last?.errorStatusCode
+    }
+}
+
+extension URLError {
+    init?(in error: Error?) {
+        var current = error as NSError?
+        for _ in 0..<8 {
+            guard let error = current else { return nil }
+            if error.domain == NSURLErrorDomain {
+                self.init(URLError.Code(rawValue: error.code), userInfo: error.userInfo)
+                return
+            }
+            current = error.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return nil
     }
 }
 

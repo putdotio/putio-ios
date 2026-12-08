@@ -16,11 +16,14 @@ class AudioPlayerViewController: UIViewController {
 
     var mediaItems: [MediaPlayerItem]!
     var nextMediaFinder = NextMediaFinder()
+    var fetchMediaToken: () async throws -> String = { try await api.fetchMediaToken() }
 
     var player: AVQueuePlayer?
     var playerQueueObserver: NSKeyValueObservation?
     var playerTimeControlStatusObserver: NSKeyValueObservation?
-    private lazy var playbackAnalytics = mediaItems?.first.map { PlaybackAnalytics($0.analyticsPlayback, fileID: $0.id) }
+    lazy var playbackAnalytics = mediaItems?.first.map { PlaybackAnalytics($0.analyticsPlayback, fileID: $0.id) }
+    private var tokenRetry = MediaTokenRetry()
+    private weak var tokenRetryItem: AVPlayerItem?
     var playerTimeObserver: Any?
     var playerSetStartFromTimeObserver: Any?
     var setStartFromMap = [Int: Int]()
@@ -177,7 +180,10 @@ class AudioPlayerViewController: UIViewController {
         player?.insert(playerItem, after: player?.currentItem)
         player?.seek(to: CMTimeMakeWithSeconds(Float64(PlayedRule.resumeSeconds(startFrom: media.startFrom)), preferredTimescale: 600))
         playAtQueueRate()
-        playbackAnalytics?.start(following: player)
+        playbackAnalytics?.start(following: player) { [weak self] playerItem in
+            let error = playerItem.error
+            DispatchQueue.main.async { self?.handleFailure(of: playerItem, error: error) }
+        }
     }
 
     func disposePlayer() {
@@ -245,6 +251,7 @@ class AudioPlayerViewController: UIViewController {
             self?.refreshNowPlayingInfo(for: media)
 
             self?.trackTitleLabel.text = media.name
+            guard currentItem !== self?.tokenRetryItem else { return }
             self?.nextMediaFinder.findNextMedia(for: media)
         })
 
@@ -376,6 +383,49 @@ class AudioPlayerViewController: UIViewController {
             PutioRealm.write(realm, context: "AudioPlayerViewController.saveAudioTime") {
                 download.startFrom = startFrom
             }
+        }
+    }
+
+    func handleFailure(of playerItem: AVPlayerItem, error: Error?) {
+        guard let media = findMediaItem(by: playerItem), player != nil else {
+            playbackAnalytics?.fail(error, item: playerItem)
+            return
+        }
+        switch tokenRetry.decide(for: media, error: error, httpStatusCode: MediaTokenRetry.httpStatusCode(of: playerItem)) {
+        case .wait:
+            return
+        case .retry:
+            retryWithFreshMediaToken(media, replacing: playerItem, after: error)
+        case .fail:
+            playbackAnalytics?.fail(error, item: playerItem)
+        }
+    }
+
+    private func retryWithFreshMediaToken(_ media: MediaPlayerItem, replacing failedItem: AVPlayerItem, after error: Error?) {
+        let position = failedItem.currentTime()
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let mediaToken = try? await self.fetchMediaToken()
+            self.tokenRetry.finish()
+            guard let player = self.player else { return }
+            guard let mediaToken,
+                let freshMedia = media.withMediaToken(mediaToken),
+                let index = self.mediaItems.firstIndex(where: { $0.url == media.url }) else {
+                self.playbackAnalytics?.fail(error, item: failedItem)
+                return
+            }
+
+            let freshItem = AVPlayerItem(url: freshMedia.url)
+            self.mediaItems[index] = freshMedia
+            self.playbackAnalytics?.track(freshItem, playback: freshMedia.analyticsPlayback, fileID: freshMedia.id)
+            self.tokenRetryItem = freshItem
+            let displacedItem = player.currentItem.flatMap { $0 === failedItem ? nil : $0 }
+            player.replaceCurrentItem(with: freshItem)
+            if let displacedItem, player.canInsert(displacedItem, after: freshItem) {
+                player.insert(displacedItem, after: freshItem)
+            }
+            if position.isNumeric { player.seek(to: position) { _ in } }
+            self.playAtQueueRate()
         }
     }
 

@@ -376,13 +376,13 @@ final class PlaybackAnalytics {
         }
     }
 
-    func start(following player: AVPlayer?) {
+    func start(following player: AVPlayer?, onItemFailure: @escaping (AVPlayerItem) -> Void) {
         let observation = player?.observe(\.currentItem?.status, options: [.new]) { [weak self] player, _ in
             guard let item = player.currentItem else {
                 self?.didReachEnd()
                 return
             }
-            if item.status == .failed { self?.fail(item.error, item: item) }
+            if item.status == .failed { onItemFailure(item) }
         }
         lock.withLock { queueObservation = observation }
         observePlaying(player)
