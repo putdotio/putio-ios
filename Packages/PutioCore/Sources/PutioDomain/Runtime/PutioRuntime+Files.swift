@@ -293,12 +293,12 @@ extension PutioRuntime {
     let (file, downloadToken) = try await performAuthenticatedOperation {
       (
         try await sdk.getFile(fileID: fileID.rawValue, query: Self.fileMetadataQuery),
-        session.downloadToken
+        try await fetchDownloadToken()
       )
     }
     guard file.id == fileID.rawValue else { throw PutioRuntimeError.invalidResponse }
     guard let screenshot = Self.screenshotURL(file.screenshot),
-      let token = try? requireDownloadToken(downloadToken)
+      let token = downloadToken
     else { return nil }
     return Self.authorizedMediaURL(screenshot, downloadToken: token)
   }
@@ -352,11 +352,11 @@ extension PutioRuntime {
     let (file, downloadToken) = try await performAuthenticatedOperation {
       (
         try await sdk.getFile(fileID: fileID.rawValue, query: Self.fileMetadataQuery),
-        session.downloadToken
+        try await fetchDownloadToken()
       )
     }
     guard file.id == fileID.rawValue else { throw PutioRuntimeError.invalidResponse }
-    guard let token = try? requireDownloadToken(downloadToken) else {
+    guard let token = downloadToken else {
       throw PutioDownloadTokenUnavailable()
     }
     let item = snapshot(file)

@@ -103,10 +103,6 @@ public final class PutioSessionStore {
   public private(set) var isUpdatingAccountPreferences = false
   public private(set) var folderSortsRevision: UInt64 = 0
   private(set) var accountSnapshotRevision: UInt64 = 0
-  /// The account's download token, which put.io accepts only for media and
-  /// download URLs. Anything that leaves the app carries this instead of the
-  /// session token. Nil until the signed-in account loads.
-  @ObservationIgnored private(set) var downloadToken: String?
   @ObservationIgnored private var supportUserHash: String?
   private var lastPreferencesMutationSequence: UInt64 = 0
   /// Advances at every session boundary (restore, sign-in, sign-out,
@@ -162,8 +158,7 @@ public final class PutioSessionStore {
     self.callbackScheme = callbackScheme
     self.deviceCodePollInterval = deviceCodePollInterval
     accountQuery = PutioAccountInfoQuery(
-      downloadToken: true, intercom: supportIdentityPlatform != nil,
-      platform: supportIdentityPlatform)
+      intercom: supportIdentityPlatform != nil, platform: supportIdentityPlatform)
   }
 
   /// The signed-in account's support-messenger identity, when the runtime asked
@@ -788,7 +783,6 @@ public final class PutioSessionStore {
   }
 
   private func apply(_ account: PutioAccount) {
-    downloadToken = account.downloadToken.isEmpty ? nil : account.downloadToken
     supportUserHash = accountQuery.intercom && !account.hash.isEmpty ? account.hash : nil
     confirm(snapshot(account))
     accountSnapshotRevision &+= 1
@@ -815,7 +809,6 @@ public final class PutioSessionStore {
   @discardableResult
   private func advanceAuthenticationGeneration() -> UInt64 {
     authenticationGeneration += 1
-    downloadToken = nil
     supportUserHash = nil
     // A new session boundary starts from a fresh bootstrap snapshot.
     isAccountStorageStale = false
