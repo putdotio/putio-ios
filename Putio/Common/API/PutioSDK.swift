@@ -65,13 +65,7 @@ enum MediaTokenError: Error {
 }
 
 extension PutioSDK {
-    var mediaToken: String? {
-        let token = PutioRealm.open(context: "PutioSDK.mediaToken")?.objects(User.self).first?.downloadToken
-        return token?.isEmpty == false ? token : nil
-    }
-
-    func resolveMediaToken() async throws -> String {
-        if let mediaToken { return mediaToken }
+    func fetchMediaToken() async throws -> String {
         let account = try await getAccountInfo(query: PutioAccountInfoQuery(downloadToken: true))
         guard !account.downloadToken.isEmpty else { throw MediaTokenError.unavailable }
         return account.downloadToken

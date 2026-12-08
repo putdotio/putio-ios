@@ -6,6 +6,7 @@ class ImageViewController: UIViewController {
     var file: PutioFile?
     var previewSession = MediaPreviewSession.shared
     private var request: URLSessionDataTask?
+    private var tokenFetch: Task<Void, Never>?
     private var openSignpost: PerfSignpost.Interval?
 
     @IBOutlet weak var imageView: UIImageView!
@@ -40,11 +41,20 @@ class ImageViewController: UIViewController {
             return presentErrorMessage(message: NSLocalizedString("An error occurred while fetching the image", comment: ""))
         }
 
-        guard let mediaToken = api.mediaToken,
-              let preview = URLRequest(headerAuthorizedMediaURL: file.getDownloadURL(downloadToken: mediaToken)) else {
-            finishLoading()
-            return presentErrorMessage(message: NSLocalizedString("An error occurred while fetching the image", comment: ""))
+        tokenFetch = Task { @MainActor [weak self] in
+            let mediaToken = try? await api.fetchMediaToken()
+            guard let self, !Task.isCancelled else { return }
+            self.tokenFetch = nil
+            guard let mediaToken,
+                  let preview = URLRequest(headerAuthorizedMediaURL: file.getDownloadURL(downloadToken: mediaToken)) else {
+                self.finishLoading()
+                return self.presentErrorMessage(message: NSLocalizedString("An error occurred while fetching the image", comment: ""))
+            }
+            self.loadImage(with: preview)
         }
+    }
+
+    private func loadImage(with preview: URLRequest) {
         let maxPixelSize = ImagePreviewDecoder.maxPixelSize(on: navigationController?.view.window ?? view.window)
 
         request = previewSession.dataTask(with: preview) { [weak self] data, response, error in
@@ -89,6 +99,8 @@ class ImageViewController: UIViewController {
     }
 
     private func cancelRequest() {
+        tokenFetch?.cancel()
+        tokenFetch = nil
         request?.cancel()
         request = nil
         endOpenSignpost(afterCommit: false)

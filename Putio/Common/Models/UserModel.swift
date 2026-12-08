@@ -7,7 +7,6 @@ class User: Object {
     @objc dynamic var username: String = ""
     @objc dynamic var mail: String = ""
 
-    @objc dynamic var downloadToken: String = ""
     @objc dynamic var disk: UserDisk?
     @objc dynamic var trashSize: Int64 = 0
     @objc dynamic var settings: UserSettings?
@@ -17,7 +16,6 @@ class User: Object {
         self.id = account.id
         self.username = account.username
         self.mail = account.mail
-        self.downloadToken = account.downloadToken
         self.disk = UserDisk(disk: account.disk)
         self.trashSize = account.trashSize
         self.settings = UserSettings(settings: account.settings)

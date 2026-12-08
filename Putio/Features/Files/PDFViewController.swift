@@ -6,6 +6,7 @@ class PDFViewController: UIViewController {
     var file: PutioFile?
     var previewSession = MediaPreviewSession.shared
     private var request: URLSessionDataTask?
+    private var tokenFetch: Task<Void, Never>?
     private var openSignpost: PerfSignpost.Interval?
 
     @IBOutlet weak var pdfView: PDFView!
@@ -60,12 +61,20 @@ class PDFViewController: UIViewController {
             return presentErrorMessage(message: NSLocalizedString("An error occurred while fetching the PDF", comment: ""))
         }
 
-        guard let mediaToken = api.mediaToken,
-              let preview = URLRequest(headerAuthorizedMediaURL: file.getDownloadURL(downloadToken: mediaToken)) else {
-            finishLoading()
-            return presentErrorMessage(message: NSLocalizedString("An error occurred while fetching the PDF", comment: ""))
+        tokenFetch = Task { @MainActor [weak self] in
+            let mediaToken = try? await api.fetchMediaToken()
+            guard let self, !Task.isCancelled else { return }
+            self.tokenFetch = nil
+            guard let mediaToken,
+                  let preview = URLRequest(headerAuthorizedMediaURL: file.getDownloadURL(downloadToken: mediaToken)) else {
+                self.finishLoading()
+                return self.presentErrorMessage(message: NSLocalizedString("An error occurred while fetching the PDF", comment: ""))
+            }
+            self.downloadAndShowPDF(with: preview)
         }
+    }
 
+    private func downloadAndShowPDF(with preview: URLRequest) {
         request = previewSession.dataTask(with: preview) { [weak self] data, response, error in
             if (error as? URLError)?.code == .cancelled { return }
 
@@ -106,6 +115,8 @@ class PDFViewController: UIViewController {
     }
 
     private func cancelRequest() {
+        tokenFetch?.cancel()
+        tokenFetch = nil
         request?.cancel()
         request = nil
         endOpenSignpost(afterCommit: false)

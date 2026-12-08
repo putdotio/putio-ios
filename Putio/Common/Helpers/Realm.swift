@@ -21,7 +21,7 @@ class PutioRealm {
     }
 
     private static let needsDownloadRecoveryKey = "PutioRealm.needsDownloadRecovery"
-    static let latestSchemaVersion: UInt64 = 16
+    static let latestSchemaVersion: UInt64 = 17
 
     static var needsDownloadRecovery: Bool {
         return needsDownloadRecovery(defaults: .standard)

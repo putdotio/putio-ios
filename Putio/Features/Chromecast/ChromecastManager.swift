@@ -170,6 +170,7 @@ class ChromecastManager: NSObject {
     func createGCKMediaInformation(
         for file: PutioFile,
         receiver: CastReceiver,
+        mediaToken: String?,
         metadata: GCKMediaMetadata,
         mediaLoadOptions: GCKMediaLoadOptions,
         completion: @escaping (_ result: GCKMediaInformation?, _ error: Error?) -> Void
@@ -185,7 +186,7 @@ class ChromecastManager: NSObject {
         let hideSubtitles = settings?.hideSubtitles ?? false
 
         if receiver == .putio {
-            guard let mediaToken = api.mediaToken else { return completion(nil, MediaTokenError.unavailable) }
+            guard let mediaToken else { return completion(nil, MediaTokenError.unavailable) }
             mediaInfo.contentID = String(file.id)
             mediaInfo.streamType = .buffered
             mediaInfo.contentType = "application/x-mpegurl"
@@ -196,7 +197,7 @@ class ChromecastManager: NSObject {
 
         if userConfig?.chromecastPlaybackType == "hls" {
             log.debug("Chromecast: playing HLS")
-            guard let mediaToken = api.mediaToken else { return completion(nil, MediaTokenError.unavailable) }
+            guard let mediaToken else { return completion(nil, MediaTokenError.unavailable) }
             mediaInfo.contentID = file.getHlsStreamURL(downloadToken: mediaToken)
                 .applyingSubtitlePreference(hideSubtitles: hideSubtitles)
                 .absoluteString
@@ -286,35 +287,50 @@ class ChromecastManager: NSObject {
                 let metadata = self.createGCKMediaMetadata(for: file)
                 let mediaLoadOptions = self.createGCKMediaLoadOptions(for: file)
 
-                self.createGCKMediaInformation(for: file, receiver: receiver, metadata: metadata, mediaLoadOptions: mediaLoadOptions) { (mediaInformation, error) in
-                    guard let mediaInformation else {
-                        requestError = error as? PutioSDKError
-                        return completion(false, CastError(reason: .missingMetadata))
+                self.fetchMediaToken(for: receiver) { mediaToken in
+                    self.createGCKMediaInformation(
+                        for: file,
+                        receiver: receiver,
+                        mediaToken: mediaToken,
+                        metadata: metadata,
+                        mediaLoadOptions: mediaLoadOptions
+                    ) { (mediaInformation, error) in
+                        guard let mediaInformation else {
+                            requestError = error as? PutioSDKError
+                            return completion(false, CastError(reason: .missingMetadata))
+                        }
+
+                        self.castingFileId = fileID
+                        self.castDurationSeconds = file.metaData.map { Double($0.duration) }
+                        self.lastCastPosition = nil
+                        self.castPlayedSession = PlayedSession(
+                            rule: PlayedRule(settings: PutioRealm.open(context: "ChromecastManager.castVideo")?.objects(User.self).first?.settings),
+                            savedStartFrom: file.startFrom
+                        )
+                        self.timer = Timer.scheduledTimer(timeInterval: 15, target: self, selector: #selector(self.saveVideoTime), userInfo: nil, repeats: true)
+
+                        if let load = currentCastSession?.remoteMediaClient?.loadMedia(mediaInformation, with: mediaLoadOptions) {
+                            load.delegate = self
+                            self.replaceReceiverLoad(with: receiver == .putio ? ReceiverLoad(fileID: file.id, request: load) : nil)
+                            self.playbackTracker.loadStarted(load, playback: self.castPlayback(for: file, receiver: receiver), fileID: file.id, session: session)
+                        }
+                        GCKCastContext.sharedInstance().presentDefaultExpandedMediaControls()
+
+                        completion(true, nil)
                     }
-
-                    self.castingFileId = fileID
-                    self.castDurationSeconds = file.metaData.map { Double($0.duration) }
-                    self.lastCastPosition = nil
-                    self.castPlayedSession = PlayedSession(
-                        rule: PlayedRule(settings: PutioRealm.open(context: "ChromecastManager.castVideo")?.objects(User.self).first?.settings),
-                        savedStartFrom: file.startFrom
-                    )
-                    self.timer = Timer.scheduledTimer(timeInterval: 15, target: self, selector: #selector(self.saveVideoTime), userInfo: nil, repeats: true)
-
-                    if let load = currentCastSession?.remoteMediaClient?.loadMedia(mediaInformation, with: mediaLoadOptions) {
-                        load.delegate = self
-                        self.replaceReceiverLoad(with: receiver == .putio ? ReceiverLoad(fileID: file.id, request: load) : nil)
-                        self.playbackTracker.loadStarted(load, playback: self.castPlayback(for: file, receiver: receiver), fileID: file.id, session: session)
-                    }
-                    GCKCastContext.sharedInstance().presentDefaultExpandedMediaControls()
-
-                    completion(true, nil)
                 }
 
             case .failure(let error):
                 requestError = error
                 completion(false, CastError(reason: .fileNotFound))
             }
+        }
+    }
+
+    private func fetchMediaToken(for receiver: CastReceiver, completion: @escaping (String?) -> Void) {
+        guard receiver == .putio || userConfig?.chromecastPlaybackType == "hls" else { return completion(nil) }
+        Task { @MainActor in
+            completion(try? await api.fetchMediaToken())
         }
     }
 

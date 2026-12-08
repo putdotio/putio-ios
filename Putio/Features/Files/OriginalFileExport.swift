@@ -271,7 +271,7 @@ extension FilesViewController {
         }
 
         Task { @MainActor in
-            guard let token = try? await api.resolveMediaToken() else {
+            guard let token = try? await api.fetchMediaToken() else {
                 return self.presentMediaTokenUnavailable()
             }
 
