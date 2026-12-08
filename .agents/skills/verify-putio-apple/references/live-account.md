@@ -8,6 +8,7 @@ use.
 mise run harness -- auth-status --output json
 mise run harness -- live-fixture --output json
 mise run harness -- journey --platform ios --scenario live-files-browser
+mise run harness -- journey --platform ios --scenario live-downloads
 mise run harness -- journey --platform tvos --scenario live-device-sign-in
 ```
 
@@ -35,6 +36,25 @@ flow instead of the web login; Release builds leave that path out.
 3. iOS opens the fixture folder and previews the image. Neither journey writes
    files.
 4. The journey signs out through the account screen.
+
+## Live downloads
+
+`live-downloads` proves Downloads and the shared-file copy on real put.io
+streams, in one sign-in. It records one result per check in
+`live-downloads-results.json`.
+
+- [LiveDownloadsJourneyContract](../../../../Tools/PutioHarness/Sources/PutioHarnessKit/Models.swift)
+  names the files it reads. Other harnesses own them; the run fails before it
+  builds when one is missing.
+- It sets the playback method to Direct play, then restores the earlier one.
+- A launch with `--putio-harness-network-cut` refuses every put.io API request
+  inside the app. Media hosts stay reachable, so the cut proves that playback
+  needs no API call, not that the device is offline.
+- The Turkish check launches the app with `-AppleLanguages (tr)`.
+- The copy lands in the account root. The harness deletes every copy the run
+  made, after a `--dry-run`, and fails when none arrived.
+- A failed check keeps `.live-downloads.xcresult`; export its attachments to
+  read the results.
 
 ## Revocation
 

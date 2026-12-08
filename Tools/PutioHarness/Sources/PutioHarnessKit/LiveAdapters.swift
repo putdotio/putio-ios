@@ -12,12 +12,14 @@ private struct PutioFileList: Decodable {
     let name: String
     let fileType: String
     let parentID: Int
+    var size: Int?
 
     enum CodingKeys: String, CodingKey {
       case id
       case name
       case fileType = "file_type"
       case parentID = "parent_id"
+      case size
     }
   }
 
@@ -39,6 +41,38 @@ struct LiveFixture: Equatable, Sendable {
   let folderID: Int
   let fileID: Int
   let summary: String
+}
+
+struct LiveDownloadsFixture: Equatable, Sendable {
+  struct File: Equatable, Sendable {
+    let path: [Int]
+    let name: String
+    let bytes: Int
+
+    var id: Int { path[path.count - 1] }
+  }
+
+  let video: File
+  let mp3: File
+  let flac: File
+  let shared: File
+
+  var environment: [String: String] {
+    let chain = { (file: File) in file.path.map(String.init).joined(separator: ",") }
+    return [
+      LiveDownloadsJourneyContract.videoEnvironment: chain(video),
+      LiveDownloadsJourneyContract.videoBytesEnvironment: String(video.bytes),
+      LiveDownloadsJourneyContract.mp3Environment: chain(mp3),
+      LiveDownloadsJourneyContract.flacEnvironment: chain(flac),
+      LiveDownloadsJourneyContract.sharedEnvironment: chain(shared),
+      LiveDownloadsJourneyContract.sharedNameEnvironment: shared.name,
+      LiveDownloadsJourneyContract.sharedBytesEnvironment: String(shared.bytes),
+    ]
+  }
+
+  var summary: String {
+    "video \(video.id), mp3 \(mp3.id), flac \(flac.id) and shared file \(shared.id)"
+  }
 }
 
 public struct LiveAdapters: Sendable {
@@ -162,6 +196,78 @@ public struct LiveAdapters: Sendable {
         "\(folderAction) root fixture folder \(folder.name) (id \(folder.id)) and "
         + "\(fileAction) \(file.name) (id \(file.id)) with profile \(profile)"
     )
+  }
+
+  func resolveDownloadsFixture() throws -> LiveDownloadsFixture {
+    _ = try authStatus()
+    return LiveDownloadsFixture(
+      video: try resolve(LiveDownloadsJourneyContract.multiAudioVideo),
+      mp3: try resolve(LiveDownloadsJourneyContract.mp3),
+      flac: try resolve(LiveDownloadsJourneyContract.flac),
+      shared: try resolveSharedFile())
+  }
+
+  func sharedFileCopies() throws -> Set<Int> {
+    Set(
+      try listFiles(parentID: 0, fileType: nil)
+        .filter { $0.name == LiveDownloadsJourneyContract.sharedFile && $0.parentID == 0 }
+        .map(\.id))
+  }
+
+  func removeSharedFileCopies(notIn known: Set<Int>) throws -> [Int] {
+    let fresh = try sharedFileCopies().subtracting(known).sorted()
+    for id in fresh {
+      _ = try putio(
+        ["files", "delete", "--id", String(id), "--dry-run", "--output", "json"],
+        context: "validate removal of shared file copy \(id)")
+      _ = try putio(
+        ["files", "delete", "--id", String(id), "--output", "json"],
+        context: "remove shared file copy \(id)")
+    }
+    return fresh
+  }
+
+  private func resolve(_ names: [String]) throws -> LiveDownloadsFixture.File {
+    var parentID = 0
+    var path: [Int] = []
+    var last: PutioFileList.File?
+    for name in names {
+      guard
+        let match = try listFiles(parentID: parentID, fileType: nil).first(where: {
+          $0.name == name
+        })
+      else {
+        throw HarnessFailure(
+          "live downloads fixture \(names.joined(separator: "/")) is missing at \(name)")
+      }
+      path.append(match.id)
+      parentID = match.id
+      last = match
+    }
+    guard let last, let bytes = last.size, bytes > 0 else {
+      throw HarnessFailure(
+        "live downloads fixture \(names.joined(separator: "/")) has no size")
+    }
+    return LiveDownloadsFixture.File(path: path, name: last.name, bytes: bytes)
+  }
+
+  private func resolveSharedFile() throws -> LiveDownloadsFixture.File {
+    let root = LiveDownloadsJourneyContract.sharedRootID
+    let name = LiveDownloadsJourneyContract.sharedFile
+    let folders = { (parentID: Int) in
+      try listFiles(parentID: parentID, fileType: nil).filter { $0.fileType == "FOLDER" }
+    }
+    for friend in try folders(root) {
+      for folder in try folders(friend.id) {
+        if let file = try listFiles(parentID: folder.id, fileType: nil).first(where: {
+          $0.name == name
+        }), let bytes = file.size, bytes > 0 {
+          return LiveDownloadsFixture.File(
+            path: [root, friend.id, folder.id, file.id], name: name, bytes: bytes)
+        }
+      }
+    }
+    throw HarnessFailure("live downloads fixture \(name) is not shared with the account")
   }
 
   /// Approves an activation code shown by a harness-launched app, linking a

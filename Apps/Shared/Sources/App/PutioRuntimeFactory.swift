@@ -21,6 +21,8 @@ enum PutioRuntimeFactory {
           clientName: clientName,
           tokenStore: liveTokenStore,
           signOutIntentStore: harnessSignOutIntentStore,
+          accountSnapshotStore: harnessAccountSnapshotStore,
+          urlSession: HarnessLiveNetworkCut.session(),
           deviceCodeBudgetStore: PutioUserDefaultsDeviceCodeBudgetStore(),
           supportIdentityPlatform: supportIdentityPlatform
         )

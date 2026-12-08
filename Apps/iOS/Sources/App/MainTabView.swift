@@ -345,7 +345,7 @@ struct MainTabView: View {
           onStopCasting: { cast.disconnect() },
           castMenuItem: cast.showsCastButton ? AnyView(PutioCastMenuButton(model: cast)) : nil,
           onDismiss: { audioPlayback.isPresented = false },
-          showsHarnessReadiness: scenario == .filesBrowser
+          showsHarnessReadiness: scenario == .filesBrowser || scenario == .live
         )
         .putioCastLocalNetworkAlert(cast)
         .putioCastPicker(cast)
@@ -421,6 +421,7 @@ struct MainTabView: View {
     .overlay(alignment: .topTrailing) {
       #if DEBUG
         if scenario == .filesBrowser { harnessProbes }
+        if scenario == .live { HarnessLiveProbes(account: account) }
       #endif
     }
     .onChange(of: deepLinks.destination, initial: true) { _, destination in
@@ -969,7 +970,7 @@ struct MainTabView: View {
       suggestsNextVideo: account.suggestNextVideo,
       autoplayNextVideo: { await appConfig.resolveAutoplayNextVideo() },
       reportFailure: { SentryTelemetry.report($0) },
-      showsHarnessReadiness: scenario == .filesBrowser,
+      showsHarnessReadiness: scenario == .filesBrowser || scenario == .live,
       conversionPollInterval: scenario == .filesBrowser
         ? .milliseconds(1_200) : PutioVideoPlaybackModel.conversionPollInterval,
       upNextSleep: upNextSleep,

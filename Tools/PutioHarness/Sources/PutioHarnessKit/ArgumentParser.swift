@@ -11,7 +11,7 @@ public enum HarnessArgumentParser {
       putio-harness journey --platform ios --boards BOARD[,BOARD...] [--device iphone|ipad|duo-folded|duo-open] [--orientation portrait|landscape] [--xxl] [--run-id ID] [--output text|json]
       putio-harness journey --platform tvos --scenario device-sign-in [--only CHECK[,CHECK...]] [--run-id ID] [--output text|json]
       putio-harness journey --platform tvos --boards BOARD[,BOARD...] [--run-id ID] [--output text|json]
-      putio-harness journey --platform ios --scenario live-files-browser [--run-id ID] [--output text|json]
+      putio-harness journey --platform ios --scenario live-files-browser|live-downloads [--run-id ID] [--output text|json]
       putio-harness journey --platform tvos --scenario live-device-sign-in [--run-id ID] [--output text|json]
       putio-harness auth-status [--output text|json]
       putio-harness live-fixture [--output text|json]
