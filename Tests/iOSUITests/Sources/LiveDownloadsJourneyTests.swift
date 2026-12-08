@@ -284,7 +284,7 @@ final class LiveDownloadsJourneyTests: XCTestCase {
       try require(confirm.appears(within: 15), "Copy to Files never enabled")
       confirm.tap()
       try require(
-        app.staticTexts["Copied “\(sharedName)” to Files."].appears(within: 60),
+        app.staticTexts["Copied “\(sharedName)” to Files"].appears(within: 60),
         "the copy never finished")
       let changed = waits(30) { Int(value(storage)) ?? before != before }
       let after = Int(value(storage)) ?? -1

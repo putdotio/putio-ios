@@ -1429,7 +1429,7 @@ final class BoardCaptureTests: XCTestCase {
     openCopySheet()
     app.buttons["Copy to Files"].tap()
     XCTAssertTrue(
-      app.staticTexts["Copied “Quiet Hours (2022).mkv” to Files."].appears(within: 15),
+      app.staticTexts["Copied “Quiet Hours (2022).mkv” to Files"].appears(within: 15),
       "the copy never confirmed")
     try captureBoard("rd-ios-57-copied")
   }
