@@ -27,7 +27,7 @@ final class PlaybackErrorsJourneyTests: XCTestCase {
     XCTAssertEqual(failures.value as? String, "accessExpired,accessExpired")
     XCTAssertTrue(app.staticTexts["Couldn’t play this video"].appears(within: 5))
     XCTAssertTrue(
-      app.staticTexts["Playback access expired. Retry to refresh it."].appears(within: 5))
+      app.staticTexts["Playback access expired. Try again to refresh it."].appears(within: 5))
     assertKeepsCloseAndFileName()
     addScreenshot(named: "runtime-video-access-expired")
 

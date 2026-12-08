@@ -340,33 +340,32 @@ struct PutioOfflineDownloadDetailView: View {
     switch action {
     case .play:
       PutioOfflineDetailButton(
-        playTitle(facts), systemImage: "play.fill", id: "play", prominent: true
+        playTitle(facts), icon: .playFill, id: "play", prominent: true
       ) { onOpen(item) }
     case .pause:
-      PutioOfflineDetailButton(String(localized: "Pause"), systemImage: "pause.fill", id: "pause") {
+      PutioOfflineDetailButton(String(localized: "Pause"), icon: .pauseFill, id: "pause") {
         queue.pause(fileID: item.id)
       }
     case .resume:
-      PutioOfflineDetailButton(String(localized: "Resume"), systemImage: "play.fill", id: "resume")
-      {
+      PutioOfflineDetailButton(String(localized: "Resume"), icon: .playFill, id: "resume") {
         queue.resume(fileID: item.id)
       }
     case .retry:
       PutioOfflineDetailButton(
-        String(localized: "Try again"), systemImage: "arrow.counterclockwise", id: "retry"
+        String(localized: "Try again"), icon: .arrowCounterClockwise, id: "retry"
       ) { queue.retry(fileID: item.id) }
     case .downloadAgain:
       PutioOfflineDetailButton(
-        String(localized: "Download again"), systemImage: "arrow.down.circle", id: "retry"
+        String(localized: "Download again"), icon: .arrowCircleDown, id: "retry"
       ) { queue.retry(fileID: item.id) }
     case .cancel:
       PutioOfflineDetailButton(
-        String(localized: "Cancel download"), systemImage: "xmark.circle", id: "cancel",
+        String(localized: "Cancel download"), icon: .xCircle, id: "cancel",
         role: .destructive
       ) { queue.remove(fileIDs: [item.id]) }
     case .remove:
       PutioOfflineDetailButton(
-        String(localized: "Remove"), systemImage: "minus.circle", id: "remove", role: .destructive
+        String(localized: "Remove"), icon: .minusCircle, id: "remove", role: .destructive
       ) { pendingRemoval = [item] }
     }
   }
@@ -446,18 +445,18 @@ struct PutioOfflineDownloadDetailView: View {
 
 private struct PutioOfflineDetailButton: View {
   let title: String
-  let systemImage: String
+  let icon: PutioIcon
   let id: String
   let prominent: Bool
   let role: ButtonRole?
   let action: () -> Void
 
   init(
-    _ title: String, systemImage: String, id: String, prominent: Bool = false,
+    _ title: String, icon: PutioIcon, id: String, prominent: Bool = false,
     role: ButtonRole? = nil, action: @escaping () -> Void
   ) {
     self.title = title
-    self.systemImage = systemImage
+    self.icon = icon
     self.id = id
     self.prominent = prominent
     self.role = role
@@ -485,7 +484,7 @@ private struct PutioOfflineDetailButton: View {
   }
 
   private var label: some View {
-    Label(title, systemImage: systemImage)
+    PutioMenuLabel(title, icon: icon)
       .putioFont(PutioTheme.Components.Button.label)
   }
 }
