@@ -2,8 +2,8 @@ import XCTest
 
 /// Drives Home, History, Account, and Trash against the seeded API with the
 /// Siri Remote, recording each loaded, modal, empty, and recovery state.
-final class AccountHistoryTrashJourneyTests: XCTestCase {
-  private var app: XCUIApplication!
+final class AccountHistoryTrashJourneyTests: XCTestCase, TVFocusDriving {
+  var app: XCUIApplication!
   private let remote = XCUIRemote.shared
 
   override func setUp() {
@@ -318,7 +318,7 @@ final class AccountHistoryTrashJourneyTests: XCTestCase {
 
   /// Account's menus never report `hasFocus`; the panel names the row they
   /// focus instead.
-  private func hasFocus(_ identifier: String) -> Bool {
+  func hasFocus(_ identifier: String) -> Bool {
     if Self.menuRows.contains(identifier) {
       return app.descendants(matching: .any)["account.panel.\(identifier)"].exists
         && !app.descendants(matching: .any)
@@ -336,16 +336,6 @@ final class AccountHistoryTrashJourneyTests: XCTestCase {
   /// bounded so a screen that never offers it still fails.
   private func focus(_ identifier: String) -> Bool {
     focus(identifier, moving: .down, limit: 10) || focus(identifier, moving: .up, limit: 18)
-  }
-
-  private func focus(
-    _ identifier: String, moving direction: XCUIRemote.Button, limit: Int = 10
-  ) -> Bool {
-    for _ in 0..<limit {
-      if waitUntil(timeout: 0.75, { self.hasFocus(identifier) }) { return true }
-      remote.press(direction)
-    }
-    return waitUntil(timeout: 1.5) { self.hasFocus(identifier) }
   }
 
   /// Steers the remote to an alert button and selects it. Each alert button
@@ -381,19 +371,6 @@ final class AccountHistoryTrashJourneyTests: XCTestCase {
     guard target.exists, focused.exists else { return false }
     return abs(focused.frame.midX - target.frame.midX) < 4
       && abs(focused.frame.midY - target.frame.midY) < 4
-  }
-
-  private func pause(_ seconds: TimeInterval) {
-    RunLoop.current.run(until: Date().addingTimeInterval(seconds))
-  }
-
-  private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if condition() { return true }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-    }
-    return condition()
   }
 
   private func attach(_ name: String) {

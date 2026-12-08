@@ -2,8 +2,8 @@ import XCTest
 
 /// Captures each rd-tvos-acc board's state on the Apple TV simulator against
 /// the seeded API, named after its board.
-final class AccountBoardCaptureTests: XCTestCase {
-  private var app: XCUIApplication!
+final class AccountBoardCaptureTests: XCTestCase, TVFocusDriving {
+  var app: XCUIApplication!
   private let remote = XCUIRemote.shared
 
   override func setUp() {
@@ -203,7 +203,7 @@ final class AccountBoardCaptureTests: XCTestCase {
 
   /// Account's menus never report `hasFocus`; the panel names the row they
   /// focus instead.
-  private func hasFocus(_ identifier: String) -> Bool {
+  func hasFocus(_ identifier: String) -> Bool {
     if Self.menuRows.contains(identifier) {
       return app.descendants(matching: .any)["account.panel.\(identifier)"].exists
         && !app.descendants(matching: .any)
@@ -223,16 +223,6 @@ final class AccountBoardCaptureTests: XCTestCase {
     focus(identifier, moving: .down, limit: 12) || focus(identifier, moving: .up, limit: 24)
   }
 
-  private func focus(
-    _ identifier: String, moving direction: XCUIRemote.Button, limit: Int
-  ) -> Bool {
-    for _ in 0..<limit {
-      if waitUntil(timeout: 0.75, { self.hasFocus(identifier) }) { return true }
-      remote.press(direction)
-    }
-    return waitUntil(timeout: 1.5) { self.hasFocus(identifier) }
-  }
-
   private func listTopIsWhole() -> Bool {
     let list = app.scrollViews.containing(
       NSPredicate(format: "identifier BEGINSWITH 'account.'")
@@ -247,19 +237,6 @@ final class AccountBoardCaptureTests: XCTestCase {
       let own = [.button, .staticText].contains(child.elementType) ? [child.frame] : []
       return own + partFrames(in: child)
     }
-  }
-
-  private func pause(_ seconds: TimeInterval) {
-    RunLoop.current.run(until: Date().addingTimeInterval(seconds))
-  }
-
-  private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if condition() { return true }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-    }
-    return condition()
   }
 
   private func attach(_ name: String) {

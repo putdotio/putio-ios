@@ -3,8 +3,8 @@ import XCTest
 /// Drives Your Files and Search against the seeded API with the Siri Remote,
 /// recording the browser and its panel, the sort menu, system search, the
 /// search long-press menu, and the empty, error, and recovery states.
-final class FilesSearchJourneyTests: XCTestCase {
-  private var app: XCUIApplication!
+final class FilesSearchJourneyTests: XCTestCase, TVFocusDriving {
+  var app: XCUIApplication!
   private let remote = XCUIRemote.shared
 
   override func setUp() {
@@ -380,12 +380,6 @@ final class FilesSearchJourneyTests: XCTestCase {
       .firstMatch.exists
   }
 
-  private func hasFocus(_ identifier: String) -> Bool {
-    app.descendants(matching: .any)
-      .matching(NSPredicate(format: "identifier == %@ AND hasFocus == true", identifier))
-      .firstMatch.exists
-  }
-
   private func focusedButtonLabel() -> String? {
     let focused = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
     return focused.exists ? focused.label : nil
@@ -497,19 +491,6 @@ final class FilesSearchJourneyTests: XCTestCase {
       pause(0.5)
     }
     return false
-  }
-
-  private func pause(_ seconds: TimeInterval) {
-    RunLoop.current.run(until: Date().addingTimeInterval(seconds))
-  }
-
-  private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if condition() { return true }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-    }
-    return condition()
   }
 
   private func attach(_ name: String) {
