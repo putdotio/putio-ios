@@ -488,7 +488,7 @@ final class PutioFilesLayout {
 }
 
 extension PutioFolderRoute {
-  fileprivate static let openFile = PutioFolderRoute(id: PutioFileID(rawValue: -2), title: "")
+  fileprivate static let openFile = PutioFolderRoute(id: PutioFileID(rawValue: .min), title: "")
 }
 
 struct PutioFilesNavigationRequest: Equatable {
