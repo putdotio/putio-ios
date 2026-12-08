@@ -205,6 +205,7 @@ final class PutioCastReceiverTests: XCTestCase {
         manager.createGCKMediaInformation(
             for: file,
             receiver: receiver,
+            mediaToken: "download-token",
             metadata: manager.createGCKMediaMetadata(for: file),
             mediaLoadOptions: options
         ) { media, _ in built = media }
@@ -221,7 +222,6 @@ final class PutioCastReceiverTests: XCTestCase {
         }
         """.utf8))
         let user = try XCTUnwrap(User(account: account))
-        user.downloadToken = "download-token"
         let configJSON = #"{"chromecast_playback_type":"\#(playbackType)"}"#
         let config = try XCTUnwrap(UserConfig(config: try JSONDecoder().decode(AppConfig.self, from: Data(configJSON.utf8))))
         let realm = try Realm()

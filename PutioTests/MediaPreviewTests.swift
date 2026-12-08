@@ -1,6 +1,5 @@
 import ImageIO
 import os
-import RealmSwift
 import UniformTypeIdentifiers
 import XCTest
 @testable import Putio
@@ -115,7 +114,7 @@ final class FilePreviewFailureTests: XCTestCase {
     }
 
     private func assertPreviewWithoutDownloadToken(_ preview: Preview, failsWith message: String) throws {
-        try useRealm(storingDownloadToken: nil)
+        AccountInfoStub.answer(downloadToken: "", in: self)
         PreviewDownloadStub.answer(with: 200)
         let configuration = MediaPreviewSession.configuration(environment: [:])
         configuration.protocolClasses = [PreviewDownloadStub.self]
@@ -140,7 +139,7 @@ final class FilePreviewFailureTests: XCTestCase {
     ) throws {
         let fileID = preview == .pdf ? 500_000_001 : 400_000_001
         let downloadToken = "download-token-\(UUID().uuidString)"
-        try useRealm(storingDownloadToken: downloadToken)
+        AccountInfoStub.answer(downloadToken: downloadToken, in: self)
         PreviewDownloadStub.answer(with: statusCode)
         let configuration = MediaPreviewSession.configuration(environment: [:])
         configuration.protocolClasses = [PreviewDownloadStub.self]
@@ -200,53 +199,23 @@ final class FilePreviewFailureTests: XCTestCase {
 
 @MainActor
 final class MediaTokenTests: XCTestCase {
-    func testAStoredDownloadTokenIsUsedWithoutARequest() async throws {
-        try useRealm(storingDownloadToken: "stored-download-token")
-        AccountInfoStub.answer(downloadToken: "fetched-download-token", in: self)
+    func testEveryUseFetchesTheTokenTheAPIIssuesNow() async throws {
+        AccountInfoStub.answer(downloadToken: "token-for-first-network", in: self)
+        let first = try await api.fetchMediaToken()
+        AccountInfoStub.answer(downloadToken: "token-for-second-network", in: self)
+        let second = try await api.fetchMediaToken()
 
-        let token = try await api.resolveMediaToken()
-
-        XCTAssertEqual(token, "stored-download-token")
-        XCTAssertTrue(AccountInfoStub.queries.isEmpty)
-    }
-
-    func testWithoutAStoredDownloadTokenItIsFetchedOnDemand() async throws {
-        try useRealm(storingDownloadToken: nil)
-        XCTAssertNil(api.mediaToken)
-        AccountInfoStub.answer(downloadToken: "fetched-download-token", in: self)
-
-        let token = try await api.resolveMediaToken()
-
-        XCTAssertEqual(token, "fetched-download-token")
+        XCTAssertEqual([first, second], ["token-for-first-network", "token-for-second-network"])
         XCTAssertEqual(AccountInfoStub.queries.map { $0?.contains("download_token=1") }, [true])
     }
 
     func testAnAccountWithoutADownloadTokenFailsInsteadOfReturningAnEmptyOne() async throws {
-        try useRealm(storingDownloadToken: nil)
         AccountInfoStub.answer(downloadToken: "", in: self)
 
         do {
-            let token = try await api.resolveMediaToken()
+            let token = try await api.fetchMediaToken()
             XCTFail("expected no token, got one of length \(token.count)")
         } catch MediaTokenError.unavailable {}
-    }
-}
-
-private extension XCTestCase {
-    func useRealm(storingDownloadToken downloadToken: String?) throws {
-        let previousConfiguration = Realm.Configuration.defaultConfiguration
-        Realm.Configuration.defaultConfiguration = Realm.Configuration(inMemoryIdentifier: "media-token-\(UUID().uuidString)")
-        let realm = try Realm()
-        if let downloadToken {
-            let user = User()
-            user.id = 1
-            user.downloadToken = downloadToken
-            try realm.write { realm.add(user) }
-        }
-        addTeardownBlock {
-            realm.invalidate()
-            Realm.Configuration.defaultConfiguration = previousConfiguration
-        }
     }
 }
 

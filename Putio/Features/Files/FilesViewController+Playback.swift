@@ -24,22 +24,28 @@ extension FilesViewController {
                 loadingAlert.dismiss(animated: true) {
                     switch result {
                     case .success(let file):
-                        guard let streamURLString = file.type == .video
-                            ? file.streamURL
-                            : api.mediaToken.map({ file.getAudioStreamURL(downloadToken: $0).absoluteString }) else {
-                            return self.presentMediaTokenUnavailable()
-                        }
+                        Task { @MainActor in
+                            let streamURLString: String
+                            if file.type == .video {
+                                streamURLString = file.streamURL
+                            } else {
+                                guard let mediaToken = try? await api.fetchMediaToken() else {
+                                    return self.presentMediaTokenUnavailable()
+                                }
+                                streamURLString = file.getAudioStreamURL(downloadToken: mediaToken).absoluteString
+                            }
 
-                        guard let destinationURL = URL(string: "vlc://\(streamURLString)") else {
-                            return InternalFailurePresenter.logAndPresent(
-                                on: self,
-                                screen: .files,
-                                logMessage: "Unable to construct VLC destination URL for file \(file.id)",
-                                context: "FilesViewController.openInVLC.destination"
-                            )
-                        }
+                            guard let destinationURL = URL(string: "vlc://\(streamURLString)") else {
+                                return InternalFailurePresenter.logAndPresent(
+                                    on: self,
+                                    screen: .files,
+                                    logMessage: "Unable to construct VLC destination URL for file \(file.id)",
+                                    context: "FilesViewController.openInVLC.destination"
+                                )
+                            }
 
-                        UIApplication.shared.open(destinationURL, options: [:], completionHandler: nil)
+                            UIApplication.shared.open(destinationURL, options: [:], completionHandler: nil)
+                        }
 
                     case .failure(let error):
                         let errorAlert = UIAlertController(

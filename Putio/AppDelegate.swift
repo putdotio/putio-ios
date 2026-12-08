@@ -304,7 +304,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         var configError: PutioSDKError?
         
         let accountInfoQuery = PutioAccountInfoQuery(
-            downloadToken: true,
             intercom: true,
             platform: "ios"
         )

@@ -77,8 +77,10 @@ extension FilePresenter where Self: UIViewController {
     }
 
     private func play(_ file: PutioFile) {
-        guard let item = MediaPlayerItem(file: file) else { return presentMediaTokenUnavailable() }
-        MediaPlaybackManager.sharedInstance.play(item, sourceViewController: self)
+        Task { @MainActor in
+            guard let mediaToken = try? await api.fetchMediaToken() else { return presentMediaTokenUnavailable() }
+            MediaPlaybackManager.sharedInstance.play(MediaPlayerItem(file: file, mediaToken: mediaToken), sourceViewController: self)
+        }
     }
 
     private func toImage(file: PutioFile) {

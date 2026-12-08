@@ -966,7 +966,6 @@ final class PutioRealmTests: XCTestCase {
         user.id = id
         user.username = username
         user.mail = mail
-        user.downloadToken = "download-token-\(id)"
         user.trashSize = 0
 
         let disk = UserDisk()

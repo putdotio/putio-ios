@@ -85,7 +85,7 @@ class VideoDownloadManager: NSObject, DownloadQueueManaging {
 
     private func remoteStreamURL(for id: Int) async -> URL? {
         do {
-            guard case .ready(let source) = try await api.resolveVideoPlaybackSource(fileID: id, downloadToken: api.resolveMediaToken()) else {
+            guard case .ready(let source) = try await api.resolveVideoPlaybackSource(fileID: id, downloadToken: api.fetchMediaToken()) else {
                 return nil
             }
             return source.url.requestingEverySubtitle()
