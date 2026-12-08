@@ -103,16 +103,6 @@ final class TVHomeBoardCaptureTests: XCTestCase {
       .firstMatch.exists
   }
 
-  private func focus(
-    _ identifier: String, moving direction: XCUIRemote.Button, limit: Int
-  ) -> Bool {
-    for _ in 0..<limit {
-      if waitUntil(timeout: 0.75, { self.hasFocus(identifier) }) { return true }
-      remote.press(direction)
-    }
-    return waitUntil(timeout: 1.5) { self.hasFocus(identifier) }
-  }
-
   private func pause(_ seconds: TimeInterval) {
     RunLoop.current.run(until: Date().addingTimeInterval(seconds))
   }

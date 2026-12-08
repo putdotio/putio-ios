@@ -77,6 +77,7 @@ struct MainTabView: View {
     case pin(PutioFileID)
   }
   @State private var selectedTab: SelectedTab = .files
+  // periphery:ignore
   @State private var tabCustomization = TabViewCustomization()
   @State private var offersSidebar = false
   @State private var filesNavigation: PutioFilesNavigationRequest?
@@ -100,6 +101,7 @@ struct MainTabView: View {
   @State private var audioPlayback: PutioAudioPlaybackSession
   @State private var miniPlayerPlacement = PutioAudioMiniPlayerPlacement()
   @State private var presentedPreview: PutioPreviewPresentation?
+  // periphery:ignore
   @State private var previewToast: PutioToast?
   #if DEBUG
     @State private var harnessPreviewRequests = HarnessPreviewRequests()

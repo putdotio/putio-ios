@@ -176,6 +176,7 @@
     /// Harness probes; set before `start` and reported only while observing.
     public var onSubtitleSelected: (@MainActor @Sendable (String) -> Void)?
     public var onSubtitleTextShown: (@MainActor @Sendable (String) -> Void)?
+    // periphery:ignore
     private var subtitleTextProbe: PutioSubtitleTextProbe?
     private var observesPlaybackState = false
     private var onPositionChanged: (@MainActor @Sendable (Int) -> Void)?
@@ -591,10 +592,6 @@
       settleControls(.defaultSubtitle, generation: playbackGeneration)
     }
 
-    public static func restore(_ tracks: PutioVideoTrackSelection, in item: AVPlayerItem) async {
-      await PutioVideoTracks.restore(tracks, in: item)
-    }
-
     public func stop(surface: any PutioVideoPlayerSurface) {
       let stoppedDriver = driver
       positionReporter?.stop()
@@ -661,10 +658,6 @@
         PutioVideoPlayerFailure(
           error: error, heldSeconds: heldSeconds,
           beforeFirstFrame: surface?.showsFirstFrame != true))
-    }
-
-    public static func selectAudio(preferring languages: [String], in item: AVPlayerItem) async {
-      await PutioMediaSelection.selectAudio(preferring: languages, in: item)
     }
 
     private func applyDefaultSubtitleOnce(

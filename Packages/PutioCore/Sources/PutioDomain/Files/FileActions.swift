@@ -256,7 +256,7 @@ extension PutioFolderModel {
 }
 
 extension PutioFileItemActionModel {
-  public func settleRename(of item: PutioFileItem) throws {
+  public func settleRename() throws {
     guard case .succeeded(.rename) = outcome else {
       if case .failed(.rename, _) = outcome { clearOutcome() }
       throw PutioNameActionFailure()

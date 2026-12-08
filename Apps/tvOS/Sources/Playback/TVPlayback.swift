@@ -917,7 +917,6 @@ final class TVVideoPlayerCoordinator {
   private var selectionObservation: NSObjectProtocol?
   private var onReportsSettled: (@MainActor () -> Void)?
   private var waitForReports: (@MainActor () async -> Void)?
-  private let subtitlePolicy: PutioSubtitleStartupPolicy
   private let subtitleMemory: PutioSubtitleMemory?
   private let speedStore: PutioAudioSpeedStore
   private let backgroundNotification: Notification.Name?
@@ -948,7 +947,6 @@ final class TVVideoPlayerCoordinator {
     makePlayer: @escaping @MainActor (AVPlayerItem) -> AVPlayer = { AVPlayer(playerItem: $0) },
     applyStartSubtitle: (@MainActor (AVPlayerItem, AVPlayer?) async -> Void)? = nil
   ) {
-    self.subtitlePolicy = subtitlePolicy
     self.subtitleMemory = subtitleMemory
     self.speedStore = speedStore ?? .video()
     self.backgroundNotification = backgroundNotification

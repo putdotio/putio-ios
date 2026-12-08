@@ -101,8 +101,6 @@ public final class PutioProxyChooserModel {
 
   public var canSelect: Bool { preferences.canSave && pendingRoute == nil && !isLoadingRoutes }
 
-  public var isBusy: Bool { isLoadingRoutes || preferences.isBusy }
-
   /// The failure the chooser shows: route loading first, then saving.
   public var failure: String? { loadFailure ?? preferences.failure }
 

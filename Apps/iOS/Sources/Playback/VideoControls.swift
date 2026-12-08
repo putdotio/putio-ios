@@ -898,10 +898,6 @@ final class PutioVideoTransport {
 
   private static let subtitleLoadWindow: TimeInterval = 10
 
-  private static func tracks(_ options: [AVMediaSelectionOption]) -> [Track] {
-    options.enumerated().map { Track(id: $0.offset, title: $0.element.displayName) }
-  }
-
   /// AVFoundation can drop the number from a NAME such as "Turkish 2".
   private func nameSubtitles() {
     guard let legible else {
