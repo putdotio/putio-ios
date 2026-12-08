@@ -432,6 +432,7 @@ struct TVAccountScreen: View {
 
   @State private var confirmation: TVAccountConfirmation?
   @State private var panelRow: TVAccountRow?
+  @State private var rowBeforeSave: TVAccountRow?
   @FocusState private var focusedRow: TVAccountRow?
 
   static var saveFailedMessage: String {
@@ -474,6 +475,15 @@ struct TVAccountScreen: View {
     .onChange(of: listedRows) { _, rows in
       guard let panelRow, !panelRow.opensMenu, rows.contains(panelRow) else { return }
       focusedRow = panelRow
+    }
+    .onChange(of: status.canSave) { _, canSave in
+      guard canSave else {
+        rowBeforeSave = focusedRow ?? panelRow
+        return
+      }
+      defer { rowBeforeSave = nil }
+      guard let row = rowBeforeSave, !row.opensMenu, listedRows.contains(row) else { return }
+      focusedRow = row
     }
     .alert(
       confirmation?.words.title ?? "",
