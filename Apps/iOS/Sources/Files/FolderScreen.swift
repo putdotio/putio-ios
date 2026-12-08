@@ -1345,5 +1345,3 @@ private struct PutioBulkProgressSurface: ViewModifier {
     }
   }
 }
-
-func putioDeadCodeProbe() {}
