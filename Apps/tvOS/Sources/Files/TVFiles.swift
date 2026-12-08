@@ -53,7 +53,6 @@ struct TVFolderView: View {
 
   let route: PutioFolderRoute
   let account: PutioAccountSnapshot
-  let refreshRequests: PutioFolderRefreshRequests
   let open: (PutioFileItem) -> Void
   let play: ((PutioFileItem, PutioVideoResumePrompt.Choice) -> Void)?
 
@@ -112,7 +111,6 @@ struct TVFolderView: View {
   ) {
     self.route = route
     self.account = account
-    self.refreshRequests = refreshRequests
     self.open = open
     self.play = play
     self.locale = locale

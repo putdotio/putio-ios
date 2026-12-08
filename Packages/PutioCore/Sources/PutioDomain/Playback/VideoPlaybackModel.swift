@@ -55,15 +55,6 @@ public enum PutioVideoPlaybackState: Equatable {
   case failed(PutioVideoPlaybackFailure)
 }
 
-extension PutioVideoPlaybackState {
-  /// app.put.io's explanation of why a video waits for its conversion.
-  public static let conversionExplanation =
-    String(
-      localized:
-        "This video isn’t in a format that can be played in this app yet. But since you’re here, we’ll start transcoding.",
-      bundle: .module)
-}
-
 public struct PutioVideoPlaybackFailure: Equatable, Sendable {
   public enum Kind: Equatable, Sendable {
     case notFound

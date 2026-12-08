@@ -153,7 +153,7 @@ final class AccountJourneyTests: XCTestCase {
       remove.label.range(
         of: #"^Sign out and remove downloads \([^)]*[1-9][^)]*\)$"#, options: .regularExpression)
         != nil, "the remove action does not show the downloads' size: \(remove.label)")
-    attach(app, "runtime-sign-out-downloads")
+    attach("runtime-sign-out-downloads")
     dismissSignOutDialog(in: app)
     XCTAssertTrue(remove.disappears(within: 5), "the dialog stayed open")
     XCTAssertTrue(
@@ -184,7 +184,7 @@ final class AccountJourneyTests: XCTestCase {
     XCTAssertTrue(alert.appears(within: 5), "sign-out with no downloads asked no question")
     XCTAssertFalse(remove.exists, "the alert offers download removal with no downloads")
     XCTAssertTrue(alert.buttons["Cancel"].exists, "the alert has no Cancel")
-    attach(app, "runtime-sign-out-no-downloads")
+    attach("runtime-sign-out-no-downloads")
     alert.buttons["Cancel"].tap()
     XCTAssertTrue(alert.disappears(within: 5))
     XCTAssertTrue(app.descendants(matching: .any)["auth.sign-out"].exists, "Cancel left Account")
@@ -231,7 +231,7 @@ final class AccountJourneyTests: XCTestCase {
     for personal in ["moviebuff", "harness@example.com", "Harness"] {
       XCTAssertFalse(text.contains(personal), "the support text names \(personal)")
     }
-    attach(app, "runtime-app-info-copied")
+    attach("runtime-app-info-copied")
     app.navigationBars["App info"].buttons.element(boundBy: 0).tap()
 
     let expected = try bundledLicenseTitles()
@@ -250,7 +250,7 @@ final class AccountJourneyTests: XCTestCase {
       if expected.allSatisfy({ title in seen.contains { $0.hasPrefix(title) } }) { break }
       app.swipeUp()
     }
-    attach(app, "runtime-open-source-licenses")
+    attach("runtime-open-source-licenses")
     XCTAssertEqual(seen.count, expected.count, "rendered \(seen), expected \(expected)")
     for title in expected {
       XCTAssertTrue(seen.contains { $0.hasPrefix(title) }, "\(title) is not listed")
@@ -329,7 +329,7 @@ final class AccountJourneyTests: XCTestCase {
     XCTAssertTrue(element(app, "account.storage-used").exists)
     XCTAssertTrue(element(app, "account.trash").exists)
     XCTAssertFalse(element(app, "settings.default-sort").exists)
-    attach(app, "runtime-account-settings-loading")
+    attach("runtime-account-settings-loading")
     app.releaseAccountSettingsLoads()
     XCTAssertTrue(element(app, "settings.default-sort").appears(within: 15))
     XCTAssertFalse(element(app, "account.settings-loading").exists)
@@ -344,7 +344,7 @@ final class AccountJourneyTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Couldn’t load account settings"].exists)
     XCTAssertTrue(app.staticTexts["Check your connection and try again."].exists)
     XCTAssertFalse(element(app, "settings.default-sort").exists)
-    attach(app, "runtime-account-settings-failed")
+    attach("runtime-account-settings-failed")
     XCTAssertTrue(app.revealed("auth.sign-out").appears(within: 5), "a failed load hid Sign out")
     app.buttons["account.settings-retry"].tap()
     XCTAssertTrue(element(app, "settings.default-sort").appears(within: 10))
@@ -358,7 +358,7 @@ final class AccountJourneyTests: XCTestCase {
       tapSwitch(app, autoplay)
       let toast = app.staticTexts["Couldn’t save this setting"]
       XCTAssertTrue(toast.appears(within: 10), "no toast after the \(attempt) save")
-      attach(app, "runtime-account-save-failed-\(attempt)")
+      attach("runtime-account-save-failed-\(attempt)")
       let toastFrame = toast.frame
       XCTAssertTrue(
         settles(autoplay, NSPredicate(format: "value == %@ AND enabled == true", original)),
@@ -421,7 +421,7 @@ final class AccountJourneyTests: XCTestCase {
     app.descendants(matching: .any)[identifier]
   }
 
-  private func attach(_ app: XCUIApplication, _ name: String) {
+  private func attach(_ name: String) {
     let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     attachment.name = name
     attachment.lifetime = .keepAlways

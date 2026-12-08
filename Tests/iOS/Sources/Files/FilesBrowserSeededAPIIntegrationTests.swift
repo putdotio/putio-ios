@@ -68,8 +68,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
     XCTAssertEqual(continuedPage.items.map(\.id.rawValue), [421])
     XCTAssertNil(continuedPage.nextCursor)
 
-    let restored = try await runtime.restoreTrashItem(fileID: PutioFileID(rawValue: 419))
-    XCTAssertEqual(restored, .restored(destinationID: .root))
+    try await runtime.restoreTrashItems(fileIDs: [PutioFileID(rawValue: 419)])
     do {
       try await runtime.permanentlyDeleteTrashItem(fileID: PutioFileID(rawValue: 420))
       XCTFail("expected the first permanent-delete fixture request to fail")

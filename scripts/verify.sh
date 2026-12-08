@@ -10,7 +10,7 @@ lanes=("$@")
 [[ ${#lanes[@]} -eq 0 ]] && lanes=(tooling checks build ios tvos)
 for lane in "${lanes[@]}"; do
   case "$lane" in
-    tooling | checks | build | ios | tvos) ;;
+    tooling | checks | build | ios | tvos | dead-code) ;;
     journeys)
       if [[ -n "$(git status --porcelain=v1 --untracked-files=all)" ]]; then
         printf 'verify journeys needs a clean committed worktree; commit or pass other lanes\n' >&2
@@ -18,7 +18,7 @@ for lane in "${lanes[@]}"; do
       fi
       ;;
     *)
-      printf 'unknown verify lane: %s (expected tooling, checks, build, ios, tvos, or journeys)\n' "$lane" >&2
+      printf 'unknown verify lane: %s (expected tooling, checks, build, ios, tvos, dead-code, or journeys)\n' "$lane" >&2
       exit 64
       ;;
   esac
@@ -36,6 +36,7 @@ for lane in "${lanes[@]}"; do
       ;;
     build) ./scripts/build.sh ;;
     ios | tvos) ./scripts/harness.sh test --platform "$lane" ;;
+    dead-code) ./scripts/dead-code.sh ;;
     journeys) ./scripts/harness.sh journey --platform ios --scenario files-browser ;;
   esac
 done

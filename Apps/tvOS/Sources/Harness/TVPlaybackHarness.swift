@@ -18,7 +18,7 @@ import SwiftUI
       _ resolution: PutioPlaybackResolution, account: PutioAccountSnapshot
     ) -> PutioPlaybackResolution {
       guard case .ready(let source) = resolution else { return resolution }
-      if let original = source.original { return .ready(direct(source, original: original)) }
+      if let original = source.original { return .ready(direct(original: original)) }
       guard !HarnessSeededAPI.refusesPlayback else {
         return .ready(
           PutioPlaybackSource(
@@ -40,9 +40,7 @@ import SwiftUI
 
     /// Direct play swaps the original for the MKV fixture and every put.io
     /// subtitle for the SRT fixture, as the iOS journey does.
-    private func direct(
-      _ source: PutioPlaybackSource, original: PutioOriginalPlayback
-    ) -> PutioPlaybackSource {
+    private func direct(original: PutioOriginalPlayback) -> PutioPlaybackSource {
       let subtitles = original.subtitles.map { subtitle in
         PutioCastSubtitle(
           key: subtitle.key, language: subtitle.language, languageCode: subtitle.languageCode,

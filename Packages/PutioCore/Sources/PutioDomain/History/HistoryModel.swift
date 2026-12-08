@@ -254,11 +254,6 @@ public final class PutioHistoryModel {
     await task.value
   }
 
-  public func retryMutation() async {
-    guard failedMutation == .clear else { return }
-    await clear()
-  }
-
   public func openFile(event: PutioHistoryEventItem) async {
     await open(event, folder: false)
   }
