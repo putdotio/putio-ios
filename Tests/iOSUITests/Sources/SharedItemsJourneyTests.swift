@@ -25,9 +25,9 @@ final class SharedItemsJourneyTests: XCTestCase {
     signIn.tap()
     XCTAssertTrue(element("files.screen.0").appears(within: 10))
 
-    let sharedRoot = app.revealed("files.item.520", maximumSwipes: 12)
+    let sharedRoot = app.revealed("files.item.-2", maximumSwipes: 12)
     XCTAssertTrue(sharedRoot.exists, "Items shared with you never appeared")
-    assertNoActions(on: "files.item.520")
+    assertNoActions(on: "files.item.-2")
     sharedRoot.tap()
     XCTAssertTrue(element("files.item.522").appears(within: 10), "selin never appeared")
     assertNoActions(on: "files.item.521")
@@ -49,7 +49,7 @@ final class SharedItemsJourneyTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Copy 1 item"].appears(within: 5), "Copy never opened")
     XCTAssertTrue(element("files.move-folder.410").appears(within: 10), "Files lists no folders")
     XCTAssertFalse(
-      element("files.move-folder.520").exists, "Items shared with you is offered as a target")
+      element("files.move-folder.-2").exists, "Items shared with you is offered as a target")
     addScreenshot(named: "shared-copy-sheet")
     copy(to: "Files")
     openMenu()

@@ -1439,7 +1439,7 @@ final class BoardCaptureTests: XCTestCase {
 
   private func openSharedRoot() {
     openRoot()
-    let shared = app.revealed("files.item.520", maximumSwipes: 12)
+    let shared = app.revealed("files.item.-2", maximumSwipes: 12)
     XCTAssertTrue(shared.exists, "Items shared with you never appeared")
     shared.tap()
     XCTAssertTrue(element("files.item.521").appears(within: 10), "deniz never appeared")
