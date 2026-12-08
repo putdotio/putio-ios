@@ -127,6 +127,7 @@ public final class PutioSessionStore {
   private let accountQuery: PutioAccountInfoQuery
   private let signOutIntentStore: PutioSignOutIntentStore
   private let accountSnapshotStore: PutioAccountSnapshotStore?
+  private let clock: any PutioSessionClock
   private var revalidation: Task<(any Error)?, Never>?
   private var restoration: Task<Void, Never>?
   private var pendingOAuthState: String?
@@ -145,9 +146,11 @@ public final class PutioSessionStore {
     deviceCodeRequestLimit: Int = 5,
     deviceCodeRequestWindow: Duration = .seconds(15 * 60),
     deviceCodeBudgetStore: PutioDeviceCodeBudgetStore = PutioInMemoryDeviceCodeBudgetStore(),
-    supportIdentityPlatform: String? = nil
+    supportIdentityPlatform: String? = nil,
+    clock: any PutioSessionClock = PutioSystemSessionClock()
   ) {
     self.sdk = sdk
+    self.clock = clock
     self.deviceCodeBudgetStore = deviceCodeBudgetStore
     self.deviceCodeRequestLimit = deviceCodeRequestLimit
     self.deviceCodeRequestWindow = deviceCodeRequestWindow
@@ -458,7 +461,7 @@ public final class PutioSessionStore {
         continue
       }
       var budget = deviceCodeBudgetStore.read()
-      budget.requests.append(.now)
+      budget.requests.append(clock.now)
       deviceCodeBudgetStore.write(budget)
       do {
         let issued = try await sdk.getAuthCode()
@@ -468,7 +471,7 @@ public final class PutioSessionStore {
       } catch let error as PutioSDKError where error.isRateLimited {
         guard generation == authenticationGeneration else { throw CancellationError() }
         var budget = deviceCodeBudgetStore.read()
-        budget.blockedUntil = Date.now.addingTimeInterval(deviceCodeRequestWindowSeconds)
+        budget.blockedUntil = clock.now.addingTimeInterval(deviceCodeRequestWindowSeconds)
         deviceCodeBudgetStore.write(budget)
       }
     }
@@ -480,7 +483,7 @@ public final class PutioSessionStore {
   }
 
   private func deviceCodeRequestWait() -> Date? {
-    let now = Date.now
+    let now = clock.now
     let window = deviceCodeRequestWindowSeconds
     let stored = deviceCodeBudgetStore.read()
     let budget = PutioDeviceCodeBudget(
@@ -499,7 +502,7 @@ public final class PutioSessionStore {
 
   private func waitOutRateLimit(until: Date, generation: UInt64) async throws {
     deviceCodeSignIn = .rateLimited(until: until)
-    try await Task.sleep(for: .seconds(until.timeIntervalSinceNow))
+    try await clock.sleep(until: until)
     guard generation == authenticationGeneration else { throw CancellationError() }
     deviceCodeSignIn = .fetchingCode
   }
@@ -528,7 +531,7 @@ public final class PutioSessionStore {
     -> PutioDeviceCodeAuthorization?
   {
     while true {
-      try await Task.sleep(for: deviceCodePollInterval)
+      try await clock.sleep(for: deviceCodePollInterval)
       guard generation == authenticationGeneration else { throw CancellationError() }
       do {
         let token = try await sdk.checkAuthCodeMatch(code: code)

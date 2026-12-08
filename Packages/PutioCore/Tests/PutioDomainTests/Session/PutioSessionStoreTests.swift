@@ -286,7 +286,8 @@ final class PutioSessionStoreTests: XCTestCase {
     deviceCodePollInterval: Duration = .seconds(3),
     deviceCodeRequestLimit: Int = 5,
     deviceCodeRequestWindow: Duration = .seconds(15 * 60),
-    deviceCodeBudgetStore: PutioDeviceCodeBudgetStore = PutioInMemoryDeviceCodeBudgetStore()
+    deviceCodeBudgetStore: PutioDeviceCodeBudgetStore = PutioInMemoryDeviceCodeBudgetStore(),
+    clock: any PutioSessionClock = PutioSystemSessionClock()
   ) -> (PutioSessionStore, PutioSDK) {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [SessionMockURLProtocol.self]
@@ -303,7 +304,8 @@ final class PutioSessionStoreTests: XCTestCase {
         deviceCodeRequestLimit: deviceCodeRequestLimit,
         deviceCodeRequestWindow: deviceCodeRequestWindow,
         deviceCodeBudgetStore: deviceCodeBudgetStore,
-        supportIdentityPlatform: supportIdentityPlatform),
+        supportIdentityPlatform: supportIdentityPlatform,
+        clock: clock),
       sdk
     )
   }
@@ -1747,16 +1749,25 @@ final class PutioSessionStoreTests: XCTestCase {
     fixtures.fixtures[poll] = (200, Self.approvedCode)
     fixtures.networkFailureRoutes = [poll]
     let tokenStore = PutioInMemoryTokenStore(token: nil)
-    let store = makeStore(tokenStore: tokenStore, deviceCodePollInterval: .seconds(1)).0
+    let clock = ManualSessionClock()
+    let store = makeStore(
+      tokenStore: tokenStore, deviceCodePollInterval: .seconds(1), clock: clock
+    ).0
     let signIn = Task { await store.signInWithDeviceCode() }
     defer { signIn.cancel() }
 
-    try await waitUntil { store.deviceCodeSignIn?.deviceCode?.isOffline == true }
-    try await waitUntil { self.fixtures.requestCount(route: poll) >= 2 }
+    try await waitUntil {
+      store.deviceCodeSignIn?.deviceCode?.isOffline == true && clock.sleeperCount == 1
+    }
+    clock.advance(by: .seconds(1))
+    try await waitUntil {
+      self.fixtures.requestCount(route: poll) >= 2 && clock.sleeperCount == 1
+    }
     XCTAssertEqual(store.state, .authenticating)
     XCTAssertEqual(store.deviceCodeSignIn?.deviceCode?.code, "NET01")
 
     fixtures.networkFailureRoutes = []
+    clock.advance(by: .seconds(1))
     await signIn.value
     guard case .signedIn = store.state else {
       return XCTFail("expected signedIn, got \(store.state)")
@@ -1769,14 +1780,19 @@ final class PutioSessionStoreTests: XCTestCase {
     let poll = "GET /v2/oauth2/oob/code/NET02"
     fixtures.fixtures[poll] = (200, Self.pendingCode)
     fixtures.networkFailureRoutes = [poll]
+    let clock = ManualSessionClock()
     let store = makeStore(
-      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodePollInterval: .seconds(1)
+      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodePollInterval: .seconds(1),
+      clock: clock
     ).0
     let signIn = Task { await store.signInWithDeviceCode() }
     defer { signIn.cancel() }
 
-    try await waitUntil { store.deviceCodeSignIn?.deviceCode?.isOffline == true }
+    try await waitUntil {
+      store.deviceCodeSignIn?.deviceCode?.isOffline == true && clock.sleeperCount == 1
+    }
     fixtures.networkFailureRoutes = []
+    clock.advance(by: .seconds(1))
     try await waitUntil { store.deviceCodeSignIn?.deviceCode?.isOffline == false }
     XCTAssertEqual(store.deviceCodeSignIn, .awaitingApproval(PutioDeviceCode(code: "NET02")))
 
@@ -1821,18 +1837,23 @@ final class PutioSessionStoreTests: XCTestCase {
       (429, Self.rateLimited), (200, #"{"code": "LATE1", "qr_code_url": null}"#),
     ]
     fixtures.fixtures["GET /v2/oauth2/oob/code/LATE1"] = (200, Self.pendingCode)
-    let (store, _) = makeStore(
-      tokenStore: PutioInMemoryTokenStore(token: nil),
-      deviceCodeRequestWindow: .milliseconds(600))
+    let clock = ManualSessionClock()
+    let start = clock.now
+    let (store, _) = makeStore(tokenStore: PutioInMemoryTokenStore(token: nil), clock: clock)
     let signIn = Task { await store.signInWithDeviceCode() }
 
     try await waitUntil { store.deviceCodeSignIn?.rateLimitedUntil != nil }
+    let until = try XCTUnwrap(store.deviceCodeSignIn?.rateLimitedUntil)
+    XCTAssertEqual(until, start.addingTimeInterval(15 * 60))
     XCTAssertEqual(store.state, .authenticating)
+    try await waitUntil { clock.sleeperCount == 1 }
     await store.signInWithDeviceCode()
-    try await Task.sleep(for: .milliseconds(200))
-    XCTAssertNotNil(store.deviceCodeSignIn?.rateLimitedUntil)
+    clock.advance(to: until.addingTimeInterval(-0.001))
+    XCTAssertEqual(clock.sleeperCount, 1, "the wait ended before its deadline")
+    XCTAssertEqual(store.deviceCodeSignIn?.rateLimitedUntil, until)
     XCTAssertEqual(fixtures.requestCount(route: issue), 1, "nothing retries during the wait")
 
+    clock.advance(to: until)
     try await waitUntil {
       store.deviceCodeSignIn == .awaitingApproval(PutioDeviceCode(code: "LATE1"))
     }
@@ -1847,16 +1868,22 @@ final class PutioSessionStoreTests: XCTestCase {
     for code in ["BUD01", "BUD02", "BUD03"] {
       fixtures.fixtures["GET /v2/oauth2/oob/code/\(code)"] = (404, Self.expiredCode)
     }
+    let clock = ManualSessionClock()
     let (store, _) = makeStore(
-      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodeRequestLimit: 2,
-      deviceCodeRequestWindow: .seconds(2))
+      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodeRequestLimit: 2, clock: clock)
     await store.signInWithDeviceCode()
     await store.signInWithDeviceCode()
     XCTAssertEqual(store.deviceCodeSignIn, .expired(PutioDeviceCode(code: "BUD02")))
 
     let third = Task { await store.signInWithDeviceCode() }
-    try await waitUntil { store.deviceCodeSignIn?.rateLimitedUntil != nil }
+    try await waitUntil {
+      store.deviceCodeSignIn?.rateLimitedUntil != nil && clock.sleeperCount == 1
+    }
     XCTAssertEqual(fixtures.requestCount(route: issue), 2)
+    clock.advance(by: .seconds(15 * 60))
+    try await waitUntil {
+      store.deviceCodeSignIn == .expired(PutioDeviceCode(code: "BUD03"))
+    }
     await third.value
     XCTAssertEqual(store.deviceCodeSignIn, .expired(PutioDeviceCode(code: "BUD03")))
     XCTAssertEqual(fixtures.requestCount(route: issue), 3)
@@ -1869,8 +1896,10 @@ final class PutioSessionStoreTests: XCTestCase {
     defer { defaults.removePersistentDomain(forName: suite) }
     let budget = PutioUserDefaultsDeviceCodeBudgetStore(defaults: defaults)
     fixtures.fixtures[issue] = (429, Self.rateLimited)
+    let clock = ManualSessionClock()
     let (limited, _) = makeStore(
-      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodeBudgetStore: budget)
+      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodeBudgetStore: budget,
+      clock: clock)
     let first = Task { await limited.signInWithDeviceCode() }
     try await waitUntil { limited.deviceCodeSignIn?.rateLimitedUntil != nil }
     limited.cancelSignIn()
@@ -1879,12 +1908,13 @@ final class PutioSessionStoreTests: XCTestCase {
     stubDeviceCodeIssue(["SPENT"])
     for (label, persisted) in [
       ("a 429 wait", budget.read()),
-      ("a used budget", PutioDeviceCodeBudget(requests: Array(repeating: .now, count: 5))),
+      ("a used budget", PutioDeviceCodeBudget(requests: Array(repeating: clock.now, count: 5))),
     ] {
       budget.write(persisted)
       let (relaunched, _) = makeStore(
         tokenStore: PutioInMemoryTokenStore(token: nil),
-        deviceCodeBudgetStore: PutioUserDefaultsDeviceCodeBudgetStore(defaults: defaults))
+        deviceCodeBudgetStore: PutioUserDefaultsDeviceCodeBudgetStore(defaults: defaults),
+        clock: clock)
       let signIn = Task { await relaunched.signInWithDeviceCode() }
       try await waitUntil { relaunched.deviceCodeSignIn?.rateLimitedUntil != nil }
       let until = try XCTUnwrap(
@@ -1892,7 +1922,7 @@ final class PutioSessionStoreTests: XCTestCase {
       XCTAssertEqual(
         try XCTUnwrap(relaunched.deviceCodeSignIn?.rateLimitedUntil).timeIntervalSince(until), 0,
         accuracy: 0.001, "the wait shown after \(label) is not the persisted one")
-      try await Task.sleep(for: .milliseconds(100))
+      try await waitUntil { clock.sleeperCount == 1 }
       XCTAssertEqual(
         fixtures.requestCount(route: issue), 1, "a relaunch asked put.io again after \(label)")
       relaunched.cancelSignIn()
@@ -1903,14 +1933,16 @@ final class PutioSessionStoreTests: XCTestCase {
   func testCancellingDuringARateLimitWaitSendsNothingMore() async throws {
     let issue = "GET /v2/oauth2/oob/code"
     fixtures.fixtures[issue] = (429, Self.rateLimited)
-    let (store, _) = makeStore(
-      tokenStore: PutioInMemoryTokenStore(token: nil),
-      deviceCodeRequestWindow: .milliseconds(300))
+    let clock = ManualSessionClock()
+    let (store, _) = makeStore(tokenStore: PutioInMemoryTokenStore(token: nil), clock: clock)
     let signIn = Task { await store.signInWithDeviceCode() }
-    try await waitUntil { store.deviceCodeSignIn?.rateLimitedUntil != nil }
+    try await waitUntil {
+      store.deviceCodeSignIn?.rateLimitedUntil != nil && clock.sleeperCount == 1
+    }
     store.cancelSignIn()
     await signIn.value
-    try await Task.sleep(for: .milliseconds(500))
+    XCTAssertEqual(clock.sleeperCount, 0)
+    clock.advance(by: .seconds(15 * 60))
     XCTAssertEqual(store.state, .signedOut(nil))
     XCTAssertNil(store.deviceCodeSignIn)
     XCTAssertEqual(fixtures.requestCount(route: issue), 1)
