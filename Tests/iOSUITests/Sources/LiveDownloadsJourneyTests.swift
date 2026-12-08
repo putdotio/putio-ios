@@ -121,7 +121,7 @@ final class LiveDownloadsJourneyTests: XCTestCase {
       try openDownloadsCut()
       let item = element("downloads.item.\(video.id)")
       try require(item.appears(within: 10), "the finished download is not listed")
-      try require(value(item) == "completed", "the row reads \(value(item))")
+      try require(rowState(item) == "completed", "the row reads \(value(item))")
       let refused = Int(value(element("downloads.cut-requests"))) ?? 0
       try require(refused > 0, "the cut launch refused no request")
       screenshot("live-downloads-offline-list")
@@ -165,13 +165,13 @@ final class LiveDownloadsJourneyTests: XCTestCase {
         try openDownloadsCut()
         let item = app.revealed("downloads.item.\(track.id)")
         try require(item.appears(within: 10), "download \(track.id) is not listed")
-        try require(value(item) == "completed", "the row reads \(value(item))")
+        try require(rowState(item) == "completed", "the row reads \(value(item))")
         item.tap()
         let state = element("audio.state")
         let playing = "id=\(track.id);state=playing"
         try require(
           state.hasValue(playing, within: 30), "audio \(track.id) reads \(value(state))")
-        let elapsed = element("audio.elapsed")
+        let elapsed = element("audio.elapsed-seconds")
         let start = Int(value(elapsed)) ?? 0
         try require(
           waits(15) { (Int(value(elapsed)) ?? 0) >= start + 3 },
@@ -447,7 +447,7 @@ final class LiveDownloadsJourneyTests: XCTestCase {
     try require(item.appears(within: 20), "download \(id) never queued")
     var last = ""
     let finished = waits(timeout) {
-      last = value(item).split(separator: ";").first.map(String.init) ?? ""
+      last = rowState(item)
       return last == "completed" || last.hasPrefix("failed") || last == "missing"
     }
     try require(finished && last == "completed", "download \(id) reads “\(last)”")
@@ -537,6 +537,10 @@ final class LiveDownloadsJourneyTests: XCTestCase {
       RunLoop.current.run(until: min(deadline, Date.now.addingTimeInterval(0.5)))
     }
     return true
+  }
+
+  private func rowState(_ row: XCUIElement) -> String {
+    value(row).split(separator: ";").first.map(String.init) ?? ""
   }
 
   private func value(_ element: XCUIElement) -> String {

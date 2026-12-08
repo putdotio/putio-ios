@@ -134,7 +134,7 @@ struct PutioAudioPlayerView: View {
           .audioState(
             "id=\(model.track.id.rawValue);state=\(stateName)\(model.isOnReceiver ? ";receiver" : "")"
           ),
-          HarnessProbe("audio.elapsed", "Audio elapsed seconds", "\(model.elapsedSeconds)"),
+          HarnessProbe("audio.elapsed-seconds", "Audio elapsed seconds", "\(model.elapsedSeconds)"),
         ])
       }
     #endif
