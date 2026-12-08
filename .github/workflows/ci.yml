@@ -56,6 +56,7 @@ jobs:
       build: ${{ inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.build == 'true' }}
       ios: ${{ steps.passed.outputs.ios != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.ios == 'true') }}
       tvos: ${{ steps.passed.outputs.tvos != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.tvos == 'true') }}
+      dead-code: ${{ steps.passed.outputs.dead-code != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.dead-code == 'true' || steps.filter.outputs.dead-code-config == 'true') }}
       release-schemes: ${{ steps.release-schemes.outputs.schemes }}
       macos-runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !startsWith(github.head_ref || github.ref_name, 'dependabot/') && !startsWith(github.head_ref || github.ref_name, 'renovate/') && !endsWith(github.actor, '[bot]') && vars.CI_RUNNER_MACOS || 'xcode-27' }}
     steps:
@@ -105,6 +106,7 @@ jobs:
                   Checks) echo "checks=true" ;;
                   "iOS tests") echo "ios=true" ;;
                   "tvOS tests") echo "tvos=true" ;;
+                  "Dead code") echo "dead-code=true" ;;
                 esac
               done >> "$GITHUB_OUTPUT" || true
 
@@ -155,6 +157,14 @@ jobs:
               - '!Apps/{iOS,watchOS}/**'
               - '!Tests/{iOS,iOSUITests}/**'
               - '!**/__Snapshots__/**/*.ios.png'
+            dead-code:
+              - *apple
+              - '!scripts/{doctor,test,test-harness-interruption,build}.sh'
+              - '!scripts/{check-signing-profile*,release-metadata}.ts'
+              - '!Tests/HarnessMedia/**'
+              - '!**/__Snapshots__/**'
+            dead-code-config:
+              - '{.periphery.yml,scripts/dead-code.sh}'
             # One pattern: predicate-quantifier every would require a file to
             # match every entry in a list.
             store:
@@ -416,6 +426,27 @@ jobs:
           if-no-files-found: ignore
           retention-days: 5
 
+  dead-code:
+    name: Dead code
+    needs: changes
+    concurrency:
+      group: main-ci-dead-code-${{ github.event_name == 'push' && 'main' || github.run_id }}
+    if: ${{ !cancelled() && needs.changes.outputs.dead-code == 'true' }}
+    runs-on: ${{ needs.changes.outputs.macos-runner || 'xcode-27' }}
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the Apple toolchain
+        uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
+
+      - name: Scan for unused code
+        run: ./scripts/verify.sh dead-code
+
   build:
     name: Builds
     needs: changes
@@ -483,7 +514,7 @@ jobs:
 
   result:
     name: CI result
-    needs: [changes, tooling, linux, app-store, checks, tvos, ios, build]
+    needs: [changes, tooling, linux, app-store, checks, tvos, ios, dead-code, build]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -14,3 +14,4 @@ index_exclude:
   - "Tuist/.build/**"
 disable_redundant_public_analysis: true
 relative_results: true
+strict: true

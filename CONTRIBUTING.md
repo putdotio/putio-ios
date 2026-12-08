@@ -126,7 +126,10 @@ newly installed one there. Repository-owned skills, such as `verify-putio-apple`
 are checked.
 
 `mise run dead-code` builds both app shells with their tests, PutioCore, and the
-harness, then runs [Periphery](.periphery.yml) over them; it is local only.
+harness, then runs [Periphery](.periphery.yml) over them. Any finding fails it,
+and CI runs it as the `dead-code` lane. Test callers count as uses, so delete a
+production API that only tests call, and move those tests onto the production
+path.
 
 For runtime changes, exercise the affected shell through the
 [headless harness](.agents/skills/verify-putio-apple/SKILL.md); the
