@@ -300,6 +300,9 @@ public struct PutioPlaybackFailureReport: Equatable, Sendable {
     "audio_codec", "audio_channels", "error_reference",
   ]
 
+  static let noneOnARescue = [
+    "engine_error_category", "engine_error_code", "source_request_status",
+  ]
   static let event = "playback_failure"
   static let schemaVersion = "2"
 
@@ -349,6 +352,7 @@ public struct PutioPlaybackFailureReport: Equatable, Sendable {
       tags["playback_terminal"] = "false"
       tags["rescue_reason"] = reason
       tags["rescue_to"] = target.rawValue
+      for tag in Self.noneOnARescue { tags[tag] = none }
     }
     self.tags = tags
   }
