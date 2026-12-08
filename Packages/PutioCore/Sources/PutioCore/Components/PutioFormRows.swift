@@ -293,7 +293,14 @@ public struct PutioToggleRow: View {
   public var body: some View {
     PutioSettingField(source: source) { isOn in
       Toggle(isOn: isOn) {
-        PutioSettingsLabel(title: title, subtitle: subtitle, icon: icon)
+        ViewThatFits(in: .horizontal) {
+          ForEach([title] + PutioTitleWrap.splits(title), id: \.self) { split in
+            PutioSettingsLabel(title: split, subtitle: subtitle, icon: icon)
+              .fixedSize()
+          }
+          PutioSettingsLabel(title: title, subtitle: subtitle, icon: icon)
+        }
+        .multilineTextAlignment(.leading)
       }
       .putioSwitchTint()
     }
@@ -469,7 +476,7 @@ public struct PutioPickerRow<Option: Hashable>: View {
     }
 
     private var twoLineTitle: String {
-      let lines = titleLines
+      let lines = PutioTitleWrap.lines(title)
       let balanced = lines.min { lhs, rhs in
         lhs.map(\.count).max() ?? 0 < rhs.map(\.count).max() ?? 0
       }
@@ -477,16 +484,8 @@ public struct PutioPickerRow<Option: Hashable>: View {
     }
 
     private var titleSplits: [String] {
-      let lines = titleLines.reversed().map { $0.joined(separator: "\n") }
-      return lines.isEmpty ? [title] : lines
-    }
-
-    private var titleLines: [[String]] {
-      let words = title.split(whereSeparator: \.isWhitespace).map(String.init)
-      guard words.count > 1 else { return [] }
-      return (1..<words.count).map { split in
-        [words[..<split], words[split...]].map { $0.joined(separator: " ") }
-      }
+      let splits = PutioTitleWrap.splits(title)
+      return splits.isEmpty ? [title] : splits
     }
 
     private var valueLabel: some View {
@@ -877,6 +876,20 @@ private struct PutioSavingSetting<Value: Equatable, Content: View>: View {
       failures?.report()
     }
     pending.end()
+  }
+}
+
+private enum PutioTitleWrap {
+  static func lines(_ title: String) -> [[String]] {
+    let words = title.split(whereSeparator: \.isWhitespace).map(String.init)
+    guard words.count > 1 else { return [] }
+    return (1..<words.count).map { split in
+      [words[..<split], words[split...]].map { $0.joined(separator: " ") }
+    }
+  }
+
+  static func splits(_ title: String) -> [String] {
+    lines(title).reversed().map { $0.joined(separator: "\n") }
   }
 }
 
