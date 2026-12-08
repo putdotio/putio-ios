@@ -32,7 +32,7 @@ struct PrivacyControlsView: View {
               PutioPrivacyControls.strictlyNecessary.title,
               subtitle: PutioPrivacyControls.strictlyNecessary.description,
               icon: .shieldCheck,
-              value: String(localized: "Always on")
+              value: String(localized: "Always on", bundle: .putioCore)
             )
             .accessibilityIdentifier("privacy.strictly-necessary")
             PutioToggleRow(
@@ -53,7 +53,7 @@ struct PrivacyControlsView: View {
             .accessibilityIdentifier("privacy.product-analytics")
           }
           PutioSettingsSection {
-            PutioLinkRow(String(localized: "Privacy policy"), icon: .fileText) {
+            PutioLinkRow(String(localized: "Privacy policy", bundle: .putioCore), icon: .fileText) {
               openURL(PutioPrivacyControls.privacyPolicyURL)
             }
             .accessibilityIdentifier("privacy.policy")

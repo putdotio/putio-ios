@@ -64,7 +64,7 @@ final class PutioFileRouteTests: XCTestCase {
       trash.failureTitle(allItemsFailed: false), "Some items couldn’t be moved to Trash")
     XCTAssertEqual(
       trash.outcomeMessage(succeeded: 1, failed: 1),
-      "Moved 1 item to Trash. 1 couldn’t be moved to Trash.")
+      "Moved 1 item to trash. 1 couldn’t be moved to Trash.")
 
     let permanentDelete = PutioFileDeletionPresentation(trashEnabled: false)
     XCTAssertEqual(permanentDelete.actionTitle, "Delete permanently")

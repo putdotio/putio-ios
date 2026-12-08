@@ -70,7 +70,9 @@ struct PutioOfflineDownloadsView: View {
       PutioSelectionAction(id: "pause", title: String(localized: "Pause"), icon: .pause) {
         for item in selectedItems { queue.pause(fileID: item.id) }
       },
-      PutioSelectionAction(id: "resume", title: String(localized: "Resume"), icon: .play) {
+      PutioSelectionAction(
+        id: "resume", title: String(localized: "Resume", bundle: .putioCore), icon: .play
+      ) {
         for item in selectedItems { queue.resume(fileID: item.id) }
       },
       PutioSelectionAction(
@@ -83,7 +85,7 @@ struct PutioOfflineDownloadsView: View {
 
   private var selectionSummary: some View {
     HStack(alignment: .firstTextBaseline) {
-      Text("\(selectableIDs.count) items")
+      Text("\(selectableIDs.count) items", bundle: .putioCore)
       Spacer(minLength: PutioTheme.Spacing.space2)
       if !selectedItems.isEmpty {
         let bytes = selectedItems.reduce(Int64(0)) { $0 + $1.bytesOnDevice }
@@ -179,10 +181,12 @@ struct PutioOfflineDownloadsView: View {
 
   private func title(_ kind: PutioOfflineSections.Kind) -> String {
     switch kind {
-    case .downloading: String(localized: "Downloading")
+    case .downloading: String(localized: "Downloading", bundle: .putioCore)
     case .attention: String(localized: "Needs attention")
     case .onDevice:
-      isPad ? String(localized: "On this iPad") : String(localized: "On this iPhone")
+      isPad
+        ? String(localized: "On this iPad", bundle: .putioCore)
+        : String(localized: "On this iPhone", bundle: .putioCore)
     }
   }
 
@@ -281,7 +285,7 @@ struct PutioOfflineDownloadsView: View {
         queue.remove(fileIDs: [item.id])
       } label: {
         Label {
-          Text(verbatim: String(localized: "Cancel download"))
+          Text(verbatim: String(localized: "Cancel download", bundle: .putioCore))
         } icon: {
           Image(putioIcon: .xCircle)
         }
@@ -310,7 +314,7 @@ struct PutioOfflineDownloadsView: View {
     switch item.stage {
     case .completed:
       if item.isPlayable {
-        menuButton(String(localized: "Play"), icon: .play, id: "play", item) {
+        menuButton(String(localized: "Play", bundle: .putioCore), icon: .play, id: "play", item) {
           onOpen(item)
         }
       }
@@ -325,7 +329,8 @@ struct PutioOfflineDownloadsView: View {
     case .failed(let failure):
       if failure.canRetry {
         menuButton(
-          String(localized: "Try again"), icon: .arrowCounterClockwise, id: "retry", item
+          String(localized: "Try again", bundle: .putioCore), icon: .arrowCounterClockwise,
+          id: "retry", item
         ) {
           queue.retry(fileID: item.id)
         }
@@ -335,7 +340,8 @@ struct PutioOfflineDownloadsView: View {
       removeButton(item)
     case .missing:
       menuButton(
-        String(localized: "Download again"), icon: .arrowCircleDown, id: "retry", item
+        String(localized: "Download again", bundle: .putioCore), icon: .arrowCircleDown,
+        id: "retry", item
       ) {
         queue.retry(fileID: item.id)
       }
@@ -343,7 +349,7 @@ struct PutioOfflineDownloadsView: View {
       Divider()
       removeButton(item)
     case .paused where !queue.isWaitingForSlot(item.id):
-      menuButton(String(localized: "Resume"), icon: .play, id: "resume", item) {
+      menuButton(String(localized: "Resume", bundle: .putioCore), icon: .play, id: "resume", item) {
         queue.resume(fileID: item.id)
       }
       selectButton(item)
@@ -372,7 +378,9 @@ struct PutioOfflineDownloadsView: View {
   }
 
   private func selectButton(_ item: PutioOfflineItem) -> some View {
-    menuButton(String(localized: "Select"), icon: .checkCircle, id: "select", item) {
+    menuButton(
+      String(localized: "Select", bundle: .putioCore), icon: .checkCircle, id: "select", item
+    ) {
       selection.begin()
       selection.toggle(item.id)
     }
@@ -380,7 +388,7 @@ struct PutioOfflineDownloadsView: View {
 
   private func cancelButton(_ item: PutioOfflineItem) -> some View {
     menuButton(
-      String(localized: "Cancel download"), icon: .xCircle, id: "cancel", item,
+      String(localized: "Cancel download", bundle: .putioCore), icon: .xCircle, id: "cancel", item,
       role: .destructive
     ) {
       queue.remove(fileIDs: [item.id])
@@ -404,7 +412,7 @@ struct PutioOfflineDownloadsView: View {
           Button {
             selection.begin()
           } label: {
-            PutioMenuLabel(String(localized: "Select"), icon: .checkCircle)
+            PutioMenuLabel(String(localized: "Select", bundle: .putioCore), icon: .checkCircle)
           }
           .accessibilityIdentifier("downloads.select")
           switch queue.bulkAction {
@@ -426,7 +434,7 @@ struct PutioOfflineDownloadsView: View {
             EmptyView()
           }
         } label: {
-          Label("More", systemImage: "ellipsis")
+          Label(String(localized: "More", bundle: .putioCore), systemImage: "ellipsis")
         }
         .accessibilityIdentifier("downloads.more")
       }
@@ -542,12 +550,13 @@ struct PutioOfflinePersistenceFailureAlert: ViewModifier {
     guard shown != nil else { return [] }
     return [
       PutioAlertAction(
-        String(localized: "OK"), tier: .cancel, id: "downloads.save-dismiss"
+        String(localized: "OK", bundle: .putioCore), tier: .cancel, id: "downloads.save-dismiss"
       ) { [queue] in
         queue.dismissPersistenceFailure()
       },
       PutioAlertAction(
-        String(localized: "Try again"), tier: .primary, id: "downloads.save-retry"
+        String(localized: "Try again", bundle: .putioCore), tier: .primary,
+        id: "downloads.save-retry"
       ) { [queue] in
         Task {
           try? await Task.sleep(for: .milliseconds(500))
@@ -612,7 +621,8 @@ struct PutioOfflineInfoView: View {
       verticalSpacing: PutioTheme.Spacing.space2
     ) {
       if let size = item.storedSizeText {
-        fact("size", label: String(localized: "Size"), value: size, numeric: true)
+        fact(
+          "size", label: String(localized: "Size", bundle: .putioCore), value: size, numeric: true)
       }
       fact(
         "downloaded", label: String(localized: "Downloaded"),
@@ -620,14 +630,15 @@ struct PutioOfflineInfoView: View {
           for: item.completedAt ?? item.createdAt, locale: locale))
       if let lengthSeconds {
         fact(
-          "length", label: String(localized: "Length"),
+          "length", label: String(localized: "Length", bundle: .putioCore),
           value: PutioFileDetailText.clock(seconds: lengthSeconds), numeric: true)
       }
       if let audio = languages(item.storedAudioTracks) {
-        fact("audio", label: String(localized: "Audio"), value: audio)
+        fact("audio", label: String(localized: "Audio", bundle: .putioCore), value: audio)
       }
       if let subtitles = languages(item.storedSubtitleTracks) {
-        fact("subtitles", label: String(localized: "Subtitles"), value: subtitles)
+        fact(
+          "subtitles", label: String(localized: "Subtitles", bundle: .putioCore), value: subtitles)
       }
     }
   }

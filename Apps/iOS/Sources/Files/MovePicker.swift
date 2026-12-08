@@ -145,7 +145,8 @@ struct PutioMovePicker: View {
       guard let takenName else { return nil }
       return String(
         localized:
-          "A file or folder named “\(takenName)” already exists there. Choose another folder."
+          "A file or folder named “\(takenName)” already exists there. Choose another folder.",
+        bundle: .putioCore
       )
     }
   }
@@ -260,7 +261,7 @@ private struct PutioMoveLevel: View {
       PutioErrorStateView(
         title: failure.title,
         message: failure.message,
-        retryTitle: String(localized: "Try again")
+        retryTitle: String(localized: "Try again", bundle: .putioCore)
       ) {
         Task { await model.retry() }
       }
@@ -273,7 +274,7 @@ private struct PutioMoveLevel: View {
             Text(failure.message)
               .putioFont(PutioTheme.Typography.caption)
               .foregroundStyle(PutioTheme.Colors.textSecondary)
-            Button("Try again") {
+            Button(String(localized: "Try again", bundle: .putioCore)) {
               Task { await model.refresh() }
             }
           }
@@ -288,7 +289,7 @@ private struct PutioMoveLevel: View {
   private func folderList(_ contents: PutioFolderContents) -> some View {
     let folders = PutioMovePickerPolicy.folders(in: contents)
     if folders.isEmpty, !contents.hasMore {
-      Text("No folders here.")
+      Text("No folders here.", bundle: .putioCore)
         .putioFont(PutioTheme.Typography.body)
         .foregroundStyle(PutioTheme.Colors.textSecondary)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -340,7 +341,7 @@ private struct PutioMoveLevel: View {
         Text(failure.message)
           .putioFont(PutioTheme.Typography.body)
           .foregroundStyle(PutioTheme.Colors.textSecondary)
-        Button("Try again") {
+        Button(String(localized: "Try again", bundle: .putioCore)) {
           Task { await model.loadMore() }
         }
         .buttonStyle(.borderless)
@@ -374,7 +375,7 @@ private struct PutioMoveLevel: View {
       message: String(localized: "In \(route.title)"),
       initialText: "",
       submitTitle: String(localized: "Create"),
-      failureText: String(localized: "Couldn’t create folder")
+      failureText: String(localized: "Couldn’t create folder", bundle: .putioCore)
     ) { name in
       await model.createFolder(name: name)
       if case .failed = model.state { return }

@@ -32,7 +32,7 @@ export type Catalog = {
   version: string;
 };
 
-export type CatalogSource = { path: string; bundle?: string };
+export type CatalogSource = { path: string; bundle?: string; lookups?: Record<string, string> };
 
 export type CatalogTarget = {
   name: string;
@@ -44,7 +44,7 @@ export const targets: CatalogTarget[] = [
   {
     name: "iOS",
     catalog: "Apps/iOS/Sources/Localizable.xcstrings",
-    sources: [{ path: "Apps/iOS/Sources" }],
+    sources: [{ path: "Apps/iOS/Sources", lookups: { ".putioCore": "PutioCore" } }],
   },
   {
     name: "PutioCore",
@@ -178,6 +178,7 @@ export type SwiftLiteral = {
   calleePath?: string;
   label?: string;
   callLabels: string[];
+  callArguments: Record<string, string>;
   lineText: string;
   comparison: boolean;
   coalesced: boolean;
@@ -193,6 +194,7 @@ type Frame = {
   calleePath?: string;
   description?: boolean;
   labels: string[];
+  arguments: Record<string, string>;
   currentLabel?: string;
 };
 
@@ -263,6 +265,7 @@ export const scanSwift = (source: string, file: string): SwiftLiteral[] => {
           description:
             char === "{" && /\b(?:var|func)\s+(?:debugDescription|description)\b/.test(source.slice(lineStart, index)),
           labels: [],
+          arguments: {},
         };
         stack.push(frame);
         index += 1;
@@ -293,6 +296,8 @@ export const scanSwift = (source: string, file: string): SwiftLiteral[] => {
               const label = source.slice(index, end);
               frame.currentLabel = label;
               frame.labels.push(label);
+              const value = /^[ \t]*([A-Za-z0-9_.]+)/.exec(source.slice(after + 1))?.[1];
+              if (value !== undefined) frame.arguments[label] = value;
             }
           }
           index = end;
@@ -328,6 +333,7 @@ export const scanSwift = (source: string, file: string): SwiftLiteral[] => {
       calleePath: frame?.open === "(" ? frame.calleePath : undefined,
       label: frame?.open === "(" ? frame.currentLabel : undefined,
       callLabels: frame?.labels ?? [],
+      callArguments: frame?.arguments ?? {},
       lineText: lines[startLine - 1] ?? "",
       comparison: /[!=]=$/.test(source.slice(Math.max(0, before - 1), before + 1)),
       coalesced: source.slice(Math.max(0, before - 1), before + 1) === "??",
@@ -487,7 +493,7 @@ export const classify = (
   if (position === undefined) return isProse(literal.template) ? "unlocalized" : "ignored";
   if (!/\p{L}/u.test(literal.template)) return "ignored";
   if (bundle === undefined) return "localized";
-  const bundled = literal.callLabels.includes("bundle");
+  const bundled = literal.callArguments.bundle === bundle;
   if (position === "string") return bundled ? "localized" : "missing-bundle";
   return literal.callee !== undefined && bundleCallees.has(literal.callee) && bundled ? "localized" : "missing-bundle";
 };
@@ -539,10 +545,12 @@ export const checkRepository = async (root: string): Promise<CheckResult> => {
   const counts = { keys: 0, android: 0, differs: 0, iosOnly: 0 };
   const android = JSON.parse(await readFile(join(root, androidSnapshotPath), "utf8")) as AndroidSnapshot;
 
+  const catalogs = new Map<string, { target: CatalogTarget; catalog: Catalog; templates: Map<string, string[]>; used: Set<string> }>();
   for (const target of targets) {
     const catalog = JSON.parse(await readFile(join(root, target.catalog), "utf8")) as Catalog;
     if (catalog.sourceLanguage !== "en") problems.push(`${target.catalog}: sourceLanguage must be en`);
     const templates = new Map<string, string[]>();
+    catalogs.set(target.name, { target, catalog, templates, used: new Set() });
     for (const [key, entry] of Object.entries(catalog.strings)) {
       counts.keys += 1;
       templates.set(keyTemplate(key), [...(templates.get(keyTemplate(key)) ?? []), key]);
@@ -585,14 +593,21 @@ export const checkRepository = async (root: string): Promise<CheckResult> => {
         );
       }
     }
+  }
 
-    const used = new Set<string>();
+  const owners = new Map<string, string[]>();
+  for (const { target, catalog } of catalogs.values()) {
+    for (const key of Object.keys(catalog.strings)) owners.set(key, [...(owners.get(key) ?? []), target.catalog]);
+  }
+  for (const [key, paths] of owners) {
+    if (paths.length > 1) problems.push(`"${key}" is in ${paths.join(" and ")}; keep one copy and look it up with its bundle`);
+  }
+
+  for (const target of targets) {
     const files = await Promise.all(
-      target.sources.map(async (source) =>
-        (await listSwiftFiles(root, source.path)).map((file) => ({ file, bundle: source.bundle })),
-      ),
+      target.sources.map(async (source) => (await listSwiftFiles(root, source.path)).map((file) => ({ file, source }))),
     );
-    for (const { file, bundle } of files.flat()) {
+    for (const { file, source: { bundle, lookups } } of files.flat()) {
       const source = await readFile(join(root, file), "utf8");
       const fileProblems: string[] = [];
       if (/==\s*1\s*\?\s*(?:String\(localized:\s*)?"[a-z]/.test(source)) {
@@ -616,19 +631,30 @@ export const checkRepository = async (root: string): Promise<CheckResult> => {
           fileProblems.push(`${where}: "${shown}" must look up in ${target.name} with bundle: ${bundle}`);
           continue;
         }
-        const keys = templates.get(literal.template);
-        if (keys === undefined) {
-          fileProblems.push(`${where}: "${shown}" is not in ${target.catalog}`);
+        const lookup = bundle === undefined ? literal.callArguments.bundle : undefined;
+        const owner = catalogs.get(lookup === undefined ? target.name : (lookups?.[lookup] ?? ""));
+        if (owner === undefined) {
+          fileProblems.push(`${where}: "${shown}" looks up in bundle ${lookup}, which no catalog in ${target.name} declares`);
           continue;
         }
-        for (const key of keys) used.add(key);
+        const keys = owner.templates.get(literal.template);
+        if (keys === undefined) {
+          fileProblems.push(`${where}: "${shown}" is not in ${owner.target.catalog}`);
+          continue;
+        }
+        for (const key of keys) owner.used.add(key);
       }
       problems.push(...fileProblems);
     }
+  }
+  for (const { target, catalog, used } of catalogs.values()) {
+    const paths = targets.flatMap((candidate) =>
+      candidate.sources
+        .filter((source) => candidate === target || Object.values(source.lookups ?? {}).includes(target.name))
+        .map((source) => source.path),
+    );
     for (const key of Object.keys(catalog.strings)) {
-      if (!used.has(key)) {
-        problems.push(`${target.catalog}: "${key}" is not used in ${target.sources.map((source) => source.path).join(", ")}`);
-      }
+      if (!used.has(key)) problems.push(`${target.catalog}: "${key}" is not used in ${paths.join(", ")}`);
     }
   }
   iosOnly.sort((a, b) => (a.key < b.key ? -1 : 1));

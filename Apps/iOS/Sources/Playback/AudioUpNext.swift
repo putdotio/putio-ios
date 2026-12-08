@@ -7,9 +7,11 @@ struct PutioAudioUpNextSheet: View {
 
   var body: some View {
     PutioSheetScaffold(
-      title: String(localized: "Up next"),
+      title: String(localized: "Up next", bundle: .putioCore),
       dismissButton: nil,
-      trailingButton: PutioSheetIconButton(icon: .x, label: String(localized: "Close")) {
+      trailingButton: PutioSheetIconButton(
+        icon: .x, label: String(localized: "Close", bundle: .putioCore)
+      ) {
         dismiss()
       }
     ) {
@@ -36,7 +38,7 @@ struct PutioAudioUpNextList: View {
         .listRowSeparator(item.id == model.queue.first?.id ? .hidden : .automatic, edges: .top)
         .listRowSeparator(item.id == model.queue.last?.id ? .hidden : .automatic, edges: .bottom)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
-        .accessibilityHint(Text("Play"))
+        .accessibilityHint(Text("Play", bundle: .putioCore))
         .accessibilityIdentifier("audio.up-next.\(item.id.rawValue)")
         .id(item.id)
       }

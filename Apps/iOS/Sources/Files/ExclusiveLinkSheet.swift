@@ -11,7 +11,8 @@ extension PutioItemAction {
     isDisabled: Bool = false, perform: @escaping @MainActor @Sendable () -> Void
   ) -> PutioItemAction {
     PutioItemAction(
-      id: "exclusive-link", title: String(localized: "Exclusive link"), icon: .link,
+      id: "exclusive-link", title: String(localized: "Exclusive link", bundle: .putioCore),
+      icon: .link,
       isDisabled: isDisabled, perform: perform)
   }
 }
@@ -94,7 +95,7 @@ struct PutioExclusiveLinkSheet: View {
         createButton(String(localized: "Create link"))
       case .failed(let message):
         failure(message)
-        createButton(String(localized: "Try again"))
+        createButton(String(localized: "Try again", bundle: .putioCore))
       case .ready:
         createButton(String(localized: "Create link"))
       case .finding:
@@ -152,7 +153,7 @@ struct PutioExclusiveLinkSheet: View {
         .tint(PutioTheme.Colors.accent)
         .accessibilityIdentifier("files.exclusive-link.copy")
         ShareLink(item: url, preview: SharePreview(model.item.name)) {
-          label(String(localized: "Share"), icon: .export)
+          label(String(localized: "Share", bundle: .putioCore), icon: .export)
             .foregroundStyle(PutioTheme.Colors.textPrimary)
         }
         .buttonStyle(.borderedProminent)
@@ -166,7 +167,7 @@ struct PutioExclusiveLinkSheet: View {
 
   private var expiryText: String {
     guard let expiresAt = model.expiresAt else {
-      return String(localized: "Expires within 72 hours")
+      return String(localized: "Expires within 72 hours", bundle: .putioCore)
     }
     return PutioPublicLink.expiryText(expiresAt: expiresAt, at: .now)
   }

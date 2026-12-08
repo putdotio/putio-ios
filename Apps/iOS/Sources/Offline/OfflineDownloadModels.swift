@@ -218,8 +218,8 @@ struct PutioOfflineFailure: Codable, Equatable, Sendable {
 
   var reason: String {
     switch kind {
-    case .resolution: String(localized: "Connection lost")
-    case .authentication: String(localized: "Sign in again")
+    case .resolution: String(localized: "Connection lost", bundle: .putioCore)
+    case .authentication: String(localized: "Sign in again", bundle: .putioCore)
     case .notFound: String(localized: "No longer available")
     case .storage: String(localized: "Not enough storage")
     case .download, .conversion, .unexpected: String(localized: "Couldn’t download")
@@ -237,7 +237,8 @@ struct PutioOfflineFailure: Codable, Equatable, Sendable {
     kind: .storage,
     message: String(localized: "Not enough space on this device. Free up storage and try again."))
   static let notFound = Self(
-    kind: .notFound, message: String(localized: "It may have been moved or deleted."))
+    kind: .notFound,
+    message: String(localized: "It may have been moved or deleted.", bundle: .putioCore))
 
   static func resolving(_ error: Error) -> Self? {
     switch error as? PutioRuntimeError {
@@ -246,13 +247,18 @@ struct PutioOfflineFailure: Codable, Equatable, Sendable {
     case .rateLimited:
       Self(
         kind: .unexpected,
-        message: String(localized: "put.io is receiving too many requests. Try again shortly."))
+        message: String(
+          localized: "put.io is receiving too many requests. Try again shortly.", bundle: .putioCore
+        ))
     case .transient:
-      Self(kind: .resolution, message: String(localized: "Check your connection and try again."))
+      Self(
+        kind: .resolution,
+        message: String(localized: "Check your connection and try again.", bundle: .putioCore))
     case .invalidResponse:
       Self(
         kind: .unexpected,
-        message: String(localized: "put.io returned an invalid response. Try again."))
+        message: String(
+          localized: "put.io returned an invalid response. Try again.", bundle: .putioCore))
     case .unknown, nil:
       Self(
         kind: .unexpected,

@@ -78,7 +78,7 @@ struct FilesSearchView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
           if model.state != .idle { filterBar }
         }
-        .navigationTitle("Search")
+        .navigationTitle(String(localized: "Search", bundle: .putioCore))
         .putioContentBackground()
         .searchable(text: $query, prompt: PutioSearchResultPresentation.prompt)
         .onSubmit(of: .search) {
@@ -204,11 +204,11 @@ struct FilesSearchView: View {
     switch filter {
     case .all: String(localized: "All")
     case .folders: String(localized: "Folders")
-    case .videos: String(localized: "Videos")
-    case .audio: String(localized: "Audio")
+    case .videos: String(localized: "Videos", bundle: .putioCore)
+    case .audio: String(localized: "Audio", bundle: .putioCore)
     case .images: String(localized: "Images")
     case .documents: String(localized: "Documents")
-    case .subtitles: String(localized: "Subtitles")
+    case .subtitles: String(localized: "Subtitles", bundle: .putioCore)
     }
   }
 
@@ -239,7 +239,7 @@ struct FilesSearchView: View {
       PutioErrorStateView(
         title: copy.title,
         message: copy.message,
-        retryTitle: String(localized: "Try again"),
+        retryTitle: String(localized: "Try again", bundle: .putioCore),
         retryIdentifier: "files.search-retry"
       ) {
         Task { await refresh() }
@@ -267,7 +267,7 @@ struct FilesSearchView: View {
             VStack(spacing: PutioTheme.Spacing.space2) {
               Text(failure.message)
                 .putioFont(PutioTheme.Typography.caption)
-              Button("Try again") {
+              Button(String(localized: "Try again", bundle: .putioCore)) {
                 Task { await refresh() }
               }
               .accessibilityIdentifier("files.search-retry")
@@ -293,7 +293,7 @@ struct FilesSearchView: View {
             String(localized: "Folders"), id: "folders", items: groups.folders,
             endsList: groups.files.isEmpty && page.nextCursor == nil)
           group(
-            String(localized: "Files"), id: "files", items: groups.files,
+            String(localized: "Files", bundle: .putioCore), id: "files", items: groups.files,
             endsList: page.nextCursor == nil)
           if let cursor = page.nextCursor, model.refreshFailure == nil {
             Group {
@@ -512,7 +512,9 @@ struct FilesSearchView: View {
       case .retryable:
         toast = PutioToast(
           PutioScreenErrorKind.failed.title,
-          action: PutioToast.Action(String(localized: "Try again")) { startShare(item) })
+          action: PutioToast.Action(String(localized: "Try again", bundle: .putioCore)) {
+            startShare(item)
+          })
       case .final:
         toast = PutioToast(PutioScreenErrorKind.failed.title)
       }
@@ -520,7 +522,7 @@ struct FilesSearchView: View {
     guard fetching else { return }
     let preparing = PutioToast(
       String(localized: "Preparing…"),
-      action: PutioToast.Action(String(localized: "Cancel")) { share.cancel() },
+      action: PutioToast.Action(String(localized: "Cancel", bundle: .putioCore)) { share.cancel() },
       staysUntilDismissed: true)
     toast = preparing
     preparingToast = preparing.id

@@ -137,7 +137,8 @@ struct WelcomeScreen: View {
   }
 
   private var primaryTitle: String {
-    mode == .signInFailed ? String(localized: "Try again") : String(localized: "Sign in")
+    mode == .signInFailed
+      ? String(localized: "Try again", bundle: .putioCore) : String(localized: "Sign in")
   }
 
   private var frames: [WelcomeFrame] {

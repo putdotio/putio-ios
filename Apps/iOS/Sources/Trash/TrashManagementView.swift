@@ -37,7 +37,7 @@ struct TrashManagementView: View {
         TrashErrorView(
           title: failure.title,
           message: failure.message,
-          retryTitle: String(localized: "Try again"),
+          retryTitle: String(localized: "Try again", bundle: .putioCore),
           retryIdentifier: "trash.retry"
         ) {
           Task { await model.retryFailedLoad() }
@@ -49,13 +49,13 @@ struct TrashManagementView: View {
           isEmpty: page.items.isEmpty && page.nextCursor == nil)
       }
     }
-    .navigationTitle("Trash")
+    .navigationTitle(String(localized: "Trash", bundle: .putioCore))
     .navigationBarTitleDisplayMode(.inline)
     .putioContentBackground()
     .toolbar {
       if !selection.isActive {
         ToolbarItem(placement: .principal) {
-          Text("Trash")
+          Text("Trash", bundle: .putioCore)
             .putioFont(PutioTheme.Typography.subheading)
             .lineLimit(1)
             .accessibilityAddTraits(.isHeader)
@@ -66,7 +66,7 @@ struct TrashManagementView: View {
           Menu {
             PutioItemMenuContent(moreMenu)
           } label: {
-            Label("More", systemImage: "ellipsis")
+            Label(String(localized: "More", bundle: .putioCore), systemImage: "ellipsis")
           }
           .disabled(!model.canMutate)
           .accessibilityIdentifier("trash.menu")
@@ -87,7 +87,8 @@ struct TrashManagementView: View {
         get: { stillMoving != nil }, set: { if !$0 { stillMoving = nil } }),
       message: stillMoving?.message ?? "",
       actions: [
-        PutioAlertAction(String(localized: "OK"), tier: .neutral, id: "trash.still-moving.ok")
+        PutioAlertAction(
+          String(localized: "OK", bundle: .putioCore), tier: .neutral, id: "trash.still-moving.ok")
       ]
     )
     .putioToast($toast)
@@ -157,7 +158,7 @@ struct TrashManagementView: View {
             PutioErrorStateView(
               title: failure.title,
               message: failure.message,
-              retryTitle: String(localized: "Try again")
+              retryTitle: String(localized: "Try again", bundle: .putioCore)
             ) {
               Task { await model.refresh() }
             }
@@ -273,8 +274,9 @@ struct TrashManagementView: View {
   private var emptyState: some View {
     PutioEmptyStateView(
       kaomoji: .shrug,
-      title: String(localized: "Your trash is empty"),
-      message: String(localized: "Files you move to trash stay here for 14 days.")
+      title: String(localized: "Your trash is empty", bundle: .putioCore),
+      message: String(
+        localized: "Files you move to trash stay here for 14 days.", bundle: .putioCore)
     )
   }
 
@@ -301,7 +303,8 @@ struct TrashManagementView: View {
 
   private func selectionSummary(_ page: PutioTrashPage) -> some View {
     HStack(alignment: .firstTextBaseline) {
-      PutioNumericText(String(localized: "\(page.totalCount ?? page.items.count) items"))
+      PutioNumericText(
+        String(localized: "\(page.totalCount ?? page.items.count) items", bundle: .putioCore))
       Spacer(minLength: PutioTheme.Spacing.space2)
       if !selectedItems.isEmpty {
         let bytes = selectedItems.reduce(Int64(0)) { $0 + $1.sizeBytes }
@@ -315,7 +318,7 @@ struct TrashManagementView: View {
   }
 
   private var headerRetention: some View {
-    Text("Deleted items stay 14 days")
+    Text("Deleted items stay 14 days", bundle: .putioCore)
       .putioFont(PutioTheme.Typography.caption)
       .fixedSize(horizontal: false, vertical: true)
   }
@@ -343,15 +346,17 @@ struct TrashManagementView: View {
     PutioItemMenu([
       [
         PutioItemAction(
-          id: "trash-select", title: String(localized: "Select"), icon: .checkCircle,
+          id: "trash-select", title: String(localized: "Select", bundle: .putioCore),
+          icon: .checkCircle,
           isDisabled: loadedItems.isEmpty
         ) { selection.begin() },
         PutioItemAction(
-          id: "trash-restore-all", title: String(localized: "Restore all"),
+          id: "trash-restore-all", title: String(localized: "Restore all", bundle: .putioCore),
           icon: .arrowCounterClockwise
         ) { [model] in Task { await model.restoreAll() } },
         PutioItemAction(
-          id: "trash-empty", title: String(localized: "Empty trash"), icon: .trash,
+          id: "trash-empty", title: String(localized: "Empty trash", bundle: .putioCore),
+          icon: .trash,
           role: .destructive
         ) { askToEmpty() },
       ]
@@ -361,10 +366,11 @@ struct TrashManagementView: View {
   private func askToEmpty() {
     pendingDeletion = nil
     confirmAlert = PutioConfirmAlert(
-      title: String(localized: "Empty trash?"),
+      title: String(localized: "Empty trash?", bundle: .putioCore),
       message: String(
-        localized: "Every item in trash will be removed right away. This can’t be undone."),
-      confirmTitle: String(localized: "Empty trash")
+        localized: "Every item in trash will be removed right away. This can’t be undone.",
+        bundle: .putioCore),
+      confirmTitle: String(localized: "Empty trash", bundle: .putioCore)
     ) { [model] in
       guard model.hasContents else { return }
       Task { await model.empty() }
@@ -401,7 +407,7 @@ struct TrashManagementView: View {
             restore(item)
           } label: {
             Label {
-              Text("Restore")
+              Text("Restore", bundle: .putioCore)
             } icon: {
               Image(putioIcon: .arrowCounterClockwise)
             }
@@ -416,7 +422,7 @@ struct TrashManagementView: View {
             askToDelete(item)
           } label: {
             Label {
-              Text("Delete permanently")
+              Text("Delete permanently", bundle: .putioCore)
             } icon: {
               Image(putioIcon: .trash)
             }
@@ -434,13 +440,15 @@ struct TrashManagementView: View {
     let items = selectedItems
     return [
       PutioSelectionAction(
-        id: "restore", title: String(localized: "Restore"), icon: .arrowCounterClockwise
+        id: "restore", title: String(localized: "Restore", bundle: .putioCore),
+        icon: .arrowCounterClockwise
       ) {
         selection.end()
         restore(items)
       },
       PutioSelectionAction(
-        id: "delete", title: String(localized: "Delete permanently"), icon: .trash,
+        id: "delete", title: String(localized: "Delete permanently", bundle: .putioCore),
+        icon: .trash,
         isDestructive: true
       ) { askToDelete(items) },
     ]
@@ -450,11 +458,12 @@ struct TrashManagementView: View {
     PutioItemMenu([
       [
         PutioItemAction(
-          id: "trash-restore", title: String(localized: "Restore"),
+          id: "trash-restore", title: String(localized: "Restore", bundle: .putioCore),
           icon: .arrowCounterClockwise, isDisabled: !model.canMutate
         ) { [model] in Task { await model.restore(item) } },
         PutioItemAction(
-          id: "trash-row-select", title: String(localized: "Select"), icon: .checkCircle,
+          id: "trash-row-select", title: String(localized: "Select", bundle: .putioCore),
+          icon: .checkCircle,
           isDisabled: !model.canMutate
         ) {
           selection.begin()
@@ -463,7 +472,7 @@ struct TrashManagementView: View {
       ],
       [
         PutioItemAction(
-          id: "trash-delete", title: String(localized: "Delete permanently"),
+          id: "trash-delete", title: String(localized: "Delete permanently", bundle: .putioCore),
           icon: .trash, role: .destructive, isDisabled: !model.canMutate
         ) { askToDelete(item) }
       ],
@@ -473,10 +482,11 @@ struct TrashManagementView: View {
   private func askToDelete(_ item: PutioTrashItem) {
     pendingDeletion = item
     confirmAlert = PutioConfirmAlert(
-      title: String(localized: "Delete permanently?"),
+      title: String(localized: "Delete permanently?", bundle: .putioCore),
       message: String(
-        localized: "“\(item.name)” will be removed from trash right away. This can’t be undone."),
-      confirmTitle: String(localized: "Delete")
+        localized: "“\(item.name)” will be removed from trash right away. This can’t be undone.",
+        bundle: .putioCore),
+      confirmTitle: String(localized: "Delete", bundle: .putioCore)
     ) { [model] in
       guard model.page?.items.contains(item) == true else { return }
       Task { await model.permanentlyDelete(item) }
@@ -486,11 +496,11 @@ struct TrashManagementView: View {
   private func askToDelete(_ items: [PutioTrashItem]) {
     pendingDeletion = nil
     confirmAlert = PutioConfirmAlert(
-      title: String(localized: "Delete \(items.count) items permanently?"),
+      title: String(localized: "Delete \(items.count) items permanently?", bundle: .putioCore),
       message: items.count == 1
         ? String(localized: "It will be removed from trash right away. This can’t be undone.")
         : String(localized: "They will be removed from trash right away. This can’t be undone."),
-      confirmTitle: String(localized: "Delete")
+      confirmTitle: String(localized: "Delete", bundle: .putioCore)
     ) { [model] in
       let listed = Self.listed(items, in: model)
       guard !listed.isEmpty else { return }
@@ -535,7 +545,7 @@ struct TrashManagementView: View {
     case .restoreFailed(let text, let items):
       toast = PutioToast(
         text,
-        action: PutioToast.Action(String(localized: "Try again")) { [model] in
+        action: PutioToast.Action(String(localized: "Try again", bundle: .putioCore)) { [model] in
           Self.restore(items, in: model)
         })
     case .stillMoving(let title, let message):

@@ -120,7 +120,8 @@ struct SessionRootView: View {
           if let failure = deepLinks.failure {
             PutioErrorStateView(
               title: String(localized: "Can’t open link"), message: failure.message,
-              retryTitle: failure.canRetry ? String(localized: "Try again") : nil,
+              retryTitle: failure.canRetry
+                ? String(localized: "Try again", bundle: .putioCore) : nil,
               retryIdentifier: "link.retry",
               retry: failure.canRetry ? { deepLinks.retry() } : nil
             )
@@ -133,7 +134,7 @@ struct SessionRootView: View {
         .navigationTitle("Open link")
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
-            Button("Close") { deepLinks.cancel() }
+            Button(String(localized: "Close", bundle: .putioCore)) { deepLinks.cancel() }
               .accessibilityIdentifier("link.close")
           }
         }

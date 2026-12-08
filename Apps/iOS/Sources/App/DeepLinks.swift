@@ -90,8 +90,9 @@ enum PutioDeepLinkFailure: Error, Equatable {
     case .unavailable: String(localized: "This link can’t be opened in this app yet.")
     case .historyDisabled: String(localized: "History is turned off in your account settings.")
     case .missingFile: String(localized: "This item couldn’t be found.")
-    case .connection: String(localized: "Check your connection and try again.")
-    case .invalidResponse: String(localized: "put.io returned an invalid response. Try again.")
+    case .connection: String(localized: "Check your connection and try again.", bundle: .putioCore)
+    case .invalidResponse:
+      String(localized: "put.io returned an invalid response. Try again.", bundle: .putioCore)
     }
   }
 

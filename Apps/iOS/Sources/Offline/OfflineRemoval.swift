@@ -98,7 +98,9 @@ private struct PutioOfflineRemovalAlert: ViewModifier {
   private var removalActions: [PutioAlertAction] {
     guard let fileIDs = pending?.map(\.id) else { return [] }
     return [
-      PutioAlertAction(String(localized: "Cancel"), tier: .cancel, id: "downloads.remove-cancel"),
+      PutioAlertAction(
+        String(localized: "Cancel", bundle: .putioCore), tier: .cancel,
+        id: "downloads.remove-cancel"),
       PutioAlertAction(
         String(localized: "Remove"), tier: .destructive, id: "downloads.remove-confirm"
       ) {
@@ -110,9 +112,12 @@ private struct PutioOfflineRemovalAlert: ViewModifier {
   private var failureActions: [PutioAlertAction] {
     guard let fileIDs = failed else { return [] }
     return [
-      PutioAlertAction(String(localized: "OK"), tier: .cancel, id: "downloads.remove-failed-ok"),
       PutioAlertAction(
-        String(localized: "Try again"), tier: .primary, id: "downloads.remove-failed-retry"
+        String(localized: "OK", bundle: .putioCore), tier: .cancel, id: "downloads.remove-failed-ok"
+      ),
+      PutioAlertAction(
+        String(localized: "Try again", bundle: .putioCore), tier: .primary,
+        id: "downloads.remove-failed-retry"
       ) {
         remove(fileIDs)
       },

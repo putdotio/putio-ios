@@ -132,7 +132,7 @@ struct MainTabView: View {
           .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
       } label: {
         Label {
-          Text("Files")
+          Text("Files", bundle: .putioCore)
         } icon: {
           tabIcon(selectedTab == .files ? .folderFill : .folder, for: .files)
         }
@@ -172,7 +172,7 @@ struct MainTabView: View {
           .id(historyRevision)
         } label: {
           Label {
-            Text("History")
+            Text("History", bundle: .putioCore)
           } icon: {
             tabIcon(.clockCounterClockwise, for: .history)
           }
@@ -203,7 +203,7 @@ struct MainTabView: View {
         .id(accountNavigationRevision)
       } label: {
         Label {
-          Text("Account")
+          Text("Account", bundle: .putioCore)
         } icon: {
           tabIcon(.userCircle, for: .account)
         }
@@ -228,7 +228,7 @@ struct MainTabView: View {
         .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
       } label: {
         Label {
-          Text("Search")
+          Text("Search", bundle: .putioCore)
         } icon: {
           tabIcon(systemName: "magnifyingglass", for: .search)
         }
@@ -254,7 +254,7 @@ struct MainTabView: View {
             .accessibilityIdentifier("shell.pinned.item.\(pin.id.rawValue)")
           }
         } header: {
-          Text("Pinned")
+          Text("Pinned", bundle: .putioCore)
         }
         .customizationID("shell.pinned")
         .defaultVisibility(.hidden, for: .tabBar)

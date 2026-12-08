@@ -48,7 +48,7 @@ struct LoggedInAppsView: View {
     if let failure = model.refreshFailure {
       Section {
         Text(failure).foregroundStyle(PutioTheme.Colors.textSecondary)
-        Button(String(localized: "Try again")) { Task { await model.load() } }
+        Button(String(localized: "Try again", bundle: .putioCore)) { Task { await model.load() } }
           .disabled(model.isBusy)
           .accessibilityIdentifier("security.apps.retry-load")
       }
@@ -106,7 +106,7 @@ struct LoggedInAppsView: View {
     confirmAlert = PutioConfirmAlert(
       title: String(localized: "Sign out of all other apps?"),
       message: LoggedInAppsView.signOutOthersMessage,
-      confirmTitle: String(localized: "Sign out")
+      confirmTitle: String(localized: "Sign out", bundle: .putioCore)
     ) {
       Task { await model.signOutOthers() }
     }
@@ -163,7 +163,7 @@ private struct LoggedInAppRow: View {
     .accessibilityValue(accessibilityValue)
     .accessibilityActions {
       if let retry {
-        Button(String(localized: "Try again"), action: retry)
+        Button(String(localized: "Try again", bundle: .putioCore), action: retry)
       }
     }
   }

@@ -48,7 +48,7 @@ struct HistoryView: View {
   var body: some View {
     NavigationStack(path: $path) {
       content
-        .navigationTitle("History")
+        .navigationTitle(String(localized: "History", bundle: .putioCore))
         .putioContentBackground()
         .toolbar {
           if let page = model.page, !page.items.isEmpty || page.nextBefore != nil {
@@ -57,14 +57,15 @@ struct HistoryView: View {
         }
         .putioConfirmAlert($confirmAlert)
         .putioAlert(
-          String(localized: "Couldn’t clear history"),
+          String(localized: "Couldn’t clear history", bundle: .putioCore),
           isPresented: Binding(
             get: { model.failedMutation == .clear },
             set: { if !$0 { model.dismissMutationFailure() } }),
-          message: String(localized: "Check your connection and try again."),
+          message: String(localized: "Check your connection and try again.", bundle: .putioCore),
           actions: [
             PutioAlertAction(
-              String(localized: "OK"), tier: .cancel, id: "history.clear-failed.ok")
+              String(localized: "OK", bundle: .putioCore), tier: .cancel,
+              id: "history.clear-failed.ok")
           ]
         )
         .navigationDestination(for: PutioFolderRoute.self) { route in
@@ -132,7 +133,7 @@ struct HistoryView: View {
           [
             PutioItemAction(
               id: "clear-history",
-              title: String(localized: "Clear history"),
+              title: String(localized: "Clear history", bundle: .putioCore),
               icon: .trash,
               role: .destructive
             ) {
@@ -142,7 +143,7 @@ struct HistoryView: View {
         ])
       )
     } label: {
-      Label("More", systemImage: "ellipsis")
+      Label(String(localized: "More", bundle: .putioCore), systemImage: "ellipsis")
     }
     .disabled(isBusy || !model.deletingEventIDs.isEmpty)
     .accessibilityIdentifier("history.menu")
@@ -150,9 +151,10 @@ struct HistoryView: View {
 
   private var clearAlert: PutioConfirmAlert {
     PutioConfirmAlert(
-      title: String(localized: "Clear history?"),
-      message: String(localized: "This removes all activity from your put.io history."),
-      confirmTitle: String(localized: "Clear")
+      title: String(localized: "Clear history?", bundle: .putioCore),
+      message: String(
+        localized: "This removes all activity from your put.io history.", bundle: .putioCore),
+      confirmTitle: String(localized: "Clear", bundle: .putioCore)
     ) {
       Task { await model.clear() }
     }
@@ -194,7 +196,8 @@ struct HistoryView: View {
             ? PutioScreenErrorKind.offline.title : String(localized: "Couldn’t load history"),
           message: failure.isOffline
             ? PutioScreenErrorKind.offline.message : PutioScreenErrorKind.failed.message,
-          retryTitle: String(localized: "Try again"), retryIdentifier: "history.retry"
+          retryTitle: String(localized: "Try again", bundle: .putioCore),
+          retryIdentifier: "history.retry"
         ) {
           model.retryFailedLoad()
         }
@@ -317,7 +320,7 @@ struct HistoryView: View {
       Text(message)
         .putioFont(PutioTheme.Typography.caption)
         .foregroundStyle(PutioTheme.Colors.textSecondary)
-      Button("Try again") { Task { await retry() } }
+      Button(String(localized: "Try again", bundle: .putioCore)) { Task { await retry() } }
         .accessibilityIdentifier(identifier)
     }
     .listRowBackground(PutioTheme.Colors.background)
@@ -343,7 +346,7 @@ struct HistoryView: View {
         delete(event)
       } label: {
         Label {
-          Text("Delete")
+          Text("Delete", bundle: .putioCore)
         } icon: {
           Image(putioIcon: .trash)
         }

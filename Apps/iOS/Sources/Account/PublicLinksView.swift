@@ -91,7 +91,7 @@ struct PublicLinksView: View {
         .accessibilityIdentifier("public-links.copy")
         ShareLink(item: link.url, preview: SharePreview(link.fileName)) {
           Label {
-            Text(String(localized: "Share"))
+            Text(String(localized: "Share", bundle: .putioCore))
           } icon: {
             Image(putioIcon: .export)
           }

@@ -55,7 +55,7 @@ struct AppInfoView: View {
       }
       .listRowBackground(PutioTheme.Colors.surface)
     }
-    .navigationTitle(String(localized: "App info"))
+    .navigationTitle(String(localized: "App info", bundle: .putioCore))
     .navigationBarTitleDisplayMode(.inline)
     .putioFont(PutioTheme.Typography.body)
     .putioContentBackground()

@@ -535,7 +535,8 @@ final class PutioVideoTransport {
     item.select(audible.options[audioSwitch.previous], in: audible.group)
     selectedAudio = audioSwitch.previous
     toast = PutioToast(
-      String(localized: "Couldn’t switch audio track"), icon: .warning, width: .fit)
+      String(localized: "Couldn’t switch audio track", bundle: .putioCore), icon: .warning,
+      width: .fit)
   }
 
   func setSubtitleSize(_ size: PutioSubtitleTextSize) {
@@ -681,7 +682,8 @@ final class PutioVideoTransport {
     }
     guard failed, selectSubtitle(nil) else { return }
     if let failedTrack { onSubtitleFailed?(failedTrack) }
-    toast = PutioToast(String(localized: "Couldn’t load subtitles"), icon: .warning, width: .fit)
+    toast = PutioToast(
+      String(localized: "Couldn’t load subtitles", bundle: .putioCore), icon: .warning, width: .fit)
   }
 
   private func detach() {
@@ -1110,7 +1112,8 @@ struct PutioVideoControls<Trailing: View>: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(
-          transport.isPlaying ? String(localized: "Pause") : String(localized: "Play")
+          transport.isPlaying
+            ? String(localized: "Pause") : String(localized: "Play", bundle: .putioCore)
         )
         .accessibilityIdentifier("video.play-pause")
       }
@@ -1169,7 +1172,7 @@ struct PutioVideoScrubber: View {
       .sliderThumbVisibility(.hidden)
       .tint(PutioTheme.Colors.accent)
       .disabled(!isEnabled || shown.durationSeconds == nil)
-      .accessibilityLabel(String(localized: "Playback position"))
+      .accessibilityLabel(String(localized: "Playback position", bundle: .putioCore))
       .accessibilityValue(shown.elapsedText)
       .accessibilityIdentifier("video.scrubber")
       Text(shown.remainingText)
@@ -1232,7 +1235,7 @@ struct PutioVideoTopBar<Trailing: View>: View {
         }
       }
       .buttonStyle(.plain)
-      .accessibilityLabel(String(localized: "Close"))
+      .accessibilityLabel(String(localized: "Close", bundle: .putioCore))
       .accessibilityIdentifier("video.close")
       Spacer(minLength: 0)
       if showsTrailing {
@@ -1438,14 +1441,14 @@ struct PutioVideoChipTracks {
 
   var selectedAudioTitle: String {
     selectedAudio.flatMap { index in audioTracks.first { $0.id == index }?.title }
-      ?? String(localized: "Audio")
+      ?? String(localized: "Audio", bundle: .putioCore)
   }
 
   var selectedSubtitleTitle: String {
     return selectedSubtitle.flatMap { index in
       subtitleMenu.rows.first { $0.track.id == index }?.track.title
     }
-      ?? String(localized: "Off")
+      ?? String(localized: "Off", bundle: .putioCore)
   }
 }
 
@@ -1504,7 +1507,7 @@ struct PutioVideoTrackChips: View {
     let menu = tracks.subtitleMenu
     let off = PutioVideoChipItem.choice(
       PutioVideoChipChoice(
-        title: String(localized: "Off"), identifier: "video.subtitles.off",
+        title: String(localized: "Off", bundle: .putioCore), identifier: "video.subtitles.off",
         selected: tracks.selectedSubtitle == nil
       ) { tracks.pickSubtitle(nil) })
     guard !menu.isEmpty else {
@@ -1522,7 +1525,8 @@ struct PutioVideoTrackChips: View {
       PutioVideoChipSection(items: [
         .action(
           PutioVideoChipAction(
-            title: String(localized: "Size and timing"), detail: entry.detail, icon: .textAa,
+            title: String(localized: "Size and timing", bundle: .putioCore), detail: entry.detail,
+            icon: .textAa,
             identifier: "video.subtitles.size-and-timing", perform: entry.open))
       ])
     }
@@ -1757,7 +1761,8 @@ struct PutioVideoSkipButton: View {
     .buttonStyle(.plain)
     .accessibilityLabel(
       forward
-        ? String(localized: "Forward \(step) seconds") : String(localized: "Back \(step) seconds")
+        ? String(localized: "Forward \(step) seconds", bundle: .putioCore)
+        : String(localized: "Back \(step) seconds", bundle: .putioCore)
     )
     .accessibilityIdentifier(forward ? "video.skip-forward" : "video.skip-back")
   }
