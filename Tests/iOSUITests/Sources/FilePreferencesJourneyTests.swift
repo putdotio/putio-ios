@@ -82,7 +82,8 @@ final class FilePreferencesJourneyTests: XCTestCase {
       waitFor(
         NSPredicate(
           format: "label == %@ AND enabled == true", "Default sort order, Size, largest first"),
-        sort))
+        sort),
+      "Default sort read \"\(sort.label)\", enabled \(sort.isEnabled)")
     sort.tap()
     let smallestFirst = app.sortChoice("Smallest first")
     XCTAssertTrue(waitUntilHittable(smallestFirst))
@@ -246,7 +247,7 @@ final class FilePreferencesJourneyTests: XCTestCase {
 
   private func waitFor(_ predicate: NSPredicate, _ element: XCUIElement) -> Bool {
     let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
-    return XCTWaiter.wait(for: [expectation], timeout: 10) == .completed
+    return XCTWaiter.wait(for: [expectation], timeout: 10 * XCUIElement.timeoutScale) == .completed
   }
 
   private func openPreferences() {
@@ -302,7 +303,7 @@ final class FilePreferencesJourneyTests: XCTestCase {
     let expectation = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "hittable == true AND enabled == true"), object: element
     )
-    return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
+    return XCTWaiter.wait(for: [expectation], timeout: 5 * XCUIElement.timeoutScale) == .completed
   }
 
   private func addScreenshot(named name: String) {

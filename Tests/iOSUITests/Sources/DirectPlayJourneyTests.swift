@@ -110,8 +110,8 @@ final class DirectPlayJourneyTests: XCTestCase {
     XCTAssertTrue(
       waitFor(NSPredicate(format: "value.intValue >= %d", resumedAt), position, timeout: 10),
       "playback did not start at the saved position: \(position.value ?? "")")
-    XCTAssertTrue(keepsValue(subtitle, "off"), "Off was not remembered: \(subtitle.value ?? "")")
     app.setVideoPlaying(false, with: playPause)
+    XCTAssertTrue(keepsValue(subtitle, "off"), "Off was not remembered: \(subtitle.value ?? "")")
     XCTAssertTrue(waitForLabel(subtitlesChip, "Subtitles: Off"), subtitlesChip.label)
     let turkishSubtitle = app.buttons.matching(
       NSPredicate(
@@ -152,18 +152,21 @@ final class DirectPlayJourneyTests: XCTestCase {
     video.press(forDuration: 1)
   }
 
-  private func openVideo(startingOver: Bool, retryingSeededFailure: Bool = false) {
+  private func openVideo(
+    startingOver: Bool, retryingSeededFailure: Bool = false,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
     app.showTabBar()
     app.buttons["Files"].tap()
     let video = element("files.item.412")
-    XCTAssertTrue(video.appears(within: 10))
+    XCTAssertTrue(video.appears(within: 10), file: file, line: line)
     video.tap()
-    app.answerResumePrompt(startingOver: startingOver)
+    app.answerResumePrompt(startingOver: startingOver, file: file, line: line)
     if retryingSeededFailure {
-      XCTAssertTrue(element("video.error").appears(within: 10))
+      XCTAssertTrue(element("video.error").appears(within: 10), file: file, line: line)
       app.buttons["Try again"].tap()
     }
-    XCTAssertTrue(element("video.ready").appears(within: 30))
+    XCTAssertTrue(element("video.ready").appears(within: 30), file: file, line: line)
   }
 
   private func startOverIfAsked() {

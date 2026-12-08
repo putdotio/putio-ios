@@ -56,7 +56,7 @@ final class SharedItemsJourneyTests: XCTestCase {
     XCTAssertFalse(
       app.buttons["Make a copy"].isEnabled, "a second copy could start while one runs")
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
-    expectToast("Copied “\(video)” to Files.")
+    expectToast("Copied “\(video)” to Files")
     addScreenshot(named: "shared-copied")
 
     openMenu()
@@ -67,7 +67,7 @@ final class SharedItemsJourneyTests: XCTestCase {
     XCTAssertTrue(
       element("files.move-screen.410").appears(within: 5), "Videos never opened")
     copy(to: "Videos")
-    expectToast("Copied “\(video)” to Videos.")
+    expectToast("Copied “\(video)” to Videos")
 
     copyFromMenu()
     expectToast("Couldn’t confirm the copy of “\(video)”. It may still show up in Files.")

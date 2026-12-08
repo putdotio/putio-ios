@@ -408,6 +408,7 @@ final class AccountJourneyTests: XCTestCase {
 
   private func tapSwitch(_ app: XCUIApplication, _ toggle: XCUIElement) {
     app.bringIntoView(toggle)
+    app.bringClear(toggle, of: app.tabBars.firstMatch)
     XCTAssertTrue(settles(toggle, NSPredicate(format: "hittable == true AND enabled == true")))
     toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
   }
