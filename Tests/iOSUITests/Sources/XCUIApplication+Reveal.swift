@@ -70,6 +70,23 @@ extension XCUIApplication {
     }
   }
 
+  func bringClear(
+    _ element: XCUIElement, of overlay: XCUIElement, maximumSwipes: Int = 3,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let overlayTop: () -> CGFloat = {
+      overlay.exists && overlay.frame.minY > self.frame.midY ? overlay.frame.minY : .infinity
+    }
+    var swipes = 0
+    while element.exists, element.frame.maxY > overlayTop(), swipes < maximumSwipes {
+      swipeUp()
+      swipes += 1
+    }
+    XCTAssertLessThanOrEqual(
+      element.frame.maxY, overlayTop(), "an overlay covers \(element.identifier)",
+      file: file, line: line)
+  }
+
   func showTabBar() {
     scrollDown(toHit: buttons["Files"])
   }
