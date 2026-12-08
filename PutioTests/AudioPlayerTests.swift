@@ -113,6 +113,45 @@ final class AudioPlayerTests: XCTestCase {
         XCTAssertEqual(viewController.trackTitleLabel.numberOfLines, 2)
     }
 
+    func testARefusedAudioStreamRetriesOnceWithAFreshToken() throws {
+        let viewController = AudioPlayerViewController()
+        let media = MediaPlayerItem(id: 1, name: "Audio", url: streamURL(mediaToken: "stale"), fileType: .audio, consumptionType: .online)
+        let staleItem = AVPlayerItem(url: media.url)
+        let player = AVQueuePlayer(items: [staleItem])
+        var fetches = 0
+        var reports = 0
+        viewController.mediaItems = [media]
+        viewController.player = player
+        viewController.playbackAnalytics = PlaybackAnalytics(
+            media.analyticsPlayback, fileID: media.id, capture: { _ in }, report: { _, _ in reports += 1 })
+        viewController.fetchMediaToken = {
+            fetches += 1
+            return "fresh-\(fetches)"
+        }
+        let refused = URLError(.userAuthenticationRequired)
+        let replaced = keyValueObservingExpectation(for: player, keyPath: "currentItem") { _, _ in
+            mediaToken(in: player.currentItem) == "fresh-1"
+        }
+
+        viewController.handleFailure(of: staleItem, error: refused)
+        viewController.handleFailure(of: staleItem, error: refused)
+        wait(for: [replaced], timeout: 5)
+
+        XCTAssertEqual(fetches, 1)
+        XCTAssertEqual(reports, 0)
+        XCTAssertEqual(viewController.mediaItems.map { mediaToken(in: $0.url) }, ["fresh-1"])
+
+        let freshItem = try XCTUnwrap(player.currentItem)
+        viewController.handleFailure(of: freshItem, error: refused)
+        let settled = expectation(description: "settled")
+        settled.isInverted = true
+        wait(for: [settled], timeout: 0.5)
+
+        XCTAssertEqual(reports, 1)
+        XCTAssertEqual(fetches, 1)
+        XCTAssertTrue(player.currentItem === freshItem)
+    }
+
     private func makeStoryboardViewController() throws -> AudioPlayerViewController {
         let viewController = try XCTUnwrap(
             UIStoryboard(name: "MediaPlayers", bundle: nil)

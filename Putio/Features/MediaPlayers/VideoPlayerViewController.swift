@@ -8,6 +8,8 @@ class VideoPlayerViewController: AVPlayerViewController {
     private lazy var realm: Realm? = PutioRealm.open(context: "VideoPlayerViewController.realm")
     var item: MediaPlayerItem!
     var onLocalFileFailure: (() -> Void)?
+    var fetchMediaToken: () async throws -> String = { try await api.fetchMediaToken() }
+    var playbackAnalytics: PlaybackAnalytics?
     private lazy var user: User? = realm?.objects(User.self).first
 
     var isPlayerSetup: Bool = false
@@ -20,9 +22,9 @@ class VideoPlayerViewController: AVPlayerViewController {
     private var hasStoppedPlayback = false
     private var hasDisposedPlayer = false
     private var hasBeenReadyToPlay = false
-    private var playbackAnalytics: PlaybackAnalytics?
     private var playbackStartSignpost: PerfSignpost.Interval?
     private var playedSession: PlayedSession?
+    private var tokenRetry = MediaTokenRetry()
 
     override var player: AVPlayer? {
         didSet {
@@ -50,7 +52,7 @@ class VideoPlayerViewController: AVPlayerViewController {
         super.viewDidLoad()
         view.accessibilityIdentifier = "putio-video-player"
         view.accessibilityValue = "loading"
-        playbackAnalytics = item.map { PlaybackAnalytics($0.analyticsPlayback, fileID: $0.id) }
+        playbackAnalytics = playbackAnalytics ?? item.map { PlaybackAnalytics($0.analyticsPlayback, fileID: $0.id) }
         registerLifecycleObservers()
     }
 
@@ -288,9 +290,7 @@ class VideoPlayerViewController: AVPlayerViewController {
                     self?.hasBeenReadyToPlay = true
                     self?.endPlaybackStartSignpost(.succeeded)
                 case .failed:
-                    self?.endPlaybackStartSignpost(.failed)
-                    self?.playbackAnalytics?.fail(error)
-                    self?.leaveForLocalFileRecoveryIfNeeded(after: error)
+                    self?.handleFailure(error, of: playerItem)
                 default:
                     break
                 }
@@ -346,28 +346,58 @@ class VideoPlayerViewController: AVPlayerViewController {
             guard let self, self.isNotificationForCurrentPlayerItem(notification) else { return }
             self.persistPlaybackPosition(.progress, shouldSyncRemoteInBackground: true)
             let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
-            self.playbackAnalytics?.fail(error)
-            self.leaveForLocalFileRecoveryIfNeeded(after: error)
+            self.handleFailure(error, of: notification.object as? AVPlayerItem)
+        }
+    }
+
+    private func handleFailure(_ error: Error?, of playerItem: AVPlayerItem?) {
+        let decision: MediaTokenRetry.Decision = hasDisposedPlayer
+            ? .fail
+            : tokenRetry.decide(for: item, error: error, httpStatusCode: MediaTokenRetry.httpStatusCode(of: playerItem))
+        switch decision {
+        case .wait:
+            return
+        case .retry:
+            retryWithFreshMediaToken(after: error, failedItem: playerItem)
+        case .fail:
+            failPlayback(error)
+        }
+    }
+
+    private func failPlayback(_ error: Error?) {
+        endPlaybackStartSignpost(.failed)
+        playbackAnalytics?.fail(error)
+        leaveForLocalFileRecoveryIfNeeded(after: error)
+    }
+
+    private func retryWithFreshMediaToken(after error: Error?, failedItem: AVPlayerItem?) {
+        let position = failedItem?.currentTime() ?? player?.currentTime() ?? .invalid
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let mediaToken = try? await self.fetchMediaToken()
+            self.tokenRetry.finish()
+            guard !self.hasDisposedPlayer else { return }
+            guard let mediaToken, let freshItem = self.item.withMediaToken(mediaToken) else { return self.failPlayback(error) }
+
+            self.item = freshItem
+            let wasObservingReadiness = self.playerStatusObserver != nil
+            self.playerStatusObserver?.invalidate()
+            self.playerStatusObserver = nil
+            self.player?.replaceCurrentItem(with: AVPlayerItem(url: freshItem.url))
+            if wasObservingReadiness { self.observePlayerReadiness() }
+            guard self.isPlayerSetup else { return }
+            if position.isNumeric { self.player?.seek(to: position) { _ in } }
+            self.player?.play()
         }
     }
 
     static func isUnreadableLocalFile(_ error: Error?, wasReadyToPlay: Bool) -> Bool {
-        if let urlError = urlError(in: error) {
+        if let urlError = URLError(in: error) {
             return !wasReadyToPlay || SentryTelemetry.PlaybackFailure.Mode(urlError as NSError) != .network
         }
         guard !wasReadyToPlay else { return false }
         let error = error as NSError?
         return !(error?.domain == AVFoundationErrorDomain && error?.code == AVError.Code.mediaServicesWereReset.rawValue)
-    }
-
-    private static func urlError(in error: Error?) -> URLError? {
-        var current = error as NSError?
-        for _ in 0..<8 {
-            guard let error = current else { return nil }
-            if error.domain == NSURLErrorDomain { return URLError(URLError.Code(rawValue: error.code), userInfo: error.userInfo) }
-            current = error.userInfo[NSUnderlyingErrorKey] as? NSError
-        }
-        return nil
     }
 
     private func leaveForLocalFileRecoveryIfNeeded(after error: Error?) {
