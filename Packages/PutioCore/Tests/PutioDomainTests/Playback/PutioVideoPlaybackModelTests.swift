@@ -348,7 +348,7 @@ final class PutioVideoPlaybackModelTests: XCTestCase {
       conversionFailure(from: model),
       PutioVideoPlaybackFailure(
         kind: .conversionUnavailable, title: "Can’t play this file",
-        message: "This video cannot be converted."))
+        message: "This video can’t be converted."))
     XCTAssertEqual(conversion.startRequests, [fileID])
     XCTAssertEqual(conversion.statusRequests, [fileID, fileID])
   }
@@ -363,7 +363,7 @@ final class PutioVideoPlaybackModelTests: XCTestCase {
     XCTAssertEqual(
       conversionFailure(from: model),
       PutioVideoPlaybackFailure(
-        kind: .rateLimited, title: "Could not convert video",
+        kind: .rateLimited, title: "Couldn’t convert video",
         message: "put.io is receiving too many requests. Try again shortly."))
   }
 
@@ -709,7 +709,7 @@ final class PutioVideoPlaybackModelTests: XCTestCase {
       return XCTFail("expected typed failure")
     }
     XCTAssertEqual(failure.kind, .transient)
-    XCTAssertEqual(failure.title, "Could not open video")
+    XCTAssertEqual(failure.title, "Couldn’t open video")
 
     await model.retry()
 
@@ -731,7 +731,7 @@ final class PutioVideoPlaybackModelTests: XCTestCase {
         PutioRuntimeError.rateLimited,
         PutioVideoPlaybackFailure(
           kind: .rateLimited,
-          title: "Could not open video",
+          title: "Couldn’t open video",
           message: "put.io is receiving too many requests. Try again shortly."
         )
       ),
@@ -739,7 +739,7 @@ final class PutioVideoPlaybackModelTests: XCTestCase {
         PutioRuntimeError.transient,
         PutioVideoPlaybackFailure(
           kind: .transient,
-          title: "Could not open video",
+          title: "Couldn’t open video",
           message: "Check your connection and try again."
         )
       ),
@@ -747,7 +747,7 @@ final class PutioVideoPlaybackModelTests: XCTestCase {
         PutioRuntimeError.invalidResponse,
         PutioVideoPlaybackFailure(
           kind: .invalidResponse,
-          title: "Could not open video",
+          title: "Couldn’t open video",
           message: "put.io returned an invalid response. Try again."
         )
       ),
@@ -755,16 +755,16 @@ final class PutioVideoPlaybackModelTests: XCTestCase {
         PutioRuntimeError.unknown,
         PutioVideoPlaybackFailure(
           kind: .unknown,
-          title: "Could not open video",
-          message: "put.io could not prepare this video. Try again."
+          title: "Couldn’t open video",
+          message: "put.io couldn’t prepare this video. Try again."
         )
       ),
       (
         NSError(domain: "PutioVideoPlaybackModelTests", code: 1),
         PutioVideoPlaybackFailure(
           kind: .unknown,
-          title: "Could not open video",
-          message: "put.io could not prepare this video. Try again."
+          title: "Couldn’t open video",
+          message: "put.io couldn’t prepare this video. Try again."
         )
       ),
     ]

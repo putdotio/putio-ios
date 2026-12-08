@@ -268,13 +268,13 @@ public struct PutioTrashErrorPresentation: Equatable, Sendable {
   public static let staleStorage = PutioTrashErrorPresentation(
     title: String(localized: "Storage totals are out of date", bundle: .module),
     message: String(
-      localized: "Account storage could not be updated after the last deletion.", bundle: .module)
+      localized: "Account storage couldn’t be updated after the last deletion.", bundle: .module)
   )
 
   static func loadFailure(_ error: Error) -> PutioTrashErrorPresentation? {
     #if os(tvOS)
       PutioTrashErrorPresentation(
-        title: String(localized: "Could not load Trash", bundle: .module), error: error)
+        title: String(localized: "Couldn’t load Trash", bundle: .module), error: error)
     #else
       if error as? PutioFolderLoadError == .offline {
         return PutioTrashErrorPresentation(
@@ -315,7 +315,7 @@ public struct PutioTrashErrorPresentation: Equatable, Sendable {
         localized: "put.io returned an invalid response. Try again.", bundle: .module)
     case .unknown, nil:
       message = String(
-        localized: "put.io could not complete the request. Try again.", bundle: .module)
+        localized: "put.io couldn’t complete the request. Try again.", bundle: .module)
     }
   }
 }
@@ -654,7 +654,7 @@ public final class PutioTrashModel {
         return
       }
       paginationFailure = PutioTrashErrorPresentation(
-        title: String(localized: "Could not load more Trash items", bundle: .module),
+        title: String(localized: "Couldn’t load more Trash items", bundle: .module),
         error: error
       )
     }
@@ -904,7 +904,7 @@ public final class PutioTrashModel {
         // The shown page may already reflect another screen's mutation.
         state = .loaded(reconciliation.prune(shownPage))
         refreshFailure = PutioTrashErrorPresentation(
-          title: String(localized: "Could not refresh Trash", bundle: .module), error: error)
+          title: String(localized: "Couldn’t refresh Trash", bundle: .module), error: error)
       } else if let failure = PutioTrashErrorPresentation.loadFailure(error) {
         state = .failed(failure)
       } else if keepsFailure {
@@ -984,20 +984,20 @@ public final class PutioTrashModel {
       paginationFailure = nil
       if !(error is CancellationError) {
         refreshFailure = PutioTrashErrorPresentation(
-          title: String(localized: "Could not refresh Trash", bundle: .module), error: error)
+          title: String(localized: "Couldn’t refresh Trash", bundle: .module), error: error)
       }
     }
   }
 
   private func failureTitle(for mutation: PutioTrashMutation) -> String {
     switch mutation {
-    case .restore: String(localized: "Could not restore item", bundle: .module)
-    case .permanentlyDelete: String(localized: "Could not permanently delete item", bundle: .module)
-    case .restoreItems: String(localized: "Could not restore items", bundle: .module)
+    case .restore: String(localized: "Couldn’t restore item", bundle: .module)
+    case .permanentlyDelete: String(localized: "Couldn’t permanently delete item", bundle: .module)
+    case .restoreItems: String(localized: "Couldn’t restore items", bundle: .module)
     case .permanentlyDeleteItems:
-      String(localized: "Could not permanently delete items", bundle: .module)
-    case .restoreAll: String(localized: "Could not restore Trash", bundle: .module)
-    case .empty: String(localized: "Could not empty Trash", bundle: .module)
+      String(localized: "Couldn’t permanently delete items", bundle: .module)
+    case .restoreAll: String(localized: "Couldn’t restore Trash", bundle: .module)
+    case .empty: String(localized: "Couldn’t empty Trash", bundle: .module)
     }
   }
 }

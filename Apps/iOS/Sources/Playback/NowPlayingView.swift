@@ -43,7 +43,7 @@ struct PutioAudioPlayerView: View {
   private func content(railed: Bool) -> some View {
     switch model.state {
     case .loading:
-      PutioLoadingStateView(title: String(localized: "Preparing audio"))
+      PutioLoadingStateView(title: String(localized: "Preparing audio…"))
         .accessibilityIdentifier("audio.loading")
     case .failed where model.isOnReceiver:
       PutioErrorStateView(

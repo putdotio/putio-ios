@@ -54,7 +54,7 @@ public struct PutioHistoryFailure: Equatable, Sendable {
         localized: "put.io returned an invalid response. Try again.", bundle: .module)
     case .unknown, nil:
       message = String(
-        localized: "put.io could not complete the request. Try again.", bundle: .module)
+        localized: "put.io couldn’t complete the request. Try again.", bundle: .module)
     }
   }
 }

@@ -83,7 +83,7 @@ final class ProductAnalyticsPromptTests: XCTestCase {
 
     await model.answer(true)
     XCTAssertFalse(model.isAnswered)
-    XCTAssertEqual(model.failure, "Could not save your choice. Try again.")
+    XCTAssertEqual(model.failure, "Couldn’t save your choice. Try again.")
 
     await model.answer(true)
     XCTAssertEqual(calls, ["setting=true", "answered", "setting=true", "answered"])

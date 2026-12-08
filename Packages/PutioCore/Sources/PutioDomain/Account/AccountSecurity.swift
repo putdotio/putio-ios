@@ -50,7 +50,7 @@ public enum PutioAccountSecurityPresentation {
     switch error as? PutioAccountSecurityError {
     case .invalidDeviceCode:
       return String(
-        localized: "That device code was not found. Check the code on the device and try again.",
+        localized: "That device code wasn’t found. Check the code on the device and try again.",
         bundle: .module)
     case nil: break
     }
@@ -65,7 +65,7 @@ public enum PutioAccountSecurityPresentation {
       return String(localized: "put.io returned an invalid response. Try again.", bundle: .module)
     case .notFound:
       return String(
-        localized: "put.io could not find what this action needs. Try again.", bundle: .module)
+        localized: "put.io couldn’t find what this action needs. Try again.", bundle: .module)
     case .unknown, nil:
       return String(localized: "Something went wrong. Try again.", bundle: .module)
     }
@@ -73,7 +73,7 @@ public enum PutioAccountSecurityPresentation {
 
   public static let refreshWarning =
     String(
-      localized: "Saved, but the latest account settings could not be loaded. Refresh to continue.",
+      localized: "Saved, but the latest account settings couldn’t be loaded. Refresh to continue.",
       bundle: .module)
 }
 

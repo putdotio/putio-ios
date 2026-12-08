@@ -279,7 +279,7 @@ final class BoardCaptureTests: XCTestCase {
   }
 
   private var removalFailure: XCUIElement {
-    app.putioAlert("Could not remove downloads")
+    app.putioAlert("Couldn’t remove downloads")
   }
 
   private func assertSelectionSummary(bytes: Int64) {
@@ -309,7 +309,7 @@ final class BoardCaptureTests: XCTestCase {
     app.buttons["downloads.remove-failed-ok"].firstMatch.tap()
     XCTAssertTrue(alert.disappears(within: 5), "OK kept the failure")
     XCTAssertFalse(
-      app.putioAlert("Could not save downloads").exists, "the removal also raised the save alert")
+      app.putioAlert("Couldn’t save downloads").exists, "the removal also raised the save alert")
     XCTAssertTrue(app.staticTexts["3 selected"].exists, "the failure ended the selection")
     for id in [442, 443, 441] {
       let row = app.revealed("downloads.item.\(id)")
@@ -1133,7 +1133,7 @@ final class BoardCaptureTests: XCTestCase {
     let harnessFolder = element("files.item.410")
     XCTAssertTrue(harnessFolder.appears(within: 10), "seeded folder row never appeared")
     harnessFolder.tap()
-    let spinner = labeled("Loading files")
+    let spinner = labeled("Loading files…")
     let season = app.navigationBars["Low Tide"]
     let harnessScreen = element("files.screen.410")
     let deadline = Date.now.addingTimeInterval(10)
@@ -1157,7 +1157,7 @@ final class BoardCaptureTests: XCTestCase {
     app.launch()
     openSeasonFolder()
     XCTAssertTrue(
-      labeled("Loading more files").appears(within: 5), "the next page shows no spinner")
+      labeled("Loading more files…").appears(within: 5), "the next page shows no spinner")
     try captureBoard("rd-ios-41-loading-more")
   }
 
@@ -1220,7 +1220,7 @@ final class BoardCaptureTests: XCTestCase {
     openItemMenu("files.item.441")
     app.buttons["Open in VLC"].firstMatch.tap()
     XCTAssertTrue(
-      app.putioAlert("VLC is not installed").appears(within: 5), "a missing VLC raised no alert")
+      app.putioAlert("VLC isn’t installed").appears(within: 5), "a missing VLC raised no alert")
     try captureBoard("rd-ios-pv-06-vlc")
   }
 
@@ -1626,7 +1626,7 @@ final class BoardCaptureTests: XCTestCase {
       "typing did not replace only the stem")
     alert.buttons["Rename"].firstMatch.tap()
     XCTAssertTrue(alert.disappears(within: 5), "the alert stayed open after Rename")
-    XCTAssertTrue(app.staticTexts["Couldn’t rename."].appears(within: 10), "no failure toast")
+    XCTAssertTrue(app.staticTexts["Couldn’t rename"].appears(within: 10), "no failure toast")
     XCTAssertTrue(app.buttons["Try again"].exists, "the failure toast offers no Try again")
     XCTAssertTrue(
       element("files.item.445").label.hasPrefix(Self.subtitleName), "the failed rename stuck")
@@ -1647,7 +1647,7 @@ final class BoardCaptureTests: XCTestCase {
     alert.buttons["Create"].firstMatch.tap()
     XCTAssertTrue(alert.disappears(within: 5), "the alert stayed open after Create")
     XCTAssertTrue(
-      app.staticTexts["Couldn’t create folder."].appears(within: 10), "no failure toast")
+      app.staticTexts["Couldn’t create folder"].appears(within: 10), "no failure toast")
     let retry = app.buttons["Try again"]
     XCTAssertTrue(retry.exists, "the failure toast offers no Try again")
     XCTAssertFalse(app.staticTexts["Season 5"].exists, "the failed folder appeared")
@@ -2245,7 +2245,7 @@ final class BoardCaptureTests: XCTestCase {
 
   func testConversionConverting() throws {
     openConvertingEpisode("converting", showing: "video.conversion-progress")
-    XCTAssertTrue(app.staticTexts["Converting to MP4"].exists)
+    XCTAssertTrue(app.staticTexts["Converting to MP4…"].exists)
     XCTAssertEqual(element("video.conversion-progress").value as? String, "62%")
     assertConversionActions()
     try captureBoard("rd-ios-pb-15-converting")
@@ -2254,7 +2254,7 @@ final class BoardCaptureTests: XCTestCase {
   func testPortraitConversionConverting() throws {
     app.launchArguments.append("--putio-harness-rotate-off")
     openConvertingEpisode("converting", showing: "video.conversion-progress", .portrait)
-    XCTAssertTrue(app.staticTexts["Converting to MP4"].exists)
+    XCTAssertTrue(app.staticTexts["Converting to MP4…"].exists)
     XCTAssertEqual(element("video.conversion-progress").value as? String, "62%")
     assertConversionActions()
     XCTAssertLessThan(app.mainWindow.frame.width, app.mainWindow.frame.height)
@@ -2286,7 +2286,7 @@ final class BoardCaptureTests: XCTestCase {
   func testCannotConvert() throws {
     openConvertingEpisode("unavailable", showing: "video.error")
     XCTAssertTrue(app.staticTexts["Can’t play this file"].exists)
-    XCTAssertTrue(app.staticTexts["This video cannot be converted."].exists)
+    XCTAssertTrue(app.staticTexts["This video can’t be converted."].exists)
     XCTAssertTrue(app.buttons["Open in VLC"].exists, "Can’t play this file offers no VLC")
     try captureBoard("rd-ios-pb-30-cannot-convert")
   }
@@ -2365,7 +2365,7 @@ final class BoardCaptureTests: XCTestCase {
   func testPreparingVideo() throws {
     openHeldVideo(.start)
     XCTAssertTrue(element("video.preparing").appears(within: 15), "the player never said it waits")
-    XCTAssertTrue(app.staticTexts["Preparing video"].exists, "the wait has no label")
+    XCTAssertTrue(app.staticTexts["Preparing video…"].exists, "the wait has no label")
     XCTAssertTrue(app.videoClose.exists, "the wait offers no Close")
     XCTAssertFalse(element("video.play-pause").exists, "the wait shows the transport")
     try captureBoard("rd-ios-pb-24-preparing-video")
@@ -2896,7 +2896,7 @@ final class BoardCaptureTests: XCTestCase {
     app.launch()
     reachFilesRoot()
     typeSearch("tide")
-    XCTAssertTrue(labeled("Searching files").appears(within: 10), "the search shows no spinner")
+    XCTAssertTrue(labeled("Searching files…").appears(within: 10), "the search shows no spinner")
     XCTAssertTrue(element("files.search-filter.all").exists, "the filters left while loading")
     try captureBoard("rd-ios-42-search-loading")
   }
@@ -3111,7 +3111,7 @@ final class BoardCaptureTests: XCTestCase {
   func testPreparingAudio() throws {
     app.launchArguments.append("--putio-harness-audio-held")
     try playMusic(path: ["files.item.3101", "files.item.3103"], track: 3103, state: "loading")
-    XCTAssertTrue(app.staticTexts["Preparing audio"].exists, "the loading state has no label")
+    XCTAssertTrue(app.staticTexts["Preparing audio…"].exists, "the loading state has no label")
     try captureBoard("rd-ios-pb-25-preparing-audio")
   }
 
@@ -3420,7 +3420,7 @@ final class BoardCaptureTests: XCTestCase {
     for _ in 0..<3 where more.frame.maxY > visibleBottom { app.swipeUp() }
     XCTAssertLessThanOrEqual(more.frame.maxY, visibleBottom, "the tab bar covers the spinner")
     XCTAssertTrue(
-      labeled("Loading more history").appears(within: 5), "the next page shows no spinner")
+      labeled("Loading more history…").appears(within: 5), "the next page shows no spinner")
     XCTAssertFalse(element("history.more-error").exists, "the held page already failed")
     try captureBoard("rd-ios-hist-09-loading-more")
   }
@@ -3442,7 +3442,7 @@ final class BoardCaptureTests: XCTestCase {
 
   func testHistoryLoading() throws {
     openHistory("slow")
-    XCTAssertTrue(labeled("Loading history").appears(within: 5), "History shows no spinner")
+    XCTAssertTrue(labeled("Loading history…").appears(within: 5), "History shows no spinner")
     XCTAssertEqual(app.navigationBars["History"].buttons.count, 0, "loading History offers More")
     showSettledTabBar()
     try captureBoard("rd-ios-hist-06-loading")
@@ -3609,7 +3609,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(signInButton.appears(within: 15), "the welcome screen never appeared")
     signInButton.tap()
     XCTAssertTrue(
-      app.buttons.matching(NSPredicate(format: "label == %@", "Checking your session"))
+      app.buttons.matching(NSPredicate(format: "label == %@", "Checking your session…"))
         .firstMatch.appears(within: 10),
       "the button never became busy")
     try captureBoard("rd-ios-ses-04-waiting")
@@ -3635,7 +3635,7 @@ final class BoardCaptureTests: XCTestCase {
   func testRestoring() throws {
     launchSavedCredential(extra: ["--putio-harness-restore-seconds", "600"])
     XCTAssertTrue(
-      app.staticTexts["Restoring your session"].appears(within: 15), "restore showed no progress")
+      app.staticTexts["Restoring your session…"].appears(within: 15), "restore showed no progress")
     try captureBoard("rd-ios-ses-13-restoring")
   }
 
@@ -3671,7 +3671,7 @@ final class BoardCaptureTests: XCTestCase {
     signOut.tap()
     app.confirmSignOut()
     XCTAssertTrue(
-      app.staticTexts["Signing out"].appears(within: 10), "sign-out showed no progress")
+      app.staticTexts["Signing out…"].appears(within: 10), "sign-out showed no progress")
     try captureBoard("rd-ios-ses-15-signing-out")
   }
 
@@ -4421,7 +4421,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Videos"].exists, "the sort menu has no Videos section")
     XCTAssertTrue(app.sortChoice("Size").exists, "the sort menu has no Size field")
     XCTAssertTrue(app.sortChoice("Z to A").exists, "the sort menu has no Z to A order")
-    XCTAssertTrue(app.sortChoice("Watched first").exists, "the sort menu has no video order")
+    XCTAssertTrue(app.sortChoice("Played first").exists, "the sort menu has no video order")
     try captureBoard("rd-ios-acc-05-default-sort")
   }
 
@@ -4713,7 +4713,7 @@ final class BoardCaptureTests: XCTestCase {
 
   func testTrashLoading() throws {
     openTrash("slow")
-    XCTAssertTrue(labeled("Loading Trash").appears(within: 5), "Trash shows no spinner")
+    XCTAssertTrue(labeled("Loading Trash…").appears(within: 5), "Trash shows no spinner")
     try captureTrashBoard("rd-ios-trash-12-loading")
   }
 
@@ -4809,7 +4809,7 @@ final class BoardCaptureTests: XCTestCase {
     openTrash("restore-rejected")
     swipeRestoreGlassOrchard()
     XCTAssertTrue(
-      app.staticTexts["Restore could not start"].appears(within: 10), "no failed restore toast")
+      app.staticTexts["Restore couldn’t start"].appears(within: 10), "no failed restore toast")
     let row = element("trash.item.4302").firstMatch
     XCTAssertTrue(row.appears(within: 5), "the refused restore lost the row")
     try captureBoard("rd-ios-trash-16-restore-failed")
@@ -4824,7 +4824,7 @@ final class BoardCaptureTests: XCTestCase {
   func testTrashStillMoving() throws {
     openTrash("still-moving")
     swipeRestoreGlassOrchard()
-    let alert = app.putioAlert("Restore could not start")
+    let alert = app.putioAlert("Restore couldn’t start")
     XCTAssertTrue(alert.appears(within: 10), "the still-moving restore never asked")
     XCTAssertTrue(
       alert.staticTexts[
@@ -4852,7 +4852,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(alert.appears(within: 5), "Delete permanently never asked")
     XCTAssertTrue(
       alert.staticTexts[
-        "“\(name)” will be removed from trash right away. This cannot be undone."
+        "“\(name)” will be removed from trash right away. This can’t be undone."
       ].exists, "the alert has no message")
     XCTAssertTrue(alert.buttons["Cancel"].exists, "the alert has no Cancel")
     XCTAssertEqual(alert.buttons["confirm-alert.confirm"].label, "Delete")
@@ -4866,7 +4866,7 @@ final class BoardCaptureTests: XCTestCase {
       "Trash never loaded")
     confirmTrashDelete(4302)
     XCTAssertTrue(
-      app.staticTexts["The request could not start"].appears(within: 10),
+      app.staticTexts["The request couldn’t start"].appears(within: 10),
       "no failed delete toast")
     XCTAssertTrue(element("trash.item.4302").exists, "the failed delete lost the row")
     XCTAssertTrue(
@@ -4915,7 +4915,7 @@ final class BoardCaptureTests: XCTestCase {
     let alert = openTrashEmptyAlert()
     XCTAssertTrue(
       alert.staticTexts[
-        "Every item in trash will be removed right away. This cannot be undone."
+        "Every item in trash will be removed right away. This can’t be undone."
       ].exists, "the alert has no message")
     XCTAssertTrue(alert.buttons["Cancel"].exists, "the alert has no Cancel")
     XCTAssertEqual(alert.buttons["confirm-alert.confirm"].label, "Empty trash")
@@ -4957,7 +4957,7 @@ final class BoardCaptureTests: XCTestCase {
     XCTAssertTrue(alert.appears(within: 5), "Delete permanently never asked")
     XCTAssertTrue(
       alert.staticTexts[
-        "They will be removed from trash right away. This cannot be undone."
+        "They will be removed from trash right away. This can’t be undone."
       ].exists, "the alert has no message")
     XCTAssertTrue(alert.buttons["Cancel"].exists, "the alert has no Cancel")
     XCTAssertEqual(alert.buttons["confirm-alert.confirm"].label, "Delete")

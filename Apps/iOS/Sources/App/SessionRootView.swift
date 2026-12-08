@@ -24,9 +24,9 @@ struct SessionRootView: View {
       case .unknown:
         SessionProgressScreen(
           title: runtime.session.isSignOutCleanupPending
-            ? String(localized: "Signing out") : String(localized: "Restoring your session"))
+            ? String(localized: "Signing out…") : String(localized: "Restoring your session…"))
       case .signingOut:
-        SessionProgressScreen(title: String(localized: "Signing out"))
+        SessionProgressScreen(title: String(localized: "Signing out…"))
       case .signedOut, .authenticating:
         // One branch keeps the welcome screen mounted under the browser
         // sheet instead of swapping in a loading screen.
@@ -119,13 +119,13 @@ struct SessionRootView: View {
         Group {
           if let failure = deepLinks.failure {
             PutioErrorStateView(
-              title: String(localized: "Cannot open link"), message: failure.message,
+              title: String(localized: "Can’t open link"), message: failure.message,
               retryTitle: failure.canRetry ? String(localized: "Try again") : nil,
               retryIdentifier: "link.retry",
               retry: failure.canRetry ? { deepLinks.retry() } : nil
             )
           } else {
-            PutioLoadingStateView(title: String(localized: "Opening link"))
+            PutioLoadingStateView(title: String(localized: "Opening link…"))
               .accessibilityIdentifier("link.loading")
           }
         }

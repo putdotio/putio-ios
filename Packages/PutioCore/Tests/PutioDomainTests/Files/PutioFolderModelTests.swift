@@ -621,7 +621,7 @@ final class PutioFolderModelTests: XCTestCase {
       (PutioRuntimeError.transient, "Couldn’t load this", "Check your connection and try again."),
       (
         PutioRuntimeError.unknown, "Couldn’t load this",
-        "put.io could not complete the request. Try again."
+        "put.io couldn’t complete the request. Try again."
       ),
       (
         PutioFolderLoadError.forbidden, "No access",
@@ -1575,7 +1575,7 @@ final class PutioFolderModelTests: XCTestCase {
       action,
       .rename(fileID: item.id, oldName: "Original.mkv", newName: "Renamed.mkv")
     )
-    XCTAssertEqual(failure.title, "Could not rename item")
+    XCTAssertEqual(failure.title, "Couldn’t rename item")
     XCTAssertTrue(model.canStartAction)
   }
 
@@ -1614,7 +1614,7 @@ final class PutioFolderModelTests: XCTestCase {
     }
     XCTAssertEqual(
       action, .setWatched(fileID: item.id, parentID: .root, name: "Episode.mkv", watched: true))
-    XCTAssertEqual(failure.title, "Could not update watch status")
+    XCTAssertEqual(failure.title, "Couldn’t update played status")
     XCTAssertTrue(model.canStartAction)
   }
 
@@ -1994,7 +1994,7 @@ final class PutioFolderModelTests: XCTestCase {
       action,
       .rename(fileID: item.id, oldName: "Original.mkv", newName: "Renamed.mkv")
     )
-    XCTAssertEqual(failure.title, "Could not rename item")
+    XCTAssertEqual(failure.title, "Couldn’t rename item")
   }
 
   func testUnresolvedPreferencesPreventSingleAndBulkDeleteWithoutOptimisticRemoval() async {
@@ -2041,7 +2041,7 @@ final class PutioFolderModelTests: XCTestCase {
     guard case .failed(_, let failure) = model.actionOutcome else {
       return XCTFail("expected failed action, got \(String(describing: model.actionOutcome))")
     }
-    XCTAssertEqual(failure.title, "Could not remove item")
+    XCTAssertEqual(failure.title, "Couldn’t remove item")
     XCTAssertEqual(model.state, .loaded(original))
   }
 
@@ -2125,7 +2125,7 @@ final class PutioFolderModelTests: XCTestCase {
       return XCTFail("expected failed restore, got \(String(describing: model.actionOutcome))")
     }
     XCTAssertEqual(fileIDs, [trashed.id])
-    XCTAssertEqual(failure.title, "Could not restore item")
+    XCTAssertEqual(failure.title, "Couldn’t restore item")
   }
 
   func testUndoAfterBulkTrashRestoresEveryRowInPlaceInOneRequest() async throws {
@@ -2283,7 +2283,7 @@ final class PutioFolderModelTests: XCTestCase {
         destinationName: destination.title
       )
     )
-    XCTAssertEqual(failure.title, "Could not move item")
+    XCTAssertEqual(failure.title, "Couldn’t move item")
   }
 
   func testMoveRejectsTheCurrentParentAndTheSourceFolder() async {
@@ -2404,7 +2404,7 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertEqual(outcome.failures.count, 1)
     XCTAssertEqual(outcome.failures[0].item, failed)
     XCTAssertEqual(outcome.failures[0].error, .transient)
-    XCTAssertEqual(outcome.failures[0].presentation?.title, "Could not remove item")
+    XCTAssertEqual(outcome.failures[0].presentation?.title, "Couldn’t remove item")
     XCTAssertEqual(model.state, .loaded(reconciled))
     XCTAssertNil(model.activeBulkAction)
     XCTAssertNil(model.bulkProgress)
@@ -2612,7 +2612,7 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertEqual(model.bulkOutcome?.succeeded, [first])
     XCTAssertEqual(model.bulkOutcome?.failures.map(\.item), [second])
     XCTAssertEqual(model.bulkOutcome?.failures.map(\.error), [.notFound])
-    XCTAssertEqual(model.bulkOutcome?.failures.first?.presentation?.title, "Could not move item")
+    XCTAssertEqual(model.bulkOutcome?.failures.first?.presentation?.title, "Couldn’t move item")
   }
 
   func testRateLimitedBatchDefersEveryLaterBatch() async throws {
@@ -3337,7 +3337,7 @@ final class PutioFolderModelTests: XCTestCase {
       return XCTFail("expected a failed sort outcome")
     }
     XCTAssertEqual(action, .sort(folderID: .root, sort: .typeAscending))
-    XCTAssertEqual(failure.title, "Couldn’t change sorting.")
+    XCTAssertEqual(failure.title, "Couldn’t change sorting")
   }
 }
 

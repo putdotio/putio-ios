@@ -31,7 +31,7 @@ struct TrashManagementView: View {
     Group {
       switch model.state {
       case .loading:
-        TrashLoadingView(accessibilityLabel: String(localized: "Loading Trash"))
+        TrashLoadingView(accessibilityLabel: String(localized: "Loading Trash…"))
           .modifier(TrashStatePlacement(.loading))
       case .failed(let failure):
         TrashErrorView(
@@ -98,7 +98,7 @@ struct TrashManagementView: View {
           .padding(PutioTheme.Spacing.space4)
           .glassEffect()
           .accessibilityElement(children: .combine)
-          .accessibilityLabel("Updating Trash")
+          .accessibilityLabel("Updating Trash…")
           .accessibilityIdentifier("trash.progress")
       }
     }
@@ -216,7 +216,7 @@ struct TrashManagementView: View {
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier("trash.more-error")
     } else {
-      PutioNextPageLoadingFooter(accessibilityLabel: String(localized: "Loading more Trash items"))
+      PutioNextPageLoadingFooter(accessibilityLabel: String(localized: "Loading more Trash items…"))
         .accessibilityIdentifier("trash.load-more")
         .task(id: pageRequest(cursor: cursor)) {
           guard !isBusyOutsidePaging else { return }
@@ -363,7 +363,7 @@ struct TrashManagementView: View {
     confirmAlert = PutioConfirmAlert(
       title: String(localized: "Empty trash?"),
       message: String(
-        localized: "Every item in trash will be removed right away. This cannot be undone."),
+        localized: "Every item in trash will be removed right away. This can’t be undone."),
       confirmTitle: String(localized: "Empty trash")
     ) { [model] in
       guard model.hasContents else { return }
@@ -475,7 +475,7 @@ struct TrashManagementView: View {
     confirmAlert = PutioConfirmAlert(
       title: String(localized: "Delete permanently?"),
       message: String(
-        localized: "“\(item.name)” will be removed from trash right away. This cannot be undone."),
+        localized: "“\(item.name)” will be removed from trash right away. This can’t be undone."),
       confirmTitle: String(localized: "Delete")
     ) { [model] in
       guard model.page?.items.contains(item) == true else { return }
@@ -488,8 +488,8 @@ struct TrashManagementView: View {
     confirmAlert = PutioConfirmAlert(
       title: String(localized: "Delete \(items.count) items permanently?"),
       message: items.count == 1
-        ? String(localized: "It will be removed from trash right away. This cannot be undone.")
-        : String(localized: "They will be removed from trash right away. This cannot be undone."),
+        ? String(localized: "It will be removed from trash right away. This can’t be undone.")
+        : String(localized: "They will be removed from trash right away. This can’t be undone."),
       confirmTitle: String(localized: "Delete")
     ) { [model] in
       let listed = Self.listed(items, in: model)

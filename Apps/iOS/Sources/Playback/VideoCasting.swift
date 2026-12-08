@@ -150,7 +150,7 @@ private struct PutioVideoCastingStatus: View {
 
   private var line: String {
     switch phase {
-    case .loading: String(localized: "Loading on \(deviceName)")
+    case .loading: String(localized: "Loading on \(deviceName)…")
     case .playing: String(localized: "Playing on \(deviceName)")
     case .failed: String(localized: "Can’t play this on \(deviceName).")
     }

@@ -361,24 +361,24 @@
         }
       }
     },
-    "Account settings could not be confirmed. Refresh to continue." : {
+    "Account settings couldn’t be confirmed. Refresh to continue." : {
       "comment" : "ios-only: no Android string for the iOS file settings screen",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Account settings could not be confirmed. Refresh to continue."
+            "value" : "Account settings couldn’t be confirmed. Refresh to continue."
           }
         }
       }
     },
-    "Account storage could not be updated after the last deletion." : {
+    "Account storage couldn’t be updated after the last deletion." : {
       "comment" : "ios-only: no Android string for the shared trash errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Account storage could not be updated after the last deletion."
+            "value" : "Account storage couldn’t be updated after the last deletion."
           }
         }
       }
@@ -824,321 +824,321 @@
         }
       }
     },
-    "Converting to MP4" : {
-      "comment" : "android: mobile_playback_conversion_title",
+    "Converting to MP4…" : {
+      "comment" : "android: mobile_playback_conversion_title | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Converting to MP4"
+            "value" : "Converting to MP4…"
           }
         }
       }
     },
-    "Could not confirm your change. Refresh account settings before continuing." : {
+    "Couldn’t confirm your change. Refresh account settings before continuing." : {
       "comment" : "ios-only: no Android string for the shared account settings errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not confirm your change. Refresh account settings before continuing."
+            "value" : "Couldn’t confirm your change. Refresh account settings before continuing."
           }
         }
       }
     },
-    "Could not convert video" : {
-      "comment" : "android: mobile_playback_conversion_start_failed",
+    "Couldn’t convert video" : {
+      "comment" : "android: mobile_playback_conversion_start_failed | differs: iOS copy uses contractions",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not convert video"
+            "value" : "Couldn’t convert video"
           }
         }
       }
     },
-    "Could not delete item" : {
+    "Couldn’t delete item" : {
       "comment" : "ios-only: no Android string for the shared file actions and sorting",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not delete item"
+            "value" : "Couldn’t delete item"
           }
         }
       }
     },
-    "Could not delete items" : {
+    "Couldn’t delete items" : {
       "comment" : "ios-only: no Android string for the shared file actions and sorting",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not delete items"
+            "value" : "Couldn’t delete items"
           }
         }
       }
     },
-    "Could not empty Trash" : {
+    "Couldn’t empty Trash" : {
       "comment" : "ios-only: no Android string for the shared trash errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not empty Trash"
+            "value" : "Couldn’t empty Trash"
           }
         }
       }
     },
-    "Could not load Trash" : {
+    "Couldn’t load Trash" : {
       "comment" : "ios-only: no Android string for the shared trash errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not load Trash"
+            "value" : "Couldn’t load Trash"
           }
         }
       }
     },
-    "Could not load files" : {
+    "Couldn’t load files" : {
       "comment" : "ios-only: no Android string for the shared file actions and sorting",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not load files"
+            "value" : "Couldn’t load files"
           }
         }
       }
     },
-    "Could not load more Trash items" : {
+    "Couldn’t load more Trash items" : {
       "comment" : "ios-only: no Android string for the shared trash errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not load more Trash items"
+            "value" : "Couldn’t load more Trash items"
           }
         }
       }
     },
-    "Could not load playback settings. Try again." : {
+    "Couldn’t load playback settings. Try again." : {
       "comment" : "android: mobile_settings_playback_error_title | differs: iOS spells out “Could not”",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not load playback settings. Try again."
+            "value" : "Couldn’t load playback settings. Try again."
           }
         }
       }
     },
-    "Could not move item" : {
+    "Couldn’t move item" : {
       "comment" : "ios-only: no Android string for the shared file actions and sorting",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not move item"
+            "value" : "Couldn’t move item"
           }
         }
       }
     },
-    "Could not move item to Trash" : {
+    "Couldn’t move item to Trash" : {
       "comment" : "ios-only: no Android string for the shared file actions and sorting",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not move item to Trash"
+            "value" : "Couldn’t move item to Trash"
           }
         }
       }
     },
-    "Could not move items to Trash" : {
+    "Couldn’t move items to Trash" : {
       "comment" : "ios-only: no Android string for the shared file actions and sorting",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not move items to Trash"
+            "value" : "Couldn’t move items to Trash"
           }
         }
       }
     },
-    "Could not open video" : {
+    "Couldn’t open video" : {
       "comment" : "android: mobile_playback_error_title | differs: iOS says the video could not be opened",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not open video"
+            "value" : "Couldn’t open video"
           }
         }
       }
     },
-    "Could not permanently delete item" : {
+    "Couldn’t permanently delete item" : {
       "comment" : "ios-only: no Android string for the shared trash errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not permanently delete item"
+            "value" : "Couldn’t permanently delete item"
           }
         }
       }
     },
-    "Could not permanently delete items" : {
+    "Couldn’t permanently delete items" : {
       "comment" : "ios-only: no Android string for the shared trash errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not permanently delete items"
+            "value" : "Couldn’t permanently delete items"
           }
         }
       }
     },
-    "Could not play video" : {
+    "Couldn’t play video" : {
       "comment" : "android: mobile_playback_error_title | differs: iOS spells out “Could not”",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not play video"
+            "value" : "Couldn’t play video"
           }
         }
       }
     },
-    "Could not refresh Trash" : {
+    "Couldn’t refresh Trash" : {
       "comment" : "ios-only: no Android string for the shared trash errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not refresh Trash"
+            "value" : "Couldn’t refresh Trash"
           }
         }
       }
     },
-    "Could not refresh account settings. Try again." : {
+    "Couldn’t refresh account settings. Try again." : {
       "comment" : "ios-only: no Android string for the shared account settings errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not refresh account settings. Try again."
+            "value" : "Couldn’t refresh account settings. Try again."
           }
         }
       }
     },
-    "Could not remove item" : {
+    "Couldn’t remove item" : {
       "comment" : "ios-only: no Android string for the shared file actions and sorting",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not remove item"
+            "value" : "Couldn’t remove item"
           }
         }
       }
     },
-    "Could not rename item" : {
+    "Couldn’t rename item" : {
       "comment" : "ios-only: no Android string for the shared file actions and sorting",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not rename item"
+            "value" : "Couldn’t rename item"
           }
         }
       }
     },
-    "Could not restore Trash" : {
+    "Couldn’t restore Trash" : {
       "comment" : "ios-only: no Android string for the shared trash errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not restore Trash"
+            "value" : "Couldn’t restore Trash"
           }
         }
       }
     },
-    "Could not restore item" : {
+    "Couldn’t restore item" : {
       "comment" : "ios-only: no Android string for the shared trash errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not restore item"
+            "value" : "Couldn’t restore item"
           }
         }
       }
     },
-    "Could not restore items" : {
+    "Couldn’t restore items" : {
       "comment" : "ios-only: no Android string for the shared trash errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not restore items"
+            "value" : "Couldn’t restore items"
           }
         }
       }
     },
-    "Could not save account settings. Try again." : {
+    "Couldn’t save account settings. Try again." : {
       "comment" : "android: mobile_settings_save_error | differs: iOS spells out “Could not”",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not save account settings. Try again."
+            "value" : "Couldn’t save account settings. Try again."
           }
         }
       }
     },
-    "Could not save playback settings. Try again." : {
+    "Couldn’t save playback settings. Try again." : {
       "comment" : "ios-only: no Android string for the shared account settings errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not save playback settings. Try again."
+            "value" : "Couldn’t save playback settings. Try again."
           }
         }
       }
     },
-    "Could not save your choice. Try again." : {
+    "Couldn’t save your choice. Try again." : {
       "comment" : "ios-only: no Android string for the shared account settings errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not save your choice. Try again."
+            "value" : "Couldn’t save your choice. Try again."
           }
         }
       }
     },
-    "Could not update watch status" : {
+    "Couldn’t update played status" : {
       "comment" : "ios-only: no Android string for the shared file actions and sorting",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not update watch status"
+            "value" : "Couldn’t update played status"
           }
         }
       }
     },
-    "Couldn’t change sorting." : {
-      "comment" : "android: mobile_files_sort_error",
+    "Couldn’t change sorting" : {
+      "comment" : "android: mobile_files_sort_error | differs: iOS drops the period from short toasts and alerts",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t change sorting."
+            "value" : "Couldn’t change sorting"
           }
         }
       }
@@ -1176,13 +1176,13 @@
         }
       }
     },
-    "Couldn’t create folder." : {
+    "Couldn’t create folder" : {
       "comment" : "ios-only: the New folder failure toast is drawn on an iOS board; Android has no key for it",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t create folder."
+            "value" : "Couldn’t create folder"
           }
         }
       }
@@ -1883,13 +1883,13 @@
         }
       }
     },
-    "Every item in trash will be removed right away. This cannot be undone." : {
-      "comment" : "android: mobile_trash_empty_confirm_message",
+    "Every item in trash will be removed right away. This can’t be undone." : {
+      "comment" : "android: mobile_trash_empty_confirm_message | differs: iOS copy uses contractions",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every item in trash will be removed right away. This cannot be undone."
+            "value" : "Every item in trash will be removed right away. This can’t be undone."
           }
         }
       }
@@ -2415,13 +2415,13 @@
         }
       }
     },
-    "Loading files" : {
-      "comment" : "android: mobile_files_loading",
+    "Loading files…" : {
+      "comment" : "android: mobile_files_loading | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading files"
+            "value" : "Loading files…"
           }
         }
       }
@@ -3053,13 +3053,13 @@
         }
       }
     },
-    "VLC is not installed" : {
+    "VLC isn’t installed" : {
       "comment" : "android: mobile_files_vlc_missing | differs: the iOS alert splits it into a title and a message",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VLC is not installed"
+            "value" : "VLC isn’t installed"
           }
         }
       }
@@ -3769,13 +3769,13 @@
         }
       }
     },
-    "Restore could not start" : {
+    "Restore couldn’t start" : {
       "comment" : "android: mobile_trash_rejected | differs: board drops the period",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restore could not start"
+            "value" : "Restore couldn’t start"
           }
         }
       }
@@ -3912,13 +3912,13 @@
         }
       }
     },
-    "Saved, but the latest account settings could not be loaded. Refresh to continue." : {
+    "Saved, but the latest account settings couldn’t be loaded. Refresh to continue." : {
       "comment" : "android: mobile_settings_refresh_error | differs: iOS board wording",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved, but the latest account settings could not be loaded. Refresh to continue."
+            "value" : "Saved, but the latest account settings couldn’t be loaded. Refresh to continue."
           }
         }
       }
@@ -3934,13 +3934,13 @@
         }
       }
     },
-    "Saving settings" : {
+    "Saving settings…" : {
       "comment" : "ios-only: no Android string for the iOS file settings screen",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saving settings"
+            "value" : "Saving settings…"
           }
         }
       }
@@ -4132,13 +4132,13 @@
         }
       }
     },
-    "Sign-in did not complete. Try again." : {
+    "Sign-in didn’t complete. Try again." : {
       "comment" : "android: mobile_welcome_failed_title | differs: iOS board wording",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign-in did not complete. Try again."
+            "value" : "Sign-in didn’t complete. Try again."
           }
         }
       }
@@ -4341,13 +4341,13 @@
         }
       }
     },
-    "That device code was not found. Check the code on the device and try again." : {
+    "That device code wasn’t found. Check the code on the device and try again." : {
       "comment" : "ios-only: no Android string for the shared account security errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That device code was not found. Check the code on the device and try again."
+            "value" : "That device code wasn’t found. Check the code on the device and try again."
           }
         }
       }
@@ -4385,24 +4385,24 @@
         }
       }
     },
-    "The request could not start" : {
+    "The request couldn’t start" : {
       "comment" : "android: mobile_trash_action_rejected | differs: iOS board wording drops the period",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The request could not start"
+            "value" : "The request couldn’t start"
           }
         }
       }
     },
-    "The video could not be played. Try again." : {
-      "comment" : "android: mobile_playback_error_player",
+    "The video couldn’t be played. Try again." : {
+      "comment" : "android: mobile_playback_error_player | differs: iOS copy uses contractions",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The video could not be played. Try again."
+            "value" : "The video couldn’t be played. Try again."
           }
         }
       }
@@ -4440,13 +4440,13 @@
         }
       }
     },
-    "This device's keychain is unavailable. Try again." : {
+    "This device’s keychain is unavailable. Try again." : {
       "comment" : "ios-only: no Android string for the shared session errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device's keychain is unavailable. Try again."
+            "value" : "This device’s keychain is unavailable. Try again."
           }
         }
       }
@@ -4517,24 +4517,24 @@
         }
       }
     },
-    "This video cannot be converted." : {
-      "comment" : "android: mobile_playback_conversion_unavailable",
+    "This video can’t be converted." : {
+      "comment" : "android: mobile_playback_conversion_unavailable | differs: iOS copy uses contractions",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This video cannot be converted."
+            "value" : "This video can’t be converted."
           }
         }
       }
     },
-    "This video is not in a format that can be played in this app yet. But since you're here, we'll start transcoding." : {
+    "This video isn’t in a format that can be played in this app yet. But since you’re here, we’ll start transcoding." : {
       "comment" : "android: mobile_playback_conversion_message | differs: iOS board wording",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This video is not in a format that can be played in this app yet. But since you're here, we'll start transcoding."
+            "value" : "This video isn’t in a format that can be played in this app yet. But since you’re here, we’ll start transcoding."
           }
         }
       }
@@ -4804,13 +4804,13 @@
         }
       }
     },
-    "Unwatched first" : {
-      "comment" : "android: mobile_files_sort_watch_ascending",
+    "Unplayed first" : {
+      "comment" : "android: mobile_files_sort_watch_ascending | differs: iOS names the watched state played",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unwatched first"
+            "value" : "Unplayed first"
           }
         }
       }
@@ -4914,13 +4914,13 @@
         }
       }
     },
-    "Watched first" : {
-      "comment" : "android: mobile_files_sort_watch_descending",
+    "Played first" : {
+      "comment" : "android: mobile_files_sort_watch_descending | differs: iOS names the watched state played",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Watched first"
+            "value" : "Played first"
           }
         }
       }
@@ -5157,46 +5157,46 @@
         }
       }
     },
-    "put.io could not complete the request. Try again." : {
+    "put.io couldn’t complete the request. Try again." : {
       "comment" : "ios-only: no Android string for the shared file actions and sorting",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "put.io could not complete the request. Try again."
+            "value" : "put.io couldn’t complete the request. Try again."
           }
         }
       }
     },
-    "put.io could not find what this action needs. Try again." : {
+    "put.io couldn’t find what this action needs. Try again." : {
       "comment" : "ios-only: no Android string for the shared account security errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "put.io could not find what this action needs. Try again."
+            "value" : "put.io couldn’t find what this action needs. Try again."
           }
         }
       }
     },
-    "put.io could not prepare this video. Try again." : {
+    "put.io couldn’t prepare this video. Try again." : {
       "comment" : "android: mobile_state_error_unavailable | differs: iOS names the video",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "put.io could not prepare this video. Try again."
+            "value" : "put.io couldn’t prepare this video. Try again."
           }
         }
       }
     },
-    "put.io did not return an activation code. Try again." : {
+    "put.io didn’t return an activation code. Try again." : {
       "comment" : "ios-only: no Android string for the shared session errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "put.io did not return an activation code. Try again."
+            "value" : "put.io didn’t return an activation code. Try again."
           }
         }
       }
@@ -5267,13 +5267,13 @@
         }
       }
     },
-    "“%@” will be removed from trash right away. This cannot be undone." : {
-      "comment" : "android: mobile_trash_delete_message",
+    "“%@” will be removed from trash right away. This can’t be undone." : {
+      "comment" : "android: mobile_trash_delete_message | differs: iOS copy uses contractions",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” will be removed from trash right away. This cannot be undone."
+            "value" : "“%@” will be removed from trash right away. This can’t be undone."
           }
         }
       }
@@ -5609,13 +5609,13 @@
         }
       }
     },
-    "Searching files" : {
+    "Searching files…" : {
       "comment" : "android: mobile_search_loading | differs: iOS board wording",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Searching files"
+            "value" : "Searching files…"
           }
         }
       }
@@ -5649,17 +5649,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter a name or keyword to search your put.io account."
-          }
-        }
-      }
-    },
-    "Can't connect to put.io" : {
-      "comment" : "ios-only: Apple TV copy; the Android snapshot covers mobile only",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Can't connect to put.io"
           }
         }
       }

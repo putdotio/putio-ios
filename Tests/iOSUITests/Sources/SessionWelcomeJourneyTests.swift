@@ -75,7 +75,7 @@ final class SessionWelcomeJourneyTests: XCTestCase {
 
     signInButton.tap()
     XCTAssertTrue(
-      waitForLabel(signInButton, "Checking your session", timeout: 5),
+      waitForLabel(signInButton, "Checking your session…", timeout: 5),
       "the button was not busy while the session was checked")
     XCTAssertFalse(signInButton.isEnabled, "the busy button still accepts taps")
     XCTAssertTrue(notice.appears(within: 10), "the failed sign-in showed no notice")
@@ -85,9 +85,9 @@ final class SessionWelcomeJourneyTests: XCTestCase {
 
     signInButton.tap()
     XCTAssertTrue(
-      waitForLabel(signInButton, "Checking your session", timeout: 5),
+      waitForLabel(signInButton, "Checking your session…", timeout: 5),
       "retrying did not start a new sign-in")
-    assertWelcome(title: "Welcome!", button: "Checking your session", notice: false)
+    assertWelcome(title: "Welcome!", button: "Checking your session…", notice: false)
     XCTAssertTrue(
       waitForStage(endingWith: ";rolling=true;dots=true", timeout: 5),
       "retrying did not return to the fresh stage")

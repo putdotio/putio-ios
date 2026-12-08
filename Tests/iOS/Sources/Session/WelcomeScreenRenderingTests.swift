@@ -72,8 +72,8 @@ final class WelcomeScreenRenderingTests: XCTestCase {
   @MainActor
   func testSessionProgressKeepsTheWordmarkAndCentresTheSpinner() throws {
     let states = [
-      ("session-restoring", SessionProgressScreen(title: "Restoring your session")),
-      ("session-signing-out", SessionProgressScreen(title: "Signing out")),
+      ("session-restoring", SessionProgressScreen(title: "Restoring your session…")),
+      ("session-signing-out", SessionProgressScreen(title: "Signing out…")),
     ]
     for (name, screen) in states {
       _ = try assertRenderingSnapshot(name: name, view: Self.phone(screen), size: Self.phoneSize)

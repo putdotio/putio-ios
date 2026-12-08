@@ -24,7 +24,7 @@ final class PutioFileRouteTests: XCTestCase {
     XCTAssertEqual(watched.orders, [.nameAscending, .nameDescending])
     XCTAssertFalse(watched.orders.contains(where: watched.isChecked))
     XCTAssertEqual(
-      PutioFolderSortChoices.videoOrders.map(\.orderTitle), ["Unwatched first", "Watched first"])
+      PutioFolderSortChoices.videoOrders.map(\.orderTitle), ["Unplayed first", "Played first"])
     XCTAssertEqual(watched.selecting(.type), .typeAscending)
     XCTAssertEqual(
       PutioFolderSortChoices.fields.map(\.menuTitle),
@@ -43,8 +43,8 @@ final class PutioFileRouteTests: XCTestCase {
       (.dateModifiedDescending, "Date modified, newest first"),
       (.typeAscending, "Type, A to Z"),
       (.typeDescending, "Type, Z to A"),
-      (.watchStatusAscending, "Unwatched first"),
-      (.watchStatusDescending, "Watched first"),
+      (.watchStatusAscending, "Unplayed first"),
+      (.watchStatusDescending, "Played first"),
     ]
     XCTAssertEqual(androidSummaries.count, PutioFolderSortKey.allCases.count * 2)
     for (sort, summary) in androidSummaries {

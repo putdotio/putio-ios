@@ -411,13 +411,13 @@
         }
       }
     },
-    "Cannot open link" : {
+    "Can’t open link" : {
       "comment" : "ios-only: no Android string for the iOS link and cast shell",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cannot open link"
+            "value" : "Can’t open link"
           }
         }
       }
@@ -488,13 +488,13 @@
         }
       }
     },
-    "Changes to your downloads could not be saved on this device. Try again." : {
+    "Changes to your downloads couldn’t be saved on this device. Try again." : {
       "comment" : "ios-only: no Android string for the iOS offline downloads",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Changes to your downloads could not be saved on this device. Try again."
+            "value" : "Changes to your downloads couldn’t be saved on this device. Try again."
           }
         }
       }
@@ -510,13 +510,13 @@
         }
       }
     },
-    "Checking your session" : {
-      "comment" : "android: mobile_auth_validating",
+    "Checking your session…" : {
+      "comment" : "android: mobile_auth_validating | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Checking your session"
+            "value" : "Checking your session…"
           }
         }
       }
@@ -697,57 +697,57 @@
         }
       }
     },
-    "Could not load more folders" : {
+    "Couldn’t load more folders" : {
       "comment" : "ios-only: no Android string for the iOS move picker",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not load more folders"
+            "value" : "Couldn’t load more folders"
           }
         }
       }
     },
-    "Could not refresh" : {
+    "Couldn’t refresh" : {
       "comment" : "android: mobile_files_refresh_error | differs: iOS spells out “Could not”",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not refresh"
+            "value" : "Couldn’t refresh"
           }
         }
       }
     },
-    "Could not remove download" : {
+    "Couldn’t remove download" : {
       "comment" : "ios-only: Android removes downloads without writing a queue first, so it has no removal-failure copy",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not remove download"
+            "value" : "Couldn’t remove download"
           }
         }
       }
     },
-    "Could not remove downloads" : {
+    "Couldn’t remove downloads" : {
       "comment" : "ios-only: Android removes downloads without writing a queue first, so it has no removal-failure copy",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not remove downloads"
+            "value" : "Couldn’t remove downloads"
           }
         }
       }
     },
-    "Could not save downloads" : {
+    "Couldn’t save downloads" : {
       "comment" : "ios-only: no Android string for the iOS offline downloads",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not save downloads"
+            "value" : "Couldn’t save downloads"
           }
         }
       }
@@ -763,13 +763,13 @@
         }
       }
     },
-    "Couldn’t create folder." : {
+    "Couldn’t create folder" : {
       "comment" : "ios-only: the New folder failure toast is drawn on an iOS board; Android has no key for it",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t create folder."
+            "value" : "Couldn’t create folder"
           }
         }
       }
@@ -884,13 +884,13 @@
         }
       }
     },
-    "Couldn’t rename." : {
+    "Couldn’t rename" : {
       "comment" : "android: mobile_files_rename_error | differs: the toast carries Try again as its action",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t rename."
+            "value" : "Couldn’t rename"
           }
         }
       }
@@ -1028,13 +1028,13 @@
         }
       }
     },
-    "“%@” will be removed from trash right away. This cannot be undone." : {
-      "comment" : "android: mobile_trash_delete_message",
+    "“%@” will be removed from trash right away. This can’t be undone." : {
+      "comment" : "android: mobile_trash_delete_message | differs: iOS copy uses contractions",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” will be removed from trash right away. This cannot be undone."
+            "value" : "“%@” will be removed from trash right away. This can’t be undone."
           }
         }
       }
@@ -1303,13 +1303,13 @@
         }
       }
     },
-    "Every item in trash will be removed right away. This cannot be undone." : {
-      "comment" : "android: mobile_trash_empty_confirm_message",
+    "Every item in trash will be removed right away. This can’t be undone." : {
+      "comment" : "android: mobile_trash_empty_confirm_message | differs: iOS copy uses contractions",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every item in trash will be removed right away. This cannot be undone."
+            "value" : "Every item in trash will be removed right away. This can’t be undone."
           }
         }
       }
@@ -1790,13 +1790,13 @@
         }
       }
     },
-    "It will be removed from trash right away. This cannot be undone." : {
+    "It will be removed from trash right away. This can’t be undone." : {
       "comment" : "android: mobile_trash_delete_selected_message | differs: iOS keys each plural form apart because the message prints no count",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "It will be removed from trash right away. This cannot be undone."
+            "value" : "It will be removed from trash right away. This can’t be undone."
           }
         }
       }
@@ -1900,24 +1900,24 @@
         }
       }
     },
-    "Loading" : {
-      "comment" : "android: mobile_state_loading",
+    "Loading…" : {
+      "comment" : "android: mobile_state_loading | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading"
+            "value" : "Loading…"
           }
         }
       }
     },
-    "Loading account settings" : {
-      "comment" : "android: mobile_settings_loading",
+    "Loading account settings…" : {
+      "comment" : "android: mobile_settings_loading | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading account settings"
+            "value" : "Loading account settings…"
           }
         }
       }
@@ -1933,13 +1933,13 @@
         }
       }
     },
-    "Loading history" : {
-      "comment" : "android: mobile_history_loading",
+    "Loading history…" : {
+      "comment" : "android: mobile_history_loading | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading history"
+            "value" : "Loading history…"
           }
         }
       }
@@ -1966,68 +1966,68 @@
         }
       }
     },
-    "Loading more files" : {
-      "comment" : "android: mobile_files_loading_more",
+    "Loading more files…" : {
+      "comment" : "android: mobile_files_loading_more | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading more files"
+            "value" : "Loading more files…"
           }
         }
       }
     },
-    "Loading more folders" : {
+    "Loading more folders…" : {
       "comment" : "ios-only: no Android string for the iOS move picker",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading more folders"
+            "value" : "Loading more folders…"
           }
         }
       }
     },
-    "Loading more history" : {
-      "comment" : "android: mobile_history_loading_more",
+    "Loading more history…" : {
+      "comment" : "android: mobile_history_loading_more | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading more history"
+            "value" : "Loading more history…"
           }
         }
       }
     },
-    "Loading more results" : {
-      "comment" : "android: mobile_search_loading_more",
+    "Loading more results…" : {
+      "comment" : "android: mobile_search_loading_more | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading more results"
+            "value" : "Loading more results…"
           }
         }
       }
     },
-    "Loading more Trash items" : {
+    "Loading more Trash items…" : {
       "comment" : "ios-only: no Android string for the iOS trash screen",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading more Trash items"
+            "value" : "Loading more Trash items…"
           }
         }
       }
     },
-    "Loading on %@" : {
-      "comment" : "android: mobile_cast_loading_on",
+    "Loading on %@…" : {
+      "comment" : "android: mobile_cast_loading_on | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading on %@"
+            "value" : "Loading on %@…"
           }
         }
       }
@@ -2043,13 +2043,13 @@
         }
       }
     },
-    "Loading Trash" : {
+    "Loading Trash…" : {
       "comment" : "android: mobile_trash_loading | differs: iOS board wording",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading Trash"
+            "value" : "Loading Trash…"
           }
         }
       }
@@ -2265,46 +2265,46 @@
         }
       }
     },
-    "Nothing was removed because this iPad could not save the change. Remove the download again." : {
+    "Nothing was removed because this iPad couldn’t save the change. Remove the download again." : {
       "comment" : "ios-only: Android removes downloads without writing a queue first, so it has no removal-failure copy",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing was removed because this iPad could not save the change. Remove the download again."
+            "value" : "Nothing was removed because this iPad couldn’t save the change. Remove the download again."
           }
         }
       }
     },
-    "Nothing was removed because this iPad could not save the change. Remove the downloads again." : {
+    "Nothing was removed because this iPad couldn’t save the change. Remove the downloads again." : {
       "comment" : "ios-only: Android removes downloads without writing a queue first, so it has no removal-failure copy",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing was removed because this iPad could not save the change. Remove the downloads again."
+            "value" : "Nothing was removed because this iPad couldn’t save the change. Remove the downloads again."
           }
         }
       }
     },
-    "Nothing was removed because this iPhone could not save the change. Remove the download again." : {
+    "Nothing was removed because this iPhone couldn’t save the change. Remove the download again." : {
       "comment" : "ios-only: Android removes downloads without writing a queue first, so it has no removal-failure copy",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing was removed because this iPhone could not save the change. Remove the download again."
+            "value" : "Nothing was removed because this iPhone couldn’t save the change. Remove the download again."
           }
         }
       }
     },
-    "Nothing was removed because this iPhone could not save the change. Remove the downloads again." : {
+    "Nothing was removed because this iPhone couldn’t save the change. Remove the downloads again." : {
       "comment" : "ios-only: Android removes downloads without writing a queue first, so it has no removal-failure copy",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing was removed because this iPhone could not save the change. Remove the downloads again."
+            "value" : "Nothing was removed because this iPhone couldn’t save the change. Remove the downloads again."
           }
         }
       }
@@ -2430,24 +2430,24 @@
         }
       }
     },
-    "Opening file" : {
+    "Opening file…" : {
       "comment" : "ios-only: no Android string for the iOS history screen",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opening file"
+            "value" : "Opening file…"
           }
         }
       }
     },
-    "Opening link" : {
+    "Opening link…" : {
       "comment" : "ios-only: no Android string for the iOS link and cast shell",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opening link"
+            "value" : "Opening link…"
           }
         }
       }
@@ -2672,24 +2672,24 @@
         }
       }
     },
-    "Preparing audio" : {
-      "comment" : "android: mobile_playback_loading_audio",
+    "Preparing audio…" : {
+      "comment" : "android: mobile_playback_loading_audio | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preparing audio"
+            "value" : "Preparing audio…"
           }
         }
       }
     },
-    "Preparing video" : {
-      "comment" : "android: mobile_playback_loading",
+    "Preparing video…" : {
+      "comment" : "android: mobile_playback_loading | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preparing video"
+            "value" : "Preparing video…"
           }
         }
       }
@@ -2969,13 +2969,13 @@
         }
       }
     },
-    "They will be removed from trash right away. This cannot be undone." : {
+    "They will be removed from trash right away. This can’t be undone." : {
       "comment" : "android: mobile_trash_delete_selected_message | differs: iOS keys each plural form apart because the message prints no count",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "They will be removed from trash right away. This cannot be undone."
+            "value" : "They will be removed from trash right away. This can’t be undone."
           }
         }
       }
@@ -3134,13 +3134,13 @@
         }
       }
     },
-    "Updating file order" : {
-      "comment" : "android: mobile_files_sorting",
+    "Updating file order…" : {
+      "comment" : "android: mobile_files_sorting | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Updating file order"
+            "value" : "Updating file order…"
           }
         }
       }
@@ -3211,13 +3211,13 @@
         }
       }
     },
-    "put.io could not prepare this file. Try again." : {
+    "put.io couldn’t prepare this file. Try again." : {
       "comment" : "ios-only: no Android string for the iOS offline downloads",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "put.io could not prepare this file. Try again."
+            "value" : "put.io couldn’t prepare this file. Try again."
           }
         }
       }
@@ -3332,13 +3332,13 @@
         }
       }
     },
-    "Restoring your session" : {
-      "comment" : "android: mobile_auth_restoring",
+    "Restoring your session…" : {
+      "comment" : "android: mobile_auth_restoring | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restoring your session"
+            "value" : "Restoring your session…"
           }
         }
       }
@@ -3376,13 +3376,13 @@
         }
       }
     },
-    "Revoking" : {
+    "Revoking…" : {
       "comment" : "ios-only: no Android string for the iOS account security, devices, data and About screens",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revoking"
+            "value" : "Revoking…"
           }
         }
       }
@@ -3541,13 +3541,13 @@
         }
       }
     },
-    "Signing out" : {
-      "comment" : "android: mobile_auth_signing_out",
+    "Signing out…" : {
+      "comment" : "android: mobile_auth_signing_out | differs: iOS ends in-progress labels with an ellipsis",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Signing out"
+            "value" : "Signing out…"
           }
         }
       }
@@ -3651,68 +3651,68 @@
         }
       }
     },
-    "The conversion did not finish. Try again." : {
+    "The conversion didn’t finish. Try again." : {
       "comment" : "ios-only: no Android string for the iOS offline downloads",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The conversion did not finish. Try again."
+            "value" : "The conversion didn’t finish. Try again."
           }
         }
       }
     },
-    "The download could not finish. Try again." : {
+    "The download couldn’t finish. Try again." : {
       "comment" : "android: mobile_downloads_status_failed_unexpected | differs: iOS board wording",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The download could not finish. Try again."
+            "value" : "The download couldn’t finish. Try again."
           }
         }
       }
     },
-    "This device is out of space, so changes to your downloads were not saved. Free up storage and try again." : {
+    "This device is out of space, so changes to your downloads weren’t saved. Free up storage and try again." : {
       "comment" : "ios-only: no Android string for the iOS offline downloads",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device is out of space, so changes to your downloads were not saved. Free up storage and try again."
+            "value" : "This device is out of space, so changes to your downloads weren’t saved. Free up storage and try again."
           }
         }
       }
     },
-    "This item cannot be opened right now. Check Files, then try again." : {
-      "comment" : "android: mobile_navigation_blocked",
+    "This item can’t be opened right now. Check Files, then try again." : {
+      "comment" : "android: mobile_navigation_blocked | differs: iOS copy uses contractions",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This item cannot be opened right now. Check Files, then try again."
+            "value" : "This item can’t be opened right now. Check Files, then try again."
           }
         }
       }
     },
-    "This item could not be found." : {
+    "This item couldn’t be found." : {
       "comment" : "ios-only: no Android string for the iOS deep-link errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This item could not be found."
+            "value" : "This item couldn’t be found."
           }
         }
       }
     },
-    "This link cannot be opened in this app yet." : {
+    "This link can’t be opened in this app yet." : {
       "comment" : "ios-only: no Android string for the iOS deep-link errors",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This link cannot be opened in this app yet."
+            "value" : "This link can’t be opened in this app yet."
           }
         }
       }
@@ -3779,17 +3779,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Up next"
-          }
-        }
-      }
-    },
-    "Updating Trash" : {
-      "comment" : "ios-only: no Android string for the iOS trash screen",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Updating Trash"
           }
         }
       }
@@ -3905,24 +3894,24 @@
         }
       }
     },
-    "Copied “%@” to %@." : {
-      "comment" : "android: mobile_files_copied",
+    "Copied “%@” to %@" : {
+      "comment" : "android: mobile_files_copied | differs: iOS drops the period from short toasts and alerts",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copied “%@” to %@."
+            "value" : "Copied “%@” to %@"
           }
         }
       }
     },
-    "Couldn’t copy “%@” to %@." : {
-      "comment" : "android: mobile_files_copy_failed",
+    "Couldn’t copy “%@” to %@" : {
+      "comment" : "android: mobile_files_copy_failed | differs: iOS drops the period from short toasts and alerts",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t copy “%@” to %@."
+            "value" : "Couldn’t copy “%@” to %@"
           }
         }
       }
@@ -4048,7 +4037,7 @@
         }
       }
     },
-    "Couldn’t mark %lld items as played." : {
+    "Couldn’t mark %lld items as played" : {
       "comment" : "android: mobile_files_mark_watched_failed_many | differs: played-state wording, Android renames it in its played-state change",
       "localizations" : {
         "en" : {
@@ -4063,7 +4052,7 @@
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Couldn’t mark %lld items as played."
+                  "value" : "Couldn’t mark %lld items as played"
                 }
               }
             }
@@ -4071,7 +4060,7 @@
         }
       }
     },
-    "Couldn’t mark %lld items as unplayed." : {
+    "Couldn’t mark %lld items as unplayed" : {
       "comment" : "android: mobile_files_mark_unwatched_failed_many | differs: played-state wording, Android renames it in its played-state change",
       "localizations" : {
         "en" : {
@@ -4086,7 +4075,7 @@
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Couldn’t mark %lld items as unplayed."
+                  "value" : "Couldn’t mark %lld items as unplayed"
                 }
               }
             }

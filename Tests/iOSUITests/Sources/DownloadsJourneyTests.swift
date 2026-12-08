@@ -175,7 +175,7 @@ final class DownloadsJourneyTests: XCTestCase {
     signIn()
 
     // Restore's write fails at launch and is reported over Files.
-    let unsaved = app.putioAlert("Could not save downloads")
+    let unsaved = app.putioAlert("Couldn’t save downloads")
     XCTAssertTrue(unsaved.appears(within: 10))
 
     // Nothing else writes yet, so only the retry's own failure can bring the

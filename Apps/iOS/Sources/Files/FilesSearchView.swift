@@ -314,7 +314,7 @@ struct FilesSearchView: View {
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
               } else {
-                ProgressView("Loading more results")
+                ProgressView("Loading more results…")
                   .task(
                     id: PageRequest(
                       cursor: cursor, generation: model.generation, isSearching: model.isSearching,

@@ -109,7 +109,7 @@ public final class PutioAppConfigModel {
           let message = Self.message(
             for: error,
             fallback: String(
-              localized: "Could not load playback settings. Try again.", bundle: .module))
+              localized: "Couldn’t load playback settings. Try again.", bundle: .module))
         else { return }
         failure = message
       }
@@ -190,7 +190,7 @@ public final class PutioAppConfigModel {
           let message = Self.message(
             for: error,
             fallback: String(
-              localized: "Could not save playback settings. Try again.", bundle: .module))
+              localized: "Couldn’t save playback settings. Try again.", bundle: .module))
         else { return .skipped }
         failure = message
         failedWrite = write

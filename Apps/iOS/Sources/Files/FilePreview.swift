@@ -1212,7 +1212,7 @@ struct PutioPreviewPage: View {
     case .loading where !isCurrent:
       Color.black
     case .loading:
-      PutioLoadingStateView(title: String(localized: "Loading"), titleVisibility: .hidden)
+      PutioLoadingStateView(title: String(localized: "Loading…"), titleVisibility: .hidden)
         .ignoresSafeArea()
         .accessibilityIdentifier("preview.loading")
     case .image(let image):
