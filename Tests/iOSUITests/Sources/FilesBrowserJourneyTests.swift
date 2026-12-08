@@ -1889,8 +1889,17 @@ final class FilesBrowserJourneyTests: XCTestCase {
     season.tap()
 
     let retry = element(identifier: "files.retry.440")
+    XCTAssertTrue(
+      app.staticTexts["You don’t have access to this folder."].appears(within: 10),
+      "never said the folder is forbidden")
+    XCTAssertTrue(app.staticTexts["No access"].exists, "the forbidden folder has no title")
+    addScreenshot(named: "runtime-folder-forbidden")
+    XCTAssertFalse(retry.exists, "the forbidden folder offers Try again")
+    app.navigationBars.buttons["BackButton"].tap()
+    XCTAssertTrue(waitUntilHittable(season, timeout: 5), "leaving the forbidden folder failed")
+    season.tap()
+
     let reasons = [
-      "You don’t have access to this folder.",
       "put.io is receiving too many requests. Try again shortly.",
       "put.io is temporarily unavailable. Try again.",
     ]
@@ -1898,7 +1907,6 @@ final class FilesBrowserJourneyTests: XCTestCase {
       XCTAssertTrue(app.staticTexts[reason].appears(within: 10), "never said: \(reason)")
       XCTAssertTrue(app.staticTexts["Couldn’t load this"].exists, "the failure has no title")
       XCTAssertTrue(app.navigationBars["Low Tide"].exists, "the failure lost its folder")
-      if reason == reasons[0] { addScreenshot(named: "runtime-folder-forbidden") }
       XCTAssertTrue(waitUntilHittable(retry, timeout: 5), "the failure offers no Try again")
       retry.tap()
     }
@@ -1911,6 +1919,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       "the offline state does not say it retries")
     XCTAssertFalse(
       element(identifier: "files.offline-banner").exists, "the banner shows with no downloads")
+    XCTAssertFalse(retry.exists, "the offline state offers Try again while it retries")
     addScreenshot(named: "runtime-folder-offline")
     let header = element(identifier: "files.header.440")
     XCTAssertTrue(header.appears(within: 15), "the offline folder never retried on its own")
