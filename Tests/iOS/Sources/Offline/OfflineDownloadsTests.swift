@@ -414,10 +414,10 @@ final class OfflineDownloadsTests: XCTestCase {
       fileID: audio, parentID: .root, name: "Song.mp3", kind: .audio, playbackMethod: .directPlay)
     await settle()
 
-    XCTAssertEqual(Set(engine.started.map(\.0)), [standard, audio])
+    XCTAssertEqual(engine.started.map(\.0), [standard])
     XCTAssertEqual(engine.started.first { $0.0 == standard }?.1.pathExtension, "m3u8")
-    XCTAssertEqual(engine.startedOriginals.map(\.0), [directPlay])
-    XCTAssertEqual(engine.startedOriginals.first?.1, original)
+    XCTAssertEqual(Set(engine.startedOriginals.map(\.0)), [directPlay, audio])
+    XCTAssertEqual(engine.startedOriginals.first { $0.0 == directPlay }?.1, original)
     let package = engine.originalDirectory(for: directPlay)
     let stored = PutioOfflineOriginalPackage.subtitles(in: package)
     XCTAssertEqual(stored.map(\.languageCode), ["en", "tr"])
@@ -539,12 +539,13 @@ final class OfflineDownloadsTests: XCTestCase {
       queue.enqueue(fileID: PutioFileID(rawValue: id), parentID: .root, name: "\(id)", kind: kind)
     }
     await settle()
-    XCTAssertEqual(engine.started.map(\.0.rawValue), [1, 2])
+    XCTAssertEqual(engine.started.map(\.0.rawValue), [1])
+    XCTAssertEqual(engine.startedOriginals.map(\.0.rawValue), [2])
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 3))?.stage, .queued)
 
     try engine.finish(PutioFileID(rawValue: 1), at: directory)
     await settle()
-    XCTAssertEqual(engine.started.map(\.0.rawValue), [1, 2, 3])
+    XCTAssertEqual(engine.started.map(\.0.rawValue), [1, 3])
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 1))?.stage, .completed)
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 1))?.resumePositionSeconds, 7)
     XCTAssertGreaterThan(queue.storedBytes, 0)
@@ -956,13 +957,56 @@ final class OfflineDownloadsTests: XCTestCase {
     let fileID = PutioFileID(rawValue: 1)
     queue.enqueue(fileID: fileID, parentID: .root, name: "a.m4a", kind: .audio)
     await settle()
-    let location = directory.appending(path: "1.m4a")
-    try Data(count: 85_000).write(to: location)
-    engine.onLocation?(fileID, location)
+    try Data(count: 85_000).write(
+      to: PutioOfflineOriginalPackage.transferURL(in: engine.originalDirectory(for: fileID)))
     engine.onFinished?(fileID, nil)
     await settle()
     XCTAssertEqual(queue.item(for: fileID)?.stage, .completed)
     XCTAssertGreaterThanOrEqual(queue.item(for: fileID)?.storedBytes ?? 0, 85_000)
+  }
+
+  func testAnAudioDownloadStoresAPlainFileThePlayerOpensFromDisk() async throws {
+    let queue = makeQueue()
+    let song = PutioFileID(rawValue: 408)
+    queue.enqueue(fileID: song, parentID: .root, name: "Song.mp3", kind: .audio)
+    await settle()
+    XCTAssertEqual(engine.startedOriginals.map(\.0), [song])
+    XCTAssertEqual(
+      engine.startedOriginals.first?.1, URL(string: "https://media.test/408.m3u8")!)
+    XCTAssertTrue(engine.started.isEmpty, "audio went through an asset download")
+
+    try engine.finishOriginal(song)
+    try await settle { queue.item(for: song)?.stage == .completed }
+    let stored = try XCTUnwrap(queue.item(for: song))
+    XCTAssertEqual(stored.storedAudioTracks, [], "a stored song read tracks from a package")
+    XCTAssertGreaterThanOrEqual(stored.storedBytes, 2_048)
+    let source = try XCTUnwrap(queue.localSource(for: song))
+    XCTAssertTrue(source.url.isFileURL)
+    XCTAssertEqual(source.url.lastPathComponent, "original.mp3")
+    XCTAssertEqual(source.startFromSeconds, 7)
+    XCTAssertEqual(try Data(contentsOf: source.url).count, 2_048)
+  }
+
+  func testRestoreMarksAudioStoredAsAnAssetPackageMissing() async throws {
+    let song = PutioFileID(rawValue: 408)
+    let location = directory.appending(path: "408.movpkg")
+    try FileManager.default.createDirectory(at: location, withIntermediateDirectories: true)
+    try Data(count: 512).write(to: location.appending(path: "segment.bin"))
+    try PutioOfflineStore(directory: directory).save(
+      items: [
+        PutioOfflineItem(
+          id: song, parentID: .root, name: "Song.mp3", kind: .audio, createdAt: .now,
+          stage: .completed, localPath: location.path, storedBytes: 512, storedAudioTracks: [],
+          storedSubtitleTracks: [], resumePositionSeconds: 0, pendingPositionSeconds: nil,
+          estimatedBytes: 512)
+      ], concurrencyLimit: 2)
+    let queue = makeQueue()
+    await queue.restore()
+    await settle()
+
+    XCTAssertEqual(queue.item(for: song)?.stage, .missing)
+    XCTAssertNil(queue.localSource(for: song))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: location.path))
   }
 
   func testQueuePersistsAndRestoresPausingOrphanedDownloads() async throws {
@@ -1267,12 +1311,13 @@ final class OfflineDownloadsTests: XCTestCase {
     queue.enqueue(fileID: PutioFileID(rawValue: 2), parentID: .root, name: "b", kind: .audio)
     await settle()
     XCTAssertEqual(engine.started.map(\.0.rawValue), [1], "nothing new starts offline")
+    XCTAssertEqual(engine.startedOriginals.map(\.0.rawValue), [], "nothing new starts offline")
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 2))?.stage, .queued)
 
     queue.setOnline(true)
     await settle()
     XCTAssertEqual(queue.item(for: first)?.stage, .downloading(progress: 0.4))
-    XCTAssertEqual(engine.started.map(\.0.rawValue), [1, 2])
+    XCTAssertEqual(engine.startedOriginals.map(\.0.rawValue), [2])
 
     queue.setOnline(false)
     engine.onProgress?(first, 0.5)
@@ -1770,7 +1815,8 @@ final class OfflineDownloadsTests: XCTestCase {
     queue.enqueue(fileID: PutioFileID(rawValue: 10), parentID: .root, name: "j", kind: .audio)
     queue.enqueue(fileID: PutioFileID(rawValue: 11), parentID: .root, name: "k", kind: .audio)
     await settle()
-    XCTAssertEqual(engine.started.map(\.0.rawValue), [10, 11], "the paused item held no slot")
+    XCTAssertEqual(
+      engine.startedOriginals.map(\.0.rawValue), [10, 11], "the paused item held no slot")
   }
 
   func testPausingAConversionCountsNoBytesOnTheDevice() async throws {
@@ -1888,7 +1934,8 @@ final class OfflineDownloadsTests: XCTestCase {
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 20))?.stage, .completed)
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 21))?.stage, .completed)
     XCTAssertEqual(Set(notified), [20, 21])
-    XCTAssertEqual(engine.started.map(\.0.rawValue), [22], "freed slots started the queued item")
+    XCTAssertEqual(
+      engine.startedOriginals.map(\.0.rawValue), [22], "freed slots started the queued item")
   }
 
   func testAFailedDownloadNotifiesOnceAndAPausedOneStaysQuiet() async {
@@ -2891,7 +2938,7 @@ final class OfflineDownloadsTests: XCTestCase {
     let fileID = PutioFileID(rawValue: 1)
     queue.enqueue(fileID: fileID, parentID: .root, name: "a", kind: .audio)
     await settle()
-    try engine.finish(fileID, at: directory)
+    try engine.finishOriginal(fileID)
     await settle()
     let document = directory.appending(path: "queue.json")
     var saved = try XCTUnwrap(
