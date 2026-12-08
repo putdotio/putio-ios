@@ -68,6 +68,8 @@ struct PutioOfflineItem: Identifiable, Codable, Equatable, Sendable {
 
   var isOriginal: Bool { playbackMethod == .directPlay }
 
+  var storesPlainFile: Bool { isOriginal || kind == .audio }
+
   /// The stored size, shown only once the download completes; a partial
   /// package's byte count is not a size the user can act on.
   var storedSizeText: String? {

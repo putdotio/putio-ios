@@ -278,6 +278,15 @@ final class PutioOfflineQueue {
     guard isLive() else { return }
     var lostWaiters: [(PutioFileID, String)] = []
     for index in items.indices {
+      if downloadsAudioAsAnAsset(items[index], alive: alive) {
+        let fileID = items[index].id
+        let held = !isWaitingForSlot(fileID) && isPaused(items[index].stage)
+        resumeWhenFree.removeAll { $0 == fileID }
+        items[index].stage = held ? .paused(progress: 0) : .queued
+        engine.cancel(fileID: fileID)
+        deleteLocalAsset(for: fileID)
+        continue
+      }
       switch items[index].stage {
       case .downloading(let progress) where !alive.contains(items[index].id),
         .waitingForNetwork(let progress) where !alive.contains(items[index].id):
@@ -311,6 +320,11 @@ final class PutioOfflineQueue {
       case .completed where !(items[index].localPath.map { packageExists($0) } ?? false):
         deleteLocalAsset(for: items[index].id)
         items[index].stage = .missing
+      case .completed
+      where items[index].kind == .audio
+        && items[index].localPath.map { $0.hasSuffix(".movpkg") } == true:
+        deleteLocalAsset(for: items[index].id)
+        items[index].stage = .missing
       default:
         break
       }
@@ -333,9 +347,23 @@ final class PutioOfflineQueue {
     schedule()
   }
 
+  private func downloadsAudioAsAnAsset(_ item: PutioOfflineItem, alive: Set<PutioFileID>) -> Bool {
+    guard item.kind == .audio else { return false }
+    switch item.stage {
+    case .downloading:
+      guard let localPath = item.localPath else { return true }
+      return localPath != Self.relativePath(for: engine.originalDirectory(for: item.id))
+    case .waitingForNetwork, .paused:
+      guard let localPath = item.localPath else { return alive.contains(item.id) }
+      return localPath != Self.relativePath(for: engine.originalDirectory(for: item.id))
+    default:
+      return false
+    }
+  }
+
   private func packageIsFinished(fileID: PutioFileID, localPath: String) async -> Bool {
     let url = Self.localURL(for: localPath)
-    guard let item = item(for: fileID), item.isOriginal else { return await isPlayable(url) }
+    guard let item = item(for: fileID), item.storesPlainFile else { return await isPlayable(url) }
     return PutioOfflineOriginalPackage.finish(
       directory: url, name: item.name, fileManager: fileManager)
   }
@@ -358,13 +386,17 @@ final class PutioOfflineQueue {
     let url = Self.localURL(for: localPath)
     let readTracks = readTracks
     let readOriginalTracks = readOriginalTracks
-    let original = item(for: fileID).flatMap { $0.isOriginal ? $0.name : nil }
+    let stored = item(for: fileID)
+    let original = stored.flatMap { $0.isOriginal ? $0.name : nil }
+    let plainAudio = stored?.kind == .audio
     let fileManager = fileManager
     let measure = measurePackage
     Task { @MainActor [weak self] in
       let tracks: (audio: [PutioOfflineTrack], subtitles: [PutioOfflineTrack])
       if let original {
         tracks = await readOriginalTracks(url, original)
+      } else if plainAudio {
+        tracks = ([], [])
       } else {
         tracks = await readTracks(url)
       }
@@ -777,6 +809,12 @@ final class PutioOfflineQueue {
     }
     let resume = item.pendingPositionSeconds ?? item.resumePositionSeconds
     let url = playbackURL(localPath)
+    if item.kind == .audio {
+      let isPackage = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+      return PutioPlaybackSource(
+        url: isPackage ? PutioOfflineOriginalPackage.mediaURL(in: url, name: item.name) : url,
+        startFromSeconds: resume, facts: .download(method: nil))
+    }
     guard item.isOriginal else {
       return PutioPlaybackSource(
         url: url, startFromSeconds: resume, facts: .download(method: item.playbackMethod))
@@ -912,7 +950,7 @@ final class PutioOfflineQueue {
     streamEstimated.remove(fileID)
     do {
       try checkActiveWork()
-      if item.isOriginal {
+      if item.storesPlainFile {
         try await downloadOriginal(item)
         return
       }
@@ -992,7 +1030,19 @@ final class PutioOfflineQueue {
 
   private func downloadOriginal(_ item: PutioOfflineItem) async throws {
     let fileID = item.id
-    let original = try await resolveOriginal(fileID)
+    let original: PutioOfflineOriginal
+    if item.isOriginal {
+      original = try await resolveOriginal(fileID)
+    } else {
+      guard case .ready(let source) = try await resolve(fileID, item.kind) else {
+        try checkActiveWork()
+        fail(fileID, .conversion)
+        return
+      }
+      original = PutioOfflineOriginal(
+        file: PutioFileDownloadSource(id: fileID, kind: .audio, name: item.name, url: source.url),
+        subtitles: [], startFromSeconds: source.startFromSeconds)
+    }
     try checkActiveWork()
     var subtitles: [(subtitle: PutioCastSubtitle, data: Data)] = []
     for subtitle in original.subtitles {
@@ -1031,8 +1081,10 @@ final class PutioOfflineQueue {
       $0.localPath = relativePath
       $0.stage = .downloading(progress: 0)
       $0.resumePositionSeconds = original.startFromSeconds
-      $0.enginePlaysOriginal = original.enginePlays
-      $0.durationSeconds = original.durationSeconds
+      if item.isOriginal {
+        $0.enginePlaysOriginal = original.enginePlays
+        $0.durationSeconds = original.durationSeconds
+      }
     }
     try await engine.startOriginal(fileID: fileID, url: original.file.url)
     guard isLive() else { return }
@@ -1186,7 +1238,7 @@ final class PutioOfflineQueue {
     case .downloading, .waitingForNetwork, .paused: break
     default: return
     }
-    if items[index].isOriginal,
+    if items[index].storesPlainFile,
       !PutioOfflineOriginalPackage.finish(
         directory: Self.localURL(for: localPath), name: items[index].name,
         fileManager: fileManager)
