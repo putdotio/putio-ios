@@ -303,6 +303,7 @@ public struct PutioToggleRow: View {
         .multilineTextAlignment(.leading)
       }
       .putioSwitchTint()
+      .putioSwitchRowStyle()
     }
   }
 }
@@ -985,6 +986,32 @@ private struct PutioSettingsSeparatorLeading: ViewModifier {
     #endif
   }
 }
+
+extension View {
+  fileprivate func putioSwitchRowStyle() -> some View {
+    #if os(iOS)
+      toggleStyle(PutioSwitchRowStyle())
+    #else
+      self
+    #endif
+  }
+}
+
+#if os(iOS)
+  private struct PutioSwitchRowStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+      HStack(spacing: PutioTheme.Spacing.space2) {
+        configuration.label
+          .frame(maxWidth: .infinity, alignment: .leading)
+        Toggle(isOn: configuration.$isOn) { configuration.label }
+          .labelsHidden()
+      }
+      .accessibilityRepresentation {
+        Toggle(isOn: configuration.$isOn) { configuration.label }
+      }
+    }
+  }
+#endif
 
 extension View {
   public func putioSwitchTint() -> some View {
