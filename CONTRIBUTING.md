@@ -129,7 +129,8 @@ are checked.
 harness, then runs [Periphery](.periphery.yml) over them. Any finding fails it,
 and CI runs it as the `dead-code` lane. Test callers count as uses, so delete a
 production API that only tests call, and move those tests onto the production
-path.
+path. Periphery reports a `@State` property used only through its `$` binding as
+unused; mark it `// periphery:ignore`.
 
 For runtime changes, exercise the affected shell through the
 [headless harness](.agents/skills/verify-putio-apple/SKILL.md); the

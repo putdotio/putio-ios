@@ -9,6 +9,8 @@ retain_equatable_properties: true
 # Design tokens mirror @putdotio/design; regenerate instead of pruning.
 retain_files:
   - "Packages/PutioCore/Sources/PutioCore/Generated/**"
+report_exclude:
+  - "**/Derived/**"
 index_exclude:
   - "build/**"
   - "Tuist/.build/**"
