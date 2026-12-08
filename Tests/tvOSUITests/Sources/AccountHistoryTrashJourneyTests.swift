@@ -236,6 +236,11 @@ final class AccountHistoryTrashJourneyTests: XCTestCase {
     XCTAssertTrue(waitUntil(timeout: 5) { !self.element("account.subtitle-selection").exists })
     attach("runtime-tv-account-subtitles-off")
     remote.press(.select)
+    pause(1)
+    XCTAssertTrue(waitUntil(timeout: 10) { !self.element("account.saving").exists })
+    XCTAssertTrue(
+      hasFocus("account.show-subtitles"), "a select during a save must stay on its row")
+    if subtitles.value as? String == "Off" { remote.press(.select) }
     XCTAssertTrue(waitUntil(timeout: 10) { subtitles.value as? String == "On" })
     XCTAssertTrue(element("account.subtitle-selection").waitForExistence(timeout: 5))
 
