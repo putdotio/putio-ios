@@ -471,6 +471,10 @@ struct TVAccountScreen: View {
     .onChange(of: focusedRow) { _, row in
       if let row { panelRow = row }
     }
+    .onChange(of: listedRows) { _, rows in
+      guard let panelRow, !panelRow.opensMenu, rows.contains(panelRow) else { return }
+      focusedRow = panelRow
+    }
     .alert(
       confirmation?.words.title ?? "",
       isPresented: Binding(
@@ -488,6 +492,10 @@ struct TVAccountScreen: View {
 
   private var shownRow: TVAccountRow {
     panelRow ?? initialRow ?? Self.firstRow(for: account)
+  }
+
+  private var listedRows: [TVAccountRow] {
+    TVAccountSection.allCases.flatMap { $0.rows(for: account, offersAutoplay: autoplay != nil) }
   }
 
   private var restingRow: TVAccountRow {
