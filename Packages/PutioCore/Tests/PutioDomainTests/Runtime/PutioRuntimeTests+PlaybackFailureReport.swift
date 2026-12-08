@@ -167,7 +167,10 @@ extension PutioRuntimeTests {
     XCTAssertEqual(reports.flatMap { PlaybackFailureContract.violations($0.tags) }, [])
     XCTAssertEqual(Set(reports.map { $0.tags["playback_outcome"] }), ["failed", "rescued"])
     XCTAssertTrue(
-      reports.contains { $0.tags["source_request_status"] == "403" && !$0.isRescue },
+      reports.contains {
+        $0.tags["source_request_status"] == "403" && $0.tags["source_kind"] == "original"
+          && !$0.isRescue
+      },
       "no refused fallback was reported")
   }
 
@@ -340,6 +343,14 @@ extension PutioRuntimeTests {
       XCTAssertEqual(error.mode.rawValue, mode, "HTTP \(status)")
       XCTAssertEqual(error.requestStatus, status)
     }
+  }
+
+  func testARefusalWithNoHTTPStatusSendsNoRequestStatus() {
+    let error = PutioPlayerError(aetherKind: "sourceRateLimited", domain: "HTTP", code: -1)
+
+    XCTAssertNil(error.requestStatus)
+    XCTAssertEqual(error.code, -1)
+    XCTAssertEqual(error.mode, .throttled)
   }
 
   func testContainerFamiliesFollowTheOriginalsFormat() async {

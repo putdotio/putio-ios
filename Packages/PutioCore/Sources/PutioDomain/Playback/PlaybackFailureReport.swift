@@ -206,6 +206,7 @@ public struct PutioPlayerError: Equatable, Sendable {
     }
     let refusals: Set<String> = [Self.sourceRefused, Self.sourceRateLimited]
     requestStatus = kind.flatMap { refusals.contains($0) ? code : nil }
+      .flatMap { Self.httpStatuses.contains($0) ? $0 : nil }
     if let statusMode = PutioPlaybackFailureMode.status(requestStatus) {
       mode = statusMode
     } else if fault == .connectionLost {
@@ -233,6 +234,7 @@ public struct PutioPlayerError: Equatable, Sendable {
   static let avFoundationDomain = "AVFoundationErrorDomain"
   static let avUnknown = -11800
   static let httpForbidden = 403
+  static let httpStatuses = 100...599
   static let sourceRefused = "sourceRefused"
   static let sourceRateLimited = "sourceRateLimited"
 
@@ -258,6 +260,7 @@ public struct PutioPlayerError: Equatable, Sendable {
   /// AetherEngine's `PlaybackErrorKind` raw values, which it keeps stable.
   static let aetherModes: [String: PutioPlaybackFailureMode] = [
     "sourceCertificateRejected": .network,
+    "sourceRateLimited": .throttled,
     "sourceOpenFailed": .load,
     "vodSourceFailed": .load,
     "sourceFabricatesRanges": .load,

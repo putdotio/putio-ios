@@ -68,10 +68,11 @@ enum PlaybackFailureContract {
   private static func outcomeViolations(_ tags: [String: String]) -> [String] {
     let outcome = tags["playback_outcome"] ?? unknown
     let rescued = outcome == "rescued"
-    let misplaced =
-      ["rescue_reason", "rescue_to"].filter { (tags[$0] == none) == rescued }
-      + ["playback_terminal"].filter { tags[$0] == String(rescued) }
-      + ["source_request_status"].filter { rescued && tags[$0] != none }
+    var misplaced: [String] = ["rescue_reason", "rescue_to"].filter { tag in
+      (tags[tag] == none) == rescued
+    }
+    if tags["playback_terminal"] == String(rescued) { misplaced.append("playback_terminal") }
+    if rescued, tags["source_request_status"] != none { misplaced.append("source_request_status") }
     return misplaced.map { "\($0)=\(tags[$0] ?? unknown) on \(outcome)" }
   }
 }
