@@ -6,24 +6,29 @@ Native SwiftUI clients for put.io across iOS, tvOS, and watchOS (`Apps/`), built
 
 ```mermaid
 flowchart TD
-  iOS["Putio (Apps/iOS)"] --> Shared["Apps/Shared (Telemetry, Harness)"]
-  tvOS["PutioTV (Apps/tvOS)"] --> Shared
-  watchOS["PutioWatch (Apps/watchOS)"] --> Core["PutioCore (Apple targets)"]
+  iOS["Putio (Apps/iOS)"] --> Core["PutioCore (Apple targets)"]
+  tvOS["PutioTV (Apps/tvOS)"] --> Core
+  watchOS["PutioWatch (Apps/watchOS)"] --> Core
+  Core --> Domain["PutioDomain (pure Swift, Linux-tested)"]
+  Core --> SDK["PutioSDK (putio-sdk-swift)"]
+  Domain --> SDK
 
-  iOS --> Core
-  tvOS --> Core
-  Shared --> Domain["PutioDomain (pure Swift, Linux-tested)"]
-  Core --> Domain
+  Sources["Apps/Shared/Sources folder"] -.-> iOS
+  Sources -.-> tvOS
+  Sources -.-> watchOS
+  Telemetry["Apps/Shared/Telemetry folder"] -.-> iOS
+  Telemetry -.-> tvOS
 
-  Domain --> SDK["PutioSDK (putio-sdk-swift)"]
-  Shared --> Sentry["SentrySDK (SentryTelemetry.swift only)"]
+  iOS --> Sentry["SentrySDK (SentryTelemetry.swift only)"]
+  tvOS --> Sentry
   iOS --> Intercom["Intercom (IntercomSupportClient.swift only)"]
   iOS --> Cast["GoogleCastSDK"]
-  iOS --> Aether["AetherEngine + AVPlayer"]
+  iOS --> Aether["AetherEngine"]
   tvOS --> Aether
 ```
 
 - `PutioDomain` stays free of Apple-only imports so Linux CI tests it directly.
+- `Apps/Shared` is no module: each app target compiles its folders, shown dashed. Shared playback code imports `AetherEngine` only where it can, so the watch app builds without it.
 - [SentryTelemetry.swift](../Apps/Shared/Telemetry/SentryTelemetry.swift) is the sole `Sentry` importer and [IntercomSupportClient.swift](../Apps/iOS/Sources/Support/IntercomSupportClient.swift) is the sole `Intercom` importer (`scripts/test.sh` enforces both).
 - Diagnostics gate through [PutioDiagnosticsConsent](../Packages/PutioCore/Sources/PutioDomain/Account/DiagnosticsConsent.swift) (`Caches/io.put.diagnostics` is deleted on opt-out), route via `relay.put.io`, and strip unlisted fields in `SentryTelemetry.allowlisted`.
 - [SupportMessenger.swift](../Apps/iOS/Sources/Support/SupportMessenger.swift) serializes Intercom login and logout on session changes using `user_hash` for `platform=ios`, falling back to support email while unavailable.
