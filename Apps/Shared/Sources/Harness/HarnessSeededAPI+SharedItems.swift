@@ -2,7 +2,7 @@ import Foundation
 
 #if DEBUG
   extension HarnessSeededAPI {
-    static let sharedRootID = 520
+    static let sharedRootID = -2
     static let sharedFriendID = 521
     static let sharedSecondFriendID = 522
     static let sharedHolidayFolderID = 523
