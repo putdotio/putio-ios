@@ -89,6 +89,10 @@
     static func audioState(_ value: String) -> HarnessProbe {
       HarnessProbe("audio.state", "Audio player state", value)
     }
+
+    static func audioElapsed(_ seconds: Int) -> HarnessProbe {
+      HarnessProbe("audio.elapsed-seconds", "Audio elapsed seconds", "\(seconds)")
+    }
   }
 
   struct HarnessProbesView: View {
