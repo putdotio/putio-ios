@@ -363,6 +363,34 @@ final class SentryTelemetryTests: XCTestCase {
         XCTAssertNil(sent.breadcrumbs)
     }
 
+    func testAnUnreadableLocalFileReportsALoadFailureWithNoRequestStatus() {
+        let unreadable = [
+            NSError(domain: NSURLErrorDomain, code: NSURLErrorFileDoesNotExist),
+            NSError(domain: NSURLErrorDomain, code: NSURLErrorNoPermissionsToReadFile),
+            NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError),
+            NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError),
+            NSError(domain: NSCocoaErrorDomain, code: NSFileReadCorruptFileError),
+            NSError(domain: NSPOSIXErrorDomain, code: Int(POSIXErrorCode.ENOENT.rawValue)),
+            NSError(domain: NSPOSIXErrorDomain, code: Int(POSIXErrorCode.EACCES.rawValue)),
+            NSError(domain: AVFoundationErrorDomain, code: AVError.Code.unknown.rawValue, userInfo: [
+                NSUnderlyingErrorKey: NSError(domain: NSURLErrorDomain, code: NSURLErrorFileDoesNotExist)
+            ])
+        ]
+        func tags(_ method: AnalyticsEvent.StreamMethod, _ error: NSError) -> [SentryTelemetry.PlaybackFailure.Tag: String] {
+            SentryTelemetry.PlaybackFailure(
+                playback: AnalyticsEvent.Playback(media: .video, streamMethod: method, player: .avplayer), fileID: 42, started: false
+            ).tags(error: error)
+        }
+
+        for error in unreadable {
+            let local = tags(.localFile, error)
+            XCTAssertEqual(local[.failureMode], "load", "\(error)")
+            XCTAssertEqual(local[.sourceRequestStatus], "none", "\(error)")
+        }
+        XCTAssertEqual(tags(.progressive, unreadable[0])[.failureMode], "source_gone", "a stream's missing source stays source_gone")
+        XCTAssertEqual(tags(.localFile, NSError(domain: AVFoundationErrorDomain, code: AVError.Code.decodeFailed.rawValue))[.failureMode], "decode")
+    }
+
     func testAPlaybackFailureThatOutlivesItsSessionSendsNothing() throws {
         let sent = try startRecordingSentEvents()
         allowCapture()

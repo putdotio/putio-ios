@@ -343,7 +343,17 @@ enum SentryTelemetry {
 
         private func failureMode(_ engine: NSError?) -> Mode {
             let mode = Mode(engine)
-            return sourceKind == .localFile && mode == .sourceGone ? .load : mode
+            guard sourceKind == .localFile, mode == .sourceGone || Self.isFileReadError(engine) else { return mode }
+            return .load
+        }
+
+        private static func isFileReadError(_ error: NSError?) -> Bool {
+            guard let error else { return false }
+            switch error.domain {
+            case NSCocoaErrorDomain: return (NSFileReadUnknownError..<NSFileWriteUnknownError).contains(error.code)
+            case NSPOSIXErrorDomain: return [POSIXErrorCode.EACCES, .EPERM, .EIO].contains { Int($0.rawValue) == error.code }
+            default: return false
+            }
         }
 
         static func message(failureMode: String) -> String {
