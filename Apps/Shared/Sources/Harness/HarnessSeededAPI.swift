@@ -1502,7 +1502,8 @@ import Foundation
     private static func holdsAccountSettingsLoad(
       _ url: URL, deliver: @escaping @Sendable () -> Void
     ) -> Bool {
-      guard holdsAccountSettingsLoads, url.path == "/v2/account/info" else { return false }
+      guard holdsAccountSettingsLoads, url.path == "/v2/account/info", !asksForDownloadToken(url)
+      else { return false }
       observeAccountSettingsRelease()
       return fileActionsLock.withLock {
         guard accountInfoRequests > 1, !accountSettingsReleased else { return false }
@@ -2084,6 +2085,11 @@ import Foundation
       return !id.isEmpty && id.allSatisfy(\.isNumber)
     }
 
+    private static func asksForDownloadToken(_ url: URL) -> Bool {
+      URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+        .contains { $0.name == "download_token" && $0.value == "1" } ?? false
+    }
+
     private static func requestsConversionStatus(_ url: URL) -> Bool {
       let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
       return query.contains {
@@ -2171,6 +2177,9 @@ import Foundation
           #"{"result": true, "token_id": 1, "token_scope": "default", "user_id": 1001}"#
         )
       case "GET /v2/account/info":
+        if asksForDownloadToken(url) {
+          return fileActionsLock.withLock { (200, accountInfoLocked(downloadToken: true)) }
+        }
         return fileActionsLock.withLock {
           accountInfoRequests += 1
           if accountSettingsMode == .failLoad && accountInfoRequests == 2
@@ -2212,7 +2221,7 @@ import Foundation
                 message: "The account refresh after emptying fails once for retry proof")
             )
           }
-          return (200, accountInfoLocked)
+          return (200, accountInfoLocked(downloadToken: false))
         }
       case "GET /v2/config":
         let (answered, rotates) = configLock.withLock {
@@ -3909,7 +3918,7 @@ import Foundation
     }
 
     // Caller holds fileActionsLock.
-    private static var accountInfoLocked: String {
+    private static func accountInfoLocked(downloadToken: Bool) -> String {
       prepareFilePreferencesLocked()
       let historyEnabled =
         usesFilePreferences
@@ -3933,7 +3942,7 @@ import Foundation
             "avatar_url": "https://static.put.io/e2e-avatar.png",
             "user_hash": "harness-hash",
             "features": {},
-            \(downloadTokenField)
+            \(downloadToken ? downloadTokenField : "")
             "trash_size": \(trashSizeBytes),
             \(accountStatusFieldsLocked)
             "password_last_changed_at": "",

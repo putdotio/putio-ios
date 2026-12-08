@@ -813,36 +813,65 @@ extension PutioRuntimeTests {
        "need_convert":false,"is_mp4_available":true,"start_from":0}}
       """, for: "GET /v2/files/412")
 
-    var urls: [URL] = []
-    guard
-      case .ready(let media) = try await runtime.resolveCastMedia(
-        fileID: PutioFileID(rawValue: 412))
-    else { return XCTFail("expected ready cast media") }
-    urls.append(media.url)
-    urls.append(
-      try await runtime.resolveFileDownloadSource(fileID: PutioFileID(rawValue: 412)).url)
-    guard
-      case .ready(let video) = try await runtime.resolveVideoPlaybackSource(
-        fileID: PutioFileID(rawValue: 411))
-    else { return XCTFail("expected ready playback") }
-    urls.append(video.url)
-    urls.append(
-      try await runtime.resolveAudioPlaybackSource(fileID: PutioFileID(rawValue: 430)).url)
-
-    XCTAssertEqual(urls.count, 4)
-    for url in urls {
-      XCTAssertFalse(url.absoluteString.contains("stored-token"), url.path)
+    let bootstrapRequests = fixtures.capturedRequests().count
+    let resolvers: [(String, () async throws -> URL?)] = [
+      (
+        "cast",
+        {
+          guard
+            case .ready(let media) = try await runtime.resolveCastMedia(
+              fileID: PutioFileID(rawValue: 412))
+          else { return nil }
+          return media.url
+        }
+      ),
+      (
+        "download",
+        { try await runtime.resolveFileDownloadSource(fileID: PutioFileID(rawValue: 412)).url }
+      ),
+      (
+        "video",
+        {
+          guard
+            case .ready(let video) = try await runtime.resolveVideoPlaybackSource(
+              fileID: PutioFileID(rawValue: 411))
+          else { return nil }
+          return video.url
+        }
+      ),
+      (
+        "audio",
+        { try await runtime.resolveAudioPlaybackSource(fileID: PutioFileID(rawValue: 430)).url }
+      ),
+    ]
+    for (index, (name, resolve)) in resolvers.enumerated() {
+      let token = "download-secret-\(index)"
+      fixtures.setFixture(
+        Self.accountInfo.replacingOccurrences(of: "account-download-secret", with: token),
+        for: "GET /v2/account/info")
+      let resolved = try await resolve()
+      let url = try XCTUnwrap(resolved, name)
+      XCTAssertFalse(url.absoluteString.contains("stored-token"), name)
       XCTAssertEqual(
         URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
           .filter { $0.name == "oauth_token" }.map(\.value),
-        ["account-download-secret"], url.path)
+        [token], "\(name) must use the token put.io issued for this use")
     }
-    let accountRequest = try XCTUnwrap(
-      fixtures.capturedRequests().first { $0.url?.path == "/v2/account/info" }?.url)
-    XCTAssertEqual(
-      URLComponents(url: accountRequest, resolvingAgainstBaseURL: false)?.queryItems,
-      [URLQueryItem(name: "download_token", value: "1")],
-      "put.io returns the download token only when asked")
+
+    let accountQueries = fixtures.capturedRequests().enumerated().compactMap {
+      offset, request -> (isMediaUse: Bool, query: [URLQueryItem])? in
+      guard let url = request.url, url.path == "/v2/account/info" else { return nil }
+      return (
+        offset >= bootstrapRequests,
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+      )
+    }
+    XCTAssertEqual(accountQueries.filter(\.isMediaUse).count, resolvers.count)
+    for entry in accountQueries {
+      XCTAssertEqual(
+        entry.query.contains(URLQueryItem(name: "download_token", value: "1")), entry.isMediaUse,
+        "only a media use asks put.io for a download token")
+    }
   }
 
   func testMediaURLsFailWithoutADownloadTokenInsteadOfUsingTheSessionToken() async throws {
@@ -851,8 +880,6 @@ extension PutioRuntimeTests {
       Self.accountInfo.replacingOccurrences(
         of: #""download_token": "account-download-secret","#, with: ""),
       for: "GET /v2/account/info")
-    let refreshed = await runtime.refreshAccount()
-    XCTAssertTrue(refreshed)
     fixtures.setFixture(
       #"{"file":{"id":411,"name":"Movie.mkv","file_type":"VIDEO","parent_id":0,"need_convert":false,"is_mp4_available":true,"created_at":"2026-09-01T12:00:00","updated_at":"2026-09-01T12:00:00"}}"#,
       for: Self.playbackRoute)

@@ -144,6 +144,11 @@ public final class PutioRuntime {
     return token
   }
 
+  func fetchDownloadToken() async throws -> String? {
+    let account = try await sdk.getAccountInfo(query: PutioAccountInfoQuery(downloadToken: true))
+    return try? requireDownloadToken(account.downloadToken)
+  }
+
   @discardableResult
   func requireConfirmedSession(loadsFolder: Bool = false) async throws -> UInt64 {
     let generation = session.authenticationGeneration

@@ -1254,14 +1254,16 @@ final class PutioSessionStoreTests: XCTestCase {
       tokenStore: PutioInMemoryTokenStore(token: "stored-token"))
     await unasked.restore()
     XCTAssertNil(unasked.supportIdentity, "a runtime that did not ask must not log anyone in")
-    let unaskedQuery = try XCTUnwrap(fixtures.requests.last?.url?.query)
+    let unaskedQuery = fixtures.requests.last?.url?.query ?? ""
     XCTAssertFalse(unaskedQuery.contains("intercom"), unaskedQuery)
+    XCTAssertFalse(unaskedQuery.contains("download_token"), unaskedQuery)
 
     let (store, _) = makeStore(
       tokenStore: PutioInMemoryTokenStore(token: "stored-token"), supportIdentityPlatform: "ios")
     await store.restore()
     let query = try XCTUnwrap(fixtures.requests.last?.url?.query)
     XCTAssertTrue(query.contains("intercom=1") && query.contains("platform=ios"), query)
+    XCTAssertFalse(query.contains("download_token"), query)
     XCTAssertEqual(store.supportIdentity, PutioSupportIdentity(userID: "1001", userHash: "hash"))
     XCTAssertFalse(String(reflecting: store.supportIdentity).contains("\"hash\""))
 
