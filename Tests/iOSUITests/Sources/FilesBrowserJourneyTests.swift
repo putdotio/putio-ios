@@ -1064,7 +1064,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(deleteAlert.appears(within: 5), "the menu deleted without asking")
     XCTAssertTrue(
       deleteAlert.staticTexts[
-        "“Old Drafts” will be removed from trash right away. This cannot be undone."
+        "“Old Drafts” will be removed from trash right away. This can’t be undone."
       ].exists)
     deleteAlert.buttons["Cancel"].firstMatch.tap()
     XCTAssertTrue(deleteAlert.disappears(within: 5))
@@ -1704,7 +1704,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let searchField = app.searchFields.firstMatch
     XCTAssertTrue(searchField.appears(within: 5))
     searchField.tap()
-    searchField.typeText("Harness\n")
+    searchField.typeText("orchard\n")
     let folderResult = element(identifier: "files.search-item.410")
     let videoResult = element(identifier: "files.search-item.411")
     XCTAssertTrue(folderResult.appears(within: 10))
@@ -1950,7 +1950,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let search = app.searchFields.firstMatch
     XCTAssertTrue(waitUntilHittable(search, timeout: 5))
     search.tap()
-    search.typeText("Harness\n")
+    search.typeText("orchard\n")
     let folderResult = element(identifier: "files.search-item.410")
     XCTAssertTrue(waitUntilHittable(folderResult, timeout: 10))
     folderResult.tap()
@@ -2093,9 +2093,10 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let long = "paper satellites the complete directors commentary edition"
     replaceSearchQuery(long, in: searchField)
     let shown =
-      "No files or folders named paper satellites the complete directors commentary…. "
+      "No files or folders named paper satellites the complete directors commentary edition. "
       + "Try fewer words."
-    XCTAssertTrue(app.staticTexts[shown].appears(within: 10), "the long query was not cut")
+    XCTAssertTrue(
+      app.staticTexts[shown].appears(within: 10), "the long query was not named in full")
     XCTAssertTrue(element(identifier: "files.search-filters").exists)
     addScreenshot(named: "runtime-search-long-query")
 

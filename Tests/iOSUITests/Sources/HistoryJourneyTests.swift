@@ -280,7 +280,7 @@ final class HistoryJourneyTests: XCTestCase {
     let searchField = app.searchFields.firstMatch
     XCTAssertTrue(searchField.appears(within: 5))
     searchField.tap()
-    searchField.typeText("Harness\n")
+    searchField.typeText("orchard\n")
     let folderResult = element("files.search-item.410")
     XCTAssertTrue(folderResult.appears(within: 10))
     folderResult.tap()

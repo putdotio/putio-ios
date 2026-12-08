@@ -28,7 +28,8 @@ extension XCUIApplication {
     let choice = buttons[startingOver ? "video.resume.start-over" : "video.resume.resume"]
       .firstMatch
     XCTAssertTrue(
-      choice.waitForExistence(timeout: 15), "the video never asked where to start",
+      choice.waitForExistence(timeout: 15 * XCUIElement.timeoutScale),
+      "the video never asked where to start",
       file: file, line: line)
     choice.tap()
     XCTAssertTrue(
