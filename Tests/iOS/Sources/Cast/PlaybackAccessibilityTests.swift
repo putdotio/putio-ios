@@ -54,9 +54,7 @@ final class PlaybackAccessibilityTests: XCTestCase {
   }
 
   func testConversionStatusScrollsOnlyWhenItOverflows() async throws {
-    let status = PutioConversionStatusView {
-      PutioLoadingStateView(title: "Waiting to convert")
-    }
+    let status = PutioVideoConversionGate(phase: .waiting, onCancel: {}, onOpenInVLC: {})
     let fitting = host(status.dynamicTypeSize(.large), size: CGSize(width: 390, height: 844))
     defer { fitting.isHidden = true }
     try await settle(fitting)

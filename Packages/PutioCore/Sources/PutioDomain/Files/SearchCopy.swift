@@ -18,7 +18,7 @@ public struct PutioSearchStateCopy: Equatable, Sendable {
 public enum PutioSearchResultPresentation {
   public static var prompt: String { String(localized: "Search your files", bundle: .module) }
 
-  public static var searching: String { String(localized: "Searching files", bundle: .module) }
+  public static var searching: String { String(localized: "Searching files…", bundle: .module) }
 
   public static var start: PutioSearchStateCopy {
     #if os(tvOS)
@@ -38,7 +38,7 @@ public enum PutioSearchResultPresentation {
       if failure.isOffline {
         return PutioSearchStateCopy(
           kaomoji: .knockedOut,
-          title: String(localized: "Can't connect to put.io", bundle: .module),
+          title: String(localized: "Can’t connect to put.io", bundle: .module),
           message: String(
             localized: "Check your internet connection and try again.", bundle: .module))
       }

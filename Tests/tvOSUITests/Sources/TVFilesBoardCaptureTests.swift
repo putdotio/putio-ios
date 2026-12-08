@@ -38,7 +38,7 @@ final class TVFilesBoardCaptureTests: XCTestCase {
     pause(1)
 
     XCTAssertTrue(panelAction("files.panel.trash", on: "files.item.412"))
-    XCTAssertTrue(label(containing: "Could not move item to Trash").waitForExistence(timeout: 10))
+    XCTAssertTrue(label(containing: "Couldn’t move item to Trash").waitForExistence(timeout: 10))
     XCTAssertTrue(panelAction("files.panel.trash", on: "files.item.412"))
     XCTAssertTrue(label(containing: "Moved to Trash").waitForExistence(timeout: 10))
     capture("rd-tvos-files-09-trashed")

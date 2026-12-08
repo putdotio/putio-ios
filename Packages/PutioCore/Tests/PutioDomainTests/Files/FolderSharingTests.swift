@@ -83,7 +83,7 @@ final class FolderPagingAndSortTests: XCTestCase {
     XCTAssertEqual(
       PutioFolderSortChoices.videoOrders.map(\.orderTitle),
       [
-        "Unwatched first", "Watched first",
+        "Unplayed first", "Played first",
       ])
   }
 }

@@ -70,10 +70,10 @@ struct PutioFileItemActionsHost: ViewModifier {
       title: String(localized: "Rename"),
       initialText: item.name,
       submitTitle: String(localized: "Rename"),
-      failureText: String(localized: "Couldn’t rename.")
+      failureText: String(localized: "Couldn’t rename")
     ) { name in
       await model.rename(item, to: name)
-      try model.settleRename(of: item)
+      try model.settleRename()
     }
   }
 

@@ -887,9 +887,9 @@ final class PutioSessionStoreTests: XCTestCase {
   }
 
   private static let keychainUnavailable =
-    PutioSignedOutReason.authenticationFailed("This device's keychain is unavailable. Try again.")
+    PutioSignedOutReason.authenticationFailed("This device’s keychain is unavailable. Try again.")
   private static let secureStorageFailed = PutioSessionState.signedOut(
-    .restoreFailed(.secureStorage, message: "This device's keychain is unavailable. Try again."))
+    .restoreFailed(.secureStorage, message: "This device’s keychain is unavailable. Try again."))
   private static let sessionCheckFailed = PutioSessionState.signedOut(
     .restoreFailed(
       .sessionCheck, message: "put.io is unreachable. Check your connection and try again."))
@@ -1977,7 +1977,7 @@ final class PutioSessionStoreTests: XCTestCase {
     await store.signInWithDeviceCode()
     XCTAssertEqual(
       store.state,
-      .signedOut(.authenticationFailed("put.io could not complete the request. Try again.")))
+      .signedOut(.authenticationFailed("put.io couldn’t complete the request. Try again.")))
     XCTAssertNil(store.deviceCodeSignIn)
   }
 

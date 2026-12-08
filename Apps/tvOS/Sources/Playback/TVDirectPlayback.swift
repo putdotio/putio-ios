@@ -721,12 +721,6 @@ struct TVDirectControls<Menu: View, Chips: View>: View {
   }
 }
 
-extension TVDirectControls where Menu == EmptyView, Chips == EmptyView {
-  init(title: String, timeline: PutioVideoTimeline) {
-    self.init(title: title, timeline: timeline, menu: { EmptyView() }, chips: { EmptyView() })
-  }
-}
-
 private struct TVDirectProgressBar: View {
   let fraction: Double
 

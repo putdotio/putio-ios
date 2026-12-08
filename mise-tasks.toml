@@ -45,6 +45,7 @@ run = "./scripts/harness.sh"
 
 [dead-code]
 description = "Scan the app shells, PutioCore, and the harness for unused code with Periphery"
+depends = ["generate"]
 run = "./scripts/dead-code.sh"
 
 [formal-session]

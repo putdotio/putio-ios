@@ -37,7 +37,7 @@ final class PreviewJourneyTests: XCTestCase {
 
     let requests = element("vlc.requests")
     openInVLC(fileID: 412)
-    let missing = app.putioAlert("VLC is not installed")
+    let missing = app.putioAlert("VLC isn’t installed")
     XCTAssertTrue(missing.appears(within: 10), "a missing VLC raised no alert")
     XCTAssertTrue(
       missing.staticTexts["Install VLC for iOS from the App Store to stream this file there."]
@@ -58,7 +58,7 @@ final class PreviewJourneyTests: XCTestCase {
         "2|vlc-x-callback://x-callback-url/stream?url=https://api.put.io/v2/files/412/download"
           + "&x-success=putio:///files/0"),
       "the handoff after installing VLC did not open: \(requests.value ?? "")")
-    XCTAssertFalse(app.putioAlert("VLC is not installed").exists)
+    XCTAssertFalse(app.putioAlert("VLC isn’t installed").exists)
     signOut()
   }
 
@@ -248,7 +248,7 @@ final class PreviewJourneyTests: XCTestCase {
         "1|vlc-x-callback://x-callback-url/stream?url=https://api.put.io/v2/files/408/download"
           + "&x-success=putio:///files/0"),
       "handoff was not requested: \(vlcRequests.value ?? "")")
-    XCTAssertFalse(app.staticTexts["VLC is not installed"].exists)
+    XCTAssertFalse(app.staticTexts["VLC isn’t installed"].exists)
     XCTAssertTrue(element("files.screen.0").exists)
     signOut()
   }
@@ -594,7 +594,7 @@ final class PreviewJourneyTests: XCTestCase {
       "typing did not replace only the stem")
     alert.buttons["Rename"].firstMatch.tap()
     XCTAssertTrue(alert.disappears(within: 5), "the alert stayed open after Rename")
-    XCTAssertTrue(app.staticTexts["Couldn’t rename."].appears(within: 15), "no failure toast")
+    XCTAssertTrue(app.staticTexts["Couldn’t rename"].appears(within: 15), "no failure toast")
     XCTAssertEqual(title.label, "Gallery 1.png", "the failed rename changed the title")
     screenshot("runtime-preview-rename-failed")
     app.buttons["Try again"].tap()
@@ -780,7 +780,7 @@ final class PreviewJourneyTests: XCTestCase {
     app.buttons["preview.back"].tap()
     XCTAssertTrue(element("preview.screen.497").disappears(within: 5), "the viewer stayed open")
     XCTAssertTrue(element("files.screen.496").exists, "the viewer did not land in the folder")
-    let failure = app.staticTexts["Could not move item to Trash"]
+    let failure = app.staticTexts["Couldn’t move item to Trash"]
     XCTAssertTrue(failure.appears(within: 15), "the late refusal showed no toast")
     XCTAssertFalse(
       app.alerts["We couldn’t send these files to trash"].exists,

@@ -70,7 +70,7 @@ struct PutioAudioMiniPlayer: View {
     case .loading:
       ProgressView()
         .frame(width: 44, height: 44)
-        .accessibilityLabel(Text(String(localized: "Preparing audio")))
+        .accessibilityLabel(Text(String(localized: "Preparing audio…")))
     case .failed:
       EmptyView()
     case .playing, .paused, .interrupted, .ended:
@@ -114,7 +114,7 @@ struct PutioAudioMiniPlayer: View {
 
   private var status: String {
     switch model.state {
-    case .loading: return String(localized: "Preparing audio")
+    case .loading: return String(localized: "Preparing audio…")
     case .failed: return String(localized: "Couldn’t play this audio")
     case .playing, .paused, .interrupted, .ended:
       let elapsed = PutioAudioClock.text(model.elapsedSeconds)

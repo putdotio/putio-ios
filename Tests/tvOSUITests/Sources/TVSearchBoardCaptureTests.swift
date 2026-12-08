@@ -136,10 +136,6 @@ final class TVSearchBoardCaptureTests: XCTestCase {
       .firstMatch.exists
   }
 
-  private func focus(_ identifier: String) -> Bool {
-    focus(identifier, moving: .down, limit: 14) || focus(identifier, moving: .up, limit: 20)
-  }
-
   private func focus(
     _ identifier: String, moving direction: XCUIRemote.Button, limit: Int
   ) -> Bool {

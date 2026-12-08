@@ -100,7 +100,7 @@ struct HistoryView: View {
           guard gone != nil else { return }
           model.dismissFileGone()
           toast = PutioToast(
-            String(localized: "This item cannot be opened right now. Check Files, then try again."))
+            String(localized: "This item can’t be opened right now. Check Files, then try again."))
         }
         .onChange(of: model.openedFile) { _, file in
           guard let file else { return }
@@ -186,7 +186,7 @@ struct HistoryView: View {
   private var content: some View {
     switch model.state {
     case .loading:
-      PutioLoadingStateView(title: String(localized: "Loading history"), titleVisibility: .hidden)
+      PutioLoadingStateView(title: String(localized: "Loading history…"), titleVisibility: .hidden)
     case .failed(let failure):
       scrollableState {
         PutioErrorStateView(
@@ -289,7 +289,7 @@ struct HistoryView: View {
         } else {
           ProgressView()
             .tint(PutioTheme.Colors.textSecondary)
-            .accessibilityLabel(String(localized: "Loading more history"))
+            .accessibilityLabel(String(localized: "Loading more history…"))
             .frame(maxWidth: .infinity)
             .padding(.vertical, PutioTheme.Spacing.space3)
             .accessibilityIdentifier("history.more")
@@ -440,7 +440,7 @@ private struct PutioHistoryRow: View {
         }
       }
       Spacer(minLength: 0)
-      if isOpening { ProgressView().accessibilityLabel("Opening file") }
+      if isOpening { ProgressView().accessibilityLabel("Opening file…") }
     }
     .frame(minHeight: minContentHeight)
     .accessibilityElement(children: .combine)

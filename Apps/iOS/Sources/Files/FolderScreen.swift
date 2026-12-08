@@ -475,7 +475,7 @@ struct PutioFolderScreen: View {
             ProgressView()
               .controlSize(.small)
               .tint(PutioTheme.Colors.textSecondary)
-            Text("Updating file order")
+            Text("Updating file order…")
               .putioFont(PutioTheme.Typography.body)
           }
           .foregroundStyle(PutioTheme.Colors.textSecondary)
@@ -798,7 +798,7 @@ struct PutioFolderScreen: View {
 
   private func refreshFailureRow(_ failure: PutioBrowserErrorPresentation) -> some View {
     VStack(alignment: .leading, spacing: PutioTheme.Spacing.space2) {
-      Text("Could not refresh")
+      Text("Couldn’t refresh")
         .putioFont(PutioTheme.Typography.subheading)
         .foregroundStyle(PutioTheme.Colors.textPrimary)
       Text(failure.isOffline ? PutioScreenErrorKind.failed.message : failure.message)
@@ -916,7 +916,7 @@ struct PutioFolderScreen: View {
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier("files.more-error.\(route.id.rawValue)")
     } else {
-      PutioNextPageLoadingFooter(accessibilityLabel: String(localized: "Loading more files"))
+      PutioNextPageLoadingFooter(accessibilityLabel: String(localized: "Loading more files…"))
         .accessibilityIdentifier("files.more.\(route.id.rawValue)")
         .task(id: model.continuationKey) {
           await model.loadMore()
@@ -1040,10 +1040,6 @@ struct PutioFolderScreen: View {
     retryRequest = nil
   }
 
-  private var deleteActionTitle: String {
-    PutioFileDeletionPresentation(trashEnabled: trashEnabled).actionTitle
-  }
-
   private var deletionPresentation: PutioFileDeletionPresentation {
     PutioFileDeletionPresentation(trashEnabled: trashEnabled)
   }
@@ -1090,7 +1086,7 @@ struct PutioFolderScreen: View {
       title: String(localized: "Rename"),
       initialText: item.name,
       submitTitle: String(localized: "Rename"),
-      failureText: String(localized: "Couldn’t rename.")
+      failureText: String(localized: "Couldn’t rename")
     ) { name in
       await model.rename(item, to: name)
       try model.settleRename(of: item, to: name)
@@ -1104,7 +1100,7 @@ struct PutioFolderScreen: View {
       message: String(localized: "In \(folderTitle)"),
       initialText: "",
       submitTitle: String(localized: "Create"),
-      failureText: String(localized: "Couldn’t create folder.")
+      failureText: String(localized: "Couldn’t create folder")
     ) { name in
       await model.createFolder(name: name)
       try model.settleNameAction { action in
@@ -1281,8 +1277,8 @@ struct PutioFolderScreen: View {
       return String(localized: "\(failed) items are still in Files.")
     case .setWatched(let watched):
       return watched
-        ? String(localized: "Couldn’t mark \(failed) items as played.")
-        : String(localized: "Couldn’t mark \(failed) items as unplayed.")
+        ? String(localized: "Couldn’t mark \(failed) items as played")
+        : String(localized: "Couldn’t mark \(failed) items as unplayed")
     }
   }
 

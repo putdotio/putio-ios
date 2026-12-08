@@ -181,7 +181,7 @@ private struct LoggedInAppRow: View {
 
   private var accessibilityValue: String {
     if app.isCurrentClient { return LoggedInAppsView.thisDevice }
-    if isRevoking { return String(localized: "Revoking") }
+    if isRevoking { return String(localized: "Revoking…") }
     return ""
   }
 }

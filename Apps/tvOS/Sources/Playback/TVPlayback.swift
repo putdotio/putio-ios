@@ -167,11 +167,6 @@ struct TVVideoPlaybackView: View {
         }))
   }
 
-  private var readySource: PutioPlaybackSource? {
-    if case .ready(let source) = model.state { return source }
-    return nil
-  }
-
   var body: some View {
     content
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -922,7 +917,6 @@ final class TVVideoPlayerCoordinator {
   private var selectionObservation: NSObjectProtocol?
   private var onReportsSettled: (@MainActor () -> Void)?
   private var waitForReports: (@MainActor () async -> Void)?
-  private let subtitlePolicy: PutioSubtitleStartupPolicy
   private let subtitleMemory: PutioSubtitleMemory?
   private let speedStore: PutioAudioSpeedStore
   private let backgroundNotification: Notification.Name?
@@ -953,7 +947,6 @@ final class TVVideoPlayerCoordinator {
     makePlayer: @escaping @MainActor (AVPlayerItem) -> AVPlayer = { AVPlayer(playerItem: $0) },
     applyStartSubtitle: (@MainActor (AVPlayerItem, AVPlayer?) async -> Void)? = nil
   ) {
-    self.subtitlePolicy = subtitlePolicy
     self.subtitleMemory = subtitleMemory
     self.speedStore = speedStore ?? .video()
     self.backgroundNotification = backgroundNotification

@@ -25,11 +25,6 @@ extension PutioRuntime {
     )
   }
 
-  public func restoreTrashItem(fileID: PutioFileID) async throws -> PutioTrashRestoreResult {
-    try await sendTrashRestore(fileIDs: [fileID])
-    return await locateRestoredTrashItem(fileID: fileID)
-  }
-
   func locateRestoredTrashItem(fileID: PutioFileID) async -> PutioTrashRestoreResult {
     do {
       let restoredFile = try await performAuthenticatedOperation {

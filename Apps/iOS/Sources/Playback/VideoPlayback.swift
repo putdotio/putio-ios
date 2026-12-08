@@ -263,7 +263,7 @@ struct PutioVideoPlaybackView: View {
   private var waitState: some View {
     switch transport.wait.state {
     case .preparing:
-      PutioLoadingStateView(title: String(localized: "Preparing video"))
+      PutioLoadingStateView(title: String(localized: "Preparing video…"))
         .accessibilityIdentifier("video.preparing")
     case .stalled:
       ZStack {
@@ -402,7 +402,7 @@ struct PutioVideoPlaybackView: View {
   private var content: some View {
     switch model.state {
     case .loading:
-      PutioLoadingStateView(title: String(localized: "Preparing video"))
+      PutioLoadingStateView(title: String(localized: "Preparing video…"))
         .accessibilityIdentifier("video.loading")
     case .ready(let source):
       let callbacks = playerCallbacks
@@ -526,38 +526,6 @@ struct PutioVideoPlaybackView: View {
         title: failure.title, message: failure.message,
         retryTitle: PutioVideoPlaybackFailure.Recovery.tryAgainTitle, retry: retry)
     }
-  }
-}
-
-/// A conversion state under app.put.io's explanation of why the video waits.
-/// Centered when it fits; large text in landscape scrolls instead of clipping.
-struct PutioConversionStatusView<Status: View>: View {
-  @ViewBuilder let status: Status
-
-  var body: some View {
-    ViewThatFits(in: .vertical) {
-      content
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-      ScrollView {
-        content
-          .frame(maxWidth: .infinity)
-      }
-    }
-  }
-
-  private var content: some View {
-    VStack(spacing: PutioTheme.Spacing.space5) {
-      Text(PutioVideoPlaybackState.conversionExplanation)
-        .putioFont(PutioTheme.Typography.body)
-        .foregroundStyle(PutioTheme.Colors.textPrimary)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityIdentifier("conversion.explanation")
-      status
-        .fixedSize(horizontal: false, vertical: true)
-    }
-    .padding(PutioTheme.Spacing.space4)
-    .frame(maxWidth: 480)
   }
 }
 

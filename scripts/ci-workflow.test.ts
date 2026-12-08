@@ -170,7 +170,7 @@ test("CI cancels a stale pull request run but never a push to main", async () =>
 test("each macOS job of a push to main queues behind the running push's same job", async () => {
   const jobs = recordAt(await loadWorkflow("ci.yml"), "jobs", "ci.yml");
   const groups: unknown[] = [];
-  for (const job of ["checks", "tvos", "ios", "build"]) {
+  for (const job of ["checks", "tvos", "ios", "dead-code", "build"]) {
     const concurrency = recordAt(recordAt(jobs, job, "jobs"), "concurrency", job);
     assert.equal(concurrency["cancel-in-progress"], undefined, `${job} never cancels a running push`);
     const group = (event_name: string, run_id: string) =>
@@ -254,7 +254,7 @@ test("a push skips Checks and a test lane that passed on its tree in a pull requ
   assert.equal(runs(step.if, dispatchOn("main")), false);
 
   const outputs = recordAt(recordAt(recordAt(workflow, "jobs", "ci.yml"), "changes", "jobs"), "outputs", "changes");
-  for (const lane of ["checks", "ios", "tvos"]) {
+  for (const lane of ["checks", "ios", "tvos", "dead-code"]) {
     assert.ok(
       stringAt(outputs, lane, "outputs").startsWith(`\${{ steps.passed.outputs.${lane} != 'true' && (`),
       `${lane} must skip when it passed on this tree`,
@@ -309,6 +309,10 @@ test("a push skips Checks and a test lane that passed on its tree in a pull requ
       )
     ).output,
     "checks=true\nios=true\ntvos=true\n",
+  );
+  assert.equal(
+    (await find(api({ [`repos/${repository}/actions/runs/1/jobs`]: jobs({ "Dead code": "success" }) }))).output,
+    "dead-code=true\n",
   );
 
   const none = async (fake: RecordValue, message: string, github = push) =>
@@ -397,6 +401,37 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
     "an/unlisted/path",
   ]) {
     assert.deepEqual(lanes(path), every, path);
+  }
+});
+
+test("the dead-code lane runs for Swift sources, their tests, and its own scan", async () => {
+  const filters = await laneFilters();
+  const reaches = (path: string) =>
+    ["dead-code", "dead-code-config"].some((lane) =>
+      (filters.get(lane) ?? []).every((pattern) => picomatch(pattern, { dot: true })(path)),
+    );
+  for (const path of [
+    "Apps/iOS/Sources/Files/FileRow.swift",
+    "Apps/tvOS/Sources/App.swift",
+    "Packages/PutioCore/Sources/Session.swift",
+    "Tests/iOS/Sources/FileRowTests.swift",
+    "Tools/PutioHarness/Sources/PutioHarness/main.swift",
+    "Project.swift",
+    ".periphery.yml",
+    "scripts/dead-code.sh",
+    "scripts/verify.sh",
+  ]) {
+    assert.equal(reaches(path), true, path);
+  }
+  for (const path of [
+    "AGENTS.md",
+    "scripts/build.sh",
+    "scripts/test.sh",
+    "Tests/HarnessMedia/audio/a.m4a",
+    "Tests/iOS/Sources/Files/__Snapshots__/FilesBrowserRenderingTests/root.1.png",
+    ".github/workflows/beta.yml",
+  ]) {
+    assert.equal(reaches(path), false, path);
   }
 });
 

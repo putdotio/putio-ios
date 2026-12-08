@@ -344,7 +344,7 @@ struct PutioCastBar: View {
     switch model.phase {
     case .failed: return String(localized: "Can’t play this on \(device).")
     case .playing: return String(localized: "Playing on \(device)")
-    case .loading, nil: return String(localized: "Loading on \(device)")
+    case .loading, nil: return String(localized: "Loading on \(device)…")
     }
   }
 }

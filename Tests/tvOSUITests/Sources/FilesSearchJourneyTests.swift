@@ -101,7 +101,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     // The fixture's first Trash move fails and keeps the row; the second
     // removes it and focus stays on a visible row.
     XCTAssertTrue(panelAction("files.panel.trash", on: "files.item.412"))
-    XCTAssertTrue(label(containing: "Could not move item to Trash").waitForExistence(timeout: 10))
+    XCTAssertTrue(label(containing: "Couldn’t move item to Trash").waitForExistence(timeout: 10))
     XCTAssertTrue(waitUntil(timeout: 10) { movie.exists })
     attach("runtime-tv-files-action-failure")
     XCTAssertTrue(panelAction("files.panel.trash", on: "files.item.412"))
@@ -334,7 +334,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     showSearchKeyboard()
     XCTAssertTrue(element("search.recent.northbound").waitForExistence(timeout: 10))
     field.typeText("northbound")
-    XCTAssertTrue(label(containing: "Can't connect to put.io").waitForExistence(timeout: 10))
+    XCTAssertTrue(label(containing: "Can’t connect to put.io").waitForExistence(timeout: 10))
     XCTAssertTrue(element("search.retry").exists)
     attach("runtime-tv-search-offline")
   }

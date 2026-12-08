@@ -866,10 +866,10 @@ public final class PutioSessionStore {
   private func message(for error: Error) -> String {
     if error is PutioDeviceCodeError {
       return String(
-        localized: "put.io did not return an activation code. Try again.", bundle: .module)
+        localized: "put.io didn’t return an activation code. Try again.", bundle: .module)
     }
     if error is PutioTokenStoreError {
-      return String(localized: "This device's keychain is unavailable. Try again.", bundle: .module)
+      return String(localized: "This device’s keychain is unavailable. Try again.", bundle: .module)
     }
     if let sdkError = error as? PutioSDKError {
       switch sdkError.type {
@@ -878,11 +878,11 @@ public final class PutioSessionStore {
           localized: "put.io is unreachable. Check your connection and try again.", bundle: .module)
       case .httpError, .decodingError, .unknownError:
         return String(
-          localized: "put.io could not complete the request. Try again.", bundle: .module)
+          localized: "put.io couldn’t complete the request. Try again.", bundle: .module)
       }
     }
     return (error as? LocalizedError)?.errorDescription
-      ?? String(localized: "Sign-in did not complete. Try again.", bundle: .module)
+      ?? String(localized: "Sign-in didn’t complete. Try again.", bundle: .module)
   }
 }
 

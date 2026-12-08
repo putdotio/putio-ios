@@ -55,15 +55,6 @@ public enum PutioVideoPlaybackState: Equatable {
   case failed(PutioVideoPlaybackFailure)
 }
 
-extension PutioVideoPlaybackState {
-  /// app.put.io's explanation of why a video waits for its conversion.
-  public static let conversionExplanation =
-    String(
-      localized:
-        "This video is not in a format that can be played in this app yet. But since you're here, we'll start transcoding.",
-      bundle: .module)
-}
-
 public struct PutioVideoPlaybackFailure: Equatable, Sendable {
   public enum Kind: Equatable, Sendable {
     case notFound
@@ -98,37 +89,37 @@ public struct PutioVideoPlaybackFailure: Equatable, Sendable {
     case .rateLimited:
       return PutioVideoPlaybackFailure(
         kind: .rateLimited,
-        title: String(localized: "Could not open video", bundle: .module),
+        title: String(localized: "Couldn’t open video", bundle: .module),
         message: String(
           localized: "put.io is receiving too many requests. Try again shortly.", bundle: .module)
       )
     case .transient:
       return PutioVideoPlaybackFailure(
         kind: .transient,
-        title: String(localized: "Could not open video", bundle: .module),
+        title: String(localized: "Couldn’t open video", bundle: .module),
         message: String(localized: "Check your connection and try again.", bundle: .module)
       )
     case .invalidResponse:
       return PutioVideoPlaybackFailure(
         kind: .invalidResponse,
-        title: String(localized: "Could not open video", bundle: .module),
+        title: String(localized: "Couldn’t open video", bundle: .module),
         message: String(
           localized: "put.io returned an invalid response. Try again.", bundle: .module)
       )
     case .unknown, nil:
       return PutioVideoPlaybackFailure(
         kind: .unknown,
-        title: String(localized: "Could not open video", bundle: .module),
+        title: String(localized: "Couldn’t open video", bundle: .module),
         message: String(
-          localized: "put.io could not prepare this video. Try again.", bundle: .module)
+          localized: "put.io couldn’t prepare this video. Try again.", bundle: .module)
       )
     }
   }
 
   public static let playback = PutioVideoPlaybackFailure(
     kind: .playback,
-    title: String(localized: "Could not play video", bundle: .module),
-    message: String(localized: "The video could not be played. Try again.", bundle: .module)
+    title: String(localized: "Couldn’t play video", bundle: .module),
+    message: String(localized: "The video couldn’t be played. Try again.", bundle: .module)
   )
 
   public static let accessExpired = PutioVideoPlaybackFailure(
@@ -168,7 +159,7 @@ public struct PutioVideoPlaybackFailure: Equatable, Sendable {
   public static let conversionUnavailable = PutioVideoPlaybackFailure(
     kind: .conversionUnavailable,
     title: String(localized: "Can’t play this file", bundle: .module),
-    message: String(localized: "This video cannot be converted.", bundle: .module)
+    message: String(localized: "This video can’t be converted.", bundle: .module)
   )
 
   static func checkingConversion(_ error: Error) -> PutioVideoPlaybackFailure? {
@@ -186,7 +177,7 @@ public struct PutioVideoPlaybackFailure: Equatable, Sendable {
     guard failure.kind != .notFound else { return failure }
     return PutioVideoPlaybackFailure(
       kind: failure.kind,
-      title: String(localized: "Could not convert video", bundle: .module),
+      title: String(localized: "Couldn’t convert video", bundle: .module),
       message: failure.message
     )
   }
