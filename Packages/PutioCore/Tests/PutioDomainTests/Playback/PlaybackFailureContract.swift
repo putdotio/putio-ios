@@ -4,6 +4,9 @@ enum PlaybackFailureContract {
   private static let none = "none"
   private static let unknown = "unknown"
   private static let httpStatuses = 100...599
+  private static let noneOnARescue = [
+    "engine_error_category", "engine_error_code", "source_request_status",
+  ]
 
   private static func oneOf(_ values: String...) -> @Sendable (String) -> Bool {
     Set(values).contains
@@ -72,7 +75,7 @@ enum PlaybackFailureContract {
       (tags[tag] == none) == rescued
     }
     if tags["playback_terminal"] == String(rescued) { misplaced.append("playback_terminal") }
-    if rescued, tags["source_request_status"] != none { misplaced.append("source_request_status") }
+    if rescued { misplaced += noneOnARescue.filter { tags[$0] != none } }
     return misplaced.map { "\($0)=\(tags[$0] ?? unknown) on \(outcome)" }
   }
 }

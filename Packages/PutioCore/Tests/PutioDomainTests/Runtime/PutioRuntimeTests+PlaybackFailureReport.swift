@@ -63,7 +63,7 @@ extension PutioRuntimeTests {
         "playback_started": "false", "failure_mode": "decode", "streaming_method": "file",
         "source_kind": "original", "device_check": "pass", "rescue_reason": "decoder_error",
         "rescue_to": "converted", "engine_error_domain": "none",
-        "engine_error_category": "softwarePipelineFailed", "engine_error_code": "none",
+        "engine_error_category": "none", "engine_error_code": "none",
         "source_request_status": "none", "file_id": "411", "container_family": "matroska",
         "video_codec": "hevc", "video_profile": "main 10", "video_level": "153",
         "video_bit_depth": "10", "video_resolution": "3840x2160", "video_hdr": "true",
@@ -189,6 +189,11 @@ extension PutioRuntimeTests {
 
     let outside = [
       ("source_request_status", "403", "source_request_status=403 on rescued"),
+      (
+        "engine_error_category", "softwarePipelineFailed",
+        "engine_error_category=softwarePipelineFailed on rescued"
+      ),
+      ("engine_error_code", "-11821", "engine_error_code=-11821 on rescued"),
       ("rescue_reason", "source", "rescue_reason=source"),
       ("failure_mode", "source", "failure_mode=source"),
       ("rescue_to", "none", "rescue_to=none on rescued"),

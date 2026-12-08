@@ -234,7 +234,7 @@ enum PutioToastLayout {
     static let duration = Duration.seconds(3)
     static let iconSize = PutioMetricRole(
       value: PutioTVTypeScale.label.size, relativeTo: PutioTVTypeScale.label.textStyle)
-    static func fillsWidth(_ toast: PutioToast) -> Bool { false }
+    static func fillsWidth(_: PutioToast) -> Bool { false }
   #else
     #if os(iOS)
       static let textFont = PutioTheme.Typography.stateMessage

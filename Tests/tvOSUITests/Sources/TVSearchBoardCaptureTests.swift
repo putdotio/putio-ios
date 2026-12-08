@@ -130,10 +130,6 @@ final class TVSearchBoardCaptureTests: XCTestCase, TVFocusDriving {
       .firstMatch
   }
 
-  private func focus(_ identifier: String) -> Bool {
-    focus(identifier, moving: .down, limit: 14) || focus(identifier, moving: .up, limit: 20)
-  }
-
   private func capture(_ name: String) {
     let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     attachment.name = name

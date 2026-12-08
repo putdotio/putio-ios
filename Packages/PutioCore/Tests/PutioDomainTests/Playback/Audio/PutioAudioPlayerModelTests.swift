@@ -143,8 +143,6 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     id: PutioFileID(rawValue: 430), parentID: .root, title: "Track.m4a")
   private let successor = PutioQueuedAudio(
     id: PutioFileID(rawValue: 431), parentID: .root, name: "Track 2.m4a")
-  private let predecessor = PutioQueuedAudio(
-    id: PutioFileID(rawValue: 429), parentID: .root, name: "Track 0.m4a")
 
   private struct Harness {
     let model: PutioAudioPlayerModel

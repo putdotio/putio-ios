@@ -4528,17 +4528,6 @@
         }
       }
     },
-    "This video isn’t in a format that can be played in this app yet. But since you’re here, we’ll start transcoding." : {
-      "comment" : "android: mobile_playback_conversion_message | differs: iOS board wording",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This video isn’t in a format that can be played in this app yet. But since you’re here, we’ll start transcoding."
-          }
-        }
-      }
-    },
     "Today" : {
       "comment" : "android: mobile_history_today",
       "localizations" : {

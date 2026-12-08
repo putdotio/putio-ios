@@ -10,9 +10,8 @@ import Observation
 public final class PutioFileItemActionModel {
   private(set) var activeAction: PutioFileAction?
   public private(set) var outcome: PutioFileActionOutcome?
-  /// Rows to leave out of the results: a Trash move hides its row as it is
-  /// tapped, and a committed delete keeps it hidden until the results reload.
-  /// A delete that did not commit shows the row again.
+  /// Rows to leave out of the results: a committed delete keeps its row
+  /// hidden until the results reload.
   public private(set) var hiddenIDs: Set<PutioFileID> = []
   private var hiddenUntilRevision: UInt64 = 0
 
@@ -22,12 +21,6 @@ public final class PutioFileItemActionModel {
   public init(actions: PutioFileActions, refreshRequests: PutioFolderRefreshRequests) {
     self.actions = actions
     self.refreshRequests = refreshRequests
-  }
-
-  /// Hides a row in the same transaction as the tap that moves it to Trash.
-  public func hideForTrash(_ item: PutioFileItem) {
-    hiddenIDs.insert(item.id)
-    hiddenUntilRevision = max(hiddenUntilRevision, refreshRequests.revision &+ 1)
   }
 
   /// Shows hidden rows again once the reloaded results reflect every
