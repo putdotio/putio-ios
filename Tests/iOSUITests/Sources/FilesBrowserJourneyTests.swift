@@ -2874,7 +2874,8 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let sort = app.buttons["files.sort"]
     let ready = XCTNSPredicateExpectation(
       predicate: NSPredicate(
-        format: "hittable == true AND enabled == true AND NOT (value == %@)", "Updating file order…"),
+        format: "hittable == true AND enabled == true AND NOT (value == %@)", "Updating file order…"
+      ),
       object: sort)
     XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, "sort is unavailable")
     sort.tap()
