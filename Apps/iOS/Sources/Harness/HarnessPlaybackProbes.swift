@@ -25,6 +25,8 @@
       if playerIsReady { probes.append(HarnessProbe("video.ready", "Video ready")) }
       if let source {
         probes.append(HarnessProbe("video.source", "Video source", Self.sourceName(source)))
+        probes.append(
+          HarnessProbe("video.location", "Video location", source.isStored ? "file" : "remote"))
       }
       if let selectedAudioLanguage {
         probes.append(

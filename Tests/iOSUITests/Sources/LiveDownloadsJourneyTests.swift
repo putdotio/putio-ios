@@ -171,10 +171,14 @@ final class LiveDownloadsJourneyTests: XCTestCase {
         let playing = "id=\(track.id);state=playing"
         try require(
           state.hasValue(playing, within: 30), "audio \(track.id) reads \(value(state))")
-        RunLoop.current.run(until: .now.addingTimeInterval(3))
+        let elapsed = element("audio.elapsed")
+        let start = Int(value(elapsed)) ?? 0
+        try require(
+          waits(15) { (Int(value(elapsed)) ?? 0) >= start + 3 },
+          "audio \(track.id) stayed at \(value(elapsed)) s")
         try require(
           value(state) == playing, "audio \(track.id) stopped: \(value(state))")
-        states.append(playing)
+        states.append("\(playing);elapsed=\(value(elapsed))")
         screenshot(
           track.id == flac.id ? "live-downloads-offline-audio" : "live-downloads-offline-mp3")
       }
@@ -456,6 +460,8 @@ final class LiveDownloadsJourneyTests: XCTestCase {
     try require(ready.appears(within: 40), "the download did not play")
     let source = element("video.source")
     try require(source.appears(within: 10), "the player reports no source")
+    let location = element("video.location")
+    try require(location.hasValue("file", within: 5), "the player plays \(value(location))")
     return value(source)
   }
 
