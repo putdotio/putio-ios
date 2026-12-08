@@ -408,7 +408,18 @@ final class AccountJourneyTests: XCTestCase {
 
   private func tapSwitch(_ app: XCUIApplication, _ toggle: XCUIElement) {
     app.bringIntoView(toggle)
+    let tabBar = app.tabBars.firstMatch
+    let barTop: () -> CGFloat = {
+      tabBar.exists && tabBar.frame.minY > app.frame.midY ? tabBar.frame.minY : .infinity
+    }
+    var swipes = 0
+    while toggle.frame.maxY > barTop(), swipes < 3 {
+      app.swipeUp()
+      swipes += 1
+    }
     XCTAssertTrue(settles(toggle, NSPredicate(format: "hittable == true AND enabled == true")))
+    XCTAssertLessThanOrEqual(
+      toggle.frame.maxY, barTop(), "the tab bar covers \(toggle.identifier)")
     toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
   }
 

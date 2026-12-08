@@ -909,6 +909,7 @@ private struct PutioSettingsLabel: View {
         Text(title)
           .putioFont(PutioFormLayout.titleFont)
           .foregroundStyle(PutioTheme.Colors.textPrimary)
+          .accessibilityLabel(title.replacingOccurrences(of: "\n", with: " "))
         if let subtitle {
           Text(subtitle)
             .putioFont(PutioFormLayout.labelFont)
