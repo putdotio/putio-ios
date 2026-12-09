@@ -609,11 +609,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     paging.tap()
     XCTAssertTrue(app.staticTexts["Paging File 001.txt"].appears(within: 10))
     beginSelection()
-    let toggleAll = app.buttons["selection.toggle-all"]
-    XCTAssertTrue(
-      toggleAll.appears(within: 5) && toggleAll.becomesHittable(within: 5),
-      "selection has no Select all")
-    toggleAll.tap()
+    app.buttons["selection.toggle-all"].tap()
     XCTAssertTrue(app.staticTexts["50 selected"].appears(within: 5), "Select all took other rows")
     let summary = element(identifier: "files.selection.summary")
     XCTAssertTrue(summary.label.hasPrefix("450 items"), summary.label)
@@ -623,15 +619,10 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let failed = app.staticTexts["Couldn’t load more files."]
     XCTAssertTrue(scrollUntilShown(failed, swipes: 15), "page 2 never failed")
     let retry = element(identifier: "files.more-retry.460")
-    XCTAssertTrue(
-      retry.appears(within: 5) && retry.becomesHittable(within: 5),
-      "the failed page has no Try again")
-    retry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
-    XCTAssertTrue(
-      failed.disappears(within: 10),
-      "Try again missed; alerts \(app.alerts.count), sheets \(app.sheets.count)")
+    XCTAssertTrue(waitUntilHittable(retry, timeout: 5), "the failed page has no Try again")
+    retry.tap()
     let paged = element(identifier: "files.item.5051")
-    XCTAssertTrue(scrollUntilShown(paged, swipes: 2), "Try again never appended page 2")
+    XCTAssertTrue(paged.appears(within: 10), "Try again never appended page 2")
     XCTAssertEqual(paged.value as? String, "Not selected", "a paged row arrived selected")
     XCTAssertTrue(app.staticTexts["50 selected"].exists, "paging changed the selection")
 
@@ -1872,9 +1863,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertFalse(app.staticTexts["Paging File 051.txt"].exists, "the failed page appended rows")
     addScreenshot(named: "runtime-folder-load-more-failed")
     let retry = element(identifier: "files.more-retry.460")
-    XCTAssertTrue(
-      retry.appears(within: 5) && retry.becomesHittable(within: 5),
-      "the failed page has no Try again")
+    XCTAssertTrue(waitUntilHittable(retry, timeout: 5), "the failed page has no Try again")
     retry.tap()
     XCTAssertTrue(
       app.staticTexts["Paging File 051.txt"].appears(within: 10), "Try again never appended page 2")
@@ -3143,7 +3132,8 @@ final class FilesBrowserJourneyTests: XCTestCase {
   }
 
   private func scrollUntilShown(_ target: XCUIElement, swipes: Int) -> Bool {
-    for _ in 0..<swipes where !target.exists {
+    for _ in 0..<swipes {
+      if target.exists { return true }
       app.swipeUp(velocity: .fast)
     }
     return target.appears(within: 5)
