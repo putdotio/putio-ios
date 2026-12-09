@@ -619,7 +619,9 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let failed = app.staticTexts["Couldn’t load more files."]
     XCTAssertTrue(scrollUntilShown(failed, swipes: 15), "page 2 never failed")
     let retry = element(identifier: "files.more-retry.460")
-    XCTAssertTrue(waitUntilHittable(retry, timeout: 5), "the failed page has no Try again")
+    XCTAssertTrue(
+      retry.appears(within: 5) && dragUntilResting(retry),
+      "the failed page has no Try again at the end of the list")
     retry.tap()
     let paged = element(identifier: "files.item.5051")
     XCTAssertTrue(paged.appears(within: 10), "Try again never appended page 2")
@@ -1863,7 +1865,9 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertFalse(app.staticTexts["Paging File 051.txt"].exists, "the failed page appended rows")
     addScreenshot(named: "runtime-folder-load-more-failed")
     let retry = element(identifier: "files.more-retry.460")
-    XCTAssertTrue(waitUntilHittable(retry, timeout: 5), "the failed page has no Try again")
+    XCTAssertTrue(
+      retry.appears(within: 5) && dragUntilResting(retry),
+      "the failed page has no Try again at the end of the list")
     retry.tap()
     XCTAssertTrue(
       app.staticTexts["Paging File 051.txt"].appears(within: 10), "Try again never appended page 2")
@@ -3129,6 +3133,20 @@ final class FilesBrowserJourneyTests: XCTestCase {
       withVelocity: .slow,
       thenHoldForDuration: 1
     )
+  }
+
+  private func dragUntilResting(_ target: XCUIElement) -> Bool {
+    let center = app.mainWindow.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    var resting = target.frame
+    for _ in 0..<5 {
+      center.press(
+        forDuration: 0.05, thenDragTo: center.withOffset(CGVector(dx: 0, dy: -300)),
+        withVelocity: .slow, thenHoldForDuration: 0.5)
+      let moved = target.frame
+      if moved == resting { return target.isHittable }
+      resting = moved
+    }
+    return false
   }
 
   private func scrollUntilShown(_ target: XCUIElement, swipes: Int) -> Bool {
