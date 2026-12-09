@@ -626,9 +626,12 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(
       retry.appears(within: 5) && retry.becomesHittable(within: 5),
       "the failed page has no Try again")
-    retry.tap()
+    retry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+    XCTAssertTrue(
+      failed.disappears(within: 10),
+      "Try again missed; alerts \(app.alerts.count), sheets \(app.sheets.count)")
     let paged = element(identifier: "files.item.5051")
-    XCTAssertTrue(paged.appears(within: 10), "Try again never appended page 2")
+    XCTAssertTrue(scrollUntilShown(paged, swipes: 2), "Try again never appended page 2")
     XCTAssertEqual(paged.value as? String, "Not selected", "a paged row arrived selected")
     XCTAssertTrue(app.staticTexts["50 selected"].exists, "paging changed the selection")
 
