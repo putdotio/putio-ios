@@ -79,9 +79,16 @@ final class AudioSpeedJourneyTests: XCTestCase {
     XCTAssertTrue(slowest.appears(within: 5), "the speed chip opened no menu")
     XCTAssertTrue(slowest.isHittable, "the menu does not start at 0.25×")
     XCTAssertFalse(fastest.isHittable, "the whole list fits, so nothing scrolls")
-    let window = app.mainWindow.frame
-    for _ in 0..<4 where !fastest.isHittable { normal.swipeUp(velocity: .slow) }
-    XCTAssertTrue(fastest.isHittable, "4× never scrolled into view")
+    let host = app.mainWindow
+    let window = host.frame
+    let row = normal.frame
+    let start = host.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: row.midX - window.minX, dy: row.midY - window.minY))
+    let end = start.withOffset(CGVector(dx: 0, dy: -row.height * 3))
+    for _ in 0..<4 where !fastest.becomesHittable(within: 1) {
+      start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+    XCTAssertTrue(fastest.becomesHittable(within: 5), "4× never scrolled into view")
     XCTAssertTrue(window.contains(fastest.frame), "4× sits outside the window: \(fastest.frame)")
     screenshot("runtime-speed-menu-scrolled")
     fastest.tap()
