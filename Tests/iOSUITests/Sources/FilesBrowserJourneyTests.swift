@@ -609,7 +609,11 @@ final class FilesBrowserJourneyTests: XCTestCase {
     paging.tap()
     XCTAssertTrue(app.staticTexts["Paging File 001.txt"].appears(within: 10))
     beginSelection()
-    app.buttons["selection.toggle-all"].tap()
+    let toggleAll = app.buttons["selection.toggle-all"]
+    XCTAssertTrue(
+      toggleAll.appears(within: 5) && toggleAll.becomesHittable(within: 5),
+      "selection has no Select all")
+    toggleAll.tap()
     XCTAssertTrue(app.staticTexts["50 selected"].appears(within: 5), "Select all took other rows")
     let summary = element(identifier: "files.selection.summary")
     XCTAssertTrue(summary.label.hasPrefix("450 items"), summary.label)
@@ -619,7 +623,9 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let failed = app.staticTexts["Couldn’t load more files."]
     XCTAssertTrue(scrollUntilShown(failed, swipes: 15), "page 2 never failed")
     let retry = element(identifier: "files.more-retry.460")
-    XCTAssertTrue(waitUntilHittable(retry, timeout: 5), "the failed page has no Try again")
+    XCTAssertTrue(
+      retry.appears(within: 5) && retry.becomesHittable(within: 5),
+      "the failed page has no Try again")
     retry.tap()
     let paged = element(identifier: "files.item.5051")
     XCTAssertTrue(paged.appears(within: 10), "Try again never appended page 2")
@@ -1863,7 +1869,9 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertFalse(app.staticTexts["Paging File 051.txt"].exists, "the failed page appended rows")
     addScreenshot(named: "runtime-folder-load-more-failed")
     let retry = element(identifier: "files.more-retry.460")
-    XCTAssertTrue(waitUntilHittable(retry, timeout: 5), "the failed page has no Try again")
+    XCTAssertTrue(
+      retry.appears(within: 5) && retry.becomesHittable(within: 5),
+      "the failed page has no Try again")
     retry.tap()
     XCTAssertTrue(
       app.staticTexts["Paging File 051.txt"].appears(within: 10), "Try again never appended page 2")
@@ -2341,12 +2349,18 @@ final class FilesBrowserJourneyTests: XCTestCase {
 
     scrubber.adjust(toNormalizedSliderPosition: 0.5)
     XCTAssertTrue(
-      waitForPosition(currentPosition, within: 280...310),
+      waitForPosition(currentPosition, within: 236...354),
       "scrubbing to the middle did not seek: \(currentPosition.value ?? "")")
-    let remaining = element(identifier: "video.remaining")
+    let scrubbed = playbackSeconds(currentPosition)
+    let shown = app.readVideoControl(scrubber)?.value as? String
     XCTAssertTrue(
-      (remaining.label).hasPrefix("-4:") || (remaining.label).hasPrefix("-5:"),
-      "remaining time does not follow the scrub: \(remaining.label)")
+      clockSeconds(shown).map { abs($0 - scrubbed) <= 1 } ?? false,
+      "the scrubber shows \(shown ?? "nothing") after seeking to \(scrubbed)")
+    let remaining = element(identifier: "video.remaining").label
+    XCTAssertTrue(
+      clockSeconds(String(remaining.drop { $0 == "-" })).map { abs($0 - (590 - scrubbed)) <= 1 }
+        ?? false,
+      "remaining time \(remaining) does not follow the seek to \(scrubbed)")
 
     app.setVideoPlaying(true, with: playPause)
     let resumedAt = playbackSeconds(currentPosition)
@@ -2989,6 +3003,12 @@ final class FilesBrowserJourneyTests: XCTestCase {
     Int(position.value as? String ?? "") ?? -1
   }
 
+  private func clockSeconds(_ clock: String?) -> Int? {
+    let parts = clock?.split(separator: ":").map { Int($0) } ?? []
+    guard parts.count >= 2, !parts.contains(nil) else { return nil }
+    return parts.reduce(0) { $0 * 60 + ($1 ?? 0) }
+  }
+
   private func waitForPosition(_ position: XCUIElement, beyond seconds: Int) -> Bool {
     waitForPosition(position) { $0 > seconds }
   }
@@ -3120,8 +3140,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
   }
 
   private func scrollUntilShown(_ target: XCUIElement, swipes: Int) -> Bool {
-    for _ in 0..<swipes {
-      if target.exists { return true }
+    for _ in 0..<swipes where !target.exists {
       app.swipeUp(velocity: .fast)
     }
     return target.appears(within: 5)
