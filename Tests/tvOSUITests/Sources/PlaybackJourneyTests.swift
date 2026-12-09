@@ -359,6 +359,28 @@ final class PlaybackJourneyTests: XCTestCase, TVFocusDriving {
     XCTAssertTrue(element("files.item.411").waitForExistence(timeout: 15))
   }
 
+  /// Menu on the converting screen leaves it like Back, instead of
+  /// quitting the app.
+  func testMenuLeavesTheConvertingScreen() {
+    launch(holdsConversionUntilCancel: true)
+    openFile("files.item.410")
+    XCTAssertTrue(focus("files.item.411"))
+    remote.press(.select)
+
+    XCTAssertTrue(element("video.retry").waitForExistence(timeout: 30))
+    XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("video.retry") })
+    remote.press(.select)
+
+    XCTAssertTrue(element("video.conversion-progress").waitForExistence(timeout: 30))
+    remote.press(.menu)
+
+    XCTAssertTrue(
+      waitUntil(timeout: 15) { !self.element("video.conversion.back").exists },
+      "Menu didn't leave the converting screen")
+    XCTAssertEqual(app.state, .runningForeground, "Menu quit the app")
+    XCTAssertTrue(element("files.item.411").waitForExistence(timeout: 15))
+  }
+
   // MARK: Helpers
 
   private func launch(

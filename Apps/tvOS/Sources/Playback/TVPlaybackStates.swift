@@ -35,6 +35,7 @@ struct TVPlaybackFailureScreen: View {
         title: String(localized: "Back", bundle: .putioCore), icon: .arrowLeft,
         identifier: "video.back", action: back)
     }
+    .onExitCommand(perform: back)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("video.failure.\(copy.identifier)")
   }
@@ -95,6 +96,7 @@ struct TVPlaybackStalledScreen: View {
         title: String(localized: "Back", bundle: .putioCore), icon: .arrowLeft,
         identifier: "video.stalled.back", action: back)
     }
+    .onExitCommand(perform: back)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("video.stalled")
     .task { await preferences.loadSettingsIfNeeded() }
@@ -135,6 +137,7 @@ struct TVPlaybackConvertingScreen: View {
         .disabled(cancelling)
       }
     }
+    .onExitCommand(perform: back)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier(identifier)
   }
