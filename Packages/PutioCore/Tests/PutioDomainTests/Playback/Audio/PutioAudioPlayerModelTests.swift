@@ -11,10 +11,12 @@ private final class AudioEngineSpy: PutioAudioEngine {
   var onPositionChanged: (@MainActor (Int) -> Void)?
   var onPlayingChanged: (@MainActor (Bool) -> Void)?
   var durationSeconds: Int? = 240
+  var readiesOnLoad = true
   private(set) var events: [String] = []
 
   func load(url: URL, startFromSeconds: Int, rule: PutioPlayedRule) {
     events.append("load:\(url.lastPathComponent)@\(startFromSeconds)")
+    if readiesOnLoad { onReady?(startFromSeconds) }
   }
   func play(rate: Float) { events.append("play:\(rate)") }
   func pause() { events.append("pause") }
@@ -547,6 +549,7 @@ final class PutioAudioPlayerModelTests: XCTestCase {
       PutioPlaybackSource(
         url: URL(string: "https://media.example.test/\(id.rawValue).m4a")!, startFromSeconds: 235)
     })
+    h.engine.readiesOnLoad = false
     await h.model.start()
     XCTAssertEqual(h.model.elapsedSeconds, 235)
 
@@ -562,6 +565,7 @@ final class PutioAudioPlayerModelTests: XCTestCase {
         url: URL(string: "https://media.example.test/\(id.rawValue).m4a")!, startFromSeconds: 235)
     })
     h.engine.durationSeconds = nil
+    h.engine.readiesOnLoad = false
     await h.model.start()
     h.engine.durationSeconds = 240
     h.engine.onReady?(0)
@@ -578,6 +582,7 @@ final class PutioAudioPlayerModelTests: XCTestCase {
         url: URL(string: "https://media.example.test/\(id.rawValue).m4a")!, startFromSeconds: 235)
     })
     h.engine.durationSeconds = nil
+    h.engine.readiesOnLoad = false
     await h.model.start()
     h.engine.durationSeconds = 240
     h.engine.onReady?(0)
@@ -593,6 +598,7 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     h.engine.durationSeconds = nil
     var known: [(PutioFileID, Int)] = []
     h.model.onTrackDuration = { known.append(($0.id, $1)) }
+    h.engine.readiesOnLoad = false
     await h.model.start()
     XCTAssertTrue(known.isEmpty)
 
@@ -602,8 +608,46 @@ final class PutioAudioPlayerModelTests: XCTestCase {
     XCTAssertEqual(known.map(\.1), [240])
   }
 
+  func testATrackIsLoadingUntilTheEngineIsReady() async {
+    let h = makeHarness()
+    h.engine.readiesOnLoad = false
+    await h.model.start()
+
+    XCTAssertEqual(h.model.state, .loading(track))
+    XCTAssertEqual(h.engine.events.last, "play:1.0")
+    XCTAssertEqual(h.nowPlaying.published.last?.rate, 0)
+    h.engine.onReady?(12)
+    XCTAssertEqual(h.model.state, .playing(track))
+    XCTAssertEqual(h.nowPlaying.published.last?.rate, 1)
+  }
+
+  func testATrackThatFailsBeforeItIsReadyNeverPlays() async {
+    let h = makeHarness()
+    h.engine.readiesOnLoad = false
+    await h.model.start()
+
+    h.engine.onFailed?(nil)
+    XCTAssertEqual(h.model.state, .failed(track, .playback))
+    XCTAssertEqual(h.nowPlaying.published.map(\.rate).filter { $0 > 0 }, [])
+  }
+
+  func testAPauseBeforeTheEngineIsReadyHoldsTheTrack() async {
+    let h = makeHarness()
+    h.engine.readiesOnLoad = false
+    await h.model.start()
+
+    h.model.pause()
+    XCTAssertEqual(h.engine.events.last, "pause")
+    h.engine.onReady?(12)
+    XCTAssertEqual(h.model.state, .paused(track))
+    h.model.resume()
+    XCTAssertEqual(h.model.state, .playing(track))
+    XCTAssertEqual(h.engine.events.last, "play:1.0")
+  }
+
   func testASeekBeforeTheTrackIsReadyKeepsTheSeekPosition() async {
     let h = makeHarness()
+    h.engine.readiesOnLoad = false
     await h.model.start()
 
     h.model.seek(to: 100)
