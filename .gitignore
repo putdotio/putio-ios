@@ -37,3 +37,4 @@ Config/Local.xcconfig
 
 # Generated from Config/OpenSourceLicenses.json and the resolved packages
 Apps/iOS/Generated/
+.claude/worktrees/
