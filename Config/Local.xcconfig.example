@@ -1,0 +1,5 @@
+// Local build overrides for signed Xcode builds.
+// Copy to Config/Local.xcconfig (gitignored); Project.swift defaults stay open-source-safe.
+PUTIO_DEVELOPMENT_TEAM = STJ42L5PJH
+PUTIO_OAUTH_CLIENT_ID = 3001
+PUTIO_CHROMECAST_RECEIVER_APP_ID = CC1AD845
