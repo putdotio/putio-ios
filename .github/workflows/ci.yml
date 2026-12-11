@@ -125,7 +125,7 @@ jobs:
               - '!{LICENSE,skills-lock.json,renovate.json,.github/dependabot.yml,.worktreeinclude,.periphery.yml,.oxfmtrc.json,tsconfig.json,mise-tasks.toml}'
               - '!{.gitignore,.github/actionlint.yaml,.github/zizmor.yml,package.json,pnpm-lock.yaml,pnpm-workspace.yaml}'
               - '!.github/workflows/!(ci.yml)'
-              - '!scripts/{dead-code,xcode-skills,beta-archive,install-signing,upload-dsyms}.sh'
+              - '!scripts/{dead-code,beta-archive,install-signing,upload-dsyms}.sh'
               - '!scripts/{app-store,string-catalog,generate-design-tokens,formal-session,beta,prune-actions-caches}*.ts'
               - '!scripts/design-token-coverage.json'
               - '!scripts/!(check-signing-profile).test.ts'
