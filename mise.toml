@@ -1,9 +1,9 @@
 [tools]
 node = "26.15.0"
-pnpm = "12.28.0"
+pnpm = "12.29.0"
 tuist = "4.219.0"
 periphery = "3.8.0"
-"github:rorkai/App-Store-Connect-CLI" = { version = "7.16.1", bin = "asc" }
+"github:rorkai/App-Store-Connect-CLI" = { version = "7.17.0", bin = "asc" }
 
 [task_config]
 includes = ["mise-tasks.toml"]
