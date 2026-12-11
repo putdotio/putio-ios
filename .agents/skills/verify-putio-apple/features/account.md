@@ -102,8 +102,10 @@ Preconditions:
   `--putio-harness-account-destroyed-in-background` rejects the token after
   the app leaves the foreground. Boards: `rd-ios-acc-17-destroy`,
   `rd-ios-acc-22-account-security`, `rd-ios-acc-43-two-factor-off`.
-- **Link a device.** `--only account-security` links a seeded code and
-  `--only link-device-cancel` leaves mid-link.
+- **Link a device.** `--only account-security` links a seeded code,
+  `--only link-device-cancel` leaves mid-link, and
+  `--only link-device-prefill` opens a `put.io/link?code=` web link, which
+  prefills the code and sends nothing until Link is tapped.
   `--putio-harness-link-device <hold|accept>` holds or accepts the board code
   `X7K2QM`; without it the code is unknown. Boards:
   `rd-ios-acc-49-link-device` to `rd-ios-acc-52-link-device-linked`.

@@ -250,14 +250,38 @@ test("an archive that would not ship is refused, one finding per defect", () => 
 });
 
 test("a signed archive must carry an App Store signature for its own bundle ID", () => {
+  const entitlements = {
+    "application-identifier": "TEAM123456.io.put.putio",
+    "get-task-allow": false,
+    "aps-environment": "production",
+    "com.apple.developer.associated-domains": ["applinks:put.io", "applinks:*.put.io"],
+  };
   const signed: AppSnapshot = {
     ...phone,
     files: [...phone.files, "embedded.mobileprovision", "_CodeSignature/CodeResources"],
-    entitlements: { "application-identifier": "TEAM123456.io.put.putio", "get-task-allow": false },
+    entitlements,
   };
   assert.deepEqual(check(phoneApp, signed, "ios", true), []);
+  const signedTelevision: AppSnapshot = {
+    ...television,
+    files: [...television.files, "embedded.mobileprovision", "_CodeSignature/CodeResources"],
+    entitlements: { "application-identifier": "TEAM123456.io.put.putio", "get-task-allow": false },
+  };
+  assert.deepEqual(check(televisionApp, signedTelevision, "tvos", true), []);
+  const sandboxPush = { ...signed, entitlements: { ...entitlements, "aps-environment": "development" } };
+  assert.deepEqual(check(phoneApp, sandboxPush, "ios", true), [`the signature's aps-environment entitlement is not "production"`]);
+  const rootDomainOnly = {
+    ...signed,
+    entitlements: { ...entitlements, "com.apple.developer.associated-domains": ["applinks:put.io"] },
+  };
+  assert.deepEqual(check(phoneApp, rootDomainOnly, "ios", true), [
+    `the signature's com.apple.developer.associated-domains entitlement is not ["applinks:put.io","applinks:*.put.io"]`,
+  ]);
   assert.match(check(phoneApp, phone, "ios", true).join("\n"), /embedded\.mobileprovision is missing\nthe app is not signed/);
-  const debuggable = { ...signed, entitlements: { "application-identifier": "TEAM123456.io.put.dev.ios", "get-task-allow": true } };
+  const debuggable = {
+    ...signed,
+    entitlements: { ...entitlements, "application-identifier": "TEAM123456.io.put.dev.ios", "get-task-allow": true },
+  };
   assert.deepEqual(check(phoneApp, debuggable, "ios", true), [
     "the signature's application-identifier is not for io.put.putio",
     "the signature allows debugging",
