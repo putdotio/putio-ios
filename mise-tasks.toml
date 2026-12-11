@@ -6,10 +6,6 @@ run = "./scripts/doctor.sh"
 description = "Generate the workspace and verify the provisioned host"
 run = ["pnpm install --frozen-lockfile", "./scripts/generate.sh", "./scripts/harness.sh doctor"]
 
-[xcode-skills]
-description = "Link the installed Xcode's agent skills into this checkout, untracked"
-run = "./scripts/xcode-skills.sh"
-
 [generate]
 description = "Generate the Xcode workspace without opening Xcode"
 run = "./scripts/generate.sh"
