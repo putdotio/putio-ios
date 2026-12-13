@@ -141,3 +141,8 @@ For runtime changes, exercise the affected shell through the
 required journey or snapshot command. Proof and journey commands require a clean
 committed worktree. Publishing artifacts is a separate action; the pull request
 template names the upload route, and media never goes in the branch.
+
+## Pull requests
+
+Target `main` for the native rewrite. For changes to the shipping 3.x app,
+use `gh pr create --base legacy`.
