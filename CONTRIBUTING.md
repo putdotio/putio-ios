@@ -93,10 +93,10 @@ pnpm strings:android ~/projects/putdotio/putio-android
 
 ### Brand fonts
 
-`mise run generate` downloads any missing or damaged brand font before it
-generates the workspace, so the app bundles them. Without the font host it
-generates with system fallbacks. Managed worktrees copy the fonts through
-[.worktreeinclude](.worktreeinclude). To repair them alone:
+Run `mise run bootstrap` in each new worktree. Both bootstrap and `mise run generate`
+download missing or damaged brand fonts before generating the workspace.
+If the font host is unavailable, the app uses system fonts. To repair only the
+fonts:
 
 ```bash
 mise run fonts-setup

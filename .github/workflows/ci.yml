@@ -122,7 +122,7 @@ jobs:
               - '**'
               - '!**/*.md'
               - '!{docs,.agents,.claude,.github/ISSUE_TEMPLATE,Tests/Formal}/**'
-              - '!{LICENSE,skills-lock.json,renovate.json,.github/dependabot.yml,.worktreeinclude,.periphery.yml,.oxfmtrc.json,tsconfig.json,mise-tasks.toml}'
+              - '!{LICENSE,skills-lock.json,renovate.json,.github/dependabot.yml,.periphery.yml,.oxfmtrc.json,tsconfig.json,mise-tasks.toml}'
               - '!{.gitignore,.github/actionlint.yaml,.github/zizmor.yml,package.json,pnpm-lock.yaml,pnpm-workspace.yaml}'
               - '!.github/workflows/!(ci.yml)'
               - '!scripts/{dead-code,beta-archive,install-signing,upload-dsyms}.sh'
