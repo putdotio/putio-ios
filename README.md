@@ -8,10 +8,15 @@
   <p>SwiftUI apps for <a href="https://put.io">put.io</a> on iOS, watchOS, and tvOS</p>
 </div>
 
-This branch, `main`, contains the native rewrite. The `legacy` branch carries
-the shipping 3.x app; open its pull requests with `--base legacy`.
+## Install
 
-## Development
+[Get put.io on the App Store](https://apps.apple.com/app/id1260479699).
+Sign in and open Files to browse your account.
+
+The shipping 3.x app lives on [`legacy`](https://github.com/putdotio/putio-ios/tree/legacy).
+The `main` branch contains the native rewrite.
+
+## Docs
 
 Start with [Contributing](CONTRIBUTING.md) for setup, running the apps, and tests, and [Architecture](docs/architecture.md) for module boundaries and lifecycles.
 
