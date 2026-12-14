@@ -182,6 +182,19 @@ final class FileMenuTests: XCTestCase {
       PutioFileMenu(item: item(.video, shared: true), capabilities: unpinned).contains(.pin))
   }
 
+  func testSelectionRequiresOwnershipForEveryMutationButAllowsDownloads() {
+    let shared = item(.video, shared: true)
+    XCTAssertEqual(selectionBar([shared]), [.download])
+    XCTAssertEqual(selectionBar([item(.video), shared]), [.download])
+    XCTAssertEqual(selectionBar([item(.folder, shared: true)]), [])
+    let root = PutioFileItem(
+      id: PutioFileID(rawValue: -2), parentID: .root, name: "Items shared with you",
+      kind: .folder, sizeBytes: 0, createdAt: .distantPast, updatedAt: .distantPast,
+      resumePositionSeconds: 0, isSharedRoot: true)
+    XCTAssertEqual(selectionBar([root]), [])
+    XCTAssertEqual(selectionBar([item(.folder), root]), [])
+  }
+
   func testSelectionBarFollowsTheIssueTable() {
     let videos = [item(.video, resume: 0), item(.video, resume: 90)]
     XCTAssertEqual(selectionBar(videos), [.move, .download, .markWatched, .trash])

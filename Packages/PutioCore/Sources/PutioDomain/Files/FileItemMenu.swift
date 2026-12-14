@@ -101,7 +101,7 @@ public struct PutioFileMenu: Equatable, Sendable {
     var organize: [PutioFileMenuRow] = []
     var edit: [PutioFileMenuRow] = []
     var destructive: [PutioFileMenuRow] = []
-    let editable = capabilities.canEdit && !item.isShared
+    let editable = capabilities.canEdit && item.allowsOwnerActions
     if editable, capabilities.canSelect { organize.append(.select) }
     if let pinned = capabilities.pinned, pinned || !item.isShared {
       organize.append(pinned ? .unpin : .pin)
@@ -178,6 +178,10 @@ public struct PutioFileMenu: Equatable, Sendable {
   ]
 }
 
+extension PutioFileItem {
+  var allowsOwnerActions: Bool { !isShared && !isSharedRoot }
+}
+
 public enum PutioFileSelectionAction: String, Equatable, Sendable {
   case move
   case download
@@ -193,12 +197,13 @@ public struct PutioFileSelectionMenu: Equatable, Sendable {
   {
     let routes = items.map { $0.kind == .folder ? nil : PutioFileRoute(item: $0) }
     let onlyPlayable = !routes.isEmpty && routes.allSatisfy { $0?.isPlayable == true }
-    var actions: [PutioFileSelectionAction] = [.move]
+    let owned = items.allSatisfy(\.allowsOwnerActions)
+    var actions: [PutioFileSelectionAction] = owned ? [.move] : []
     if onlyPlayable {
       if canDownload, routes.allSatisfy({ $0?.supportsOfflineDownload == true }) {
         actions.append(.download)
       }
-      if items.allSatisfy(\.tracksPlayed) {
+      if owned, items.allSatisfy(\.tracksPlayed) {
         if items.allSatisfy(\.isWatched) {
           if playedActions != .hidden { actions.append(.markUnwatched) }
         } else if playedActions == .all {
@@ -206,7 +211,7 @@ public struct PutioFileSelectionMenu: Equatable, Sendable {
         }
       }
     }
-    actions.append(.trash)
+    if owned { actions.append(.trash) }
     self.actions = actions
   }
 }
