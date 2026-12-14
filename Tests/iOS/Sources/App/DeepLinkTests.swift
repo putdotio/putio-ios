@@ -55,6 +55,19 @@ final class DeepLinkTests: XCTestCase {
     }
   }
 
+  func testWebLinkWithACodeResolvesToTheDestinationThePutioSchemeDoes() async throws {
+    let scheme = signedInModel()
+    scheme.receive(try XCTUnwrap(URL(string: "putio://link?code=ab12cd")))
+    await scheme.resolve(historyEnabled: true) { _ in throw PutioRuntimeError.unknown }
+    XCTAssertEqual(scheme.destination, .linkDevice(code: "AB12CD"))
+    for value in ["https://put.io/link?code=ab12cd", "https://app.put.io/link?code=ab12cd"] {
+      let web = signedInModel()
+      web.receive(try XCTUnwrap(URL(string: value)))
+      await web.resolve(historyEnabled: true) { _ in throw PutioRuntimeError.unknown }
+      XCTAssertEqual(web.destination, scheme.destination, value)
+    }
+  }
+
   func testForeignHostsAndAuthenticationCallbacksAreNotConsumed() throws {
     for value in [
       "https://evilput.io/files/1", "https://put.io.invalid/files/1", "http://put.io/files/1",

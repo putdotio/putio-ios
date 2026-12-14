@@ -28,6 +28,7 @@ type App = Readonly<{
   iconName: string;
   plist: (values: ReadonlyMap<string, string>) => Dictionary;
   services: (values: ReadonlyMap<string, string>) => readonly string[];
+  entitlements: Readonly<Record<string, string | readonly string[]>>;
 }>;
 
 type Lane = Readonly<{
@@ -114,6 +115,10 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
           PUTIO_APP_STORE_ID: appStoreId,
         }),
         services: (values) => [`_${required(values, "PUTIO_CHROMECAST_RECEIVER_APP_ID")}._googlecast._tcp`],
+        entitlements: {
+          "aps-environment": "production",
+          "com.apple.developer.associated-domains": ["applinks:put.io", "applinks:*.put.io"],
+        },
       },
     ],
   },
@@ -136,6 +141,7 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
         iconName: "App Icon",
         plist: (values) => telemetry(values, "2951"),
         services: () => [],
+        entitlements: {},
       },
     ],
   },
@@ -347,6 +353,11 @@ export const appProblems = (app: App, snapshot: AppSnapshot, expected: Expected,
       problems.push(`the signature's application-identifier is not for ${app.bundleId}`);
     }
     if (entitlements["get-task-allow"] === true) problems.push("the signature allows debugging");
+    for (const [key, want] of Object.entries(app.entitlements)) {
+      const found = entitlements[key];
+      const carried = typeof want === "string" ? found === want : want.every((item) => Array.isArray(found) && found.includes(item));
+      if (!carried) problems.push(`the signature's ${key} entitlement is not ${JSON.stringify(want)}`);
+    }
   }
   return problems;
 };
