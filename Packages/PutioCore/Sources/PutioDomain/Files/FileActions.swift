@@ -21,7 +21,7 @@ typealias PutioFileWatchedUpdate =
 /// Deletes a batch in one request. A throw fails every item in the batch;
 /// returned entries fail only those items.
 typealias PutioFileBatchDelete =
-  @MainActor @Sendable ([PutioFileID]) async throws -> [PutioFileID: Error]
+  @MainActor @Sendable ([PutioFileID], PutioDeletionIntent) async throws -> [PutioFileID: Error]
 /// Moves a batch into a folder in one request, with the same failure shape.
 typealias PutioFileBatchMove =
   @MainActor @Sendable ([PutioFileID], PutioFileID) async throws -> [PutioFileID: Error]
@@ -29,6 +29,14 @@ typealias PutioSharedFileCopyStart =
   @MainActor @Sendable (PutioFileID, PutioFileID) async throws -> Int
 typealias PutioSharedFileCopyCheck =
   @MainActor @Sendable (Int) async throws -> PutioSharedFileCopyProgress
+
+public enum PutioDeletionIntent: Sendable, Equatable {
+  case trash
+  case permanent
+  case permanentAfterTrashLimit
+
+  public var permanently: Bool { self != .trash }
+}
 
 public struct PutioFileActions: Sendable {
   /// Items per bulk request, well under the server's per-request file limit.
@@ -51,11 +59,14 @@ public struct PutioFileActions: Sendable {
   let setWatched: PutioFileWatchedUpdate
   let copySharedFile: PutioSharedFileCopyStart
   let sharedFileCopyProgress: PutioSharedFileCopyCheck
-  let canDelete: @MainActor @Sendable () -> Bool
+  let trashEnabled: @MainActor @Sendable () -> Bool?
 
   public init(runtime: PutioRuntime) {
-    canDelete = {
-      !runtime.session.isAccountPreferencesStale && !runtime.session.isUpdatingAccountPreferences
+    trashEnabled = {
+      guard !runtime.session.isAccountPreferencesStale,
+        !runtime.session.isUpdatingAccountPreferences
+      else { return nil }
+      return runtime.session.state.account?.trashEnabled
     }
     setSort = { folderID, sort in
       try await runtime.setFolderSort(folderID: folderID, sort: sort)
@@ -87,8 +98,8 @@ public struct PutioFileActions: Sendable {
     moveFile = { fileID, parentID in
       try await runtime.moveFile(fileID: fileID, to: parentID)
     }
-    deleteFiles = { fileIDs in
-      try await runtime.deleteFiles(fileIDs: fileIDs)
+    deleteFiles = { fileIDs, intent in
+      try await runtime.deleteFiles(fileIDs: fileIDs, permanently: intent.permanently)
       return [:]
     }
     moveFiles = { fileIDs, parentID in
@@ -125,19 +136,21 @@ public struct PutioFileActions: Sendable {
     sharedFileCopyProgress: @escaping PutioSharedFileCopyCheck = { _ in
       throw PutioRuntimeError.unknown
     },
-    canDelete: @escaping @MainActor @Sendable () -> Bool = { true }
+    trashEnabled: @escaping @MainActor @Sendable () -> Bool? = { true }
   ) {
     self.createFolder = createFolder
     self.renameFile = renameFile
     self.deleteFile = deleteFile
-    self.deleteFilePermanently = deleteFilePermanently ?? deleteFile
+    let permanent = deleteFilePermanently ?? deleteFile
+    self.deleteFilePermanently = permanent
     self.restoreFiles = restoreFiles
     self.moveFile = moveFile
     self.deleteFiles =
-      deleteFiles ?? { fileIDs in
+      deleteFiles ?? { fileIDs, intent in
+        let delete = intent.permanently ? permanent : deleteFile
         var failures: [PutioFileID: Error] = [:]
         for fileID in fileIDs {
-          do { try await deleteFile(fileID) } catch { failures[fileID] = error }
+          do { try await delete(fileID) } catch { failures[fileID] = error }
         }
         return failures
       }
@@ -156,7 +169,18 @@ public struct PutioFileActions: Sendable {
     self.setWatched = setWatched
     self.copySharedFile = copySharedFile
     self.sharedFileCopyProgress = sharedFileCopyProgress
-    self.canDelete = canDelete
+    self.trashEnabled = trashEnabled
+  }
+
+  @MainActor
+  func allows(_ intent: PutioDeletionIntent) -> Bool {
+    trashEnabled() == (intent != .permanent)
+  }
+
+  @MainActor
+  func delete(_ id: PutioFileID, intent: PutioDeletionIntent) async throws {
+    guard allows(intent) else { throw PutioRuntimeError.transient }
+    try await (intent.permanently ? deleteFilePermanently : deleteFile)(id)
   }
 }
 

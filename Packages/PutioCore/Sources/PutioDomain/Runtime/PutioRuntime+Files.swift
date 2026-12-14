@@ -214,7 +214,7 @@ extension PutioRuntime {
     guard !session.isAccountPreferencesStale, !session.isUpdatingAccountPreferences else {
       throw PutioRuntimeError.transient
     }
-    let options = PutioFileDeleteOptions(skipTrash: permanently ? true : nil)
+    let options = PutioFileDeleteOptions(skipTrash: permanently)
     // The SDK throws only for HTTP errors; a 2xx body can still report failure.
     let response = try await performAuthenticatedOperation { () async throws -> PutioOKResponse? in
       do {

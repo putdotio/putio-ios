@@ -32,7 +32,7 @@ public final class PutioFileItemActionModel {
 
   public var canStartAction: Bool { activeAction == nil }
 
-  public var canDelete: Bool { canStartAction && actions.canDelete() }
+  public var canDelete: Bool { canStartAction && actions.trashEnabled() != nil }
 
   public func rename(_ item: PutioFileItem, to proposedName: String) async {
     let name = proposedName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -42,16 +42,12 @@ public final class PutioFileItemActionModel {
     }
   }
 
-  public func delete(_ item: PutioFileItem, permanently: Bool = false) async {
+  public func delete(_ item: PutioFileItem, intent: PutioDeletionIntent = .trash) async {
     let settled: PutioFileActionOutcome? =
-      canDelete
-      ? await run(.delete(fileID: item.id, name: item.name, permanently: permanently)) {
+      canStartAction && actions.allows(intent)
+      ? await run(.delete(fileID: item.id, name: item.name, permanently: intent.permanently)) {
         [actions] in
-        if permanently {
-          try await actions.deleteFilePermanently(item.id)
-        } else {
-          try await actions.deleteFile(item.id)
-        }
+        try await actions.delete(item.id, intent: intent)
         // Hidden before the refresh this delete requests can reload results.
         self.hiddenIDs.insert(item.id)
       } : nil

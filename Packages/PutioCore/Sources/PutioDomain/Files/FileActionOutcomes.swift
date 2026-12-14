@@ -110,7 +110,7 @@ public enum PutioFileActionCopy {
 }
 
 public enum PutioBulkFileAction: Equatable, Sendable {
-  case delete
+  case delete(PutioDeletionIntent)
   case move(destination: PutioFolderRoute)
   case setWatched(Bool)
 }

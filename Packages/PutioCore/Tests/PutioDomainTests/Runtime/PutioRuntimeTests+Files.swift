@@ -901,6 +901,66 @@ extension PutioRuntimeTests {
     }
   }
 
+  func testDeleteRejectsChangedPreferencesAndRetriesOnlyTheConfirmedMode() async throws {
+    let (runtime, _) = await makeSignedInRuntime()
+    let first = BrowserTestFixtures.item(id: 91)
+    let second = BrowserTestFixtures.item(id: 92)
+    let items = [first, second]
+    let contents = BrowserTestFixtures.contents(items: items)
+    let actions = PutioFileActions(runtime: runtime)
+    let folder = PutioFolderModel(
+      folderID: .root, load: { _ in contents }, actions: actions, initialContents: contents)
+    let preview = PutioFileItemActionModel(
+      actions: actions, refreshRequests: PutioFolderRefreshRequests())
+
+    func refreshTrash(_ enabled: Bool) async {
+      fixtures.setFixture(
+        Self.accountInfo.replacingOccurrences(
+          of: "\"trash_enabled\": true", with: "\"trash_enabled\": \(enabled)"),
+        for: "GET /v2/account/info")
+      let refreshed = await runtime.refreshAccount()
+      XCTAssertTrue(refreshed)
+      XCTAssertEqual(runtime.session.state.account?.trashEnabled, enabled)
+    }
+
+    for intent in [PutioDeletionIntent.trash, .permanent] {
+      await refreshTrash(intent.permanently)
+      let before = fixtures.capturedRequests().count
+      await folder.delete(first, intent: intent)
+      await folder.delete(items, intent: intent)
+      await preview.delete(second, intent: intent)
+      XCTAssertEqual(fixtures.capturedRequests().count, before)
+
+      await refreshTrash(!intent.permanently)
+      fixtures.setFixture(#"{"status":"ERROR"}"#, statusCode: 503, for: Self.deleteFilesRoute)
+      await folder.delete(items, intent: intent)
+      let outcome = try XCTUnwrap(folder.bulkOutcome)
+      XCTAssertEqual(outcome.action, .delete(intent))
+      XCTAssertEqual(outcome.failures.map(\.item.id), items.map(\.id))
+      folder.clearBulkOutcome()
+      await refreshTrash(intent.permanently)
+      let blocked = await folder.prepareBulkRetry(outcome)
+      XCTAssertEqual(blocked, .failed)
+      XCTAssertEqual(folder.bulkOutcome, outcome)
+
+      await refreshTrash(!intent.permanently)
+      fixtures.setFixture(#"{"status":"OK"}"#, for: Self.deleteFilesRoute)
+      guard case .ready(let remaining) = await folder.prepareBulkRetry(outcome),
+        case .delete(let retryIntent) = outcome.action
+      else { return XCTFail("Expected retry after restoring the setting") }
+      await folder.delete(remaining, intent: retryIntent)
+      XCTAssertEqual(folder.bulkOutcome?.succeeded, items)
+      await preview.delete(second, intent: intent)
+    }
+
+    let requests = fixtures.capturedRequests().filter { $0.url?.path == "/v2/files/delete" }
+    XCTAssertEqual(
+      requests.map { request in
+        request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems?
+          .first { $0.name == "skip_trash" }?.value
+      }, ["0", "0", "0", "1", "1", "1"])
+  }
+
   func testDeleteFilesSendsOneBatch() async throws {
     let (runtime, _) = await makeSignedInRuntime()
     fixtures.setFixture(#"{"status":"OK"}"#, for: Self.deleteFilesRoute)
@@ -933,7 +993,7 @@ extension PutioRuntimeTests {
         request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems?
           .first { $0.name == "skip_trash" }?.value
       }
-    XCTAssertEqual(skipTrash, [nil, "1"])
+    XCTAssertEqual(skipTrash, ["0", "1"])
 
     fixtures.setFixture(
       #"{"status":"ERROR","error_type":"FileDeleteChildrenLimitError","status_code":400}"#,

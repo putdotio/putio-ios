@@ -335,7 +335,7 @@ final class PutioFolderModelTests: XCTestCase {
     let current = BrowserTestFixtures.item(id: 8, parentID: 42, name: "Current.mkv")
     let refreshed = BrowserTestFixtures.item(id: 8, parentID: 42, name: "Refreshed.mkv")
     let outcome = PutioBulkFileOutcome(
-      action: .delete,
+      action: .delete(.trash),
       succeeded: [],
       failures: [
         PutioBulkFileItemFailure(item: stale, error: .transient, presentation: nil),
@@ -352,7 +352,7 @@ final class PutioFolderModelTests: XCTestCase {
     let item = BrowserTestFixtures.item(id: 7, parentID: 42, name: "Retry.mkv")
     let original = BrowserTestFixtures.contents(folderID: 42, items: [item])
     let outcome = PutioBulkFileOutcome(
-      action: .delete,
+      action: .delete(.trash),
       succeeded: [],
       failures: [
         PutioBulkFileItemFailure(item: item, error: .transient, presentation: nil)
@@ -414,7 +414,9 @@ final class PutioFolderModelTests: XCTestCase {
 
   func testBulkRetrySubmitsOnlyCurrentFailuresAcrossPages() async throws {
     let destination = PutioFolderRoute(id: PutioFileID(rawValue: 91), title: "Season 2")
-    for action in [PutioBulkFileAction.delete, .move(destination: destination), .setWatched(true)] {
+    for action in [
+      PutioBulkFileAction.delete(.trash), .move(destination: destination), .setWatched(true),
+    ] {
       let first = BrowserTestFixtures.item(id: 7)
       let success = BrowserTestFixtures.item(id: 8)
       let later = BrowserTestFixtures.item(id: 60)
@@ -503,7 +505,7 @@ final class PutioFolderModelTests: XCTestCase {
     let first = BrowserTestFixtures.item(id: 7)
     let later = BrowserTestFixtures.item(id: 60)
     let outcome = PutioBulkFileOutcome(
-      action: .delete, succeeded: [],
+      action: .delete(.trash), succeeded: [],
       failures: [first, later].map {
         PutioBulkFileItemFailure(item: $0, error: .transient, presentation: nil)
       })
@@ -542,7 +544,7 @@ final class PutioFolderModelTests: XCTestCase {
     let kept = BrowserTestFixtures.item(id: 7, parentID: 42, name: "Kept.mkv")
     let gone = BrowserTestFixtures.item(id: 60, parentID: 42, name: "Gone.mkv")
     let outcome = PutioBulkFileOutcome(
-      action: .delete,
+      action: .delete(.trash),
       succeeded: [],
       failures: [kept, gone].map {
         PutioBulkFileItemFailure(item: $0, error: .transient, presentation: nil)
@@ -1071,7 +1073,7 @@ final class PutioFolderModelTests: XCTestCase {
           createFolder: { _, _ in throw PutioRuntimeError.unknown },
           renameFile: { _, _ in throw PutioRuntimeError.unknown },
           deleteFile: { _ in throw PutioRuntimeError.unknown },
-          deleteFiles: { _ in
+          deleteFiles: { _, _ in
             try await mutation.run()
             return [:]
           },
@@ -2110,7 +2112,7 @@ final class PutioFolderModelTests: XCTestCase {
         createFolder: { _, _ in throw PutioRuntimeError.unknown },
         renameFile: { _, _ in throw PutioRuntimeError.unknown },
         deleteFile: { _ in deletions += 1 },
-        canDelete: { preferencesConfirmed }
+        trashEnabled: { preferencesConfirmed ? true : nil }
       ), initialContents: original)
     XCTAssertFalse(model.canDelete)
     await model.delete(item)
@@ -2287,7 +2289,7 @@ final class PutioFolderModelTests: XCTestCase {
     }
     XCTAssertTrue(failure.isTrashLimit)
 
-    let deleted = await model.delete(item, permanently: true)
+    let deleted = await model.delete(item, intent: .permanentAfterTrashLimit)
 
     XCTAssertTrue(deleted)
     XCTAssertEqual(recorder.permanent, [item.id])
@@ -2468,7 +2470,7 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertEqual(
       model.bulkProgress,
       PutioBulkFileProgress(
-        action: .delete,
+        action: .delete(.trash),
         completedCount: 0,
         totalCount: 2,
         currentItem: failed
@@ -2485,7 +2487,7 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertEqual(
       model.bulkProgress,
       PutioBulkFileProgress(
-        action: .delete,
+        action: .delete(.trash),
         completedCount: 1,
         totalCount: 2,
         currentItem: succeeded
@@ -2499,7 +2501,7 @@ final class PutioFolderModelTests: XCTestCase {
     guard let outcome = model.bulkOutcome else {
       return XCTFail("expected an aggregate bulk outcome")
     }
-    XCTAssertEqual(outcome.action, .delete)
+    XCTAssertEqual(outcome.action, .delete(.trash))
     XCTAssertEqual(outcome.succeeded, [succeeded])
     XCTAssertEqual(outcome.completedCount, 2)
     XCTAssertEqual(outcome.failures.count, 1)
@@ -2663,7 +2665,7 @@ final class PutioFolderModelTests: XCTestCase {
         createFolder: { _, _ in throw PutioRuntimeError.unknown },
         renameFile: { _, _ in throw PutioRuntimeError.unknown },
         deleteFile: { _ in XCTFail("bulk delete must not fall back to per-item requests") },
-        deleteFiles: { fileIDs in
+        deleteFiles: { fileIDs, _ in
           batches.append(fileIDs)
           if batches.count == 1 { throw PutioRuntimeError.transient }
           return [:]
@@ -2727,7 +2729,7 @@ final class PutioFolderModelTests: XCTestCase {
         createFolder: { _, _ in throw PutioRuntimeError.unknown },
         renameFile: { _, _ in throw PutioRuntimeError.unknown },
         deleteFile: { _ in throw PutioRuntimeError.unknown },
-        deleteFiles: { _ in
+        deleteFiles: { _, _ in
           batchCount += 1
           throw PutioRuntimeError.rateLimited
         },
