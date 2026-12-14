@@ -34,11 +34,12 @@ final class PutioOfflineNotifications {
     case active(accountID: Int, generation: UInt64)
 
     init(_ state: PutioSessionState, generation: UInt64, cleanupPending: Bool = false) {
-      if let account = state.account {
+      switch state {
+      case .unknown, .signedOut(.restoreFailed):
+        self = cleanupPending ? .inactive : .restoring
+      case .signedIn(let account), .signedInUnconfirmed(let account):
         self = .active(accountID: account.id, generation: generation)
-      } else if state == .unknown && !cleanupPending {
-        self = .restoring
-      } else {
+      case .signedOut, .authenticating, .signingOut:
         self = .inactive
       }
     }

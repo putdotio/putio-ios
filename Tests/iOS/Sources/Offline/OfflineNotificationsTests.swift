@@ -90,6 +90,12 @@ final class OfflineNotificationsTests: XCTestCase {
     XCTAssertTrue(restored.handleTap(identifier: "offline-\(UUID()).412"))
     XCTAssertNil(launch.links.pending)
     XCTAssertEqual(inbox.delivered, [identifier, "support-1"])
+    for cause in [PutioRestoreFailureCause.secureStorage, .sessionCheck] {
+      await launch.update(restored, to: .signedOut(.restoreFailed(cause, message: "Retry")))
+      XCTAssertNil(launch.links.pending)
+      XCTAssertEqual(inbox.delivered, [identifier, "support-1"])
+      XCTAssertEqual(restored.presentationOptions(identifier: identifier), [])
+    }
     await launch.update(restored, to: .signedInUnconfirmed(account(1)))
     XCTAssertEqual(launch.links.pending, .downloads(item.id))
     await launch.update(restored, to: .signedIn(account(1)))
@@ -136,6 +142,8 @@ final class OfflineNotificationsTests: XCTestCase {
       let launch = SessionFixture()
       await launch.update(restored, to: .unknown)
       XCTAssertTrue(restored.handleTap(identifier: identifier))
+      await launch.update(restored, to: .signedOut(.restoreFailed(.sessionCheck, message: "Retry")))
+      XCTAssertEqual(inbox.pending, [identifier])
       await launch.update(restored, to: state)
       XCTAssertTrue(inbox.pending.isEmpty)
       XCTAssertTrue(inbox.delivered.isEmpty)
