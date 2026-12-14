@@ -14,7 +14,13 @@ public final class PutioFolderModel {
 
   public private(set) var state: PutioFolderLoadState
   public private(set) var refreshFailure: PutioBrowserErrorPresentation?
-  public private(set) var isLoadingMore = false
+  public private(set) var isLoadingMore = false {
+    didSet {
+      guard !isLoadingMore else { return }
+      for waiter in pageWaiters { waiter.resume() }
+      pageWaiters.removeAll()
+    }
+  }
   public private(set) var loadMoreFailure: PutioBrowserErrorPresentation?
   // Bumped whenever a load or mutation settles, or a continuation is
   // cancelled, so a continuation the settling work superseded, or one whose
@@ -52,6 +58,7 @@ public final class PutioFolderModel {
   // Kept apart from `actionOutcome`, which screens clear once they show it.
   @ObservationIgnored private var lastCommittedAction: PutioFileAction?
   @ObservationIgnored private var trashedPositions: [PutioFileID: Int] = [:]
+  @ObservationIgnored private var pageWaiters: [CheckedContinuation<Void, Never>] = []
   @ObservationIgnored private var listingWaiters: [CheckedContinuation<Void, Never>] = []
 
   public init(
@@ -473,13 +480,22 @@ public final class PutioFolderModel {
     } else {
       refreshed = await refresh()
     }
-    guard refreshed, case .loaded(let contents) = state else {
-      restoreBulkOutcome(outcome)
-      return .failed
+    while refreshed, !Task.isCancelled, case .loaded(let contents) = state {
+      let items = outcome.retryableItems(in: contents.items)
+      if items.count == outcome.failures.count || !contents.hasMore {
+        bulkOutcome = nil
+        return .ready(items)
+      }
+      if isLoadingMore {
+        let listing = generation
+        await withCheckedContinuation { pageWaiters.append($0) }
+        guard generation == listing, nextCursor != contents.nextCursor else { break }
+      } else if !(await loadMore()) {
+        break
+      }
     }
-    bulkOutcome = nil
-    return .ready(
-      outcome.retryableItems(in: contents.items, listingIsComplete: !contents.hasMore))
+    restoreBulkOutcome(outcome)
+    return .failed
   }
 
   private func begin(_ action: PutioFileAction) {
