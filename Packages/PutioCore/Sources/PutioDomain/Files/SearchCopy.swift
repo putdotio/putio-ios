@@ -52,6 +52,26 @@ public enum PutioSearchResultPresentation {
     #endif
   }
 
+  public static func filteredEmptyTitle(_ filter: PutioFileSearchFilter) -> String? {
+    switch filter {
+    case .all: nil
+    case .folders: String(localized: "No matching folders", bundle: .module)
+    case .videos: String(localized: "No matching videos", bundle: .module)
+    case .audio: String(localized: "No matching audio", bundle: .module)
+    case .images: String(localized: "No matching images", bundle: .module)
+    case .documents: String(localized: "No matching documents", bundle: .module)
+    case .subtitles: String(localized: "No matching subtitles", bundle: .module)
+    }
+  }
+
+  public static var tryAllTypes: String {
+    String(localized: "Try searching all file types.", bundle: .module)
+  }
+
+  public static var showAllResults: String {
+    String(localized: "Show all results", bundle: .module)
+  }
+
   /// "No files or folders named “query”." with the shown term split out, so
   /// a screen can style it.
   @MainActor
