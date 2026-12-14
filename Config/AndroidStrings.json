@@ -488,6 +488,7 @@
     "mobile_playback_convert_again": "Convert again",
     "mobile_playback_error_connection_lost": "Connection lost",
     "mobile_playback_error_credential": "Playback access expired. Retry to refresh it.",
+    "mobile_playback_error_download": "Try the downloaded copy again.",
     "mobile_playback_error_forbidden": "You don’t have access to this file.",
     "mobile_playback_error_media_unsupported": "This device can’t play this file’s format.",
     "mobile_playback_error_player": "The video could not be played. Try again.",
@@ -501,6 +502,7 @@
     "mobile_playback_picture_in_picture": "Picture in picture",
     "mobile_playback_play_in_vlc": "Play in VLC now",
     "mobile_playback_play_now": "Play now",
+    "mobile_playback_play_online": "Play online",
     "mobile_playback_position": "Playback position",
     "mobile_playback_position_value": "%1$s of %2$s",
     "mobile_playback_seek_back": {

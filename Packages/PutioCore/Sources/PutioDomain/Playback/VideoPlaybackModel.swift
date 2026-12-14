@@ -223,7 +223,7 @@ public final class PutioVideoPlaybackModel {
   @ObservationIgnored private var playingStartOverride: Int?
   @ObservationIgnored private var awaitsFirstPlay = false
   @ObservationIgnored private var initialResolution: PutioPlaybackResolution?
-  @ObservationIgnored private let storedResolution: PutioPlaybackResolution?
+  @ObservationIgnored private var storedSource: PutioPlaybackSource?
   @ObservationIgnored private var generation: UInt64 = 0
   @ObservationIgnored private var attemptedLoad = false
   @ObservationIgnored private var recovery: Recovery = .resolve
@@ -252,11 +252,6 @@ public final class PutioVideoPlaybackModel {
   ) {
     self.fileID = fileID
     self.initialResolution = initialResolution
-    if case .ready(let source) = initialResolution, source.isStoredOriginal {
-      storedResolution = initialResolution
-    } else {
-      storedResolution = nil
-    }
     self.conversionPollInterval = conversionPollInterval
     self.startConversion = startConversion
     self.loadConversionStatus = loadConversionStatus
@@ -273,6 +268,12 @@ public final class PutioVideoPlaybackModel {
     guard !attemptedLoad else { return }
     attemptedLoad = true
     await recover()
+  }
+
+  public func playOnline() async {
+    guard failedSourceIsStored, !hasLeft else { return }
+    storedSource = nil
+    await retry()
   }
 
   public func retry() async {
@@ -399,7 +400,7 @@ public final class PutioVideoPlaybackModel {
   private func refreshesAccess(after fault: PutioVideoPlayerFault, beforeFirstFrame: Bool) -> Bool {
     let refresh: AccessRefresh =
       accessRefresh == .usedThenReady ? (beforeFirstFrame ? .used : .unused) : accessRefresh
-    return fault == .accessExpired && refresh == .unused && storedResolution == nil
+    return fault == .accessExpired && refresh == .unused && storedSource == nil
   }
 
   @discardableResult
@@ -444,8 +445,8 @@ public final class PutioVideoPlaybackModel {
       if let initialResolution {
         self.initialResolution = nil
         resolution = initialResolution
-      } else if let storedResolution {
-        resolution = storedResolution
+      } else if let storedSource {
+        resolution = .ready(storedSource)
       } else {
         resolution = try await resolveCurrent()
       }
@@ -454,6 +455,7 @@ public final class PutioVideoPlaybackModel {
 
       switch resolution {
       case .ready(let source):
+        if source.isStored { storedSource = source }
         let start = await startSource(source, afterConversion: false)
         try Task.checkCancellation()
         guard requestGeneration == generation else { return }

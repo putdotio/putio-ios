@@ -1036,6 +1036,7 @@ struct MainTabView: View {
         dontAutoSelectSubtitles: account.dontAutoSelectSubtitles),
       subtitleMemory: subtitleMemory,
       account: account,
+      isOnline: { offlineQueue.isOnline },
       resolve: { fileID in
         try await resolvePlaybackSource(fileID: fileID, method: route.method)
       }

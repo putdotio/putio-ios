@@ -111,6 +111,9 @@ final class InactiveAccountJourneyTests: XCTestCase {
       element("video.account-notice").exists, "a local file failure blames the account")
     XCTAssertTrue(app.buttons["Try again"].exists, "the local file failure offers no retry")
     addScreenshot(named: "runtime-inactive-corrupt-download")
+    app.buttons["Play online"].tap()
+    XCTAssertTrue(element("video.account-notice").appears(within: 20))
+    XCTAssertFalse(app.buttons["Play online"].exists)
 
     app.videoClose.tap()
     XCTAssertTrue(download.appears(within: 10))
