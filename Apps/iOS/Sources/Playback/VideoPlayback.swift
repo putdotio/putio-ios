@@ -7,6 +7,7 @@ private struct DownloadedVideoFailure: View {
   let online: Bool
   let retry: () -> Void
   let playOnline: () -> Void
+  private let title = String(localized: "Couldn’t play this video", bundle: .putioCore)
 
   var body: some View {
     ContentUnavailableView {
@@ -15,11 +16,13 @@ private struct DownloadedVideoFailure: View {
           .putioFont(PutioTheme.Typography.stateKaomoji)
           .foregroundStyle(PutioTheme.Colors.textSecondary)
           .accessibilityHidden(true)
-        Text(String(localized: "Couldn’t play this video", bundle: .putioCore))
+        Text(title)
           .putioFont(PutioTheme.Typography.stateTitle)
           .foregroundStyle(PutioTheme.Colors.textPrimary)
-          .accessibilityAddTraits(.isHeader)
       }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(title)
+      .accessibilityAddTraits(.isHeader)
     } description: {
       Text("Try the downloaded copy again.")
         .putioFont(PutioTheme.Typography.stateMessage)

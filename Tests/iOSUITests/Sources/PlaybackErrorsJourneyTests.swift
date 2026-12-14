@@ -97,7 +97,7 @@ final class PlaybackErrorsJourneyTests: XCTestCase {
         }, object: failures)
       XCTAssertEqual(XCTWaiter.wait(for: [reported], timeout: 15), .completed)
       XCTAssertTrue(message.appears(within: 5))
-      XCTAssertTrue(app.staticTexts["Couldn’t play this video"].exists)
+      XCTAssertTrue(app.descendants(matching: .any)["Couldn’t play this video"].exists)
       XCTAssertFalse(app.staticTexts["(x_x)"].exists)
       XCTAssertTrue(retry.isHittable)
       XCTAssertTrue(app.videoClose.isHittable)
