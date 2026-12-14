@@ -16,6 +16,7 @@ struct FilesSearchView: View {
   let onBulkDownload: PutioBulkFileSelection?
   let offlineFiles: PutioOfflineFolderFiles?
 
+  @State private var folderPath: [PutioFolderRoute] = []
   @State private var query = ""
   @State private var filter = PutioFileSearchFilter.all
   @State private var model: PutioFileSearchModel
@@ -73,7 +74,7 @@ struct FilesSearchView: View {
   }
 
   var body: some View {
-    NavigationStack {
+    NavigationStack(path: $folderPath) {
       results
         .safeAreaInset(edge: .top, spacing: 0) {
           if model.state != .idle { filterBar }
@@ -140,6 +141,9 @@ struct FilesSearchView: View {
         .onDisappear { share.leave() }
         .putioExclusiveLinkSheet($linkItem)
         .putioToast($toast)
+    }
+    .onChange(of: folderPath.first?.id) { _, id in
+      if let id { model.openingFolder(id) }
     }
     .putioStackFilesList()
   }
