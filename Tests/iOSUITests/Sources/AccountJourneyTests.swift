@@ -138,12 +138,16 @@ final class AccountJourneyTests: XCTestCase {
     let remove = app.buttons["auth.sign-out-remove-downloads"].firstMatch
     XCTAssertTrue(remove.appears(within: 5))
     let removing = expectation(description: "Package removed, queue not yet removed")
-    var observer: Int32 = 0
-    XCTAssertEqual(
-      notify_register_dispatch("io.put.harness.removing-downloads", &observer, .main) { _ in
-        removing.fulfill()
-      }, UInt32(NOTIFY_STATUS_OK))
-    defer { notify_cancel(observer) }
+    let center = CFNotificationCenterGetDarwinNotifyCenter()
+    let name = "io.put.harness.removing-downloads" as CFString
+    let observer = Unmanaged.passUnretained(removing).toOpaque()
+    CFNotificationCenterAddObserver(
+      center, observer,
+      { _, pointer, _, _, _ in
+        guard let pointer else { return }
+        Unmanaged<XCTestExpectation>.fromOpaque(pointer).takeUnretainedValue().fulfill()
+      }, name, nil, .deliverImmediately)
+    defer { CFNotificationCenterRemoveObserver(center, observer, CFNotificationName(name), nil) }
     remove.tap()
     wait(for: [removing], timeout: 15)
     XCTAssertTrue(app.staticTexts["Signing out…"].appears(within: 5))
