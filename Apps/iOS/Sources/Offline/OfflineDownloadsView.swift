@@ -102,14 +102,19 @@ struct PutioOfflineDownloadsView: View {
     UIDevice.current.userInterfaceIdiom == .pad
   }
 
-  private var storageLine: some View {
-    let stored = byteText(queue.storedBytes)
-    let available = byteText(queue.availableBytes)
-    let usage =
-      isPad
+  private func storageUsage(_ stored: String) -> String {
+    isPad
       ? String(localized: "\(stored) on this iPad", locale: locale)
       : String(localized: "\(stored) on this iPhone", locale: locale)
-    let used = PutioMixedNumericText(usage, numerals: [stored])
+  }
+
+  private var storageLine: some View {
+    let bytes = queue.storedBytes
+    let stored = byteText(bytes)
+    let display = bytes == 0 ? "0B" : stored
+    let available = byteText(queue.availableBytes)
+    let used = PutioMixedNumericText(storageUsage(display), numerals: [display])
+      .accessibilityLabel(Text(storageUsage(stored)))
     let free = PutioMixedNumericText(
       String(localized: "\(available) free", locale: locale), numerals: [available])
     return ViewThatFits(in: .horizontal) {
