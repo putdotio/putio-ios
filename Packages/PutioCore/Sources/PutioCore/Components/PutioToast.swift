@@ -115,6 +115,7 @@ extension View {
 private struct PutioToastPresenter: ViewModifier {
   @Binding var toast: PutioToast?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
   @State private var timedOut: PutioToast.ID?
   @State private var holdsVoiceOverFocus = false
   @State private var dragOffset: CGFloat = 0
@@ -125,10 +126,7 @@ private struct PutioToastPresenter: ViewModifier {
         PutioToastView(
           toast,
           onAction: { perform(toast) },
-          onVoiceOverFocusChange: { focused in
-            holdsVoiceOverFocus = focused
-            dismissIfTimedOut(toast)
-          }
+          onVoiceOverFocusChange: { holdsVoiceOverFocus = $0 }
         )
         .id(toast.id)
         .offset(y: dragOffset)
@@ -149,18 +147,26 @@ private struct PutioToastPresenter: ViewModifier {
       dragOffset = 0
       holdsVoiceOverFocus = false
       guard let presented = toast else { return }
-      AccessibilityNotification.Announcement(presented.text).post()
+      AccessibilityNotification.Announcement(presented.announcement).post()
       guard !presented.staysUntilDismissed else { return }
       try? await Task.sleep(for: PutioToastLayout.duration)
       guard !Task.isCancelled else { return }
       timedOut = presented.id
-      dismissIfTimedOut(presented)
+    }
+    .onChange(of: expiredToast) { _, expired in
+      if let expired { dismiss(expired) }
     }
   }
 
-  private func dismissIfTimedOut(_ presented: PutioToast) {
-    guard timedOut == presented.id, !holdsVoiceOverFocus else { return }
-    dismiss(presented)
+  private var expiredToast: PutioToast? {
+    guard let toast, timedOut == toast.id else { return nil }
+    #if os(iOS)
+      let held = toast.holdsForAccessibility(
+        voiceOverEnabled: voiceOverEnabled, focused: holdsVoiceOverFocus)
+    #else
+      let held = holdsVoiceOverFocus
+    #endif
+    return held ? nil : toast
   }
 
   private func dismiss(_ presented: PutioToast) {
