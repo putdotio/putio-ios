@@ -280,6 +280,10 @@ final class PutioCastModel {
       controller as? PutioHarnessCastController
     }
   #endif
+  var googleController: PutioGoogleCastController? {
+    controller as? PutioGoogleCastController
+  }
+
   var showsCastButton: Bool { connection != .unavailable }
 
   var castingRoute: PutioVideoRoute? {
@@ -497,6 +501,12 @@ final class PutioCastModel {
   func stopCastingFromPicker() {
     presentsPicker = false
     disconnect()
+  }
+
+  func leaveAccount() {
+    googleController?.leaveAccount()
+    disconnect()
+    PutioCastReceiver.remember(usesPutioReceiver: false)
   }
 
   func disconnect() {

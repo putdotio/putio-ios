@@ -255,7 +255,10 @@ enum PutioCastControllerFactory {
   #endif
 
   @MainActor
-  static func makeModel(runtime: PutioRuntime, scenario: HarnessScenario) -> PutioCastModel {
+  static func makeModel(
+    runtime: PutioRuntime, scenario: HarnessScenario,
+    reusing google: PutioGoogleCastController? = nil
+  ) -> PutioCastModel {
     let controller: any PutioCastControlling
     #if DEBUG
       let harness = scenario == .filesBrowser
@@ -267,11 +270,11 @@ enum PutioCastControllerFactory {
           holdsLoads: arguments.contains("--putio-harness-cast-load-held"),
           connection: harness ? harnessCastConnection(arguments) : .unavailable)
       } else {
-        controller = PutioGoogleCastController()
+        controller = google ?? PutioGoogleCastController(session: runtime.session)
       }
     #else
       let harness = false
-      controller = PutioGoogleCastController()
+      controller = google ?? PutioGoogleCastController(session: runtime.session)
     #endif
     #if DEBUG
       let subtitleMemory = HarnessSubtitleMemory.make()

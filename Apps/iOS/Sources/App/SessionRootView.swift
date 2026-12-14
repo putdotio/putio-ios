@@ -59,22 +59,25 @@ struct SessionRootView: View {
           session.state, generation: session.authenticationGeneration,
           cleanupPending: session.isSignOutCleanupPending)
       }
-      if state == .signedOut(.sessionExpired) || state == .signedOut(.userSignedOut) {
-        PutioCastReceiver.remember(usesPutioReceiver: false)
+      if case .signingOut = state, let previousAccount = previous.account {
+        PutioContinueWatchingStore.clear(accountID: previousAccount.id)
+        PutioConvertedFallbacks.clear(accountID: previousAccount.id)
+        PutioAutoRotateMemory.clear(accountID: previousAccount.id)
       }
-      if let previousAccount = previous.account {
-        if previousAccount.id == state.account?.id { return }
-        // The root survives shell removal, including failed sign-out and expiry.
-        cast.disconnect()
-        PutioCastReceiver.remember(usesPutioReceiver: false)
-        if case .signingOut = state {
-          PutioContinueWatchingStore.clear(accountID: previousAccount.id)
-          PutioConvertedFallbacks.clear(accountID: previousAccount.id)
-          PutioAutoRotateMemory.clear(accountID: previousAccount.id)
-        }
-      }
-      if state.account != nil {
-        cast = PutioCastControllerFactory.makeModel(runtime: runtime, scenario: scenario)
+    }
+    .onChange(
+      of: PutioCastAccount(
+        runtime.session.state, cleanupPending: runtime.session.isSignOutCleanupPending),
+      initial: true
+    ) { previous, account in
+      switch account {
+      case .restoring: break
+      case .inactive: cast.leaveAccount()
+      case .active(let id):
+        if case .active(let old) = previous, old != id { cast.leaveAccount() }
+        cast = PutioCastControllerFactory.makeModel(
+          runtime: runtime, scenario: scenario, reusing: cast.googleController)
+        cast.googleController?.restoreAccount(id)
       }
     }
     #if DEBUG
