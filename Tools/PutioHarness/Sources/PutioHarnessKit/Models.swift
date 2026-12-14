@@ -717,6 +717,7 @@ enum BoardCaptureContract {
       BoardCapture("rd-ios-45-search-start", .iphone, "testSearchStart"),
       BoardCapture("rd-ios-50-ipad-search", .ipad, "testSearch"),
       BoardCapture("rd-ios-28-search-none", .iphone, "testSearchNone"),
+      BoardCapture("rd-ios-search-filtered-empty", .iphone, "testSearchFilteredEmpty"),
       BoardCapture("rd-ios-46-search-failed", .iphone, "testSearchFailed"),
       BoardCapture("rd-ios-47-search-more-failed", .iphone, "testSearchMoreFailed"),
       BoardCapture("rd-ios-71-search-long-query", .iphone, "testSearchLongQuery"),
@@ -1992,6 +1993,13 @@ enum BrowserJourneyContract {
     JourneyPreflight(
       "search-filters", "FilesBrowserJourneyTests/testSearchFiltersGroupsAndResultMenu",
       attachmentNames: ["runtime-search-grouped"], timeAllowance: 120),
+    JourneyPreflight(
+      "search-filtered-empty", "FilteredSearchJourneyTests/testShowAllResultsKeepsQuery",
+      attachmentNames: ["runtime-search-filtered-empty", "runtime-search-all-results"],
+      timeAllowance: 120),
+    JourneyPreflight(
+      "search-filtered-retry",
+      "FilteredSearchJourneyTests/testFilterFailureRetriesBeforeOfferingAllResults"),
     JourneyPreflight(
       "search-states", "FilesBrowserJourneyTests/testSearchEmptyAndFailureStates",
       attachmentNames: [

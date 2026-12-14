@@ -145,14 +145,19 @@ struct FilesSearchView: View {
   }
 
   private var filterBar: some View {
-    ScrollView(.horizontal) {
-      HStack(spacing: PutioTheme.Spacing.space2) {
-        ForEach(PutioFileSearchFilter.allCases, id: \.self) { option in
-          filterChip(option)
+    ScrollViewReader { proxy in
+      ScrollView(.horizontal) {
+        HStack(spacing: PutioTheme.Spacing.space2) {
+          ForEach(PutioFileSearchFilter.allCases, id: \.self) { option in
+            filterChip(option)
+          }
         }
+        .padding(.horizontal, filterMargin)
+        .padding(.vertical, PutioTheme.Spacing.space2)
       }
-      .padding(.horizontal, filterMargin)
-      .padding(.vertical, PutioTheme.Spacing.space2)
+      .onChange(of: filter, initial: true) { _, selected in
+        proxy.scrollTo(selected)
+      }
     }
     .scrollIndicators(.hidden)
     .clipped()
@@ -251,12 +256,8 @@ struct FilesSearchView: View {
       {
         GeometryReader { geometry in
           ScrollView {
-            let nothing = PutioSearchResultPresentation.nothingMatches(model.query)
-            PutioEmptyStateView(
-              kaomoji: nothing.copy.kaomoji ?? .shrug, title: nothing.copy.title,
-              attributedMessage: noResultsMessage(nothing.copy.message, term: nothing.term)
-            )
-            .frame(minHeight: geometry.size.height)
+            emptyResults
+              .frame(minHeight: geometry.size.height)
           }
           .scrollBounceBehavior(.always)
           .refreshable { await refresh() }
@@ -332,6 +333,30 @@ struct FilesSearchView: View {
         .environment(\.defaultMinListRowHeight, PutioTheme.Spacing.space0)
         .refreshable { await refresh() }
       }
+    }
+  }
+
+  @ViewBuilder
+  private var emptyResults: some View {
+    if let title = PutioSearchResultPresentation.filteredEmptyTitle(model.filter) {
+      if model.isSearching {
+        PutioLoadingStateView(
+          title: PutioSearchResultPresentation.searching, titleVisibility: .hidden)
+      } else {
+        PutioEmptyStateView(
+          kaomoji: .shrug, title: title,
+          message: PutioSearchResultPresentation.tryAllTypes,
+          actionTitle: PutioSearchResultPresentation.showAllResults,
+          actionIdentifier: "files.search-show-all"
+        ) {
+          filter = .all
+        }
+      }
+    } else {
+      let nothing = PutioSearchResultPresentation.nothingMatches(model.query)
+      PutioEmptyStateView(
+        kaomoji: nothing.copy.kaomoji ?? .shrug, title: nothing.copy.title,
+        attributedMessage: noResultsMessage(nothing.copy.message, term: nothing.term))
     }
   }
 

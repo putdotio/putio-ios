@@ -2924,6 +2924,15 @@ final class BoardCaptureTests: XCTestCase {
     try captureBoard("rd-ios-49-search-long-press")
   }
 
+  func testSearchFilteredEmpty() throws {
+    orientForBoardDevice()
+    app.launch()
+    reachFilesRoot()
+    typeSearch("Movies")
+    app.filterMoviesByVideos()
+    try captureBoard("rd-ios-search-filtered-empty")
+  }
+
   func testSearchNone() throws {
     orientForBoardDevice()
     app.launch()
