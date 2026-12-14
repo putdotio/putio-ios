@@ -51,7 +51,7 @@ struct PutioFileItemActionsHost: ViewModifier {
         case .confirmPermanentDelete(let item):
           self.request = nil
           confirmAlert = PutioFileDeletionPresentation.permanentDeleteAlert(itemCount: 1) {
-            perform { await model.delete(item, permanently: true) }
+            perform { await model.delete(item, intent: .permanent) }
           }
         case .setWatched(let item, let watched):
           self.request = nil

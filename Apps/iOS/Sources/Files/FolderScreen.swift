@@ -790,10 +790,10 @@ struct PutioFolderScreen: View {
     guard model.canDelete, actionRequest == nil else { return }
     if trashEnabled {
       trashingIDs.insert(item.id)
-      actionRequest = .delete(item, permanently: false)
+      actionRequest = .delete(item, .trash)
     } else {
       confirmAlert = PutioFileDeletionPresentation.permanentDeleteAlert(itemCount: 1) {
-        startDeletion(.delete(item, permanently: true))
+        startDeletion(.delete(item, .permanent))
       }
     }
   }
@@ -864,10 +864,10 @@ struct PutioFolderScreen: View {
   private func requestBulkDeletion(of items: [PutioFileItem]) {
     guard !items.isEmpty, model.canDelete, actionRequest == nil else { return }
     if trashEnabled {
-      actionRequest = .bulkDelete(items)
+      actionRequest = .bulkDelete(items, .trash)
     } else {
       confirmAlert = PutioFileDeletionPresentation.permanentDeleteAlert(itemCount: items.count) {
-        startDeletion(.bulkDelete(items))
+        startDeletion(.bulkDelete(items, .permanent))
       }
     }
   }
@@ -1046,10 +1046,6 @@ struct PutioFolderScreen: View {
     retryRequest = nil
   }
 
-  private var deletionPresentation: PutioFileDeletionPresentation {
-    PutioFileDeletionPresentation(trashEnabled: trashEnabled)
-  }
-
   private var currentItems: [PutioFileItem] {
     guard case .loaded(let contents) = model.state else { return [] }
     return contents.items
@@ -1143,14 +1139,14 @@ struct PutioFolderScreen: View {
       switch request {
       case .sort(let sort):
         await model.setSort(sort)
-      case .delete(let item, let permanently):
-        await model.delete(item, permanently: permanently)
+      case .delete(let item, let intent):
+        await model.delete(item, intent: intent)
       case .restore(let items):
         await model.restore(items)
       case .setWatched(let item, let watched):
         await model.setWatched(item, watched)
-      case .bulkDelete(let items):
-        await model.delete(items)
+      case .bulkDelete(let items, let intent):
+        await model.delete(items, intent: intent)
       case .bulkWatched(let items, let watched):
         await model.setWatched(items, watched)
       case .bulkMove(let items, let destination):
@@ -1162,8 +1158,8 @@ struct PutioFolderScreen: View {
             selection.end()
           } else {
             switch outcome.action {
-            case .delete:
-              await model.delete(items)
+            case .delete(let intent):
+              await model.delete(items, intent: intent)
             case .move(let destination):
               await model.move(items, to: destination)
             case .setWatched(let watched):
@@ -1197,7 +1193,7 @@ struct PutioFolderScreen: View {
   private func presentActionOutcome(deleting item: PutioFileItem? = nil) {
     guard let outcome = model.actionOutcome else { return }
     switch outcome {
-    case .succeeded(.delete(_, _, let permanently)) where trashEnabled && !permanently:
+    case .succeeded(.delete(_, _, let permanently)) where !permanently:
       toast = PutioToast(
         PutioFileDeletionPresentation.trashed,
         action: item.map { item in
@@ -1206,13 +1202,13 @@ struct PutioFolderScreen: View {
     case .succeeded:
       toast = outcome.toastTitle(trashEnabled: false).map { PutioToast($0) }
     case .failed(.delete(_, _, let permanently), let failure):
-      if failure.isTrashLimit, let item {
+      if failure.isTrashLimit, !permanently, let item {
         confirmAlert = PutioFileDeletionPresentation.trashLimitAlert {
-          startDeletion(.delete(item, permanently: true))
+          startDeletion(.delete(item, .permanentAfterTrashLimit))
         }
       } else {
         toast = PutioToast(
-          PutioFileDeletionPresentation(trashEnabled: trashEnabled && !permanently)
+          PutioFileDeletionPresentation(trashEnabled: !permanently)
             .singleFailureTitle)
       }
     case .failed:
@@ -1262,13 +1258,15 @@ struct PutioFolderScreen: View {
   private func bulkSuccessToast(_ outcome: PutioBulkFileOutcome) -> PutioToast {
     let count = outcome.succeeded.count
     switch outcome.action {
-    case .delete where trashEnabled:
+    case .delete(.trash):
       let trashed = outcome.succeeded
       return PutioToast(
         String(localized: "Moved \(count) items to trash", bundle: .putioCore),
         action: PutioToast.Action(PutioFileDeletionPresentation.undo) { undoTrash(of: trashed) })
     case .delete:
-      return PutioToast(deletionPresentation.outcomeMessage(succeeded: count, failed: 0))
+      return PutioToast(
+        PutioFileDeletionPresentation(trashEnabled: false).outcomeMessage(
+          succeeded: count, failed: 0))
     case .move:
       return PutioToast(PutioMoveCopy.moved(count))
     case .setWatched(let watched):
@@ -1291,8 +1289,8 @@ struct PutioFolderScreen: View {
   private func bulkProgressTitle(_ progress: PutioBulkFileProgress) -> String {
     let currentCount = min(progress.completedCount + 1, progress.totalCount)
     switch progress.action {
-    case .delete:
-      return deletionPresentation.progressTitle(
+    case .delete(let intent):
+      return PutioFileDeletionPresentation(trashEnabled: !intent.permanently).progressTitle(
         currentItem: currentCount,
         totalItems: progress.totalCount
       )
@@ -1316,10 +1314,10 @@ struct PutioFolderScreen: View {
 
   private enum FileActionRequest: Equatable {
     case sort(PutioFolderSort)
-    case delete(PutioFileItem, permanently: Bool)
+    case delete(PutioFileItem, PutioDeletionIntent)
     case restore([PutioFileItem])
     case setWatched(PutioFileItem, Bool)
-    case bulkDelete([PutioFileItem])
+    case bulkDelete([PutioFileItem], PutioDeletionIntent)
     case bulkWatched([PutioFileItem], Bool)
     case bulkMove([PutioFileItem], PutioFolderRoute)
     case bulkRetry(PutioBulkFileOutcome)

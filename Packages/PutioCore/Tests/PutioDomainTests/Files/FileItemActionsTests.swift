@@ -45,7 +45,7 @@ final class FileItemActionsTests: XCTestCase {
         renameFile: { _, _ in throw PutioRuntimeError.rateLimited },
         deleteFile: { _ in XCTFail("deletion must wait for resolved preferences") },
         moveFile: { _, _ in moveCount += 1 },
-        canDelete: { false }
+        trashEnabled: { nil }
       ), refreshRequests: PutioFolderRefreshRequests())
 
     await model.rename(item, to: item.name)

@@ -683,6 +683,19 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(
       waitForValuePrefix(element(identifier: "files.item.441"), "Not played"),
       "the refused video did not roll back")
+
+    beginSelection()
+    toggle("files.item.441")
+    toggle("files.item.442")
+    delete.tap()
+    let confirmation = app.putioAlert("Delete 2 items permanently?")
+    XCTAssertTrue(confirmation.appears(within: 5))
+    confirmation.buttons["confirm-alert.confirm"].firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["Deleted 2 items."].appears(within: 10))
+    XCTAssertFalse(app.buttons["Undo"].exists)
+    for id in ["files.item.441", "files.item.442"] {
+      XCTAssertTrue(element(identifier: id).disappears(within: 5))
+    }
   }
 
   func testBulkTrashUndoAndWatchedLeaveSelection() {

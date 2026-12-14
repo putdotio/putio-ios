@@ -1107,34 +1107,35 @@ struct PutioPreviewView: View {
   private func requestRemoval(of item: PutioFileItem) {
     guard itemActions.canDelete else { return }
     if fileActions.trashEnabled {
-      remove(item, permanently: false)
+      remove(item, intent: .trash)
     } else {
       confirmAlert = PutioFileDeletionPresentation.permanentDeleteAlert(itemCount: 1) {
-        remove(item, permanently: true)
+        remove(item, intent: .permanent)
       }
     }
   }
 
-  private func remove(_ item: PutioFileItem, permanently: Bool) {
+  private func remove(_ item: PutioFileItem, intent: PutioDeletionIntent) {
     actedOn = nil
     let pager = pager
     let itemActions = itemActions
     Task {
-      await itemActions.delete(item, permanently: permanently)
+      await itemActions.delete(item, intent: intent)
       let outcome = itemActions.outcome
       itemActions.clearOutcome()
       switch outcome {
       case .succeeded(.delete):
         if zoomedID == item.id { zoomedID = nil }
         if !pager.remove(item.id) { onDismiss() }
-        toast = removalToast(for: item, permanently: permanently, in: pager)
-      case .failed(.delete, let failure) where failure.isTrashLimit && !pager.isClosed:
+        toast = removalToast(for: item, permanently: intent.permanently, in: pager)
+      case .failed(.delete, let failure)
+      where intent == .trash && failure.isTrashLimit && !pager.isClosed:
         confirmAlert = PutioFileDeletionPresentation.trashLimitAlert {
-          remove(item, permanently: true)
+          remove(item, intent: .permanentAfterTrashLimit)
         }
       case .failed(.delete, _):
         toast = PutioToast(
-          PutioFileDeletionPresentation(trashEnabled: fileActions.trashEnabled && !permanently)
+          PutioFileDeletionPresentation(trashEnabled: intent == .trash)
             .singleFailureTitle)
       default:
         break
