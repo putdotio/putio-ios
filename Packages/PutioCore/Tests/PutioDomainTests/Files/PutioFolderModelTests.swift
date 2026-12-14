@@ -412,29 +412,96 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertNil(model.refreshFailure)
   }
 
-  func testBulkRetryKeepsFailuresPastTheRefreshedFirstPage() async throws {
-    let onFirstPage = BrowserTestFixtures.item(id: 7, parentID: 42, name: "Page 1.mkv")
-    let pastFirstPage = BrowserTestFixtures.item(id: 60, parentID: 42, name: "Page 2.mkv")
-    let gone = BrowserTestFixtures.item(id: 8, parentID: 42, name: "Gone.mkv")
-    let refreshedFirstPage = BrowserTestFixtures.contents(
-      folderID: 42, items: [onFirstPage], hasMore: true)
-    let outcome = PutioBulkFileOutcome(
-      action: .delete,
-      succeeded: [],
-      failures: [onFirstPage, pastFirstPage].map {
-        PutioBulkFileItemFailure(item: $0, error: .transient, presentation: nil)
+  func testBulkRetrySubmitsOnlyCurrentFailuresAcrossPages() async throws {
+    let destination = PutioFolderRoute(id: PutioFileID(rawValue: 91), title: "Season 2")
+    for action in [PutioBulkFileAction.delete, .move(destination: destination), .setWatched(true)] {
+      let first = BrowserTestFixtures.item(id: 7)
+      let success = BrowserTestFixtures.item(id: 8)
+      let later = BrowserTestFixtures.item(id: 60)
+      let renamed = later.renamed(to: "Updated.mkv")
+      let original = [first, success, later]
+      var calls: [PutioFileID] = []
+      let submit: @MainActor @Sendable (PutioFileID) throws -> Void = { id in
+        calls.append(id)
+        if calls.count <= original.count, id != success.id { throw PutioRuntimeError.transient }
       }
-    )
+      let model = PutioFolderModel(
+        folderID: .root,
+        load: { _ in BrowserTestFixtures.contents(items: [first, success], hasMore: true) },
+        continueLoad: { _ in BrowserTestFixtures.contents(items: [renamed]) },
+        actions: PutioFileActions(
+          createFolder: { _, _ in throw PutioRuntimeError.unknown },
+          renameFile: { _, _ in throw PutioRuntimeError.unknown },
+          deleteFile: { try submit($0) },
+          moveFile: { id, parent in
+            XCTAssertEqual(parent, destination.id)
+            try submit(id)
+          },
+          setWatched: { id, watched in
+            XCTAssertTrue(watched)
+            try submit(id)
+          }
+        ),
+        initialContents: BrowserTestFixtures.contents(items: original)
+      )
+      func perform(_ items: [PutioFileItem]) async {
+        switch action {
+        case .delete: await model.delete(items)
+        case .move(let folder): await model.move(items, to: folder)
+        case .setWatched(let watched): await model.setWatched(items, watched)
+        }
+      }
+
+      await perform(original)
+      let outcome = try XCTUnwrap(model.bulkOutcome)
+      model.clearBulkOutcome()
+      guard case .ready(let items) = await model.prepareBulkRetry(outcome) else {
+        return XCTFail("Expected a retry for \(action)")
+      }
+      await perform(items)
+
+      XCTAssertEqual(calls, [first.id, success.id, later.id, first.id, later.id])
+      XCTAssertEqual(model.bulkOutcome?.succeeded, [first, renamed])
+    }
+  }
+
+  func testBulkRetryRecoversAfterPageFailureAndCancellation() async throws {
+    let first = BrowserTestFixtures.item(id: 7)
+    let later = BrowserTestFixtures.item(id: 60)
+    let outcome = PutioBulkFileOutcome(
+      action: .delete, succeeded: [],
+      failures: [first, later].map {
+        PutioBulkFileItemFailure(item: $0, error: .transient, presentation: nil)
+      })
+    let page = BrowserTestFixtures.contents(items: [first], hasMore: true)
+    var attempts = 0
+    var deleted: [PutioFileID] = []
     let model = PutioFolderModel(
-      folderID: PutioFileID(rawValue: 42),
-      load: { _ in refreshedFirstPage },
-      initialContents: BrowserTestFixtures.contents(
-        folderID: 42, items: [onFirstPage, gone], hasMore: true)
+      folderID: .root, load: { _ in page },
+      continueLoad: { _ in
+        attempts += 1
+        if attempts == 1 { throw PutioRuntimeError.transient }
+        if attempts == 2 { withUnsafeCurrentTask { $0?.cancel() } }
+        return BrowserTestFixtures.contents(items: [later])
+      },
+      actions: PutioFileActions(
+        createFolder: { _, _ in throw PutioRuntimeError.unknown },
+        renameFile: { _, _ in throw PutioRuntimeError.unknown },
+        deleteFile: { deleted.append($0) }
+      ),
+      initialContents: page
     )
 
-    let preparation = await model.prepareBulkRetry(outcome)
-
-    XCTAssertEqual(preparation, .ready([onFirstPage, pastFirstPage]))
+    for _ in 1...2 {
+      let result = await Task { await model.prepareBulkRetry(outcome) }.value
+      if case .ready(let items) = result { await model.delete(items) }
+      XCTAssertEqual(result, .failed)
+      XCTAssertEqual(model.bulkOutcome, outcome)
+      XCTAssertTrue(deleted.isEmpty)
+      model.clearBulkOutcome()
+    }
+    let result = await model.prepareBulkRetry(outcome)
+    XCTAssertEqual(result, .ready([first, later]))
   }
 
   func testBulkRetryDropsFailuresMissingFromACompleteListing() async throws {

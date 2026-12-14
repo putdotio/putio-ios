@@ -473,13 +473,16 @@ public final class PutioFolderModel {
     } else {
       refreshed = await refresh()
     }
-    guard refreshed, case .loaded(let contents) = state else {
-      restoreBulkOutcome(outcome)
-      return .failed
+    while refreshed, !Task.isCancelled, case .loaded(let contents) = state {
+      let items = outcome.retryableItems(in: contents.items)
+      if items.count == outcome.failures.count || !contents.hasMore {
+        bulkOutcome = nil
+        return .ready(items)
+      }
+      guard await loadMore() else { break }
     }
-    bulkOutcome = nil
-    return .ready(
-      outcome.retryableItems(in: contents.items, listingIsComplete: !contents.hasMore))
+    restoreBulkOutcome(outcome)
+    return .failed
   }
 
   private func begin(_ action: PutioFileAction) {
