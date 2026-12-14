@@ -59,22 +59,22 @@ struct SessionRootView: View {
           session.state, generation: session.authenticationGeneration,
           cleanupPending: session.isSignOutCleanupPending)
       }
-      if state == .signedOut(.sessionExpired) || state == .signedOut(.userSignedOut) {
-        PutioCastReceiver.remember(usesPutioReceiver: false)
-      }
-      if let previousAccount = previous.account {
-        if previousAccount.id == state.account?.id { return }
-        // The root survives shell removal, including failed sign-out and expiry.
-        cast.disconnect()
-        PutioCastReceiver.remember(usesPutioReceiver: false)
-        if case .signingOut = state {
+      if let previousAccount = previous.account, previousAccount.id == state.account?.id { return }
+      switch state {
+      case .unknown, .signedOut(.restoreFailed):
+        return
+      case .signedIn, .signedInUnconfirmed:
+        if previous.account != nil { cast.leaveAccount() }
+        cast = PutioCastControllerFactory.makeModel(
+          runtime: runtime, scenario: scenario, reusing: cast.googleController)
+        cast.googleController?.restoreAccount()
+      case .signingOut, .signedOut, .authenticating:
+        cast.leaveAccount()
+        if case .signingOut = state, let previousAccount = previous.account {
           PutioContinueWatchingStore.clear(accountID: previousAccount.id)
           PutioConvertedFallbacks.clear(accountID: previousAccount.id)
           PutioAutoRotateMemory.clear(accountID: previousAccount.id)
         }
-      }
-      if state.account != nil {
-        cast = PutioCastControllerFactory.makeModel(runtime: runtime, scenario: scenario)
       }
     }
     #if DEBUG
