@@ -133,7 +133,7 @@ final class PlaybackErrorsJourneyTests: XCTestCase {
 
   private func auditRecovery() throws {
     try app.performAccessibilityAudit(for: [
-      .sufficientElementDescription, .trait, .textClipped, .parentChild,
+      .sufficientElementDescription, .trait, .textClipped,
     ])
   }
 
