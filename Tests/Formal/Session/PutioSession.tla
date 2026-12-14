@@ -24,6 +24,7 @@ RestoreFailed == {"restoreStorage", "restoreCheck"}
 InShell == {"signedIn", "signedInUnconfirmed"}
 
 VARIABLES
+  removal,
   state,          \* PutioSessionState; only signed-out reasons that change behavior are kept apart
   gen,            \* authenticationGeneration
   keychain,       \* PutioTokenStore contents
@@ -39,12 +40,13 @@ VARIABLES
   flows,          \* one record per suspended `await`
   launched        \* the launch restore() has run in this process
 
-vars == <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
+vars == <<removal, state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
           live, issued, excused, flows, launched>>
 
 Flow(k, g, t) == [k |-> k, g |-> g, t |-> t]
 
 Init ==
+  /\ removal = None
   /\ state = "unknown"
   /\ gen = 0
   /\ keychain = None
@@ -91,7 +93,8 @@ EndSession ==
 StoreToken(t, g, rest) ==
   /\ sdkTok' = t
   /\ snapshot' = IF Variant = "accountSnapshotOutlivesItsCredential" THEN snapshot ELSE None
-  /\ \/ /\ keychain' = t
+  /\ \/ /\ removal = None
+        /\ keychain' = t
         /\ intent' = FALSE
         /\ mark' = FALSE
         /\ flows' = rest \cup {Flow("bootstrap", g, t)}
@@ -121,6 +124,8 @@ HoldUnconfirmed ==
 (* With the sign-out intent set, or the saved credential marked, it runs   *)
 (* finishSignOut(token:generation:) on the saved credential instead.       *)
 RestoreStart ==
+  /\ UNCHANGED removal
+  /\ removal = None \/ Variant = "restoreSkipsRemoval"
   /\ \/ state = "unknown" /\ ~launched
      \/ state \in RestoreFailed
   /\ ~\E f \in flows : f.g = gen /\ f.k \in {"validate", "bootstrap", "logout"}
@@ -213,6 +218,7 @@ BootstrapAnswer(f) ==
 (* starts while the shell is unconfirmed. The generation stays, so         *)
 (* overlapping calls are one flow.                                         *)
 Revalidate ==
+  /\ UNCHANGED removal
   /\ state = "signedInUnconfirmed"
   /\ flows' = flows \cup {Flow("validate", gen, sdkTok)}
   /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
@@ -221,10 +227,12 @@ Revalidate ==
 (* discardUnrestoredCredential(): "Sign in again" on the restore-failed    *)
 (* screen. The abandoned grant is not revoked (docs/session.md).           *)
 Discard ==
+  /\ UNCHANGED removal
   /\ state \in RestoreFailed
   /\ AbandonAndAdvance
   /\ sdkTok' = None
-  /\ \/ /\ keychain' = None
+  /\ \/ /\ removal = None
+        /\ keychain' = None
         /\ mark' = FALSE
         /\ snapshot' = None
         /\ excused' = excused \cup ({keychain} \ {None})
@@ -237,6 +245,7 @@ Discard ==
 (* Web sign-in on iOS: beginSignIn(), then ASWebAuthenticationSession,     *)
 (* then completeSignIn(callbackURL:), cancelSignIn() or failSignIn(_:).    *)
 BeginSignIn ==
+  /\ UNCHANGED removal
   /\ state \in {"signedOut", "authFailed"}
   /\ CanAdvance
   /\ gen' = gen + 1
@@ -248,6 +257,7 @@ BeginSignIn ==
 WebSignInPending == state = "authenticating" /\ oauthGen = gen /\ oauthGen # None
 
 CancelOrFailSignIn ==
+  /\ UNCHANGED removal
   /\ WebSignInPending
   /\ AbandonAndAdvance
   /\ \/ /\ state' = "signedOut"               \* cancelSignIn()
@@ -258,6 +268,7 @@ CancelOrFailSignIn ==
 
 \* failSignIn(_:) after beginSignIn() threw before the web sign-in opened.
 FailBeforeSignIn ==
+  /\ UNCHANGED removal
   /\ state \in {"signedOut", "authFailed"}
   /\ AbandonAndAdvance
   /\ sdkTok' = None
@@ -265,6 +276,7 @@ FailBeforeSignIn ==
   /\ UNCHANGED <<keychain, intent, mark, snapshot, live, issued, excused, flows, launched>>
 
 CompleteSignIn ==
+  /\ UNCHANGED removal
   /\ WebSignInPending
   /\ oauthGen' = None
   /\ \/ /\ sdkTok' = None                     \* callback rejected
@@ -282,6 +294,7 @@ CompleteSignIn ==
 (* Device-code sign-in on tvOS: signInWithDeviceCode() and                 *)
 (* runDeviceCodeSignIn(generation:).                                       *)
 DeviceStart ==
+  /\ UNCHANGED removal
   /\ \/ state \in {"signedOut", "authFailed"}
      \/ state = "authenticating" /\ device \in {"awaiting", "expired"}
   /\ AdvanceWithDevice("fetching")
@@ -362,6 +375,7 @@ RevokeNewAnswer(f) ==
 (* finishSignOut(token:generation:) revokes, then removes the credential,  *)
 (* and both answers land on the welcome.                                   *)
 SignOutStart ==
+  /\ UNCHANGED removal
   /\ state \in InShell
   /\ sdkTok # None                               \* SignedInIsSaved
   /\ AbandonAndAdvance
@@ -397,6 +411,7 @@ LogoutAnswer(f) ==
 
 \* The user revokes a grant on put.io, or changes their password.
 ServerRevokes ==
+  /\ UNCHANGED removal
   /\ \E t \in live : live' = live \ {t}
   /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
                  issued, excused, flows, launched>>
@@ -405,6 +420,7 @@ ServerRevokes ==
 \* credential rejected and calls expireSession(). An unconfirmed session
 \* sends no request: PutioRuntime.requireConfirmedSession() revalidates first.
 AuthenticatedRequestRejected ==
+  /\ UNCHANGED removal
   /\ state = "signedIn"
   /\ sdkTok \notin live
   /\ EndSession
@@ -412,6 +428,7 @@ AuthenticatedRequestRejected ==
 
 \* The user destroys the account on put.io: every grant dies.
 AccountDestroyed ==
+  /\ UNCHANGED removal
   /\ live # {}
   /\ live' = {}
   /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
@@ -420,6 +437,7 @@ AccountDestroyed ==
 \* The process ends. The keychain, the sign-out intent, and the saved
 \* account persist.
 Relaunch ==
+  /\ UNCHANGED removal
   /\ state' = "unknown"
   /\ sdkTok' = None
   /\ oauthGen' = None
@@ -432,6 +450,7 @@ Relaunch ==
 \* intent and the saved account, is gone; the keychain item and its mark
 \* survive.
 Reinstall ==
+  /\ UNCHANGED removal
   /\ state' = "unknown"
   /\ sdkTok' = None
   /\ oauthGen' = None
@@ -443,15 +462,69 @@ Reinstall ==
   /\ UNCHANGED <<gen, keychain, mark, live, issued, excused>>
 
 \* One named step per kind of answer, so a counterexample names it.
-ValidateDone == \E f \in flows : ValidateAnswer(f)
-BootstrapDone == \E f \in flows : BootstrapAnswer(f)
-CodeDone == \E f \in flows : CodeAnswer(f)
-RateWaitDone == \E f \in flows : RateWaitAnswer(f)
-ApprovalDone == \E f \in flows : ApprovalAnswer(f)
-RevokeNewDone == \E f \in flows : RevokeNewAnswer(f)
-LogoutDone == \E f \in flows : LogoutAnswer(f)
+ValidateDone ==
+  /\ UNCHANGED removal
+  /\ \E f \in flows : ValidateAnswer(f)
+BootstrapDone ==
+  /\ UNCHANGED removal
+  /\ \E f \in flows : BootstrapAnswer(f)
+CodeDone ==
+  /\ UNCHANGED removal
+  /\ \E f \in flows : CodeAnswer(f)
+RateWaitDone ==
+  /\ UNCHANGED removal
+  /\ \E f \in flows : RateWaitAnswer(f)
+ApprovalDone ==
+  /\ UNCHANGED removal
+  /\ \E f \in flows : ApprovalAnswer(f)
+RevokeNewDone ==
+  /\ UNCHANGED removal
+  /\ \E f \in flows : RevokeNewAnswer(f)
+LogoutDone ==
+  /\ UNCHANGED removal
+  /\ \E f \in flows : LogoutAnswer(f)
+
+RemoveStart ==
+  /\ state \in InShell
+  /\ AbandonAndAdvance
+  /\ removal' = sdkTok
+  /\ mark' = (Variant # "purgeBeforeIntent")
+  /\ intent' = FALSE
+  /\ state' = "signingOut"
+  /\ UNCHANGED <<snapshot, sdkTok, keychain, live, issued, excused, flows, launched>>
+
+ResumeRemoval ==
+  /\ removal # None
+  /\ state \in {"unknown", "restoreStorage"}
+  /\ AbandonAndAdvance
+  /\ launched' = TRUE
+  /\ state' \in {"signingOut", "restoreStorage"}
+  /\ UNCHANGED <<sdkTok, snapshot, keychain, mark, intent, live, issued, excused, flows, removal>>
+
+RemovalFailed ==
+  /\ removal # None
+  /\ state = "signingOut"
+  /\ state' = "signedOut"
+  /\ sdkTok' = None
+  /\ intent' = FALSE
+  /\ snapshot' = None
+  /\ UNCHANGED <<gen, keychain, mark, oauthGen, device, live, issued, excused, flows, launched, removal>>
+
+RemovalDone ==
+  /\ removal # None
+  /\ state = "signingOut"
+  /\ removal' = None
+  /\ intent' = FALSE
+  /\ snapshot' = None
+  /\ sdkTok' = keychain
+  /\ flows' = flows \cup {Flow("logout", gen, keychain)}
+  /\ UNCHANGED <<state, gen, keychain, mark, oauthGen, device, live, issued, excused, launched>>
 
 Next ==
+  \/ RemoveStart
+  \/ ResumeRemoval
+  \/ RemovalFailed
+  \/ RemovalDone
   \/ RestoreStart
   \/ Revalidate
   \/ Discard
@@ -473,6 +546,13 @@ Next ==
   \/ ApprovalDone
   \/ RevokeNewDone
   \/ LogoutDone
+
+RemovalOwnsGrant ==
+  removal # None =>
+    /\ mark
+    /\ keychain = removal
+    /\ state \notin InShell
+    /\ ~\E f \in flows : f.k = "logout" /\ f.t = removal
 
 Spec == Init /\ [][Next]_vars
 
@@ -508,6 +588,7 @@ UnconfirmedAccountIsItsCredentials ==
   state = "signedInUnconfirmed" => (snapshot # None /\ snapshot = keychain)
 
 TypeOK ==
+  /\ removal \in Grants \cup {None}
   /\ state \in {"unknown", "signedOut", "restoreStorage", "restoreCheck", "authFailed",
                 "authenticating", "signedIn", "signedInUnconfirmed", "signingOut"}
   /\ gen \in 0..MaxGen

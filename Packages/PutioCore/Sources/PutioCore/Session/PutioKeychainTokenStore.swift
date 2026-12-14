@@ -8,7 +8,7 @@ public struct PutioKeychainTokenStore: PutioTokenStore {
   private let service: String
   private let account = "putio-oauth-token"
   private static let savedMark = Data("saved".utf8)
-  private static let signOutPendingMark = Data("sign-out-pending".utf8)
+  private static let signOutPendingMark = "sign-out-pending"
 
   public init(service: String? = nil) {
     self.service = service ?? Bundle.main.bundleIdentifier ?? "io.put.dev"
@@ -36,7 +36,30 @@ public struct PutioKeychainTokenStore: PutioTokenStore {
     }
   }
 
+  private static let removalPrefix = "sign-out-remove:"
+
   public func readSignOutPending() throws -> Bool {
+    let mark = try credentialMark()
+    return mark == Self.signOutPendingMark || mark.hasPrefix(Self.removalPrefix)
+  }
+
+  public func removalAccountID() throws -> Int? {
+    let mark = try credentialMark()
+    guard mark.hasPrefix(Self.removalPrefix) else { return nil }
+    guard let id = Int(mark.dropFirst(Self.removalPrefix.count)), id > 0 else {
+      throw PutioTokenStoreError.keychainFailure(errSecDecode)
+    }
+    return id
+  }
+
+  public func markRemoval(accountID: Int, token: String) throws {
+    guard accountID > 0, try read() == token else { throw PutioTokenStoreError.credentialChanged }
+    let mark = Data("\(Self.removalPrefix)\(accountID)".utf8)
+    let status = SecItemUpdate(baseQuery as CFDictionary, [kSecAttrGeneric: mark] as CFDictionary)
+    guard status == errSecSuccess else { throw PutioTokenStoreError.keychainFailure(status) }
+  }
+
+  private func credentialMark() throws -> String {
     var query = baseQuery
     query[kSecReturnAttributes as String] = true
     query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -46,9 +69,10 @@ public struct PutioKeychainTokenStore: PutioTokenStore {
     switch status {
     case errSecSuccess:
       let attributes = result as? [String: Any]
-      return attributes?[kSecAttrGeneric as String] as? Data == Self.signOutPendingMark
+      let mark = attributes?[kSecAttrGeneric as String] as? Data ?? Data()
+      return String(decoding: mark, as: UTF8.self)
     case errSecItemNotFound:
-      return false
+      return ""
     default:
       throw PutioTokenStoreError.keychainFailure(status)
     }
@@ -81,7 +105,7 @@ public struct PutioKeychainTokenStore: PutioTokenStore {
   }
 
   public func markSignOutPending() throws {
-    let update = [kSecAttrGeneric as String: Self.signOutPendingMark]
+    let update = [kSecAttrGeneric as String: Data(Self.signOutPendingMark.utf8)]
     let status = SecItemUpdate(baseQuery as CFDictionary, update as CFDictionary)
     guard status == errSecSuccess || status == errSecItemNotFound else {
       throw PutioTokenStoreError.keychainFailure(status)

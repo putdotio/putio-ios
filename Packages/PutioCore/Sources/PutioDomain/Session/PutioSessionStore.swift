@@ -126,6 +126,7 @@ public final class PutioSessionStore {
   private let deviceCodeBudgetStore: PutioDeviceCodeBudgetStore
   private let accountQuery: PutioAccountInfoQuery
   private let signOutIntentStore: PutioSignOutIntentStore
+  @ObservationIgnored public var removeDownloads: (@MainActor (Int) async throws -> Void)?
   private let accountSnapshotStore: PutioAccountSnapshotStore?
   private let clock: any PutioSessionClock
   private var revalidation: Task<(any Error)?, Never>?
@@ -191,10 +192,9 @@ public final class PutioSessionStore {
     abandonPendingSignIn()
     let generation = advanceAuthenticationGeneration()
     if signOutIntentStore.isPending {
-      setSignOutCleanupPending(true)
       do {
         let token = try tokenStore.read()
-        await finishSignOut(token: token, generation: generation, reportsRevokeFailure: false)
+        await resumeSignOut(token: token, generation: generation)
       } catch {
         sdk.clearToken()
         state = .signedOut(.userSignedOut)
@@ -215,8 +215,7 @@ public final class PutioSessionStore {
       return
     }
     if signOutPending {
-      setSignOutCleanupPending(true)
-      await finishSignOut(token: storedToken, generation: generation, reportsRevokeFailure: false)
+      await resumeSignOut(token: storedToken, generation: generation)
       return
     }
     guard let token = storedToken, !token.isEmpty else {
@@ -297,6 +296,9 @@ public final class PutioSessionStore {
     _ = advanceAuthenticationGeneration()
     sdk.clearToken()
     do {
+      guard try tokenStore.removalAccountID() == nil else {
+        throw PutioSessionOperationError.signInUnavailable
+      }
       try tokenStore.clear()
       accountSnapshotStore?.clear()
       state = .signedOut(nil)
@@ -374,6 +376,9 @@ public final class PutioSessionStore {
     sdk.setToken(token: token)
     accountSnapshotStore?.clear()
     do {
+      guard try tokenStore.removalAccountID() == nil else {
+        throw PutioSessionOperationError.signInUnavailable
+      }
       try tokenStore.write(token)
       setSignOutCleanupPending(false)
       return true
@@ -588,6 +593,53 @@ public final class PutioSessionStore {
   }
 
   // MARK: - Sign out
+
+  public func signOutRemovingDownloads(
+    accountID: Int, generation: UInt64, stopDownloads: () -> Void
+  ) async throws {
+    guard state.account?.id == accountID, generation == authenticationGeneration,
+      !sdk.config.token.isEmpty, removeDownloads != nil
+    else { throw PutioSessionOperationError.signInUnavailable }
+    let token = sdk.config.token
+    do {
+      try tokenStore.markRemoval(accountID: accountID, token: token)
+    } catch {
+      reportFailure(.session(.signOut, error))
+      throw error
+    }
+    abandonPendingSignIn()
+    let exitGeneration = advanceAuthenticationGeneration()
+    state = .signingOut
+    stopDownloads()
+    await resumeSignOut(token: token, generation: exitGeneration, reportsRevokeFailure: true)
+  }
+
+  private func resumeSignOut(
+    token: String?, generation: UInt64, reportsRevokeFailure: Bool = false
+  ) async {
+    isSignOutCleanupPending = true
+    accountSnapshotStore?.clear()
+    do {
+      if let accountID = try tokenStore.removalAccountID() {
+        guard let removeDownloads else { throw PutioSessionOperationError.signInUnavailable }
+        state = .signingOut
+        try await removeDownloads(accountID)
+        guard generation == authenticationGeneration else { return }
+        guard try tokenStore.read() == token else { throw PutioTokenStoreError.credentialChanged }
+        try tokenStore.markSignOutPending()
+      } else {
+        setSignOutCleanupPending(true)
+      }
+    } catch {
+      guard generation == authenticationGeneration else { return }
+      sdk.clearToken()
+      state = .signedOut(.userSignedOut)
+      reportFailure(.session(.signOut, error))
+      return
+    }
+    await finishSignOut(
+      token: token, generation: generation, reportsRevokeFailure: reportsRevokeFailure)
+  }
 
   public func signOut() async {
     guard state.account != nil else { return }

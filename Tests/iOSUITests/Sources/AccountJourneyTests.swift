@@ -116,6 +116,64 @@ final class AccountJourneyTests: XCTestCase {
     XCTAssertTrue(app.revealed("auth.sign-out").appears(within: 5))
   }
 
+  func testInterruptedDownloadRemovalFinishesOnOfflineLaunch() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    let base = ["--putio-harness-scenario", "files-browser"]
+    app.launchArguments = base + ["--putio-harness-hold-removal"]
+    app.launchEnvironment["PUTIO_HARNESS_MEDIA_BASE_URL"] = try XCTUnwrap(
+      ProcessInfo.processInfo.environment["PUTIO_HARNESS_MEDIA_BASE_URL"])
+    app.launch()
+    app.signInIfAsked()
+    let track = element(app, "files.item.408")
+    XCTAssertTrue(track.appears(within: 10))
+    track.press(forDuration: 1)
+    let download = app.buttons["Download"].firstMatch
+    XCTAssertTrue(download.appears(within: 5))
+    download.tap()
+    openDownloads(in: app)
+    let downloaded = element(app, "downloads.item.408")
+    XCTAssertTrue(waitForValue(downloaded, "completed", timeout: 60))
+    tapSignOut(in: app)
+    let remove = app.buttons["auth.sign-out-remove-downloads"].firstMatch
+    XCTAssertTrue(remove.appears(within: 5))
+    let removing = expectation(description: "Package removed, queue not yet removed")
+    var observer: Int32 = 0
+    XCTAssertEqual(
+      notify_register_dispatch("io.put.harness.removing-downloads", &observer, .main) { _ in
+        removing.fulfill()
+      }, UInt32(NOTIFY_STATUS_OK))
+    defer { notify_cancel(observer) }
+    remove.tap()
+    wait(for: [removing], timeout: 15)
+    XCTAssertTrue(app.staticTexts["Signing out…"].appears(within: 5))
+    attach("runtime-removal-interrupted")
+    app.terminate()
+
+    app.launchArguments = base + ["--putio-harness-network-cut", "--putio-harness-session-cut"]
+    let signIn = element(app, "auth.sign-in")
+    for launch in 0..<2 {
+      app.launch()
+      XCTAssertTrue(signIn.appears(within: 15))
+      XCTAssertFalse(app.buttons["Account"].exists)
+      XCTAssertFalse(element(app, "files.screen.0").exists)
+      XCTAssertFalse(element(app, "auth.notice").exists)
+      if launch == 0 { attach("runtime-removal-offline") }
+      app.terminate()
+    }
+    app.launchArguments = base
+    app.launch()
+    XCTAssertTrue(signIn.appears(within: 15))
+    signIn.tap()
+    openDownloads(in: app)
+    XCTAssertTrue(app.staticTexts["Nothing downloaded yet"].appears(within: 10))
+    XCTAssertFalse(downloaded.exists)
+    attach("runtime-removal-recovered")
+    tapSignOut(in: app)
+    app.confirmSignOut()
+    XCTAssertTrue(signIn.appears(within: 15))
+  }
+
   func testSignOutKeepsOrRemovesDownloadsAndDismissChangesNothing() throws {
     continueAfterFailure = false
     let app = XCUIApplication()

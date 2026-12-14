@@ -12,6 +12,17 @@ import Synchronization
 enum PutioRuntimeFactory {
   @MainActor
   static func make(scenario: HarnessScenario) -> PutioRuntime {
+    let runtime = makeRuntime(scenario: scenario)
+    #if os(iOS)
+      runtime.session.removeDownloads = { accountID in
+        try await PutioOfflineStore.removeForSignOut(accountID: accountID, scenario: scenario)
+      }
+    #endif
+    return runtime
+  }
+
+  @MainActor
+  private static func makeRuntime(scenario: HarnessScenario) -> PutioRuntime {
     #if DEBUG
       if scenario == .live {
         // Live runs sign in to the devs-auto test account against put.io,
@@ -231,6 +242,12 @@ enum PutioRuntimeFactory {
     func readSignOutPending() throws -> Bool { try storage.readSignOutPending() }
 
     func write(_ token: String) throws { try storage.write(token) }
+
+    func removalAccountID() throws -> Int? { try storage.removalAccountID() }
+
+    func markRemoval(accountID: Int, token: String) throws {
+      try storage.markRemoval(accountID: accountID, token: token)
+    }
 
     func markSignOutPending() throws { try storage.markSignOutPending() }
 

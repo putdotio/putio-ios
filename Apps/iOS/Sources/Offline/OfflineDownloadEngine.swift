@@ -267,6 +267,14 @@ final class PutioSystemOfflineDownloadEngine: NSObject, PutioOfflineDownloadEngi
     tasks[fileID] = nil
   }
 
+  func cancelForSignOut() async throws {
+    for task in await allTasks() where owns(task) != nil {
+      task.cancel()
+    }
+    try PutioOfflineEventJournal.append(relay.takeBuffered())
+    try PutioOfflineEventJournal.removeDownloads(accountID: accountID)
+  }
+
   /// Duplicate tasks for one file id (a crash between start and persist)
   /// keep the newest and cancel the rest.
   func restoreTasks() async -> [PutioFileID] {
@@ -662,6 +670,19 @@ enum PutioOfflineEventJournal {
     try FileManager.default.createDirectory(
       at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
     try data.write(to: fileURL, options: .atomic)
+  }
+
+  @MainActor static func removeDownloads(accountID: Int) throws {
+    let entries = current()
+    let remaining = try entries.filter { entry in
+      guard PutioSystemOfflineDownloadEngine.parse(entry.description)?.accountID == accountID
+      else { return true }
+      if let location = entry.location {
+        try PutioOfflineStore.removeIfPresent(URL(fileURLWithPath: location))
+      }
+      return false
+    }
+    if remaining.count != entries.count { try write(remaining) }
   }
 
   /// Hands this account's entries to the engine and removes them. A file

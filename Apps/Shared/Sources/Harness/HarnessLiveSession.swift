@@ -62,6 +62,12 @@
 
     func write(_ token: String) throws { try active.write(token) }
 
+    func removalAccountID() throws -> Int? { try active.removalAccountID() }
+
+    func markRemoval(accountID: Int, token: String) throws {
+      try active.markRemoval(accountID: accountID, token: token)
+    }
+
     func markSignOutPending() throws { try active.markSignOutPending() }
 
     func clear() throws {

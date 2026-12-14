@@ -171,9 +171,20 @@ struct AccountView: View {
 
   private func signOut(removingDownloads: Bool) {
     signOutDownloadedBytes = nil
-    if removingDownloads { downloads.purgeAccountStorage() }
-    PutioFilesNavigationRestoration().clear(accountID: account.id)
-    Task { await runtime.session.signOut() }
+    let session = runtime.session
+    let generation = session.authenticationGeneration
+    let accountID = account.id
+    Task {
+      guard session.authenticationGeneration == generation else { return }
+      if removingDownloads {
+        try await session.signOutRemovingDownloads(accountID: accountID, generation: generation) {
+          downloads.stopForRemoval()
+        }
+      } else {
+        PutioFilesNavigationRestoration().clear(accountID: accountID)
+        await session.signOut()
+      }
+    }
   }
 
   private var storageSection: some View {

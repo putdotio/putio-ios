@@ -1681,6 +1681,12 @@ enum BrowserJourneyContract {
       "account-rating", "AccountJourneyTests/testRatingAndContactLinksOpenOnlyAfterExplicitTaps",
       attachmentNames: ["runtime-account-rating"], timeAllowance: 120),
     JourneyPreflight(
+      "sign-out-interrupted",
+      "AccountJourneyTests/testInterruptedDownloadRemovalFinishesOnOfflineLaunch",
+      attachmentNames: [
+        "runtime-removal-interrupted", "runtime-removal-offline", "runtime-removal-recovered",
+      ], timeAllowance: 180),
+    JourneyPreflight(
       "sign-out-downloads",
       "AccountJourneyTests/testSignOutKeepsOrRemovesDownloadsAndDismissChangesNothing",
       attachmentNames: ["runtime-sign-out-downloads", "runtime-sign-out-no-downloads"],
