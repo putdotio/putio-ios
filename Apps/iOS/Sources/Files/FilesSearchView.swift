@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PutioCore
 import SwiftUI
+import UIKit
 
 @MainActor
 struct FilesSearchView: View {
@@ -18,16 +19,55 @@ struct FilesSearchView: View {
 
   @MainActor
   private final class FolderPositions {
-    var frames: [PutioFileID: CGRect] = [:]
-    var viewport = CGRect.zero
-    var pending: (id: PutioFileID, anchor: UnitPoint)?
+    weak var list: UIScrollView?
+    var centers: [PutioFileID: CGFloat] = [:]
+    var pending: (id: PutioFileID, center: CGFloat, revision: UInt64)?
 
-    func save(_ id: PutioFileID) {
-      pending = nil
-      guard let frame = frames[id], viewport.height > frame.height else { return }
-      let y = (frame.minY - viewport.minY) / (viewport.height - frame.height)
-      pending = (id, UnitPoint(x: 0.5, y: y))
+    func save(_ id: PutioFileID, revision: UInt64) {
+      pending = centers[id].map { (id, $0, revision) }
     }
+
+    func restore(revision: UInt64) {
+      guard let pending, revision != pending.revision, let list,
+        let center = centers[pending.id]
+      else { return }
+      let delta = center - pending.center
+      guard abs(delta) > 0.5 else { return }
+      let top = -list.adjustedContentInset.top
+      let bottom = list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height
+      let y = max(top, min(bottom, list.contentOffset.y + delta))
+      self.pending = nil
+      list.setContentOffset(CGPoint(x: list.contentOffset.x, y: y), animated: false)
+    }
+  }
+
+  private struct ListProbe: UIViewRepresentable {
+    let positions: FolderPositions
+
+    final class Probe: UIView {
+      weak var positions: FolderPositions?
+
+      override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil else { return }
+        var ancestor = superview
+        while let view = ancestor {
+          if let list = view as? UIScrollView {
+            positions?.list = list
+            return
+          }
+          ancestor = view.superview
+        }
+      }
+    }
+
+    func makeUIView(context: Context) -> Probe {
+      let probe = Probe()
+      probe.positions = positions
+      return probe
+    }
+
+    func updateUIView(_ view: Probe, context: Context) {}
   }
 
   @State private var positions = FolderPositions()
@@ -159,12 +199,14 @@ struct FilesSearchView: View {
     }
     .onChange(of: folderPath.first?.id) { _, id in
       if let id {
-        positions.save(id)
+        positions.save(id, revision: model.resultsRevision)
         model.openingFolder(id)
       } else if refreshRequests.revision == model.resultsRefreshRevision {
         positions.pending = nil
       }
     }
+    .onChange(of: query) { positions = FolderPositions() }
+    .onChange(of: filter) { positions = FolderPositions() }
     .putioStackFilesList()
   }
 
@@ -287,101 +329,80 @@ struct FilesSearchView: View {
           .refreshable { await refresh() }
         }
       } else {
-        ScrollViewReader { proxy in
-          resultsList(page, groups: groups)
-            .onScrollGeometryChange(for: CGRect.self) { geometry in
-              let insets = geometry.contentInsets
-              return CGRect(
-                x: 0, y: insets.top, width: geometry.containerSize.width,
-                height: geometry.containerSize.height - insets.top - insets.bottom)
-            } action: { _, viewport in
-              positions.viewport = viewport
+        List {
+          if let failure = model.refreshFailure {
+            VStack(spacing: PutioTheme.Spacing.space2) {
+              Text(failure.message)
+                .putioFont(PutioTheme.Typography.caption)
+              Button(String(localized: "Try again", bundle: .putioCore)) {
+                Task { await refresh() }
+              }
+              .accessibilityIdentifier("files.search-retry")
             }
-            .onChange(of: model.resultsRevision) {
-              guard let pending = positions.pending else { return }
-              positions.pending = nil
-              if groups.folders.contains(where: { $0.id == pending.id }) {
-                proxy.scrollTo(pending.id, anchor: pending.anchor)
+            .listRowBackground(PutioTheme.Colors.background)
+          }
+          if let total = PutioFileSearchTotal(
+            page: page, filter: model.filter, hiddenIDs: itemActions.hiddenIDs)
+          {
+            Text(total.label(locale: locale))
+              .putioFont(PutioTheme.Typography.caption)
+              .foregroundStyle(PutioTheme.Colors.textSecondary)
+              .accessibilityIdentifier("files.search-total")
+              .listRowInsets(
+                EdgeInsets(
+                  top: PutioTheme.Spacing.space2, leading: headerInset,
+                  bottom: 0, trailing: headerInset)
+              )
+              .listRowSeparator(.hidden)
+              .listRowBackground(PutioTheme.Colors.background)
+          }
+          group(
+            String(localized: "Folders"), id: "folders", items: groups.folders,
+            endsList: groups.files.isEmpty && page.nextCursor == nil)
+          group(
+            String(localized: "Files", bundle: .putioCore), id: "files", items: groups.files,
+            endsList: page.nextCursor == nil)
+          if let cursor = page.nextCursor, model.refreshFailure == nil {
+            Group {
+              if model.loadMoreFailure != nil {
+                PutioNextPageFailedFooter(
+                  message: String(localized: "Couldn’t load more results."),
+                  retryIdentifier: "files.search-more-retry"
+                ) {
+                  Task { await model.loadMore() }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("files.search-more-error")
+                .listRowInsets(
+                  EdgeInsets(
+                    top: 0, leading: PutioTheme.Spacing.space1, bottom: 0,
+                    trailing: PutioTheme.Spacing.space1)
+                )
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
+              } else {
+                ProgressView("Loading more results…")
+                  .task(
+                    id: PageRequest(
+                      cursor: cursor, generation: model.generation, isSearching: model.isSearching,
+                      epoch: model.paginationEpoch)
+                  ) {
+                    await model.loadMore()
+                  }
               }
             }
-        }
-        .onChange(of: query) { positions.pending = nil }
-        .onChange(of: filter) { positions.pending = nil }
-      }
-    }
-  }
-
-  private func resultsList(_ page: PutioFileSearchPage, groups: PutioFileSearchGroups) -> some View
-  {
-    List {
-      if let failure = model.refreshFailure {
-        VStack(spacing: PutioTheme.Spacing.space2) {
-          Text(failure.message)
-            .putioFont(PutioTheme.Typography.caption)
-          Button(String(localized: "Try again", bundle: .putioCore)) {
-            Task { await refresh() }
-          }
-          .accessibilityIdentifier("files.search-retry")
-        }
-        .listRowBackground(PutioTheme.Colors.background)
-      }
-      if let total = PutioFileSearchTotal(
-        page: page, filter: model.filter, hiddenIDs: itemActions.hiddenIDs)
-      {
-        Text(total.label(locale: locale))
-          .putioFont(PutioTheme.Typography.caption)
-          .foregroundStyle(PutioTheme.Colors.textSecondary)
-          .accessibilityIdentifier("files.search-total")
-          .listRowInsets(
-            EdgeInsets(
-              top: PutioTheme.Spacing.space2, leading: headerInset,
-              bottom: 0, trailing: headerInset)
-          )
-          .listRowSeparator(.hidden)
-          .listRowBackground(PutioTheme.Colors.background)
-      }
-      group(
-        String(localized: "Folders"), id: "folders", items: groups.folders,
-        endsList: groups.files.isEmpty && page.nextCursor == nil)
-      group(
-        String(localized: "Files", bundle: .putioCore), id: "files", items: groups.files,
-        endsList: page.nextCursor == nil)
-      if let cursor = page.nextCursor, model.refreshFailure == nil {
-        Group {
-          if model.loadMoreFailure != nil {
-            PutioNextPageFailedFooter(
-              message: String(localized: "Couldn’t load more results."),
-              retryIdentifier: "files.search-more-retry"
-            ) {
-              Task { await model.loadMore() }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("files.search-more-error")
-            .listRowInsets(
-              EdgeInsets(
-                top: 0, leading: PutioTheme.Spacing.space1, bottom: 0,
-                trailing: PutioTheme.Spacing.space1)
-            )
-            .listRowSeparator(.hidden)
-            .selectionDisabled()
-          } else {
-            ProgressView("Loading more results…")
-              .task(
-                id: PageRequest(
-                  cursor: cursor, generation: model.generation, isSearching: model.isSearching,
-                  epoch: model.paginationEpoch)
-              ) {
-                await model.loadMore()
-              }
+            .listRowBackground(PutioTheme.Colors.background)
           }
         }
-        .listRowBackground(PutioTheme.Colors.background)
+        .onScrollPhaseChange { _, phase in
+          if phase == .tracking || phase == .interacting { positions.pending = nil }
+        }
+        .listStyle(.plain)
+        .putioFilesListMargins()
+        .environment(\.defaultMinListRowHeight, PutioTheme.Spacing.space0)
+        .refreshable { await refresh() }
       }
     }
-    .listStyle(.plain)
-    .putioFilesListMargins()
-    .environment(\.defaultMinListRowHeight, PutioTheme.Spacing.space0)
-    .refreshable { await refresh() }
   }
 
   @ViewBuilder
@@ -472,12 +493,15 @@ struct FilesSearchView: View {
     let row = Group {
       if let route = presentation.folderRoute {
         NavigationLink(value: route) { PutioFileRow(rowModel(item)) }
-          .onGeometryChange(for: CGRect.self) {
-            $0.frame(in: .scrollView)
-          } action: { frame in
-            positions.frames[item.id] = frame
+          .background { ListProbe(positions: positions) }
+          .onGeometryChange(for: CGFloat.self) {
+            $0.frame(in: .global).midY
+          } action: { center in
+            positions.centers[item.id] = center
+            if positions.pending?.id == item.id {
+              positions.restore(revision: model.resultsRevision)
+            }
           }
-          .onDisappear { positions.frames[item.id] = nil }
       } else if let route = presentation.fileRoute {
         Button {
           onFileSelected(route)
