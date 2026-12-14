@@ -5664,6 +5664,94 @@
         }
       }
     },
+    "No matching audio" : {
+      "comment" : "android: mobile_search_no_matching_audio",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching audio"
+          }
+        }
+      }
+    },
+    "No matching documents" : {
+      "comment" : "android: mobile_search_no_matching_documents",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching documents"
+          }
+        }
+      }
+    },
+    "No matching folders" : {
+      "comment" : "android: mobile_search_no_matching_folders",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching folders"
+          }
+        }
+      }
+    },
+    "No matching images" : {
+      "comment" : "android: mobile_search_no_matching_images",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching images"
+          }
+        }
+      }
+    },
+    "No matching subtitles" : {
+      "comment" : "android: mobile_search_no_matching_subtitles",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching subtitles"
+          }
+        }
+      }
+    },
+    "No matching videos" : {
+      "comment" : "android: mobile_search_no_matching_videos",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching videos"
+          }
+        }
+      }
+    },
+    "Show all results" : {
+      "comment" : "android: mobile_search_show_all_results",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show all results"
+          }
+        }
+      }
+    },
+    "Try searching all file types." : {
+      "comment" : "android: mobile_search_try_all_types",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try searching all file types."
+          }
+        }
+      }
+    },
     "No files or folders named %@. Try fewer words." : {
       "comment" : "android: mobile_search_no_results_message",
       "localizations" : {

@@ -601,6 +601,12 @@
     "mobile_search_group_folders": "Folders",
     "mobile_search_loading": "Searching",
     "mobile_search_loading_more": "Loading more results",
+    "mobile_search_no_matching_audio": "No matching audio",
+    "mobile_search_no_matching_documents": "No matching documents",
+    "mobile_search_no_matching_folders": "No matching folders",
+    "mobile_search_no_matching_images": "No matching images",
+    "mobile_search_no_matching_subtitles": "No matching subtitles",
+    "mobile_search_no_matching_videos": "No matching videos",
     "mobile_search_no_results_message": "No files or folders named %1$s. Try fewer words.",
     "mobile_search_no_results_title": "Nothing matches",
     "mobile_search_open_result": "Open %1$s",
@@ -608,6 +614,7 @@
     "mobile_search_recent": "Recent searches",
     "mobile_search_recent_error_title": "Couldn’t update recent searches",
     "mobile_search_remove_named": "Remove %1$s from recent searches",
+    "mobile_search_show_all_results": "Show all results",
     "mobile_search_start_message": "Enter a name or keyword to search your put.io account.",
     "mobile_search_start_title": "Find your files",
     "mobile_search_total": {
@@ -616,6 +623,7 @@
         "other": "%1$s results"
       }
     },
+    "mobile_search_try_all_types": "Try searching all file types.",
     "mobile_selection_clear": "Cancel selection",
     "mobile_selection_count": {
       "plurals": {
