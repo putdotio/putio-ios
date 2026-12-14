@@ -72,7 +72,7 @@ final class PutioOfflineQueue {
   @ObservationIgnored private var watchedChecks: [PutioFileID: UInt64] = [:]
   @ObservationIgnored private var watchedCheckSequence: UInt64 = 0
   @ObservationIgnored private var removalGeneration = 0
-  @ObservationIgnored private(set) var isOnline = true
+  private(set) var isOnline = true
   @ObservationIgnored private var networkMonitor: PutioOfflineNetworkMonitor?
   /// A worker is identified by its token so a cancelled worker's cleanup
   /// never clears a successor that pause-then-resume already started.

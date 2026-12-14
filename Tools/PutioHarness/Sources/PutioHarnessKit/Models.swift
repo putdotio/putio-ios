@@ -1740,6 +1740,14 @@ enum BrowserJourneyContract {
       ],
       timeAllowance: 180),
     JourneyPreflight(
+      "download-retry", "PlaybackErrorsJourneyTests/testRetryDownloadedVideo",
+      attachmentNames: ["runtime-download-retry-offline", "runtime-download-retry-online"],
+      timeAllowance: 120),
+    JourneyPreflight(
+      "original-retry", "PlaybackErrorsJourneyTests/testRetryDownloadedOriginalAtLargeText",
+      attachmentNames: ["runtime-original-retry-offline", "runtime-original-retry-online"],
+      timeAllowance: 120),
+    JourneyPreflight(
       "downloads-offline", "DownloadsJourneyTests/testDownloadsTabWorksOffline",
       attachmentNames: ["runtime-downloads-offline"], timeAllowance: 120),
     JourneyPreflight(

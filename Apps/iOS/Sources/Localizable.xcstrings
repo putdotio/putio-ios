@@ -1743,6 +1743,17 @@
         }
       }
     },
+    "Play online" : {
+      "comment" : "android: mobile_playback_play_online",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play online"
+          }
+        }
+      }
+    },
     "Play with Direct play" : {
       "comment" : "android: mobile_files_play_with_direct_play",
       "localizations" : {
@@ -2542,6 +2553,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This link can’t be opened in this app yet."
+          }
+        }
+      }
+    },
+    "Try the downloaded copy again." : {
+      "comment" : "android: mobile_playback_error_download",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try the downloaded copy again."
           }
         }
       }

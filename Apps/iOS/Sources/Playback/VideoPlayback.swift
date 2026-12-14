@@ -3,6 +3,47 @@ import Observation
 import PutioCore
 import SwiftUI
 
+private struct DownloadedVideoFailure: View {
+  let online: Bool
+  let retry: () -> Void
+  let playOnline: () -> Void
+
+  var body: some View {
+    ContentUnavailableView {
+      VStack(spacing: PutioTheme.Spacing.space3) {
+        Text(verbatim: "(x_x)")
+          .putioFont(PutioTheme.Typography.stateKaomoji)
+          .foregroundStyle(PutioTheme.Colors.textSecondary)
+          .accessibilityHidden(true)
+        Text(String(localized: "Couldn’t play this video", bundle: .putioCore))
+          .putioFont(PutioTheme.Typography.stateTitle)
+          .foregroundStyle(PutioTheme.Colors.textPrimary)
+          .accessibilityAddTraits(.isHeader)
+      }
+    } description: {
+      Text("Try the downloaded copy again.")
+        .putioFont(PutioTheme.Typography.stateMessage)
+        .foregroundStyle(PutioTheme.Colors.textSecondary)
+    } actions: {
+      HStack(spacing: PutioTheme.Spacing.space2) {
+        Button(PutioVideoPlaybackFailure.Recovery.tryAgainTitle, action: retry)
+          .buttonStyle(.bordered)
+          .buttonBorderShape(.capsule)
+          .controlSize(.large)
+          .tint(PutioTheme.Colors.textPrimary)
+        if online {
+          Button("Play online", action: playOnline)
+            .buttonStyle(.plain)
+            .padding(.horizontal, PutioTheme.Spacing.space3)
+            .frame(minHeight: 44)
+        }
+      }
+      .putioFont(PutioTheme.Typography.stateMessage)
+      .foregroundStyle(PutioTheme.Colors.textPrimary)
+    }
+  }
+}
+
 @MainActor
 struct PutioVideoPlaybackView: View {
   @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -46,6 +87,7 @@ struct PutioVideoPlaybackView: View {
   private let subtitlePolicy: PutioSubtitleStartupPolicy
   private let subtitleMemory: PutioSubtitleMemory?
   private let account: PutioAccountSnapshot?
+  private let isOnline: @MainActor () -> Bool
 
   init(
     route: PutioVideoRoute,
@@ -77,9 +119,11 @@ struct PutioVideoPlaybackView: View {
     subtitlePolicy: PutioSubtitleStartupPolicy = .accountDefault,
     subtitleMemory: PutioSubtitleMemory? = nil,
     account: PutioAccountSnapshot? = nil,
+    isOnline: @escaping @MainActor () -> Bool,
     resolve: @escaping PutioPlaybackResolve
   ) {
     self.account = account
+    self.isOnline = isOnline
     self.onFallbackPlays = onFallbackPlays
     self.castButton = castButton
     self.subtitlePolicy = subtitlePolicy
@@ -463,7 +507,18 @@ struct PutioVideoPlaybackView: View {
       conversionGate(.converting(progress: 1))
         .accessibilityIdentifier("video.conversion-completed")
     case .failed(let failure):
-      if let notice = failure.inactiveAccountNotice(
+      if model.failedSourceIsStored {
+        DownloadedVideoFailure(
+          online: isOnline(), retry: { retrySequence &+= 1 },
+          playOnline: {
+            playerFailureTask = Task {
+              guard isOnline() else { return }
+              await model.playOnline()
+            }
+          }
+        )
+        .accessibilityIdentifier("video.error")
+      } else if let notice = failure.inactiveAccountNotice(
         for: account, sourceIsStored: model.failedSourceIsStored)
       {
         PutioErrorStateView(

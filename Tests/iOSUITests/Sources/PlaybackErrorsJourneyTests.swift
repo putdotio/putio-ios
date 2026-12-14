@@ -57,6 +57,79 @@ final class PlaybackErrorsJourneyTests: XCTestCase {
     addScreenshot(named: "runtime-video-recovered")
   }
 
+  func testRetryDownloadedVideo() throws {
+    try retryDownload(original: false)
+  }
+
+  func testRetryDownloadedOriginalAtLargeText() throws {
+    try retryDownload(original: true)
+  }
+
+  private func retryDownload(original: Bool) throws {
+    continueAfterFailure = false
+    app = XCUIApplication()
+    app.launchArguments = [
+      "--putio-harness-scenario", "files-browser", "--putio-harness-network-cut",
+      "--putio-harness-downloads", original ? "corrupt-original" : "corrupt",
+      "--putio-harness-video-faults", original ? "none" : "refused,none",
+    ]
+    if original { app.launchArguments.append("--putio-harness-accessibility") }
+    app.launchEnvironment["PUTIO_HARNESS_MEDIA_BASE_URL"] = try XCTUnwrap(
+      ProcessInfo.processInfo.environment["PUTIO_HARNESS_MEDIA_BASE_URL"])
+    app.launch()
+    app.signInIfAsked()
+    let downloads = app.buttons["Downloads"]
+    XCTAssertTrue(downloads.appears(within: 15))
+    downloads.tap()
+    let item = app.buttons["downloads.item.441"].firstMatch
+    XCTAssertTrue(item.appears(within: 10))
+    item.tap()
+
+    let retry = app.buttons["Try again"]
+    let online = app.buttons["Play online"]
+    let message = app.staticTexts["Try the downloaded copy again."]
+    let failures = element("video.reported-failures")
+    let name = original ? "original" : "download"
+    for attempt in 1...5 {
+      let reported = XCTNSPredicateExpectation(
+        predicate: NSPredicate { _, _ in
+          (failures.value as? String)?.split(separator: ",").count == attempt
+        }, object: failures)
+      XCTAssertEqual(XCTWaiter.wait(for: [reported], timeout: 15), .completed)
+      XCTAssertTrue(message.appears(within: 5))
+      XCTAssertTrue(app.staticTexts["Couldn’t play this video"].exists)
+      XCTAssertFalse(app.staticTexts["(x_x)"].exists)
+      XCTAssertTrue(retry.isHittable)
+      XCTAssertTrue(app.videoClose.isHittable)
+      if attempt == 3 {
+        XCTAssertFalse(online.exists)
+        addScreenshot(named: "runtime-\(name)-retry-offline")
+        CFNotificationCenterPostNotification(
+          CFNotificationCenterGetDarwinNotifyCenter(),
+          CFNotificationName("io.put.harness.downloads-network-restore" as CFString), nil, nil, true
+        )
+        XCTAssertTrue(online.appears(within: 10))
+        addScreenshot(named: "runtime-\(name)-retry-online")
+      }
+      XCTAssertEqual(online.exists, attempt >= 3)
+      if attempt < 5 { retry.tap() }
+    }
+    XCTAssertTrue(online.isHittable)
+    online.tap()
+    if !original {
+      XCTAssertTrue(app.staticTexts["Connection lost"].appears(within: 15))
+      XCTAssertFalse(online.exists)
+      retry.tap()
+    }
+    XCTAssertTrue(element("video.ready").appears(within: 20))
+    XCTAssertEqual(element("video.location").value as? String, "remote")
+    app.revealVideoControls(showing: app.videoClose)
+    app.videoClose.tap()
+    XCTAssertTrue(item.appears(within: 10))
+    item.tap()
+    XCTAssertTrue(message.appears(within: 15))
+  }
+
   private func assertKeepsCloseAndFileName(file: StaticString = #filePath, line: UInt = #line) {
     XCTAssertTrue(app.videoClose.isHittable, "the error hid Close", file: file, line: line)
     XCTAssertEqual(

@@ -176,6 +176,48 @@ private final class HeldConvertedResolve {
 final class PutioVideoPlaybackModelTests: XCTestCase {
   private let fileID = PutioFileID(rawValue: 411)
 
+  func testPlayOnlineKeepsRetryOnTheStreamAfterARefusal() async throws {
+    for original in [false, true] {
+      let local = PutioPlaybackSource(
+        url: URL(fileURLWithPath: original ? "/offline/movie.mkv" : "/offline/movie.movpkg"),
+        startFromSeconds: 0, original: original ? PutioOriginalPlayback(player: .engine) : nil)
+      let resolver = PlaybackResolverStub([
+        .failure(.transient), .success(.ready(playbackSource())),
+      ])
+      let model = PutioVideoPlaybackModel(
+        fileID: fileID, initialResolution: .ready(local), resolve: resolver.resolve)
+      await model.loadIfNeeded()
+      await model.playerFailed(.playback, heldSeconds: 37)
+      await model.playOnline()
+      XCTAssertFalse(model.failedSourceIsStored)
+      let failure = try XCTUnwrap(PutioVideoPlaybackFailure.resolving(PutioRuntimeError.transient))
+      XCTAssertEqual(model.state, .failed(failure))
+      await model.retry()
+      XCTAssertEqual(model.state, .ready(playbackSource().resuming(at: 37)))
+      XCTAssertEqual(resolver.requestedIDs, [fileID, fileID])
+    }
+  }
+
+  func testDownloadedRetriesNeverResolveAStreamEvenForExpiredAccess() async {
+    for original in [false, true] {
+      let local = PutioPlaybackSource(
+        url: URL(fileURLWithPath: original ? "/offline/movie.mkv" : "/offline/movie.movpkg"),
+        startFromSeconds: 0, original: original ? PutioOriginalPlayback(player: .engine) : nil)
+      let resolver = PlaybackResolverStub([.success(.ready(playbackSource()))])
+      let model = PutioVideoPlaybackModel(
+        fileID: fileID, initialResolution: .ready(local), resolveConverted: resolver.resolve,
+        resolve: resolver.resolve)
+      await model.loadIfNeeded()
+      for fault in [PutioVideoPlayerFault.playback, .connectionLost, .accessExpired] {
+        await model.playerFailed(fault, heldSeconds: 37, beforeFirstFrame: true)
+        XCTAssertTrue(model.failedSourceIsStored)
+        await model.retry()
+        XCTAssertEqual(model.state, .ready(local.resuming(at: 37)))
+        XCTAssertTrue(resolver.requestedIDs.isEmpty)
+      }
+    }
+  }
+
   func testReadySourceResolvesWithoutConversion() async {
     let source = playbackSource()
     let readyResolver = PlaybackResolverStub([.success(.ready(source))])

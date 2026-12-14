@@ -149,7 +149,9 @@ enum PutioOfflineQueueFactory {
         deletePackages: fixture.deletePackages,
         removingIDs: fixture.removingIDs,
         prepare: { queue in
-          if fixture == .offline { HarnessDownloadsNetwork.cut(queue) }
+          if fixture == .offline || HarnessLiveNetworkCut.isCut {
+            HarnessDownloadsNetwork.cut(queue)
+          }
         })
     #else
       return nil
