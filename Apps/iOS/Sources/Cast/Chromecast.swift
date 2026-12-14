@@ -505,8 +505,8 @@ final class PutioCastModel {
 
   func leaveAccount() {
     googleController?.leaveAccount()
-    PutioCastReceiver.remember(usesPutioReceiver: false)
     disconnect()
+    PutioCastReceiver.remember(usesPutioReceiver: false)
   }
 
   func disconnect() {

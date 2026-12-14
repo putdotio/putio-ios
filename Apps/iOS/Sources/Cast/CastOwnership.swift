@@ -1,7 +1,25 @@
 import Foundation
+import PutioCore
+
+enum PutioCastAccount: Equatable {
+  case restoring
+  case inactive
+  case active(Int)
+
+  init(_ state: PutioSessionState, cleanupPending: Bool) {
+    switch state {
+    case .unknown, .signedOut(.restoreFailed):
+      self = cleanupPending ? .inactive : .restoring
+    case .signedOut, .authenticating, .signingOut:
+      self = .inactive
+    case .signedIn(let account), .signedInUnconfirmed(let account):
+      self = .active(account.id)
+    }
+  }
+}
 
 struct PutioCastOwnership {
-  enum Arrival: Hashable {
+  enum Arrival: Equatable {
     case existing
     case started(String)
     case resumed
@@ -33,6 +51,7 @@ struct PutioCastOwnership {
   static func takeCleanupReceiver(in defaults: UserDefaults = .standard) -> String? {
     let receiver = defaults.string(forKey: cleanupKey)
     defaults.removeObject(forKey: cleanupKey)
+    guard let receiver, PutioCastReceiver.isValid(receiver) else { return nil }
     return receiver
   }
 

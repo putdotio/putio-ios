@@ -1,10 +1,21 @@
 import Foundation
+import PutioCore
 import Testing
 
 @testable import Putio
 
 struct CastOwnershipTests {
   private let suite = "CastOwnershipTests.\(UUID().uuidString)"
+
+  @Test func recoveryBeforeAnAccountExists() {
+    #expect(PutioCastAccount(.unknown, cleanupPending: false) == .restoring)
+    #expect(PutioCastAccount(.unknown, cleanupPending: true) == .inactive)
+    #expect(PutioCastAccount(.signingOut, cleanupPending: true) == .inactive)
+    #expect(PutioCastAccount(.signedOut(.userSignedOut), cleanupPending: false) == .inactive)
+    #expect(PutioCastAccount(.signedOut(.sessionExpired), cleanupPending: false) == .inactive)
+    let locked = PutioSessionState.signedOut(.restoreFailed(.secureStorage, message: "locked"))
+    #expect(PutioCastAccount(locked, cleanupPending: false) == .restoring)
+  }
 
   @Test(arguments: [false, true])
   func interruptedEnd(accepted: Bool) throws {

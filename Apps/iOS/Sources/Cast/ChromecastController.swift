@@ -30,8 +30,16 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
   private var pendingRequests: [Int: CheckedContinuation<Void, Error>] = [:]
   private var pendingRequestObjects: [Int: GCKRequest] = [:]
 
-  static func configureSharedContext(receiverAppID: String) {
+  private static var needsCleanupDiscovery = false
+
+  static func configureSharedContext() {
     guard !GCKCastContext.isSharedInstanceInitialized() else { return }
+    let cleanup = PutioCastOwnership.takeCleanupReceiver()
+    needsCleanupDiscovery = cleanup != nil
+    let receiverAppID =
+      cleanup
+      ?? PutioCastReceiver.appID(
+        usesPutioReceiver: PutioCastReceiver.rememberedChoice())
     contextReceiverAppID = receiverAppID
     let criteria = GCKDiscoveryCriteria(applicationID: receiverAppID)
     let options = GCKCastOptions(discoveryCriteria: criteria)
@@ -77,6 +85,7 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
   private let session: PutioSessionStore
   private var ownership = PutioCastOwnership()
   private var endRetry: Task<Void, Never>?
+  private var awaitingSession = false
 
   init(session: PutioSessionStore) {
     self.session = session
@@ -89,7 +98,9 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
     ) { [weak self] _ in
       MainActor.assumeIsolated { self?.castStateChanged() }
     }
-    if Self.takeResumableSession(), context.sessionManager.currentSession == nil {
+    awaitingSession = Self.takeResumableSession()
+    if awaitingSession || Self.needsCleanupDiscovery, context.sessionManager.currentSession == nil {
+      Self.needsCleanupDiscovery = false
       startDiscovery()
     }
     castStateChanged()
@@ -149,7 +160,11 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
     guard let device = context.discoveryManager.device(withUniqueID: id) else { return }
     guard session.state.account != nil else { return }
     ownership.connecting(to: id)
-    if !context.sessionManager.startSession(with: device) { ownership.startFailed() }
+    awaitingSession = true
+    if !context.sessionManager.startSession(with: device) {
+      awaitingSession = false
+      ownership.startFailed()
+    }
   }
 
   /// A new load supersedes every request still in flight (an earlier load or
@@ -266,8 +281,7 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
     pendingDeviceID = nil
   }
 
-  func restoreAccount() {
-    guard let id = session.state.account?.id else { return }
+  func restoreAccount(_ id: Int) {
     ownership.restored(id)
     if let current = GCKCastContext.sharedInstance().sessionManager.currentCastSession {
       receive(current, event: .existing)
@@ -286,6 +300,7 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
       endCurrentSession()
       return
     case .attach:
+      awaitingSession = false
       endRetry?.cancel()
       ownership.clearCleanupReceiver()
       UserDefaults.standard.set(true, forKey: Self.resumableSessionKey)
@@ -311,15 +326,17 @@ final class PutioGoogleCastController: NSObject, PutioCastControlling {
     loadedFileID = nil
     adoptsReceiverMedia = false
     let manager = GCKCastContext.sharedInstance().sessionManager
-    guard let current = manager.currentSession else { return }
+    let current = manager.currentSession
+    guard current != nil || awaitingSession else { return }
+    awaitingSession = false
     if !ownership.canControl {
-      UserDefaults.standard.set(true, forKey: Self.resumableSessionKey)
+      UserDefaults.standard.removeObject(forKey: Self.resumableSessionKey)
     }
     endRetry?.cancel()
     let retry = ownership.needsEndRetry(receiver: Self.contextReceiverAppID) {
       manager.endSessionAndStopCasting(true)
     }
-    guard retry else { return }
+    guard retry, let current else { return }
     endRetry = Task { [weak self, weak current] in
       try? await Task.sleep(for: .milliseconds(300))
       guard !Task.isCancelled, let self, let current, current === manager.currentSession,
@@ -597,6 +614,7 @@ extension PutioGoogleCastController: GCKSessionManagerListener {
       }
       endRetry?.cancel()
       ownership.clearCleanupReceiver()
+      awaitingSession = false
       ownership.startFailed()
       UserDefaults.standard.set(false, forKey: Self.resumableSessionKey)
       loadedFileID = nil
@@ -614,6 +632,7 @@ extension PutioGoogleCastController: GCKSessionManagerListener {
       guard sessionManager.currentSession == nil || sessionManager.currentSession === session else {
         return
       }
+      awaitingSession = false
       ownership.startFailed()
       castStateChanged()
       startPendingSession()

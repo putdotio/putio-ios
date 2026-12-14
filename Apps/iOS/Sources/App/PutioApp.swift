@@ -12,9 +12,7 @@ struct PutioApp: App {
     // The Cast context is process-global and set once; the seeded scenario
     // drives a stub receiver instead and never touches the SDK.
     if PutioCastControllerFactory.usesGoogleCast(scenario: scenario) {
-      PutioGoogleCastController.configureSharedContext(
-        receiverAppID: PutioCastOwnership.takeCleanupReceiver()
-          ?? PutioCastReceiver.appID(usesPutioReceiver: PutioCastReceiver.rememberedChoice()))
+      PutioGoogleCastController.configureSharedContext()
     }
   }
 
