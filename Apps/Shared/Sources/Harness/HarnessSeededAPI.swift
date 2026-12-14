@@ -1902,6 +1902,11 @@ import Foundation
       if query == "tide", seasonFolderSeeded {
         return (200, tideSearch(types: type.map { Set($0.split(separator: ",").map(String.init)) }))
       }
+      if query == "movies" {
+        guard type == nil || type == "FOLDER" else { return (200, #"{"total":0,"files":[]}"#) }
+        let folder = folderObject(id: 498, name: "Movies", parentID: 0)
+        return (200, "{\"total\":1,\"files\":[\(folder)]}")
+      }
       if query == "no-matching-file" {
         let shouldFail = fileActionsLock.withLock {
           emptySearchLoads += 1
