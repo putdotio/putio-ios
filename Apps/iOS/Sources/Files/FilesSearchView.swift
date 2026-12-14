@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PutioCore
 import SwiftUI
+import UIKit
 
 @MainActor
 struct FilesSearchView: View {
@@ -16,6 +17,67 @@ struct FilesSearchView: View {
   let onBulkDownload: PutioBulkFileSelection?
   let offlineFiles: PutioOfflineFolderFiles?
 
+  @MainActor
+  private final class FolderPositions {
+    weak var list: UIScrollView?
+    var centers: [PutioFileID: CGFloat] = [:]
+    var pending: (id: PutioFileID, center: CGFloat, revision: UInt64)?
+
+    func reset() {
+      centers.removeAll()
+      pending = nil
+    }
+
+    func save(_ id: PutioFileID, revision: UInt64) {
+      pending = centers[id].map { (id, $0, revision) }
+    }
+
+    func restore(revision: UInt64) {
+      guard let pending, revision == pending.revision &+ 1, let list,
+        let center = centers[pending.id]
+      else { return }
+      let delta = center - pending.center
+      guard abs(delta) > 0.5 else { return }
+      let top = -list.adjustedContentInset.top
+      let bottom = list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height
+      let y = max(top, min(bottom, list.contentOffset.y + delta))
+      self.pending = nil
+      list.setContentOffset(CGPoint(x: list.contentOffset.x, y: y), animated: false)
+    }
+  }
+
+  private struct ListProbe: UIViewRepresentable {
+    let positions: FolderPositions
+
+    final class Probe: UIView {
+      weak var positions: FolderPositions?
+
+      override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil else { return }
+        var ancestor = superview
+        while let view = ancestor {
+          if let list = view as? UIScrollView {
+            positions?.list = list
+            return
+          }
+          ancestor = view.superview
+        }
+      }
+    }
+
+    func makeUIView(context: Context) -> Probe {
+      let probe = Probe()
+      probe.isHidden = true
+      probe.positions = positions
+      return probe
+    }
+
+    func updateUIView(_ view: Probe, context: Context) { view.positions = positions }
+  }
+
+  @State private var positions = FolderPositions()
+  @State private var folderPath: [PutioFolderRoute] = []
   @State private var query = ""
   @State private var filter = PutioFileSearchFilter.all
   @State private var model: PutioFileSearchModel
@@ -73,7 +135,7 @@ struct FilesSearchView: View {
   }
 
   var body: some View {
-    NavigationStack {
+    NavigationStack(path: $folderPath) {
       results
         .safeAreaInset(edge: .top, spacing: 0) {
           if model.state != .idle { filterBar }
@@ -141,6 +203,16 @@ struct FilesSearchView: View {
         .putioExclusiveLinkSheet($linkItem)
         .putioToast($toast)
     }
+    .onChange(of: folderPath.first?.id) { _, id in
+      if let id {
+        positions.save(id, revision: model.resultsRevision)
+        model.openingFolder(id)
+      } else if refreshRequests.revision == model.resultsRefreshRevision {
+        positions.pending = nil
+      }
+    }
+    .onChange(of: query) { positions.reset() }
+    .onChange(of: filter) { positions.reset() }
     .putioStackFilesList()
   }
 
@@ -328,6 +400,9 @@ struct FilesSearchView: View {
             .listRowBackground(PutioTheme.Colors.background)
           }
         }
+        .onScrollPhaseChange { _, phase in
+          if phase == .tracking || phase == .interacting { positions.pending = nil }
+        }
         .listStyle(.plain)
         .putioFilesListMargins()
         .environment(\.defaultMinListRowHeight, PutioTheme.Spacing.space0)
@@ -424,6 +499,14 @@ struct FilesSearchView: View {
     let row = Group {
       if let route = presentation.folderRoute {
         NavigationLink(value: route) { PutioFileRow(rowModel(item)) }
+          .onGeometryChange(for: CGFloat.self) {
+            $0.frame(in: .global).midY
+          } action: { center in
+            positions.centers[item.id] = center
+            if positions.pending?.id == item.id {
+              positions.restore(revision: model.resultsRevision)
+            }
+          }
       } else if let route = presentation.fileRoute {
         Button {
           onFileSelected(route)
@@ -439,6 +522,11 @@ struct FilesSearchView: View {
     .putioCompactFilesRowPitch()
     .listRowBackground(PutioTheme.Colors.background)
     .background {
+      if item.kind == .folder {
+        ListProbe(positions: positions)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
       if let file = share.presented(for: item.id) {
         PutioShareSheetAnchor(file: file, name: item.name, model: share)
       }

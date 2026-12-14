@@ -1994,6 +1994,22 @@ enum BrowserJourneyContract {
       ],
       timeAllowance: 240),
     JourneyPreflight(
+      "search-return-matching",
+      "DeepSearchReturnJourneyTests/testReturnAfterMatchingFolderCreation",
+      attachmentNames: [
+        "matching-deep-before", "matching-deep-control", "matching-deep-after",
+        "matching-deep-fresh",
+      ],
+      timeAllowance: 180),
+    JourneyPreflight(
+      "search-return-unrelated",
+      "DeepSearchReturnJourneyTests/testReturnAfterUnrelatedFolderCreation",
+      attachmentNames: [
+        "unrelated-deep-before", "unrelated-deep-control", "unrelated-deep-after",
+        "unrelated-deep-fresh",
+      ],
+      timeAllowance: 180),
+    JourneyPreflight(
       "search-restoration",
       "FilesBrowserJourneyTests/testSearchPaginationRetryAndFolderRestoration",
       attachmentNames: ["runtime-search-results"], timeAllowance: 180),

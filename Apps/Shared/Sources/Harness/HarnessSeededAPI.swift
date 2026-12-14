@@ -1902,6 +1902,7 @@ import Foundation
       if query == "tide", seasonFolderSeeded {
         return (200, tideSearch(types: type.map { Set($0.split(separator: ",").map(String.init)) }))
       }
+      if query == "videos", type == nil || type == "FOLDER" { return deepSearchPage(1) }
       if query == "movies" {
         guard type == nil || type == "FOLDER" else { return (200, #"{"total":0,"files":[]}"#) }
         let folder = folderObject(id: 498, name: "Movies", parentID: 0)
@@ -1971,6 +1972,27 @@ import Foundation
       )
     }
 
+    private static func deepSearchPage(_ page: Int) -> (Int, String) {
+      let child = fileActionsLock.withLock { actionFolders[415]?.name }
+      var rows = (0..<60).map { index in
+        if index == 50 { return folderObject(id: 410, name: "Videos", parentID: 0) }
+        let suffix = index == 49 && child != nil ? " updated" : ""
+        return folderObject(
+          id: 7000 + index, name: "Videos Archive \(index + 1)\(suffix)", parentID: 0)
+      }
+      if let child, child.localizedCaseInsensitiveContains("videos") {
+        rows.insert(folderObject(id: 415, name: child, parentID: 410), at: 0)
+      }
+      let cursor = page < 3 ? jsonString("deep-search-\(page + 1)") : "null"
+      let slice = rows.dropFirst(20 * (page - 1)).prefix(page == 3 ? 21 : 20)
+      return (
+        200,
+        """
+        {"files":[\(slice.joined(separator: ","))],"total":\(rows.count),"cursor":\(cursor)}
+        """
+      )
+    }
+
     private static func tideSearch(types: Set<String>?) -> String {
       let episodes = seasonEpisodes.prefix(2).map { episode in
         """
@@ -2005,6 +2027,8 @@ import Foundation
 
     private static func continueSearch(request: URLRequest) -> (Int, String) {
       let cursor = requestPayload(request)?["cursor"] as? String
+      if cursor == "deep-search-2" { return deepSearchPage(2) }
+      if cursor == "deep-search-3" { return deepSearchPage(3) }
       if cursor == "search-tide-page-2" {
         return (
           503,
