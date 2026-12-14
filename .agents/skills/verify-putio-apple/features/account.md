@@ -10,7 +10,9 @@ from a sign-out that did not finish.
   welcome, and never restores the account on relaunch; the cleanup finishes
   once the fault clears.
 - `sign-out-downloads` keeps a download through sign-out and back, removes it
-  with "Sign out and remove downloads", and dismisses the dialog unchanged.
+  with "Remove downloads", and dismisses the dialog unchanged.
+- `sign-out-interrupted` fails the first removal write, interrupts the retry
+  after package deletion, then relaunches offline twice before signing in.
 - `session-restore-storage` and `session-restore-check` restore through an
   unreadable credential and an offline session check: retry restores, a failed
   reset keeps the screen, and the secondary action lands on the fresh welcome.

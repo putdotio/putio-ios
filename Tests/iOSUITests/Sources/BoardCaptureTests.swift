@@ -6229,9 +6229,8 @@ final class BoardCaptureTests: XCTestCase {
         .map(\.frame)
       try auditedApp.performAccessibilityAudit(for: .textClipped) { issue in
         if Self.isAcceptedXXLargeClip(issue, board: board, app: auditedApp) {
-          if issue.element != nil { return true }
           unlabeledSignOutClips += 1
-          return unlabeledSignOutClips == 1
+          return unlabeledSignOutClips <= 2
         }
         guard let element = issue.element else {
           guard Self.fullWidthDialogClipBoards.contains(board),
@@ -6275,15 +6274,22 @@ final class BoardCaptureTests: XCTestCase {
   private static func isAcceptedXXLargeClip(
     _ issue: XCUIAccessibilityAuditIssue, board: String, app: XCUIApplication
   ) -> Bool {
-    guard board == "rd-ios-ses-24-ipad-sign-out" else { return false }
-    let removeLabel = "Remove downloads"
-    guard let element = issue.element else {
-      let remove = app.buttons["auth.sign-out-remove-downloads"].firstMatch
-      return issue.detailedDescription.contains("UILabel") && remove.exists
-        && remove.label == removeLabel
-        && remove.frame.width < app.mainWindow.frame.width - fullWidthDialogMargins
+    guard board == "rd-ios-ses-24-ipad-sign-out", issue.element == nil,
+      isAboveTextSizeCap(issue), issue.detailedDescription.contains("UILabel")
+    else { return false }
+    let traits = UITraitCollection(preferredContentSizeCategory: .extraExtraLarge)
+    let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
+    let actions = [
+      ("auth.sign-out-confirm", "Keep downloads"),
+      ("auth.sign-out-remove-downloads", "Remove downloads"),
+    ]
+    return actions.allSatisfy { identifier, label in
+      let button = app.buttons[identifier].firstMatch
+      let size = (label as NSString).size(withAttributes: [.font: font])
+      return button.exists && button.label == label && button.isHittable
+        && button.frame.width < app.mainWindow.frame.width - fullWidthDialogMargins
+        && button.frame.width >= ceil(size.width) + 24 && button.frame.height >= ceil(size.height)
     }
-    return element.label == removeLabel
   }
 
   private static func isAboveTextSizeCap(_ issue: XCUIAccessibilityAuditIssue) -> Bool {

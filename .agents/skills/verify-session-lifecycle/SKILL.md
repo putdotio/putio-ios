@@ -12,6 +12,9 @@ relaunches, and reinstalls within the bounds below.
 
 ## Properties
 
+- **`RemovalOwnsGrant`:** pending removal keeps its marked credential outside
+  the signed-in shell until local cleanup finishes. Check `purgeBeforeIntent`
+  and `restoreSkipsRemoval` for counterexamples.
 - **`NoOrphanGrant`:** every grant put.io still accepts stays in the app: in
   the keychain, in a pending request, or as the signed-in token. Harm: a live
   session the app can no longer revoke stays under "Where you're signed in".
