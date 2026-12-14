@@ -2747,6 +2747,54 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertEqual(model.state, .loaded(original))
   }
 
+  func testSharedSelectionsRejectOwnerActionsAfterRefreshAndRetry() async throws {
+    let owned = BrowserTestFixtures.item(id: 7)
+    let destination = PutioFolderRoute(id: PutioFileID(rawValue: 91), title: "Season 2")
+    for root in [false, true] {
+      let previous = BrowserTestFixtures.item(id: 8)
+      let shared = PutioFileItem(
+        id: previous.id, parentID: .root, name: previous.name, kind: root ? .folder : .video,
+        sizeBytes: 1, createdAt: .distantPast, updatedAt: .distantPast,
+        resumePositionSeconds: 0, isShared: !root, isSharedRoot: root)
+      let current = BrowserTestFixtures.contents(items: [owned, shared])
+      var requests: [PutioFileID] = []
+      let model = PutioFolderModel(
+        folderID: .root, load: { _ in current },
+        actions: PutioFileActions(
+          createFolder: { _, _ in throw PutioRuntimeError.unknown },
+          renameFile: { _, _ in throw PutioRuntimeError.unknown },
+          deleteFile: { requests.append($0) },
+          moveFile: { id, _ in requests.append(id) },
+          setWatched: { id, _ in requests.append(id) }
+        ),
+        initialContents: BrowserTestFixtures.contents(items: [owned, previous])
+      )
+      await model.refresh()
+      await model.delete(previous)
+      await model.move(previous, to: destination)
+      for items in [[previous], [owned, previous]] {
+        await model.move(items, to: destination)
+        await model.delete(items)
+        await model.setWatched(items, true)
+        for action in [
+          PutioBulkFileAction.delete(.trash), .move(destination: destination), .setWatched(true),
+        ] {
+          let outcome = PutioBulkFileOutcome(
+            action: action, succeeded: [],
+            failures: items.map {
+              PutioBulkFileItemFailure(item: $0, error: .transient, presentation: nil)
+            })
+          let result = await model.prepareBulkRetry(outcome)
+          XCTAssertEqual(result, .failed)
+          XCTAssertEqual(model.bulkOutcome, outcome)
+          model.clearBulkOutcome()
+        }
+      }
+      XCTAssertTrue(requests.isEmpty)
+      XCTAssertEqual(model.state, .loaded(current))
+    }
+  }
+
   func testBulkActionsRejectEmptyStaleDuplicateAndInvalidMoveSelections() async {
     let folder = BrowserTestFixtures.item(id: 7, parentID: 42, name: "Folder", kind: .folder)
     let file = BrowserTestFixtures.item(id: 8, parentID: 42, name: "Episode.mkv")

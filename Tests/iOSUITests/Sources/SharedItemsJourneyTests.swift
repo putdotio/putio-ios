@@ -28,6 +28,7 @@ final class SharedItemsJourneyTests: XCTestCase {
     let sharedRoot = app.revealed("files.item.-2", maximumSwipes: 12)
     XCTAssertTrue(sharedRoot.exists, "Items shared with you never appeared")
     assertNoActions(on: "files.item.-2")
+    checkSharedSelection(sharedRoot, allowsDownload: false)
     sharedRoot.tap()
     XCTAssertTrue(element("files.item.522").appears(within: 10), "selin never appeared")
     assertNoActions(on: "files.item.521")
@@ -36,6 +37,7 @@ final class SharedItemsJourneyTests: XCTestCase {
     element("files.item.521").tap()
     XCTAssertTrue(element("files.item.524").appears(within: 10), "the shared video is missing")
     assertNoActions(on: "files.item.523")
+    checkSharedSelection(element("files.item.524"), allowsDownload: true)
 
     openMenu()
     XCTAssertTrue(app.buttons["Play"].exists, "the shared video cannot play")
@@ -77,6 +79,28 @@ final class SharedItemsJourneyTests: XCTestCase {
     )
     copyFromMenu()
     expectToast("That’s too many files to copy at once.")
+  }
+
+  private func checkSharedSelection(_ row: XCUIElement, allowsDownload: Bool) {
+    app.buttons["files.menu"].tap()
+    let select = app.buttons["Select"].firstMatch
+    XCTAssertTrue(select.appears(within: 5))
+    select.tap()
+    XCTAssertTrue(app.buttons["selection.close"].appears(within: 5))
+    row.tap()
+    XCTAssertTrue(app.staticTexts["1 selected"].appears(within: 5))
+    XCTAssertEqual(app.buttons["selection.action.download"].exists, allowsDownload)
+    for action in ["move", "trash", "watched", "unwatched"] {
+      XCTAssertFalse(app.buttons["selection.action.\(action)"].exists)
+    }
+    if !allowsDownload {
+      app.buttons["selection.toggle-all"].tap()
+      XCTAssertTrue(app.staticTexts["1 selected"].disappears(within: 5))
+      XCTAssertFalse(app.buttons["selection.action.move"].exists)
+      XCTAssertFalse(app.buttons["selection.action.trash"].exists)
+    }
+    app.buttons["selection.close"].tap()
+    XCTAssertTrue(app.buttons["selection.close"].disappears(within: 5))
   }
 
   private func assertNoActions(on identifier: String) {

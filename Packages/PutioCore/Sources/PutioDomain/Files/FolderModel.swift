@@ -296,6 +296,7 @@ public final class PutioFolderModel {
     else { return false }
     guard let index = contents.items.firstIndex(where: { $0.id == item.id }) else { return false }
     let currentItem = contents.items[index]
+    guard currentItem.allowsOwnerActions else { return false }
     let action = PutioFileAction.delete(
       fileID: currentItem.id, name: currentItem.name, permanently: intent.permanently)
     begin(action)
@@ -359,7 +360,9 @@ public final class PutioFolderModel {
   public func move(_ item: PutioFileItem, to destination: PutioFolderRoute) async {
     guard let actions, canStartAction, case .loaded(let contents) = state else { return }
     guard let currentItem = contents.items.first(where: { $0.id == item.id }) else { return }
-    guard destination.id != currentItem.parentID, destination.id != currentItem.id else { return }
+    guard currentItem.allowsOwnerActions, destination.id != currentItem.parentID,
+      destination.id != currentItem.id
+    else { return }
     let action = PutioFileAction.move(
       fileID: currentItem.id,
       name: currentItem.name,
@@ -486,6 +489,7 @@ public final class PutioFolderModel {
     while refreshed, !Task.isCancelled, case .loaded(let contents) = state {
       let items = outcome.retryableItems(in: contents.items)
       if items.count == outcome.failures.count || !contents.hasMore {
+        guard items.allSatisfy(\.allowsOwnerActions) else { break }
         if case .delete(let intent) = outcome.action, let actions, !actions.allows(intent) {
           break
         }
@@ -676,7 +680,8 @@ public final class PutioFolderModel {
     guard !selectedIDs.isEmpty, Set(selectedIDs).count == selectedIDs.count else { return nil }
     let itemsByID = Dictionary(uniqueKeysWithValues: contents.items.map { ($0.id, $0) })
     let latestItems = selectedIDs.compactMap { itemsByID[$0] }
-    guard latestItems.count == selectedIDs.count else { return nil }
+    guard latestItems.count == selectedIDs.count, latestItems.allSatisfy(\.allowsOwnerActions)
+    else { return nil }
     return latestItems
   }
 
