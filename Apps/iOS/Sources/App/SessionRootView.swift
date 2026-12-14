@@ -45,9 +45,6 @@ struct SessionRootView: View {
     }
     .background(PutioTheme.Colors.background)
     .onOpenURL { deepLinks.receive($0) }
-    .onChange(of: PutioNotificationLinks.shared.pending, initial: true) {
-      if let url = PutioNotificationLinks.shared.take() { deepLinks.receive(url) }
-    }
     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
       if let url = activity.webpageURL { deepLinks.receive(url) }
     }
@@ -56,6 +53,12 @@ struct SessionRootView: View {
       PutioSupportMessenger.shared.sessionDidChange(
         state, identity: runtime.session.supportIdentity)
       deepLinks.updateSession(state)
+      PutioOfflineNotifications.shared.updateSession(deepLinks: deepLinks) {
+        [session = runtime.session] in
+        PutioOfflineNotifications.Session(
+          session.state, generation: session.authenticationGeneration,
+          cleanupPending: session.isSignOutCleanupPending)
+      }
       if state == .signedOut(.sessionExpired) || state == .signedOut(.userSignedOut) {
         PutioCastReceiver.remember(usesPutioReceiver: false)
       }
