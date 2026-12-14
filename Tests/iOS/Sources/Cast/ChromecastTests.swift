@@ -803,11 +803,23 @@ final class ChromecastTests: XCTestCase {
     XCTAssertNil(model.handback, "an ended video is not handed back")
   }
 
-  func testAnAccountThatForgetsPositionsSavesNothing() async throws {
+  func testHandoffKeepsTheCurrentPositionWhenResumeIsOff() async throws {
+    let controller = CastControllerStub()
+    let (model, box) = makeModel(controller: controller, resolutions: [.success(.ready(media()))])
+    box.remembersPosition = false
+
+    model.cast(route, saves: box.saves, startingAt: 701)
+    try await expect({ model.activity == .idle && model.media != nil })
+
+    XCTAssertEqual(controller.loads.first?.startSeconds, 701)
+  }
+
+  func testAnAccountThatForgetsPositionsStartsAtZeroAndSavesNothing() async throws {
     let controller = CastControllerStub()
     let (model, box) = makeModel(controller: controller, resolutions: [.success(.ready(media()))])
     box.remembersPosition = false
     try await castPlaying(model, controller, box, position: 601)
+    XCTAssertEqual(controller.loads.first?.startSeconds, 0)
     box.ticks.fire()
     controller.report(status(.paused, position: 700))
     model.stopCasting()
