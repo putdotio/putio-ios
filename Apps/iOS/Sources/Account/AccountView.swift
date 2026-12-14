@@ -10,7 +10,7 @@ struct AccountView: View {
   let openDestination: AccountDestination?
   @Environment(\.openURL) private var openURL
   @Environment(\.locale) private var locale
-  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @State private var signOutFailure: PutioToast?
   @State private var signOutDownloadedBytes: Int64?
   @State private var confirmAlert: PutioConfirmAlert?
   @State private var saveFailures = PutioSettingSaveFailures()
@@ -29,6 +29,7 @@ struct AccountView: View {
         }
     }
     .putioSettingSaveFailures(saveFailures)
+    .putioToast($signOutFailure)
   }
 
   private var settingsList: some View {
@@ -136,24 +137,22 @@ struct AccountView: View {
       titleVisibility: .visible,
       presenting: signOutDownloadedBytes
     ) { _ in
-      Button(signOutPrompt.confirmTitle, role: .destructive) {
+      Button(String(localized: "Keep downloads", bundle: .putioCore)) {
         signOut(removingDownloads: false)
       }
       .accessibilityIdentifier("auth.sign-out-confirm")
-      Button(role: .destructive) {
+      Button(String(localized: "Remove downloads", bundle: .putioCore), role: .destructive) {
         signOut(removingDownloads: true)
-      } label: {
-        Text(signOutPrompt.removeDownloadsTitle(downloadedBytes: downloads.storedBytes))
       }
       .accessibilityIdentifier("auth.sign-out-remove-downloads")
       Button(String(localized: "Cancel", bundle: .putioCore), role: .cancel) {}
-    } message: { _ in
-      Text(signOutPrompt.message(downloadedBytes: downloads.storedBytes))
+    } message: { bytes in
+      Text(signOutPrompt.message(downloadedBytes: bytes, locale: locale))
     }
   }
 
   private var signOutPrompt: PutioSignOutPrompt {
-    PutioSignOutPrompt(device: .current, sizeInMessage: dynamicTypeSize >= .xxLarge)
+    PutioSignOutPrompt(device: .current)
   }
 
   private func askToSignOut() {
@@ -177,8 +176,15 @@ struct AccountView: View {
     Task {
       guard session.authenticationGeneration == generation else { return }
       if removingDownloads {
-        try await session.signOutRemovingDownloads(accountID: accountID, generation: generation) {
-          downloads.stopForRemoval()
+        do {
+          try await session.signOutRemovingDownloads(accountID: accountID, generation: generation) {
+            downloads.stopForRemoval()
+          }
+        } catch {
+          guard session.authenticationGeneration == generation else { return }
+          signOutFailure = PutioToast(
+            String(localized: "Couldn’t save your choice. Try again.", bundle: .putioCore),
+            icon: .warning, width: .fit)
         }
       } else {
         PutioFilesNavigationRestoration().clear(accountID: accountID)

@@ -1684,7 +1684,8 @@ enum BrowserJourneyContract {
       "sign-out-interrupted",
       "AccountJourneyTests/testInterruptedDownloadRemovalFinishesOnOfflineLaunch",
       attachmentNames: [
-        "runtime-removal-interrupted", "runtime-removal-offline", "runtime-removal-recovered",
+        "runtime-removal-unsaved", "runtime-removal-interrupted", "runtime-removal-offline",
+        "runtime-removal-recovered",
       ], timeAllowance: 180),
     JourneyPreflight(
       "sign-out-downloads",

@@ -3686,44 +3686,27 @@ final class BoardCaptureTests: XCTestCase {
 
   func testSignOutWithDownloads() throws {
     orientForBoardDevice()
+    app.launchArguments += ["--putio-harness-downloads", "list"]
     app.launch()
     reachFilesRoot()
-    downloadHarnessTrack()
     if ProcessInfo.processInfo.environment["PUTIO_BOARD_DEVICE"] == "ipad", !isPortraitBoard {
       openSignOutBesidePrivacy()
     } else {
       openSignOut()
     }
     let remove = app.buttons["auth.sign-out-remove-downloads"].firstMatch
-    let signIn = element("auth.sign-in")
-    addTeardownBlock { @MainActor [remove, signIn] in
-      guard remove.exists else { return }
-      remove.tap()
-      _ = signIn.appears(within: 15)
-    }
-    XCTAssertTrue(remove.appears(within: 5), "the dialog offers no download removal")
-    XCTAssertTrue(
-      app.buttons["auth.sign-out-confirm"].firstMatch.exists, "the dialog has no plain Sign out")
-    let sizedMessage = app.staticTexts.matching(
-      NSPredicate(format: "label BEGINSWITH %@", "Downloads use ")
+    XCTAssertTrue(remove.appears(within: 10))
+    XCTAssertEqual(remove.label, "Remove downloads")
+    XCTAssertEqual(app.buttons["auth.sign-out-confirm"].firstMatch.label, "Keep downloads")
+    let prompt = app.staticTexts.matching(
+      NSPredicate(format: "label BEGINSWITH %@", "What would you like to do with your")
     ).firstMatch
-    if ProcessInfo.processInfo.environment["PUTIO_BOARD_TEXT_AUDIT"] == "1" {
-      XCTAssertEqual(remove.label, "Sign out and remove downloads")
-      XCTAssertTrue(sizedMessage.exists, "at XX Large the message does not carry the size")
-    } else {
-      XCTAssertTrue(
-        remove.label.range(
-          of: #"^Sign out and remove downloads \([^)]*[1-9][^)]*\)$"#, options: .regularExpression)
-          != nil, "the remove action does not show the downloads' size: \(remove.label)")
-      XCTAssertFalse(sizedMessage.exists, "the message repeats the size the action shows")
-    }
+    XCTAssertTrue(prompt.appears(within: 5))
+    XCTAssertTrue(app.staticTexts["Sign out of put.io?"].exists)
+    XCTAssertEqual(
+      prompt.label.replacingOccurrences(of: "\u{a0}", with: " "),
+      "What would you like to do with your 4.4 GB of downloads?")
     try captureBoard("rd-ios-ses-08-sign-out")
-    if !remove.exists {
-      element("auth.sign-out").tap()
-      XCTAssertTrue(remove.appears(within: 5), "Sign out never reopened after the audit")
-    }
-    remove.tap()
-    XCTAssertTrue(signIn.appears(within: 15), "sign-out never reached Welcome")
   }
 
   func testSignOutWithoutDownloads() throws {
@@ -6293,7 +6276,7 @@ final class BoardCaptureTests: XCTestCase {
     _ issue: XCUIAccessibilityAuditIssue, board: String, app: XCUIApplication
   ) -> Bool {
     guard board == "rd-ios-ses-24-ipad-sign-out" else { return false }
-    let removeLabel = "Sign out and remove downloads"
+    let removeLabel = "Remove downloads"
     guard let element = issue.element else {
       let remove = app.buttons["auth.sign-out-remove-downloads"].firstMatch
       return issue.detailedDescription.contains("UILabel") && remove.exists

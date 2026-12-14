@@ -120,7 +120,8 @@ final class AccountJourneyTests: XCTestCase {
     continueAfterFailure = false
     let app = XCUIApplication()
     let base = ["--putio-harness-scenario", "files-browser"]
-    app.launchArguments = base + ["--putio-harness-hold-removal"]
+    app.launchArguments =
+      base + ["--putio-harness-hold-removal", "--putio-harness-fail-removal-mark-once"]
     app.launchEnvironment["PUTIO_HARNESS_MEDIA_BASE_URL"] = try XCTUnwrap(
       ProcessInfo.processInfo.environment["PUTIO_HARNESS_MEDIA_BASE_URL"])
     app.launch()
@@ -136,6 +137,13 @@ final class AccountJourneyTests: XCTestCase {
     XCTAssertTrue(waitForValue(downloaded, "completed", timeout: 60))
     tapSignOut(in: app)
     let remove = app.buttons["auth.sign-out-remove-downloads"].firstMatch
+    XCTAssertTrue(remove.appears(within: 5))
+    remove.tap()
+    XCTAssertTrue(app.staticTexts["Couldn’t save your choice. Try again."].appears(within: 5))
+    attach("runtime-removal-unsaved")
+    openDownloads(in: app)
+    XCTAssertTrue(waitForValue(downloaded, "completed", timeout: 10))
+    tapSignOut(in: app)
     XCTAssertTrue(remove.appears(within: 5))
     let removing = expectation(description: "Package removed, queue not yet removed")
     let center = CFNotificationCenterGetDarwinNotifyCenter()
@@ -205,16 +213,15 @@ final class AccountJourneyTests: XCTestCase {
     let remove = app.buttons["auth.sign-out-remove-downloads"].firstMatch
     tapSignOut(in: app)
     XCTAssertTrue(remove.appears(within: 5), "the dialog offers no download removal")
-    XCTAssertTrue(keep.exists, "the dialog offers no plain Sign out")
-    XCTAssertTrue(app.staticTexts["Sign out of put.io?"].exists, "the dialog has no title")
+    XCTAssertEqual(keep.label, "Keep downloads")
+    XCTAssertEqual(remove.label, "Remove downloads")
+    XCTAssertTrue(app.staticTexts["Sign out of put.io?"].exists)
     XCTAssertTrue(
-      app.staticTexts[
-        "Downloads stay on this \(deviceNoun) and come back when you sign in again."
-      ].exists, "the dialog does not say downloads stay")
-    XCTAssertTrue(
-      remove.label.range(
-        of: #"^Sign out and remove downloads \([^)]*[1-9][^)]*\)$"#, options: .regularExpression)
-        != nil, "the remove action does not show the downloads' size: \(remove.label)")
+      app.staticTexts.matching(
+        NSPredicate(
+          format: "label MATCHES %@",
+          #"What would you like to do with your .*[1-9].* of downloads\?"#)
+      ).firstMatch.exists)
     attach("runtime-sign-out-downloads")
     dismissSignOutDialog(in: app)
     XCTAssertTrue(remove.disappears(within: 5), "the dialog stayed open")
@@ -235,7 +242,7 @@ final class AccountJourneyTests: XCTestCase {
     tapSignOut(in: app)
     XCTAssertTrue(remove.appears(within: 5))
     remove.tap()
-    XCTAssertTrue(signIn.appears(within: 15), "Sign out and remove downloads never reached Welcome")
+    XCTAssertTrue(signIn.appears(within: 15), "Remove downloads never reached Welcome")
     signIn.tap()
     openDownloads(in: app)
     XCTAssertTrue(
