@@ -243,20 +243,13 @@ final class AccountConfirmationTests: XCTestCase {
     XCTAssertTrue(pad.message.contains("this iPad"))
   }
 
-  func testTheDownloadSizeMovesIntoTheMessageAtLargeTextSizes() {
-    let locale = Locale(identifier: "en_US")
-    let compact = PutioSignOutPrompt(device: .iPhone, sizeInMessage: false)
+  func testSignOutAsksAboutTheFormattedSize() {
+    let prompt = PutioSignOutPrompt(device: .iPhone)
+    let message = prompt.message(
+      downloadedBytes: 4_400_000_000, locale: Locale(identifier: "en_US"))
     XCTAssertEqual(
-      compact.message(downloadedBytes: 2_000_000_000, locale: locale), compact.message)
-    XCTAssertTrue(
-      compact.removeDownloadsTitle(downloadedBytes: 2_000_000_000, locale: locale).contains("("))
-
-    let large = PutioSignOutPrompt(device: .iPhone, sizeInMessage: true)
-    XCTAssertTrue(
-      large.message(downloadedBytes: 2_000_000_000, locale: locale).hasPrefix("Downloads use"))
-    XCTAssertEqual(
-      large.removeDownloadsTitle(downloadedBytes: 2_000_000_000, locale: locale),
-      "Sign out and remove downloads")
+      message.replacingOccurrences(of: "\u{a0}", with: " "),
+      "What would you like to do with your 4.4 GB of downloads?")
   }
 
   func testTurningOffResumeWarnsItErasesEveryPosition() {

@@ -12,6 +12,28 @@ import Synchronization
 enum PutioRuntimeFactory {
   @MainActor
   static func make(scenario: HarnessScenario) -> PutioRuntime {
+    let runtime = makeRuntime(scenario: scenario)
+    #if os(iOS)
+      #if DEBUG
+        var failCleanup =
+          scenario == .filesBrowser
+          && HarnessLaunch.arguments.contains("--putio-harness-fail-cleanup-once")
+      #endif
+      runtime.session.removeDownloads = { accountID in
+        #if DEBUG
+          if failCleanup {
+            failCleanup = false
+            throw CocoaError(.fileWriteNoPermission)
+          }
+        #endif
+        try await PutioOfflineStore.removeForSignOut(accountID: accountID, scenario: scenario)
+      }
+    #endif
+    return runtime
+  }
+
+  @MainActor
+  private static func makeRuntime(scenario: HarnessScenario) -> PutioRuntime {
     #if DEBUG
       if scenario == .live {
         // Live runs sign in to the devs-auto test account against put.io,
@@ -74,10 +96,12 @@ enum PutioRuntimeFactory {
             accountSnapshotStore?.clear()
           }
           let failsCredentialRead = arguments.contains(credentialReadFailsOnceArgument)
+          let failsRemovalMark = arguments.contains("--putio-harness-fail-removal-mark-once")
           tokenStore =
-            failSignOut || failsCredentialRead
+            failSignOut || failsCredentialRead || failsRemovalMark
             ? HarnessFaultyTokenStore(
-              storage: keychain, failsFirstRead: failsCredentialRead, failsClear: failSignOut)
+              storage: keychain, failsFirstRead: failsCredentialRead, failsClear: failSignOut,
+              failsRemovalMark: failsRemovalMark)
             : keychain
           signOutIntentStore = harnessSignOutIntentStore
         } else {
@@ -212,11 +236,13 @@ enum PutioRuntimeFactory {
     private let storage: PutioTokenStore
     private let readFailurePending: Mutex<Bool>
     private let failsClear: Bool
+    private let removalFailurePending: Mutex<Bool>
 
-    init(storage: PutioTokenStore, failsFirstRead: Bool, failsClear: Bool) {
+    init(storage: PutioTokenStore, failsFirstRead: Bool, failsClear: Bool, failsRemovalMark: Bool) {
       self.storage = storage
       readFailurePending = Mutex(failsFirstRead)
       self.failsClear = failsClear
+      removalFailurePending = Mutex(failsRemovalMark)
     }
 
     func read() throws -> String? {
@@ -231,6 +257,17 @@ enum PutioRuntimeFactory {
     func readSignOutPending() throws -> Bool { try storage.readSignOutPending() }
 
     func write(_ token: String) throws { try storage.write(token) }
+
+    func removalAccountID() throws -> Int? { try storage.removalAccountID() }
+
+    func markRemoval(accountID: Int, token: String) throws {
+      let fails = removalFailurePending.withLock { pending in
+        defer { pending = false }
+        return pending
+      }
+      if fails { throw HarnessRuntimeError.credentialRemovalFixture }
+      try storage.markRemoval(accountID: accountID, token: token)
+    }
 
     func markSignOutPending() throws { try storage.markSignOutPending() }
 

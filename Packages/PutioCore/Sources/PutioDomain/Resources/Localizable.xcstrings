@@ -1828,28 +1828,6 @@
         }
       }
     },
-    "Downloads use %@ and stay on this iPad. They come back when you sign in again." : {
-      "comment" : "ios-only: at the largest text size the stock dialog cannot fit the size in the remove action",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Downloads use %@ and stay on this iPad. They come back when you sign in again."
-          }
-        }
-      }
-    },
-    "Downloads use %@ and stay on this iPhone. They come back when you sign in again." : {
-      "comment" : "ios-only: at the largest text size the stock dialog cannot fit the size in the remove action",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Downloads use %@ and stay on this iPhone. They come back when you sign in again."
-          }
-        }
-      }
-    },
     "Empty trash" : {
       "comment" : "android: mobile_trash_empty_action",
       "localizations" : {
@@ -2349,6 +2327,17 @@
         }
       }
     },
+    "Keep downloads" : {
+      "comment" : "ios-only: the native sign-out dialog offers Keep as a separate action instead of an unchecked Android checkbox",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep downloads"
+          }
+        }
+      }
+    },
     "Large" : {
       "comment" : "android: playback_size_large",
       "localizations" : {
@@ -2800,6 +2789,17 @@
         }
       }
     },
+    "Remove downloads" : {
+      "comment" : "ios-only: the native sign-out dialog uses a destructive action instead of the Android checkbox",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove downloads"
+          }
+        }
+      }
+    },
     "Reset" : {
       "comment" : "android: playback_subtitle_reset",
       "localizations" : {
@@ -3071,6 +3071,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "We currently only support video files in this app (for now)."
+          }
+        }
+      }
+    },
+    "What would you like to do with your %@ of downloads?" : {
+      "comment" : "ios-only: the native sign-out dialog asks about the formatted size before the two actions",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What would you like to do with your %@ of downloads?"
           }
         }
       }
@@ -4084,28 +4095,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign out"
-          }
-        }
-      }
-    },
-    "Sign out and remove downloads" : {
-      "comment" : "ios-only: one action replaces Android's remove-downloads checkbox; at the largest text size the size moves to the message",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign out and remove downloads"
-          }
-        }
-      }
-    },
-    "Sign out and remove downloads (%@)" : {
-      "comment" : "ios-only: one action replaces Android's remove-downloads checkbox and carries its size",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign out and remove downloads (%@)"
           }
         }
       }

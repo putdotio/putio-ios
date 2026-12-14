@@ -12,6 +12,9 @@ relaunches, and reinstalls within the bounds below.
 
 ## Properties
 
+- **`RemovalOwnsGrant`:** pending removal keeps its marked credential outside
+  the signed-in shell until local cleanup finishes. Check `purgeBeforeIntent`
+  and `restoreSkipsRemoval` for counterexamples.
 - **`NoOrphanGrant`:** every grant put.io still accepts stays in the app: in
   the keychain, in a pending request, or as the signed-in token. Harm: a live
   session the app can no longer revoke stays under "Where you're signed in".
@@ -88,7 +91,7 @@ below, and prints the new digest.
 
 ## Coverage
 
-Sync digest: `2d2a764fd48223dcea88464e034dd70334687e75f3f2ae298eb3daead6513bce`
+Sync digest: `d1457ac2ec6662c314147e86c2a09b3ea8d4c1b3d0bb4d9635200bff835b3e8d`
 
 - `Packages/PutioCore/Sources/PutioDomain/Session/PutioSessionStore.swift` (all session transitions)
 - `Packages/PutioCore/Sources/PutioDomain/Session/PutioSignOutIntentStore.swift` (persisted sign-out intent)

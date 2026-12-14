@@ -222,6 +222,14 @@ final class PutioOfflineQueue {
 
   // MARK: Lifecycle
 
+  func stopForRemoval() {
+    for worker in workers.values { worker.task.cancel() }
+    workers.removeAll()
+    syncTask?.cancel()
+    stop()
+    for path in unrecordedPackages { removePackage(at: path) }
+  }
+
   /// Called when the shell leaves the account, on sign-out or account switch.
   /// The system keeps the transfers, so the next shell for this account
   /// reclaims them through `restore()`.

@@ -38,6 +38,25 @@ final class KeychainTokenStoreTests: XCTestCase {
       kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
   }
 
+  func testRemovalIsBoundToTheCurrentCredentialAndSurvivesReopening() throws {
+    let store = PutioKeychainTokenStore(service: service)
+    XCTAssertThrowsError(try store.markRemoval(accountID: 1001, token: "absent"))
+    try store.write("first")
+    XCTAssertThrowsError(try store.markRemoval(accountID: 1001, token: "stale"))
+    XCTAssertFalse(try store.readSignOutPending())
+    try store.markRemoval(accountID: 1001, token: "first")
+    let reopened = PutioKeychainTokenStore(service: service)
+    XCTAssertEqual(try reopened.removalAccountID(), 1001)
+    XCTAssertTrue(try reopened.readSignOutPending())
+    try reopened.markSignOutPending()
+    XCTAssertNil(try store.removalAccountID())
+    XCTAssertTrue(try store.readSignOutPending())
+    try store.markRemoval(accountID: 1001, token: "first")
+    try store.write("second")
+    XCTAssertNil(try reopened.removalAccountID())
+    XCTAssertFalse(try reopened.readSignOutPending())
+  }
+
   func testSignOutMarkStaysWithTheCredentialUntilANewTokenOrAClear() throws {
     let store = PutioKeychainTokenStore(service: service)
     try store.markSignOutPending()

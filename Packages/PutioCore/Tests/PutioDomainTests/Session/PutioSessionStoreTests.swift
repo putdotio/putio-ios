@@ -149,6 +149,12 @@ private final class FailingClearTokenStore: PutioTokenStore {
   func read() throws -> String? { try storage.read() }
   func readSignOutPending() throws -> Bool { try storage.readSignOutPending() }
   func write(_ token: String) throws { try storage.write(token) }
+  func removalAccountID() throws -> Int? { try storage.removalAccountID() }
+
+  func markRemoval(accountID: Int, token: String) throws {
+    try storage.markRemoval(accountID: accountID, token: token)
+  }
+
   func markSignOutPending() throws { try storage.markSignOutPending() }
   func clear() throws {
     try clearFails.withLock { clearFails in
@@ -202,6 +208,15 @@ private final class KeychainFailureTokenStore: PutioTokenStore {
       throw PutioTokenStoreError.keychainFailure(interactionNotAllowed)
     }
     try storage.write(token)
+  }
+
+  func removalAccountID() throws -> Int? { try storage.removalAccountID() }
+
+  func markRemoval(accountID: Int, token: String) throws {
+    if failures.withLock({ $0.write }) {
+      throw PutioTokenStoreError.keychainFailure(interactionNotAllowed)
+    }
+    try storage.markRemoval(accountID: accountID, token: token)
   }
 
   func markSignOutPending() throws {
@@ -1271,6 +1286,107 @@ final class PutioSessionStoreTests: XCTestCase {
 
     await store.signOut()
     XCTAssertNil(store.supportIdentity)
+  }
+
+  func testRemovalSurvivesInterruptionAndOfflineRetryWithoutTouchingTheNextGrant() async throws {
+    stubSignedInRoutes()
+    let tokens = PutioInMemoryTokenStore(token: "first")
+    let intent = PutioInMemorySignOutIntentStore()
+    let (first, _) = makeStore(tokenStore: tokens, signOutIntentStore: intent)
+    await first.restore()
+    var owners: [Int] = []
+    first.removeDownloads = { id in
+      XCTAssertEqual(try tokens.removalAccountID(), id)
+      owners.append(id)
+      throw CancellationError()
+    }
+    try await first.signOutRemovingDownloads(
+      accountID: 1001, generation: first.authenticationGeneration
+    ) {
+      XCTAssertEqual(try? tokens.removalAccountID(), 1001)
+    }
+    XCTAssertEqual(first.state, .signedOut(.userSignedOut))
+    XCTAssertThrowsError(try first.beginSignIn())
+    XCTAssertEqual(fixtures.requestCount(route: "POST /v2/oauth/grants/logout"), 0)
+    fixtures.networkFailureRoutes = ["POST /v2/oauth/grants/logout", "GET /v2/oauth2/validate"]
+
+    let (offline, _) = makeStore(tokenStore: tokens, signOutIntentStore: intent)
+    offline.removeDownloads = { owners.append($0) }
+    await offline.restore()
+    XCTAssertEqual(offline.state, .signedOut(.userSignedOut))
+    XCTAssertEqual(owners, [1001, 1001])
+    XCTAssertNil(try tokens.removalAccountID())
+    XCTAssertTrue(try tokens.readSignOutPending())
+
+    let (retry, _) = makeStore(tokenStore: tokens, signOutIntentStore: intent)
+    retry.removeDownloads = { _ in XCTFail("finished removal replayed") }
+    await retry.restore()
+    XCTAssertEqual(retry.state, .signedOut(.userSignedOut))
+    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/oauth2/validate"), 1)
+
+    fixtures.networkFailureRoutes = []
+    fixtures.fixtures["GET /v2/account/info"] = (
+      200, Self.accountInfo(rememberVideoTime: true).replacingOccurrences(of: "1001", with: "2002")
+    )
+    let request = try retry.beginSignIn()
+    let state = try XCTUnwrap(oauthState(from: request.url))
+    let callback = try XCTUnwrap(URL(string: "putio://auth#access_token=next&state=\(state)"))
+    await retry.completeSignIn(callbackURL: callback)
+    XCTAssertEqual(retry.state.account?.id, 2002)
+    XCTAssertEqual(try tokens.read(), "next")
+    XCTAssertFalse(intent.isPending)
+    XCTAssertFalse(try tokens.readSignOutPending())
+  }
+
+  func testFailedRemovalMarkAndStaleConfirmationLeaveDownloadsAndSessionAlone() async throws {
+    stubSignedInRoutes()
+    let tokens = KeychainFailureTokenStore(token: "first", failingWrites: true)
+    let (store, _) = makeStore(tokenStore: tokens)
+    await store.restore()
+    store.removeDownloads = { _ in XCTFail("unrecorded deletion") }
+    let generation = store.authenticationGeneration
+    for (id, expected) in [(1001, generation), (2002, generation), (1001, generation + 1)] {
+      do {
+        try await store.signOutRemovingDownloads(accountID: id, generation: expected) {
+          XCTFail("stopped the queue before recording")
+        }
+        XCTFail("accepted an invalid or unsaved removal")
+      } catch {
+        XCTAssertEqual(store.state.account?.id, 1001)
+        XCTAssertEqual(store.authenticationGeneration, generation)
+        XCTAssertFalse(try tokens.readSignOutPending())
+      }
+    }
+    XCTAssertEqual(fixtures.requestCount(route: "POST /v2/oauth/grants/logout"), 0)
+  }
+
+  func testOnlyTheMarkedGrantCanResumeRemovalEvenWithoutDefaults() async throws {
+    stubSignedInRoutes()
+    let tokens = PutioInMemoryTokenStore(token: "first")
+    try tokens.markRemoval(accountID: 1001, token: "first")
+    let intent = PutioInMemorySignOutIntentStore()
+    let (recovered, _) = makeStore(tokenStore: tokens, signOutIntentStore: intent)
+    recovered.removeDownloads = { id in
+      XCTAssertEqual(id, 1001)
+      throw CocoaError(.fileWriteNoPermission)
+    }
+    await recovered.restore()
+    XCTAssertEqual(recovered.state, .signedOut(.userSignedOut))
+    XCTAssertEqual(try tokens.removalAccountID(), 1001)
+    XCTAssertTrue(fixtures.requests.isEmpty)
+    XCTAssertTrue(recovered.needsRemovalRetry)
+    recovered.removeDownloads = { id in XCTAssertEqual(id, 1001) }
+    await recovered.restore()
+    XCTAssertFalse(recovered.needsRemovalRetry)
+    XCTAssertNil(try tokens.removalAccountID())
+    try tokens.write("first")
+    try tokens.markRemoval(accountID: 1001, token: "first")
+    try tokens.write("replacement")
+    let (next, _) = makeStore(tokenStore: tokens, signOutIntentStore: intent)
+    next.removeDownloads = { _ in XCTFail("deleted the replacement's downloads") }
+    await next.restore()
+    XCTAssertTrue(next.state.isConfirmed)
+    XCTAssertEqual(try tokens.read(), "replacement")
   }
 
   func testSignOutClearsSessionState() async {

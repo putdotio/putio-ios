@@ -25,6 +25,7 @@ const jar = join(workDirectory, `tla2tools-${tlc.version}.jar`);
 
 const bounds = { MaxGen: 10, MaxGrants: 3 };
 const properties = [
+  "RemovalOwnsGrant",
   "NoOrphanGrant",
   "SignedInIsSaved",
   "PendingSignOutNeverSignedIn",
@@ -33,6 +34,8 @@ const properties = [
 ] as const;
 const variants = [
   "shipped",
+  "purgeBeforeIntent",
+  "restoreSkipsRemoval",
   "noBootstrapGenerationGuard",
   "restoreIgnoresSignOutIntent",
   "restoreIgnoresKeychainIntent",
@@ -56,6 +59,10 @@ const steps: Readonly<Record<string, string>> = {
   RateWaitDone: "waitOutRateLimit() ends its wait and asks for a code again",
   ApprovalDone: "runDeviceCodeSignIn() gets the approval, keeps the code signing in, and calls storeSignInToken()",
   RevokeNewDone: "storeSignInToken() gets the best-effort logout answer",
+  RemoveStart: "signOutRemovingDownloads() records the owner before any deletion",
+  ResumeRemoval: "restore() reads the interrupted removal",
+  RemovalFailed: "removal fails and retains the marked credential",
+  RemovalDone: "removal completes before revocation",
   SignOutStart: "signOut() saves its intent, marks the credential, and calls logout",
   LogoutDone: "finishSignOut() gets the logout answer and clears the keychain",
   ServerRevokes: "the user revokes a grant on put.io",
