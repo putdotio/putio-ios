@@ -1306,6 +1306,7 @@ final class PutioSessionStoreTests: XCTestCase {
       XCTAssertEqual(try? tokens.removalAccountID(), 1001)
     }
     XCTAssertEqual(first.state, .signedOut(.userSignedOut))
+    XCTAssertThrowsError(try first.beginSignIn())
     XCTAssertEqual(fixtures.requestCount(route: "POST /v2/oauth/grants/logout"), 0)
     fixtures.networkFailureRoutes = ["POST /v2/oauth/grants/logout", "GET /v2/oauth2/validate"]
 
@@ -1373,6 +1374,13 @@ final class PutioSessionStoreTests: XCTestCase {
     XCTAssertEqual(recovered.state, .signedOut(.userSignedOut))
     XCTAssertEqual(try tokens.removalAccountID(), 1001)
     XCTAssertTrue(fixtures.requests.isEmpty)
+    XCTAssertTrue(recovered.needsRemovalRetry)
+    recovered.removeDownloads = { id in XCTAssertEqual(id, 1001) }
+    await recovered.restore()
+    XCTAssertFalse(recovered.needsRemovalRetry)
+    XCTAssertNil(try tokens.removalAccountID())
+    try tokens.write("first")
+    try tokens.markRemoval(accountID: 1001, token: "first")
     try tokens.write("replacement")
     let (next, _) = makeStore(tokenStore: tokens, signOutIntentStore: intent)
     next.removeDownloads = { _ in XCTFail("deleted the replacement's downloads") }

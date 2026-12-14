@@ -226,7 +226,6 @@ final class PutioOfflineQueue {
     for worker in workers.values { worker.task.cancel() }
     workers.removeAll()
     syncTask?.cancel()
-    for item in items { engine.cancel(fileID: item.id) }
     stop()
     for path in unrecordedPackages { removePackage(at: path) }
   }

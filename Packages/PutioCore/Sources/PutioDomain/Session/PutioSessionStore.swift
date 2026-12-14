@@ -134,6 +134,7 @@ public final class PutioSessionStore {
   private var pendingOAuthState: String?
   private var pendingOAuthGeneration: UInt64?
   private var deviceCodeTask: Task<Void, Never>?
+  public private(set) var needsRemovalRetry = false
   public private(set) var isSignOutCleanupPending = false
   @ObservationIgnored public var reportFailure: (PutioDiagnosticReport) -> Void = { _ in }
 
@@ -190,6 +191,7 @@ public final class PutioSessionStore {
 
   private func runRestore() async {
     abandonPendingSignIn()
+    needsRemovalRetry = false
     let generation = advanceAuthenticationGeneration()
     if signOutIntentStore.isPending {
       do {
@@ -310,6 +312,7 @@ public final class PutioSessionStore {
   // MARK: - Sign in
 
   public func beginSignIn() throws -> PutioSignInRequest {
+    guard !needsRemovalRetry else { throw PutioSessionOperationError.signInUnavailable }
     if case .signedOut(.restoreFailed) = state {
       throw PutioSessionOperationError.signInUnavailable
     }
@@ -407,6 +410,7 @@ public final class PutioSessionStore {
   /// in, expired (`deviceCodeSignIn == .expired`, restart with another call),
   /// failed (`.signedOut(.authenticationFailed)`), or cancelled.
   public func signInWithDeviceCode() async {
+    guard !needsRemovalRetry else { return }
     if case .signedOut(.restoreFailed) = state { return }
     switch state {
     case .unknown, .signedOut:
@@ -633,10 +637,12 @@ public final class PutioSessionStore {
     } catch {
       guard generation == authenticationGeneration else { return }
       sdk.clearToken()
+      needsRemovalRetry = true
       state = .signedOut(.userSignedOut)
       reportFailure(.session(.signOut, error))
       return
     }
+    needsRemovalRetry = false
     await finishSignOut(
       token: token, generation: generation, reportsRevokeFailure: reportsRevokeFailure)
   }

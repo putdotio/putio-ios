@@ -121,7 +121,10 @@ final class AccountJourneyTests: XCTestCase {
     let app = XCUIApplication()
     let base = ["--putio-harness-scenario", "files-browser"]
     app.launchArguments =
-      base + ["--putio-harness-hold-removal", "--putio-harness-fail-removal-mark-once"]
+      base + [
+        "--putio-harness-hold-removal", "--putio-harness-fail-removal-mark-once",
+        "--putio-harness-fail-cleanup-once",
+      ]
     app.launchEnvironment["PUTIO_HARNESS_MEDIA_BASE_URL"] = try XCTUnwrap(
       ProcessInfo.processInfo.environment["PUTIO_HARNESS_MEDIA_BASE_URL"])
     app.launch()
@@ -145,6 +148,12 @@ final class AccountJourneyTests: XCTestCase {
     XCTAssertTrue(waitForValue(downloaded, "completed", timeout: 10))
     tapSignOut(in: app)
     XCTAssertTrue(remove.appears(within: 5))
+    remove.tap()
+    let retry = element(app, "auth.retry")
+    XCTAssertTrue(retry.appears(within: 10))
+    XCTAssertFalse(element(app, "auth.sign-in").exists)
+    XCTAssertFalse(element(app, "auth.discard-credential").exists)
+    attach("runtime-removal-retry")
     let removing = expectation(description: "Package removed, queue not yet removed")
     let center = CFNotificationCenterGetDarwinNotifyCenter()
     let name = "io.put.harness.removing-downloads" as CFString
@@ -156,7 +165,7 @@ final class AccountJourneyTests: XCTestCase {
         Unmanaged<XCTestExpectation>.fromOpaque(pointer).takeUnretainedValue().fulfill()
       }, name, nil, .deliverImmediately)
     defer { CFNotificationCenterRemoveObserver(center, observer, CFNotificationName(name), nil) }
-    remove.tap()
+    retry.tap()
     wait(for: [removing], timeout: 15)
     XCTAssertTrue(app.staticTexts["Signing out…"].appears(within: 5))
     attach("runtime-removal-interrupted")

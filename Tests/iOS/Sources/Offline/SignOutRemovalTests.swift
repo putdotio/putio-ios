@@ -25,10 +25,18 @@ final class SignOutRemovalTests: XCTestCase {
     defer { try? PutioOfflineEventJournal.save(prior) }
     try PutioOfflineEventJournal.save([])
     try PutioOfflineEventJournal.append([
-      .location(task: a, first), .location(task: b, second),
+      .location(task: b, second)
     ])
+    let relay = PutioOfflineDownloadRelay()
     let engine = PutioSystemOfflineDownloadEngine(
-      accountID: 7, relay: PutioOfflineDownloadRelay(), allTasks: { [a, b] })
+      accountID: 7, relay: relay,
+      allTasks: {
+        Task { @MainActor in
+          try PutioOfflineEventJournal.append([.location(task: a, first)])
+          relay.urlSession(session, task: a, didCompleteWithError: URLError(.cancelled))
+        }
+        return [a, b]
+      })
     try await engine.cancelForSignOut()
     XCTAssertNotEqual(a.state, .suspended)
     XCTAssertEqual(b.state, .suspended)

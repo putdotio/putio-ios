@@ -495,7 +495,7 @@ RemoveStart ==
 
 ResumeRemoval ==
   /\ removal # None
-  /\ state \in {"unknown", "restoreStorage"}
+  /\ state \in {"unknown", "restoreStorage", "removalFailed"}
   /\ AbandonAndAdvance
   /\ launched' = TRUE
   /\ state' \in {"signingOut", "restoreStorage"}
@@ -504,7 +504,7 @@ ResumeRemoval ==
 RemovalFailed ==
   /\ removal # None
   /\ state = "signingOut"
-  /\ state' = "signedOut"
+  /\ state' = "removalFailed"
   /\ sdkTok' = None
   /\ intent' = FALSE
   /\ snapshot' = None
@@ -551,7 +551,7 @@ RemovalOwnsGrant ==
   removal # None =>
     /\ mark
     /\ keychain = removal
-    /\ state \notin InShell
+    /\ state \in {"unknown", "restoreStorage", "removalFailed", "signingOut"}
     /\ ~\E f \in flows : f.k = "logout" /\ f.t = removal
 
 Spec == Init /\ [][Next]_vars
@@ -589,7 +589,7 @@ UnconfirmedAccountIsItsCredentials ==
 
 TypeOK ==
   /\ removal \in Grants \cup {None}
-  /\ state \in {"unknown", "signedOut", "restoreStorage", "restoreCheck", "authFailed",
+  /\ state \in {"unknown", "signedOut", "removalFailed", "restoreStorage", "restoreCheck", "authFailed",
                 "authenticating", "signedIn", "signedInUnconfirmed", "signingOut"}
   /\ gen \in 0..MaxGen
   /\ keychain \in Grants \cup {None}

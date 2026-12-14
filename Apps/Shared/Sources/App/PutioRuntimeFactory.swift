@@ -14,7 +14,18 @@ enum PutioRuntimeFactory {
   static func make(scenario: HarnessScenario) -> PutioRuntime {
     let runtime = makeRuntime(scenario: scenario)
     #if os(iOS)
+      #if DEBUG
+        var failCleanup =
+          scenario == .filesBrowser
+          && HarnessLaunch.arguments.contains("--putio-harness-fail-cleanup-once")
+      #endif
       runtime.session.removeDownloads = { accountID in
+        #if DEBUG
+          if failCleanup {
+            failCleanup = false
+            throw CocoaError(.fileWriteNoPermission)
+          }
+        #endif
         try await PutioOfflineStore.removeForSignOut(accountID: accountID, scenario: scenario)
       }
     #endif
