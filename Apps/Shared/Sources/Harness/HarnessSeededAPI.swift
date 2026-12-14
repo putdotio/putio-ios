@@ -1166,7 +1166,10 @@ import Foundation
 
     private static var failingOriginalStart: Int { failingOriginal == nil ? 0 : 120 }
 
-    private static var failingOriginalFields: String {
+    private static var episodePlaybackFields: String {
+      if downloadsFixture == "corrupt-original" {
+        return #","is_mp4_available":false,"media_info":\#(directPlayMediaInfo)"#
+      }
       guard let failingOriginal else { return "" }
       let converted = failingOriginal == .converted
       return #","is_mp4_available":\#(converted),"media_info":\#(directPlayMediaInfo)"#
@@ -2434,7 +2437,7 @@ import Foundation
           "created_at":"2026-10-07T10:00:00Z","updated_at":"2026-10-07T10:00:00Z",
           "need_convert":\(episodeNeedsConversion),"start_from":\(failingOriginalStart),
           "screenshot":"https://put.io/harness/screenshots/441.jpg",
-          "video_metadata":\(seasonEpisodeMetadata)\(failingOriginalFields)}}
+          "video_metadata":\(seasonEpisodeMetadata)\(episodePlaybackFields)}}
           """
         )
       case "POST /v2/files/\(episodeConversionFileID)/mp4" where episodeConversion != nil:

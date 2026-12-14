@@ -124,6 +124,7 @@ final class PlaybackErrorsJourneyTests: XCTestCase {
     }
     XCTAssertTrue(element("video.ready").appears(within: 20))
     XCTAssertEqual(element("video.location").value as? String, "remote")
+    if original { XCTAssertEqual(element("video.source").value as? String, "original-engine") }
     app.revealVideoControls(showing: app.videoClose)
     app.videoClose.tap()
     XCTAssertTrue(item.appears(within: 10))
