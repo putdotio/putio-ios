@@ -31,6 +31,8 @@ enum PutioOfflineQueueFactory {
     }
     // A queue outlived by its shell must not write to the next shell's document.
     let sessionGeneration = runtime.session.authenticationGeneration
+    let notificationSession = PutioOfflineNotifications.Session.active(
+      accountID: accountID, generation: sessionGeneration)
     var watchedStatus: PutioOfflineWatchedStatus?
     if seeded == nil {
       watchedStatus = { fileID in try await runtime.getFile(fileID: fileID).isWatched }
@@ -42,11 +44,11 @@ enum PutioOfflineQueueFactory {
       availableStorage: { seededFreeBytes ?? PutioOfflineQueue.deviceAvailableBytes() },
       notifyCompletion: { item in
         guard !harness else { return }
-        PutioOfflineNotifications.notifyCompletion(item)
+        PutioOfflineNotifications.shared.post(item, from: notificationSession)
       },
       notifyFailure: { item, failure in
         guard !harness else { return }
-        PutioOfflineNotifications.notifyFailure(item, failure)
+        PutioOfflineNotifications.shared.post(item, failure: failure, from: notificationSession)
       },
       reportFailure: { SentryTelemetry.report($0) },
       packageExists: seeded?.packageExists,

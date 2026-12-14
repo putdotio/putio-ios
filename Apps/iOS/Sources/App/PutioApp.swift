@@ -123,11 +123,10 @@ final class PutioAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
   }
 
   nonisolated func userNotificationCenter(
-    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
-    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
-  ) {
-    completionHandler(
-      PutioOfflineNotifications.presentationOptions(identifier: notification.request.identifier))
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+  ) async -> UNNotificationPresentationOptions {
+    let identifier = notification.request.identifier
+    return await PutioOfflineNotifications.shared.presentationOptions(identifier: identifier)
   }
 
   nonisolated func userNotificationCenter(
@@ -136,11 +135,9 @@ final class PutioAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
   ) {
     nonisolated(unsafe) let userInfo = response.notification.request.content.userInfo
     nonisolated(unsafe) let completionHandler = completionHandler
-    let link = PutioOfflineNotifications.link(identifier: response.notification.request.identifier)
+    let identifier = response.notification.request.identifier
     Task { @MainActor in
-      if let link {
-        PutioNotificationLinks.shared.deliver(link)
-      } else {
+      if !PutioOfflineNotifications.shared.handleTap(identifier: identifier) {
         PutioSupportMessenger.shared.open(notification: userInfo)
       }
       completionHandler()
