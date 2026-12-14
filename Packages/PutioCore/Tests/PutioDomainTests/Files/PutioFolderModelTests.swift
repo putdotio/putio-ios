@@ -465,6 +465,40 @@ final class PutioFolderModelTests: XCTestCase {
     }
   }
 
+  func testBulkRetryJoinsAnAutomaticPageLoad() async throws {
+    let later = BrowserTestFixtures.item(id: 60)
+    let firstPage = BrowserTestFixtures.contents(items: [], hasMore: true)
+    let loader = ControlledFolderLoader()
+    addTeardownBlock { await loader.cancelPending() }
+    let model = PutioFolderModel(
+      folderID: .root, load: { _ in firstPage },
+      continueLoad: { _ in try await loader.load(folderID: .root) },
+      actions: PutioFileActions(
+        createFolder: { _, _ in throw PutioRuntimeError.unknown },
+        renameFile: { _, _ in throw PutioRuntimeError.unknown },
+        deleteFile: { _ in throw PutioRuntimeError.transient }
+      ),
+      initialContents: BrowserTestFixtures.contents(items: [later])
+    )
+
+    await model.delete([later])
+    let outcome = try XCTUnwrap(model.bulkOutcome)
+    model.clearBulkOutcome()
+    try await waitForState(model, .loaded(firstPage))
+    let automatic = Task { await model.loadMore() }
+    try await loader.waitForRequestCount(1)
+    let completion = Task { @MainActor in
+      await loader.succeed(request: 0, with: BrowserTestFixtures.contents(items: [later]))
+    }
+    let result = await model.prepareBulkRetry(outcome)
+    await completion.value
+    let appended = await automatic.value
+
+    XCTAssertTrue(appended)
+    XCTAssertEqual(result, .ready([later]))
+    XCTAssertNil(model.bulkOutcome)
+  }
+
   func testBulkRetryRecoversAfterPageFailureAndCancellation() async throws {
     let first = BrowserTestFixtures.item(id: 7)
     let later = BrowserTestFixtures.item(id: 60)
