@@ -102,10 +102,21 @@ struct PutioOfflineDownloadsView: View {
     UIDevice.current.userInterfaceIdiom == .pad
   }
 
+  private func storageUsage(_ stored: String) -> String {
+    isPad
+      ? String(localized: "\(stored) on this iPad", locale: locale)
+      : String(localized: "\(stored) on this iPhone", locale: locale)
+  }
+
   private var storageLine: some View {
-    let stored = Text(byteText(queue.storedBytes)).font(PutioTheme.Typography.mono.font)
-    let used = isPad ? Text("\(stored) on this iPad") : Text("\(stored) on this iPhone")
-    let free = Text("\(byteText(queue.availableBytes)) free")
+    let bytes = queue.storedBytes
+    let stored = byteText(bytes)
+    let display = bytes == 0 ? "0B" : stored
+    let available = byteText(queue.availableBytes)
+    let used = PutioMixedNumericText(storageUsage(display), numerals: [display])
+      .accessibilityLabel(Text(storageUsage(stored)))
+    let free = PutioMixedNumericText(
+      String(localized: "\(available) free", locale: locale), numerals: [available])
     return ViewThatFits(in: .horizontal) {
       HStack(alignment: .firstTextBaseline, spacing: PutioTheme.Spacing.space3) {
         used.fixedSize()
@@ -118,7 +129,6 @@ struct PutioOfflineDownloadsView: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .putioFont(PutioTheme.Typography.caption)
     .foregroundStyle(PutioTheme.Colors.textSecondary)
     .accessibilityElement(children: .combine)
     .accessibilityIdentifier("downloads.storage-used")
