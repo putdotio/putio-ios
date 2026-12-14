@@ -23,12 +23,17 @@ struct FilesSearchView: View {
     var centers: [PutioFileID: CGFloat] = [:]
     var pending: (id: PutioFileID, center: CGFloat, revision: UInt64)?
 
+    func reset() {
+      centers.removeAll()
+      pending = nil
+    }
+
     func save(_ id: PutioFileID, revision: UInt64) {
       pending = centers[id].map { (id, $0, revision) }
     }
 
     func restore(revision: UInt64) {
-      guard let pending, revision != pending.revision, let list,
+      guard let pending, revision == pending.revision &+ 1, let list,
         let center = centers[pending.id]
       else { return }
       let delta = center - pending.center
@@ -63,11 +68,12 @@ struct FilesSearchView: View {
 
     func makeUIView(context: Context) -> Probe {
       let probe = Probe()
+      probe.isHidden = true
       probe.positions = positions
       return probe
     }
 
-    func updateUIView(_ view: Probe, context: Context) {}
+    func updateUIView(_ view: Probe, context: Context) { view.positions = positions }
   }
 
   @State private var positions = FolderPositions()
@@ -205,8 +211,8 @@ struct FilesSearchView: View {
         positions.pending = nil
       }
     }
-    .onChange(of: query) { positions = FolderPositions() }
-    .onChange(of: filter) { positions = FolderPositions() }
+    .onChange(of: query) { positions.reset() }
+    .onChange(of: filter) { positions.reset() }
     .putioStackFilesList()
   }
 
@@ -493,7 +499,6 @@ struct FilesSearchView: View {
     let row = Group {
       if let route = presentation.folderRoute {
         NavigationLink(value: route) { PutioFileRow(rowModel(item)) }
-          .background { ListProbe(positions: positions) }
           .onGeometryChange(for: CGFloat.self) {
             $0.frame(in: .global).midY
           } action: { center in
@@ -517,6 +522,11 @@ struct FilesSearchView: View {
     .putioCompactFilesRowPitch()
     .listRowBackground(PutioTheme.Colors.background)
     .background {
+      if item.kind == .folder {
+        ListProbe(positions: positions)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
       if let file = share.presented(for: item.id) {
         PutioShareSheetAnchor(file: file, name: item.name, model: share)
       }
