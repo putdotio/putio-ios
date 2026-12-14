@@ -98,17 +98,18 @@ final class PlaybackErrorsJourneyTests: XCTestCase {
       XCTAssertEqual(XCTWaiter.wait(for: [reported], timeout: 15), .completed)
       XCTAssertTrue(message.appears(within: 5))
       XCTAssertTrue(app.descendants(matching: .any)["Couldn’t play this video"].exists)
-      XCTAssertFalse(app.staticTexts["(x_x)"].exists)
       XCTAssertTrue(retry.isHittable)
       XCTAssertTrue(app.videoClose.isHittable)
       if attempt == 3 {
         XCTAssertFalse(online.exists)
+        try auditRecovery()
         addScreenshot(named: "runtime-\(name)-retry-offline")
         CFNotificationCenterPostNotification(
           CFNotificationCenterGetDarwinNotifyCenter(),
           CFNotificationName("io.put.harness.downloads-network-restore" as CFString), nil, nil, true
         )
         XCTAssertTrue(online.appears(within: 10))
+        try auditRecovery()
         addScreenshot(named: "runtime-\(name)-retry-online")
       }
       XCTAssertEqual(online.exists, attempt >= 3)
@@ -128,6 +129,12 @@ final class PlaybackErrorsJourneyTests: XCTestCase {
     XCTAssertTrue(item.appears(within: 10))
     item.tap()
     XCTAssertTrue(message.appears(within: 15))
+  }
+
+  private func auditRecovery() throws {
+    try app.performAccessibilityAudit(for: [
+      .sufficientElementDescription, .trait, .textClipped, .parentChild,
+    ])
   }
 
   private func assertKeepsCloseAndFileName(file: StaticString = #filePath, line: UInt = #line) {

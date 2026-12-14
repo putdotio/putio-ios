@@ -4,6 +4,7 @@ import PutioCore
 import SwiftUI
 
 private struct DownloadedVideoFailure: View {
+  @AccessibilityFocusState private var headingFocused: Bool
   let online: Bool
   let retry: () -> Void
   let playOnline: () -> Void
@@ -23,6 +24,8 @@ private struct DownloadedVideoFailure: View {
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(title)
       .accessibilityAddTraits(.isHeader)
+      .accessibilityFocused($headingFocused)
+      .onAppear { headingFocused = true }
     } description: {
       Text("Try the downloaded copy again.")
         .putioFont(PutioTheme.Typography.stateMessage)
