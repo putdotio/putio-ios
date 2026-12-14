@@ -27,14 +27,19 @@ public final class PutioFileSearchModel {
   public private(set) var paginationEpoch: UInt64 = 0
   public private(set) var resultsRevision: UInt64 = 0
   public private(set) var resultsRefreshRevision: UInt64 = 0
-  /// Results the latest search returned on its first page; a re-run keeps
-  /// only these until paging reaches the rest again.
+  /// IDs from the first page, excluding any restored or appended pages.
   public private(set) var firstPageIDs: Set<PutioFileID> = []
   @ObservationIgnored private let search: PutioFileSearch
   @ObservationIgnored private let continueSearch: PutioFileSearchContinue
   @ObservationIgnored private let debounce: Duration
   @ObservationIgnored private var consumedCursors: Set<String> = []
   @ObservationIgnored private var appliedRequest: Request?
+  @ObservationIgnored private var openedFolder: PutioFileID?
+  private static let restorePageLimit = 20
+
+  public func openingFolder(_ id: PutioFileID) {
+    openedFolder = id
+  }
 
   /// A query, its type filter, and the browser refresh revision its results
   /// reflect.
@@ -64,6 +69,7 @@ public final class PutioFileSearchModel {
     if request == appliedRequest, request.query == self.query, request.filter == self.filter,
       case .loaded = state, refreshFailure == nil
     {
+      openedFolder = nil
       return
     }
     if await update(query: request.query, filter: filter, revision: revision) {
@@ -106,7 +112,7 @@ public final class PutioFileSearchModel {
     defer { if requestGeneration == generation { isSearching = false } }
     isLoadingMore = false
     loadMoreFailure = nil
-    consumedCursors = []
+    if retainedPage == nil { openedFolder = nil }
     guard !self.query.isEmpty else {
       state = .idle
       return false
@@ -115,14 +121,26 @@ public final class PutioFileSearchModel {
     do {
       if waits { try await Task.sleep(for: debounce) }
       try Task.checkCancellation()
-      let page = try await search(keyword, filter)
+      let first = try await search(keyword, filter)
       guard requestGeneration == generation else { return false }
-      if Task.isCancelled {
-        refreshFailure = previousRefreshFailure
-        return false
+      try Task.checkCancellation()
+      var page = first
+      var cursors: Set<String> = []
+      if let openedFolder, revision != resultsRefreshRevision {
+        let limit = min(consumedCursors.count + 1, Self.restorePageLimit)
+        while cursors.count < limit, let cursor = page.nextCursor,
+          !page.items.contains(where: { $0.id == openedFolder })
+        {
+          let next = try await continueSearch(cursor)
+          guard requestGeneration == generation else { return false }
+          try Task.checkCancellation()
+          page = try Self.appending(next, to: page, cursor: cursor, consumed: &cursors)
+        }
       }
+      openedFolder = nil
+      consumedCursors = cursors
       state = .loaded(page)
-      firstPageIDs = Set(page.items.map(\.id))
+      firstPageIDs = Set(first.items.map(\.id))
       resultsRefreshRevision = revision
       resultsRevision &+= 1
       return true
@@ -149,6 +167,20 @@ public final class PutioFileSearchModel {
     query.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
+  private static func appending(
+    _ page: PutioFileSearchPage, to current: PutioFileSearchPage, cursor: String,
+    consumed: inout Set<String>
+  ) throws -> PutioFileSearchPage {
+    guard page.nextCursor != cursor,
+      page.nextCursor.map({ !consumed.contains($0) }) ?? true
+    else { throw PutioRuntimeError.invalidResponse }
+    consumed.insert(cursor)
+    var ids = Set(current.items.map(\.id))
+    let appended = page.items.filter { ids.insert($0.id).inserted }
+    return PutioFileSearchPage(
+      items: current.items + appended, nextCursor: page.nextCursor, totalCount: page.totalCount)
+  }
+
   public func loadMore() async {
     guard !isSearching, !isLoadingMore, refreshFailure == nil, case .loaded(let current) = state,
       let cursor = current.nextCursor
@@ -165,16 +197,8 @@ public final class PutioFileSearchModel {
     do {
       let page = try await continueSearch(cursor)
       guard requestGeneration == generation, !Task.isCancelled else { return }
-      guard page.nextCursor != cursor,
-        page.nextCursor.map({ !consumedCursors.contains($0) }) ?? true
-      else { throw PutioRuntimeError.invalidResponse }
-      consumedCursors.insert(cursor)
-      var ids = Set(current.items.map(\.id))
-      let appended = page.items.filter { ids.insert($0.id).inserted }
       state = .loaded(
-        PutioFileSearchPage(
-          items: current.items + appended, nextCursor: page.nextCursor, totalCount: page.totalCount)
-      )
+        try Self.appending(page, to: current, cursor: cursor, consumed: &consumedCursors))
     } catch {
       guard requestGeneration == generation, !Task.isCancelled,
         let failure = PutioBrowserErrorPresentation(error: error)
