@@ -665,8 +665,9 @@ final class PutioCastModel {
       activity = .loading(route.id)
       self.media = media
       startsSubtitle = true
+      let savedStart = saves?.remembersPosition == true ? media.startFromSeconds : 0
       try await controller.load(
-        media, startSeconds: startSeconds ?? media.startFromSeconds, autoplay: true,
+        media, startSeconds: startSeconds ?? savedStart, autoplay: true,
         activeTrackIDs: [])
       guard request == generation else { return }
       requestedStart = nil
