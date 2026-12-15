@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { iconProblems, metadataProblems, tvIconProblems } from "./release-metadata.ts";
+import { artworkProblems, iconProblems, metadataProblems, tvIconProblems } from "./release-metadata.ts";
+
+test("matching icon names cannot hide a different rendition, even beside the right one", () => {
+  const icon = { type: "Icon Image", name: "AppIcon", width: 1024, digest: "charcoal" };
+  const wrong = { ...icon, digest: "starfield" };
+  assert.deepEqual(artworkProblems([icon], [icon], false), []);
+  for (const catalog of [[wrong], [icon, wrong], [], [{ ...icon, digest: undefined }]]) {
+    assert.match(artworkProblems(catalog, [icon], false).join(), /AppIcon 1024px/);
+  }
+});
 
 const expected = { version: "9.9.9", build: "42" };
 const built = {

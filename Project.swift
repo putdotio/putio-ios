@@ -124,6 +124,18 @@ private let versionBuildSettings: SettingsDictionary = [
 private let appIconBuildSettings: SettingsDictionary = [
   "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon"
 ]
+private func artwork(_ platform: String) -> ResourceFileElement {
+  .glob(pattern: .relativeToManifest("build/Artwork/\(platform)/*.xcassets"))
+}
+private let artworkSettings: SettingsDictionary = [
+  "PUTIO_ARTWORK": "$(PUTIO_ARTWORK_$(CONFIGURATION))",
+  "PUTIO_ARTWORK_Debug": "Blueprint",
+  "PUTIO_ARTWORK_Release": "Charcoal",
+  "PUTIO_EXCLUDE_Blueprint": "Charcoal.xcassets Starfield.xcassets",
+  "PUTIO_EXCLUDE_Charcoal": "Blueprint.xcassets Starfield.xcassets",
+  "PUTIO_EXCLUDE_Starfield": "Blueprint.xcassets Charcoal.xcassets",
+  "EXCLUDED_SOURCE_FILE_NAMES": "$(PUTIO_EXCLUDE_$(PUTIO_ARTWORK))",
+]
 private let identityBuildSettings: SettingsDictionary = [
   "PUTIO_IOS_BUNDLE_ID": "io.put.dev.ios",
   "PUTIO_IOS_URL_SCHEME": "putio-dev",
@@ -158,7 +170,9 @@ let project = Project(
   packages: [
     .local(path: "Packages/PutioCore")
   ],
-  settings: .settings(base: versionBuildSettings.merging(identityBuildSettings) { $1 }),
+  settings: .settings(
+    base: versionBuildSettings.merging(identityBuildSettings) { $1 }
+      .merging(artworkSettings) { $1 }),
   targets: [
     .target(
       name: "Putio",
@@ -205,7 +219,7 @@ let project = Project(
           openSourceLicenses,
           licenseTexts,
           privacyManifest("iOS"),
-          .glob(pattern: .relativeToManifest("Apps/iOS/Resources/Assets.xcassets")),
+          artwork("iOS"),
         ]
       ),
       buildableFolders: ["Apps/iOS/Sources", "Apps/Shared/Sources", "Apps/Shared/Telemetry"],
@@ -295,7 +309,7 @@ let project = Project(
           openSourceLicenses,
           licenseTexts,
           privacyManifest("iOS"),
-          .glob(pattern: .relativeToManifest("Apps/iOS/Resources/Nightly.xcassets")),
+          artwork("iOS"),
         ]
       ),
       buildableFolders: ["Apps/iOS/Sources", "Apps/Shared/Sources", "Apps/Shared/Telemetry"],
@@ -329,12 +343,16 @@ let project = Project(
         "WKWatchOnly": false,
       ]),
       resources: .resources(
-        brandFontResourceElements(for: "watchos") + [privacyManifest("watchOS")]),
+        brandFontResourceElements(for: "watchos") + [
+          privacyManifest("watchOS"), artwork("watchOS"),
+        ]),
       buildableFolders: ["Apps/watchOS/Sources", "Apps/Shared/Sources"],
       dependencies: [
         .package(product: "PutioCore")
       ],
-      settings: .settings(base: provisioningProfile("PUTIO_WATCH_PROVISIONING_PROFILE"))
+      settings: .settings(
+        base: provisioningProfile("PUTIO_WATCH_PROVISIONING_PROFILE")
+          .merging(appIconBuildSettings) { $1 })
     ),
     .target(
       name: "PutioSnapshotTests",
@@ -432,7 +450,7 @@ let project = Project(
           openSourceLicenses,
           licenseTexts,
           privacyManifest("tvOS"),
-          .glob(pattern: .relativeToManifest("Apps/tvOS/Resources/Assets.xcassets")),
+          artwork("tvOS"),
         ]
       ),
       buildableFolders: ["Apps/tvOS/Sources", "Apps/Shared/Sources", "Apps/Shared/Telemetry"],

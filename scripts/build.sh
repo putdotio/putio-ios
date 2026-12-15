@@ -24,8 +24,6 @@ for scheme_platform in "${scheme_platforms[@]}"; do
       exit 64
       ;;
   esac
-  apps=("$products/$scheme.app")
-  [[ "$scheme" == PutioWatch ]] && apps=(--no-icon "${apps[@]}")
   xcodebuild build -quiet \
     -workspace Putio.xcworkspace \
     -scheme "$scheme" \
@@ -38,6 +36,6 @@ for scheme_platform in "${scheme_platforms[@]}"; do
     CODE_SIGNING_ALLOWED=NO \
     MARKETING_VERSION="$probe_version" \
     CURRENT_PROJECT_VERSION="$probe_build"
-  node scripts/release-metadata.ts "$probe_version" "$probe_build" "${apps[@]}"
+  node scripts/release-metadata.ts "$probe_version" "$probe_build" "$products/$scheme.app"
   printf 'build: %s Release took %ss\n' "$scheme" "$((SECONDS - started))"
 done

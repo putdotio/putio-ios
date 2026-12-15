@@ -176,7 +176,7 @@ jobs:
             # PutioNightly compiles Putio's sources with Putio's flags; only its
             # manifest, resources, and toolchain can break it alone.
             nightly:
-              - '{Project.swift,Tuist.swift,Tuist/**,Apps/iOS/Resources/**,Config/**,Packages/GoogleCastSDK/**,Packages/SentrySDK/**,mise.toml,mise.lock,.xcode-version,scripts/build.sh,scripts/generate.sh,.github/workflows/ci.yml,.github/actions/setup-apple/**}'
+              - '{Project.swift,Tuist.swift,Tuist/**,Apps/iOS/Resources/**,Config/**,Packages/GoogleCastSDK/**,Packages/SentrySDK/**,mise.toml,mise.lock,.xcode-version,scripts/build.sh,scripts/generate.sh,scripts/artwork.swift,.github/workflows/ci.yml,.github/actions/setup-apple/**}'
 
       # The Release build compiles only the shells whose test lane runs. A change
       # to a script every shell's build runs, such as scripts/build.sh, builds all four.
