@@ -108,6 +108,18 @@ final class DeepLinkJourneyTests: XCTestCase {
     app.navigationBars.buttons["BackButton"].tap()
     XCTAssertTrue(app.navigationBars["Account"].appears(within: 5))
     signOut()
+
+    app.terminate()
+    app.launchArguments += [
+      "--putio-harness-saved-credential-at-launch", "--putio-harness-restore-seconds", "6",
+    ]
+    try openCold("putio-dev://history")
+    let restoring = app.staticTexts["Restoring your session…"].firstMatch
+    XCTAssertTrue(restoring.appears(within: 10))
+    screenshot("runtime-deep-link-restoring")
+    XCTAssertTrue(element("history.item.810").appears(within: 15))
+    XCTAssertFalse(restoring.exists)
+    screenshot("runtime-deep-link-restored")
   }
 
   private func openCold(_ value: String) throws {

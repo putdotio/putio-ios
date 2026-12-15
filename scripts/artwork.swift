@@ -48,6 +48,40 @@ func square(_ icon: NSImage, at catalog: URL, platform: String) throws {
   }
 }
 
+func moonrise(at catalog: URL, name: String) throws {
+  let rgb =
+    name == "Blueprint" ? [25, 120, 230] : Array(repeating: name == "Starfield" ? 5 : 51, count: 3)
+  let set = catalog.appendingPathComponent("MoonriseBackground.colorset")
+  try files.createDirectory(at: set, withIntermediateDirectories: true)
+  let values = rgb.map { String(format: "0x%02X", $0) }
+  let colors = """
+    {"colors":[{"idiom":"universal","color":{"color-space":"srgb","components":{
+      "red":"\(values[0])","green":"\(values[1])","blue":"\(values[2])","alpha":"1.000"}}}],
+      "info":{"author":"xcode","version":1}}
+    """
+  try colors.write(
+    to: set.appendingPathComponent("Contents.json"), atomically: true, encoding: .utf8)
+  var images = ["MoonriseLogo": "logo-retro-dark.svg"]
+  if name == "Starfield" {
+    images["MoonriseMoon"] = "nightly-fullmoon.png"
+    images["MoonriseShip"] = "nightly-saucer.png"
+    images["MoonriseStars"] = "nightly-starfield.png"
+  }
+  for (key, source) in images {
+    let folder = catalog.appendingPathComponent("\(key).imageset")
+    try files.createDirectory(at: folder, withIntermediateDirectories: true)
+    try files.copyItem(
+      at: sources.appendingPathComponent(source), to: folder.appendingPathComponent(source))
+    let properties =
+      source.hasSuffix(".svg") ? #","properties":{"preserves-vector-representation":true}"# : ""
+    let contents = """
+      {"images":[{"idiom":"universal","filename":"\(source)"}],"info":{"author":"xcode","version":1}\(properties)}
+      """
+    try contents.write(
+      to: folder.appendingPathComponent("Contents.json"), atomically: true, encoding: .utf8)
+  }
+}
+
 func television(at catalog: URL, blueprint: Bool) throws {
   let tile = try image(blueprint ? "blueprint-grid.png" : "nightly-starfield.png")
   let logo = try image("logo-retro-dark.svg")
@@ -119,5 +153,6 @@ for (name, source) in [
     } else {
       try square(icon, at: catalog, platform: platform.lowercased())
     }
+    if platform != "watchOS" { try moonrise(at: catalog, name: name) }
   }
 }

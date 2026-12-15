@@ -270,16 +270,7 @@ extension TVSignInPhase {
 /// The launch check of a saved sign-in, before the shell or sign-in shows.
 struct TVSessionCheckingView: View {
   var body: some View {
-    VStack(spacing: PutioTheme.TV.Spacing.medium) {
-      TVSignInWordmark()
-      Spacer()
-      PutioLoadingStateView(title: String(localized: "Checking your session", bundle: .putioCore))
-        .fixedSize()
-      Spacer()
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .tvOverscanPadding()
-    .background(PutioTheme.Colors.background.ignoresSafeArea())
+    Moonrise(title: String(localized: "Checking your session", bundle: .putioCore))
   }
 }
 

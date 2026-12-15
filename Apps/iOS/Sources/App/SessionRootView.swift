@@ -22,9 +22,11 @@ struct SessionRootView: View {
     Group {
       switch runtime.session.state {
       case .unknown:
-        SessionProgressScreen(
-          title: runtime.session.isSignOutCleanupPending
-            ? String(localized: "Signing out…") : String(localized: "Restoring your session…"))
+        if runtime.session.isSignOutCleanupPending {
+          SessionProgressScreen(title: String(localized: "Signing out…"))
+        } else {
+          Moonrise(title: String(localized: "Restoring your session…"))
+        }
       case .signingOut:
         SessionProgressScreen(title: String(localized: "Signing out…"))
       case .signedOut, .authenticating:

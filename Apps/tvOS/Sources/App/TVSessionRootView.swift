@@ -17,7 +17,11 @@ struct TVSessionRootView: View {
     Group {
       switch runtime.session.state {
       case .unknown:
-        TVSessionCheckingView()
+        if runtime.session.isSignOutCleanupPending {
+          PutioLoadingStateView(title: String(localized: "Signing out", bundle: .putioCore))
+        } else {
+          TVSessionCheckingView()
+        }
       case .signedOut, .authenticating:
         TVSignInView(session: runtime.session)
       case .signingOut:

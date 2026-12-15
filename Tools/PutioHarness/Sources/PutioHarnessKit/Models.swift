@@ -1881,6 +1881,7 @@ enum BrowserJourneyContract {
       "deep-links", "DeepLinkJourneyTests/testColdWarmAndSignedOutLinksUseExistingScreens",
       attachmentNames: [
         "runtime-deep-link-loading", "runtime-deep-link-error", "runtime-deep-link-folder",
+        "runtime-deep-link-restoring", "runtime-deep-link-restored",
       ],
       timeAllowance: 180),
     JourneyPreflight(
