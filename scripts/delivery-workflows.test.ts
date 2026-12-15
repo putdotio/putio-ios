@@ -219,13 +219,14 @@ test("the delivery ref gate admits main at its head and refuses every other ref"
   assert.equal(gate?.env?.RUN_SHA, "${{ github.sha }}");
   const sha = "a".repeat(40);
   const execute = await stepRunner(t, gate?.run ?? "");
-  const validate = (ref: string, head = sha) =>
+  const validate = (ref: string, head = sha, event = "workflow_dispatch") =>
     execute({
       GH_TOKEN: "test-token",
       GITHUB_REPOSITORY: "putdotio/putio-ios",
       EXPECTED_SHA: sha,
       VERSION: "4.0.0",
       RUN_REF: ref,
+      GITHUB_EVENT_NAME: event,
       RUN_SHA: sha,
       FAKE_HEAD: head,
       FAKE_PASSED: JSON.stringify({ workflow_runs: [{ head_sha: sha, head_branch: "main", event: "push",
@@ -241,6 +242,10 @@ test("the delivery ref gate admits main at its head and refuses every other ref"
   assert.equal(moved.status, 1);
   assert.match(moved.stderr, /main moved/);
   assert.equal(moved.output, "");
+  const stale = await validate("refs/heads/main", "b".repeat(40), "schedule");
+  assert.equal(stale.status, 0, stale.stderr);
+  assert.equal(stale.output, "");
+  assert.equal(beta.jobs.inputs.if, "needs.ref.outputs.sha != ''");
 
   for (const ref of refusedRefs) {
     const run = await validate(ref);

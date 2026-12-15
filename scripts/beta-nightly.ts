@@ -10,7 +10,7 @@ export const read: Read = (path) => JSON.parse(execFileSync("gh", ["api", `repos
 export function green(api: Read, sha: string) {
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("invalid main SHA");
   const head = api("branches/main");
-  if (!dictionary(head) || !dictionary(head.commit) || typeof head.commit.sha !== "string") throw new Error("invalid main response");
+  if (!dictionary(head) || !dictionary(head.commit) || typeof head.commit.sha !== "string" || !/^[a-f0-9]{40}$/.test(head.commit.sha)) throw new Error("invalid main response");
   if (head.commit.sha !== sha) return false;
   const response = api(`actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=${sha}&per_page=1`);
   if (!dictionary(response) || !Array.isArray(response.workflow_runs)) throw new Error("invalid CI response");
@@ -26,6 +26,7 @@ export function relevant(path: string) {
   if (/^(?:README|CLAUDE|AGENTS|CONTRIBUTING|DESIGN)\.md$/.test(path) || /^(?:LICENSE|renovate\.json|skills-lock\.json)$/.test(path)) return false;
   if (/^Packages\/[^/]+\/Tests\//.test(path) || /^Tools\/PutioHarness\//.test(path)) return false;
   if (/^scripts\/.*\.test\.ts$/.test(path) || /^scripts\/(?:test|test-harness-interruption|dead-code|verify|doctor|harness)\.sh$/.test(path)) return false;
+  if (/^scripts\/(?:prune-actions-caches|formal-session)\.ts$/.test(path)) return false;
   return true;
 }
 
@@ -55,6 +56,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sha = process.env.RUN_SHA;
   if (process.env.RUN_REF !== "refs/heads/main") throw new Error("Delivery runs only from main, not " + process.env.RUN_REF);
   if (!sha || process.env.EXPECTED_SHA !== sha || !/^\d+\.\d+\.\d+$/.test(process.env.VERSION ?? "")) throw new Error("unexpected source or version");
-  if (!green(read, sha)) throw new Error("main moved or its current push CI has not passed");
-  console.log(`sha=${sha}`);
+  if (green(read, sha)) console.log(`sha=${sha}`);
+  else if (process.env.GITHUB_EVENT_NAME !== "schedule") throw new Error("main moved or its current push CI has not passed");
 }

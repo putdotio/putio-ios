@@ -94,7 +94,9 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
     if (env.DRY_RUN !== "false") throw new Error("expected an explicit distribution request");
     const nightly = request.mode === "nightly";
     if (nightly && (env.APPLE_NIGHTLY_ENABLED !== "true" || state.baseline.sha !== env.NOTES_BASE || !eligible(state, sha, changed))) return;
-    ready(sha, nightly);
+    if (nightly) {
+      if (!green(read, sha)) return;
+    } else ready(sha, false);
     const next = reserve(state, request, groupIDs(env.BETA_GROUPS ?? ""), Date.now(), env.REPLACE_BUILD || undefined);
     if (next !== state) journal.save(state, next);
     console.log(`build-number=${next.floor}`);
