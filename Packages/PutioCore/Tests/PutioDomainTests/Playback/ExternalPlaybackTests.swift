@@ -28,21 +28,24 @@ final class ExternalPlaybackTests: XCTestCase {
       item: BrowserTestFixtures.item(id: 412, parentID: 410, name: "Movie.mkv", kind: kind))
   }
 
-  /// VLC's `URLHandler` splits the raw query on `&`, then each pair on the
-  /// first `=`, then percent-decodes.
   private func vlcParameters(_ url: URL) -> [String: String] {
     let query = url.absoluteString.split(separator: "?", maxSplits: 1).last.map(String.init) ?? ""
     var parameters: [String: String] = [:]
     for pair in query.split(separator: "&") {
-      let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
-      guard parts.count == 2 else { continue }
-      parameters[parts[0]] = parts[1].removingPercentEncoding
+      let parts = pair.components(separatedBy: "=")
+      guard parts.count >= 2 else { continue }
+      let value = parts[1]
+      if parts[0] == "url", value.prefix(14).lowercased().contains("%3a%2f%2f") {
+        parameters[parts[0]] = value.removingPercentEncoding
+      } else {
+        parameters[parts[0]] = value
+      }
     }
     return parameters
   }
 
   func testStreamURLSurvivesVLCsQueryParsing() async throws {
-    let source = URL(string: "https://api.put.io/v2/files/412/download?oauth_token=secret&mp4=1")!
+    let source = URL(string: "https://api.put.io/v2/files/412/download?oauth_token=a%2Bb%3D&mp4=1")!
     let url = try XCTUnwrap(
       PutioVLCHandoff.streamURL(
         for: source, returnTo: PutioFileID(rawValue: 410), returnScheme: "io.put.putio.vlc"))

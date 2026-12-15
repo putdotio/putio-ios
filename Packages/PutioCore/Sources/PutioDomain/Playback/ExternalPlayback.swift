@@ -20,22 +20,18 @@ public enum PutioVLCHandoff {
     components.scheme = scheme
     components.host = "x-callback-url"
     components.path = "/stream"
-    var items = [URLQueryItem(name: "url", value: encoded(source.absoluteString))]
+    guard
+      let stream = source.absoluteString.addingPercentEncoding(
+        withAllowedCharacters: .alphanumerics)
+    else { return nil }
     if let folderID, let returnScheme {
-      items.append(
-        URLQueryItem(
-          name: "x-success", value: encoded("\(returnScheme):///files/\(folderID.rawValue)")))
+      components.queryItems = [
+        URLQueryItem(name: "x-success", value: "\(returnScheme):///files/\(folderID.rawValue)")
+      ]
     }
-    components.percentEncodedQueryItems = items
+    components.percentEncodedQueryItems =
+      [URLQueryItem(name: "url", value: stream)] + (components.percentEncodedQueryItems ?? [])
     return components.url
-  }
-
-  /// VLC splits the raw query on `&` and `=` before decoding, so nested URLs
-  /// encode both.
-  private static func encoded(_ value: String) -> String? {
-    var allowed = CharacterSet.urlQueryAllowed
-    allowed.remove(charactersIn: "&=+")
-    return value.addingPercentEncoding(withAllowedCharacters: allowed)
   }
 
   public static var returnScheme: String? {
