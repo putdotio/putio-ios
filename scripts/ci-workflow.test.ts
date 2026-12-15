@@ -460,6 +460,7 @@ test("no tracked path reaches a macOS lane unclassified", async () => {
       "Tuist.swift",
       "mise.lock",
       "mise.toml",
+      "scripts/artwork.swift",
       "scripts/build.sh",
       "scripts/check-signing-profile.test.ts",
       "scripts/check-signing-profile.ts",
@@ -546,7 +547,7 @@ test("PutioNightly builds only when a path its sources share with Putio can't co
   for (const path of [
     "Project.swift",
     "Tuist/Package.resolved",
-    "Apps/iOS/Resources/Nightly.xcassets/AppIcon.appiconset/Contents.json",
+    "scripts/artwork.swift",
     "Packages/SentrySDK/Package.swift",
     "scripts/build.sh",
     ".github/workflows/ci.yml",

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -40,7 +41,7 @@ export const iconProblems = (plist: unknown, catalogIcons: readonly string[] | u
   return problems;
 };
 
-export type CatalogAsset = Readonly<{ type: string; name: string }>;
+export type CatalogAsset = Readonly<{ type: string; name: string; digest?: string; width?: number }>;
 
 export const tvIconProblems = (plist: unknown, catalog: readonly CatalogAsset[] | undefined): string[] => {
   const info = record(plist);
@@ -70,8 +71,11 @@ const readCatalog = (app: string): CatalogAsset[] | undefined => {
   const entries: unknown = JSON.parse(execFileSync("assetutil", ["--info", catalog], { encoding: "utf8" }));
   if (!Array.isArray(entries)) return [];
   return entries.flatMap((entry) => {
-    const { AssetType, Name } = record(entry);
-    return typeof AssetType === "string" && typeof Name === "string" ? [{ type: AssetType, name: Name }] : [];
+    const { AssetType, Name, PixelWidth, SHA1Digest } = record(entry);
+    if (typeof AssetType !== "string" || typeof Name !== "string") return [];
+    const width = typeof PixelWidth === "number" ? PixelWidth : undefined;
+    const digest = typeof SHA1Digest === "string" ? SHA1Digest : undefined;
+    return [{ type: AssetType, name: Name, width, digest }];
   });
 };
 
@@ -80,21 +84,61 @@ export const readCatalogIcons = (app: string): string[] | undefined =>
     ?.filter((asset) => asset.type === "Icon Image")
     .map((asset) => asset.name);
 
+export type Artwork = "Charcoal" | "Blueprint" | "Starfield";
+
+export const artworkProblems = (built: CatalogAsset[], expected: CatalogAsset[], tv: boolean): string[] => {
+  const images = (assets: CatalogAsset[]) => assets.filter(({ name, type }) => tv
+    ? type === "Image" && /^(App Icon( - App Store)?\/(Back|Front)\/Content|Top Shelf Image( Wide)?)$/.test(name)
+    : type === "Icon Image" && name === "AppIcon");
+  const actual = images(built);
+  const reference = images(expected);
+  const key = (asset: CatalogAsset) => `${asset.name} ${asset.width}px`;
+  const problems = new Set<string>();
+  if (new Set(reference.map(key)).size !== (tv ? 10 : 1)) problems.add("incomplete reference artwork");
+  for (const [from, to] of [[reference, actual], [actual, reference]]) {
+    for (const image of from) {
+      if (!image.digest || !to.some((other) => key(other) === key(image) && other.digest === image.digest)) {
+        problems.add(`unexpected or missing compiled artwork: ${key(image)}`);
+      }
+    }
+  }
+  return [...problems];
+};
+
+export const validateArtwork = (app: string, plist: unknown, artwork: Artwork): string[] => {
+  const platform = String(record(plist).DTPlatformName);
+  if (!/^(iphoneos|iphonesimulator|watchos|watchsimulator|appletvos|appletvsimulator)$/.test(platform)) {
+    return [`unknown artwork platform: ${platform}`];
+  }
+  const tv = platform.startsWith("appletv");
+  const watch = platform.startsWith("watch");
+  const folder = tv ? "tvOS" : watch ? "watchOS" : "iOS";
+  const targets = tv ? ["tv"] : watch ? ["watch"] : ["iphone", "ipad"];
+  const output = mkdtempSync(join(tmpdir(), "artwork-"));
+  try {
+    execFileSync("swift", ["scripts/artwork.swift", output, artwork, folder]);
+    execFileSync("xcrun", ["actool", "--compile", output, "--platform", platform,
+      ...targets.flatMap((device) => ["--target-device", device]),
+      "--minimum-deployment-target", "26.0", "--app-icon", tv ? "App Icon & Top Shelf Image" : "AppIcon",
+      "--output-partial-info-plist", join(output, "Info.plist"),
+      join(output, folder, `${artwork}.xcassets`)]);
+    const catalog = readCatalog(app);
+    const problems = tv ? tvIconProblems(plist, catalog) : iconProblems(plist, readCatalogIcons(app));
+    return [...problems, ...artworkProblems(catalog ?? [], readCatalog(output) ?? [], tv)];
+  } finally {
+    rmSync(output, { recursive: true, force: true });
+  }
+};
+
 const main = (): void => {
-  const [version, build, ...rest] = process.argv.slice(2);
-  const split = rest.indexOf("--no-icon");
-  const iconApps = split === -1 ? rest : rest.slice(0, split);
-  const apps = rest.filter((arg) => arg !== "--no-icon");
+  const [version, build, ...apps] = process.argv.slice(2);
   if (!version || !build || apps.length === 0) {
-    throw new Error("usage: release-metadata.ts <version> <build> <app>... [--no-icon <app>...]");
+    throw new Error("usage: release-metadata.ts <version> <build> <app>...");
   }
   const failures = apps.flatMap((app) => {
     const plist = readInfoPlist(app);
     const problems = metadataProblems(plist, { version, build });
-    if (iconApps.includes(app)) {
-      const tv = String(record(plist).DTPlatformName).startsWith("appletv");
-      problems.push(...(tv ? tvIconProblems(plist, readCatalog(app)) : iconProblems(plist, readCatalogIcons(app))));
-    }
+    problems.push(...validateArtwork(app, plist, "Charcoal"));
     return problems.map((problem) => `${app}: ${problem}`);
   });
   if (failures.length > 0) throw new Error(`release metadata check failed\n${failures.join("\n")}`);

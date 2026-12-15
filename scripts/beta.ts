@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseConfig } from "./app-store.ts";
-import { iconProblems, metadataProblems, readCatalogIcons } from "./release-metadata.ts";
+import { iconProblems, metadataProblems, readCatalogIcons, validateArtwork } from "./release-metadata.ts";
 
 export type Platform = "ios" | "tvos";
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -414,6 +414,7 @@ const validateArchive = (platform: string, version: string, build: string, archi
     }
     const snapshot = snapshotApp(path, manifest, signed);
     const found = appProblems(app, snapshot, { version, build, values: release.values, signed }, manifest);
+    found.push(...validateArtwork(path, snapshot.info, "Charcoal"));
     problems.push(...found.map((problem) => `${app.path}: ${problem}`));
     for (const file of Object.keys(snapshot.privacy)) console.log(`beta: privacy manifest ${app.path}/${file}`);
     const symbols = `${basename(app.path)}.dSYM`;
