@@ -439,7 +439,7 @@ let project = Project(
         "CFBundleDisplayName": "put.io",
         "UIAppFonts": brandFontInfoPlist(for: "tvos"),
         "PUTIO_OAUTH_CLIENT_ID": oauthInfoPlist,
-        "UILaunchScreen": ["UIColorName": "MoonriseBackground"],
+        "UILaunchStoryboardName": "LaunchScreen",
         "PutioArtwork": "$(PUTIO_ARTWORK)",
         "UIUserInterfaceStyle": "Dark",
         "UIBackgroundModes": ["audio"],
@@ -453,6 +453,7 @@ let project = Project(
           openSourceLicenses,
           licenseTexts,
           privacyManifest("tvOS"),
+          .glob(pattern: .relativeToManifest("Apps/tvOS/Resources/LaunchScreen.storyboard")),
           artwork("tvOS"),
         ]
       ),
