@@ -51,7 +51,13 @@ test("the disabled schedule cannot queue a writer, mint signing credentials or n
   assert.deepEqual(nightly.on, { schedule: [{ cron: "0 3 * * *" }] });
   assert.equal(nightly.concurrency, undefined);
   const { plan, notes, distribute, report } = nightly.jobs;
-  assert.match(plan.if ?? "", /github.ref == 'refs\/heads\/main' && vars.APPLE_NIGHTLY_ENABLED == 'true'/);
+  for (const gate of [plan, beta.jobs.ref, listing.jobs.ref, submit.jobs.inputs]) {
+    assert.match(gate.if ?? "", /github.repository == 'putdotio\/putio-ios' && github.ref == 'refs\/heads\/main'/);
+  }
+  for (const gate of [plan, beta.jobs.ref]) {
+    assert.match(gate.if ?? "", /vars.APPLE_NIGHTLY_ENABLED == 'true' && !vars.APPLE_NIGHTLY_FIRST_SHA/);
+    assert.match(gate.if ?? "", /vars.APPLE_NIGHTLY_ENABLED != 'true' && vars.APPLE_NIGHTLY_FIRST_SHA == github.sha/);
+  }
   assert.doesNotMatch(JSON.stringify([plan, notes]), /secrets\.|environment":/);
   assert.match(notes.if ?? "", /outputs.eligible == 'true'/);
   const action = notes.steps?.find((s) => s.id === "notes");
@@ -59,8 +65,8 @@ test("the disabled schedule cannot queue a writer, mint signing credentials or n
   assert.equal(action?.with?.notes, undefined);
   assert.equal(distribute.uses, "./.github/workflows/beta.yml");
   assert.deepEqual(distribute.needs, ["plan", "notes"]);
-  assert.match(distribute.if ?? "", /eligible == 'true' && vars.APPLE_NIGHTLY_ENABLED == 'true'/);
-  assert.match(report.if ?? "", /^failure\(\) && github.ref == 'refs\/heads\/main'/);
+  assert.equal(distribute.if, "needs.plan.outputs.eligible == 'true'");
+  assert.match(report.if ?? "", /^failure\(\) && github.repository == 'putdotio\/putio-ios' && github.ref == 'refs\/heads\/main'/);
   assert.deepEqual(report.needs, ["plan", "notes", "distribute"]);
   assert.equal(report.steps?.length, 1);
   assert.match(report.steps?.[0].uses ?? "", /actions\/slack@[a-f0-9]{40}$/);
@@ -277,7 +283,7 @@ test("Submit runs only from main, and the release Environment loads only after t
 });
 
 test("Store listing and Submit queue on one lock and never cancel each other", () => {
-  for (const workflow of [listing, submit]) assert.deepEqual(workflow.concurrency, { group: "store-main", "cancel-in-progress": false });
+  for (const workflow of [listing, submit]) assert.deepEqual(workflow.concurrency, { group: "store-main", queue: "max" });
 });
 
 const tagSha = "a".repeat(40);
@@ -291,7 +297,7 @@ test("Beta refuses a version that already has an upload, before it builds", asyn
   assert.equal(job?.needs, "ref", "the ref gate checks the version's shape first");
   assert.deepEqual(
     beta.concurrency,
-    { group: "store-main", "cancel-in-progress": false },
+    { group: "store-main", queue: "max" },
     "a second Beta of one version must queue until the first has tagged it",
   );
   assert.ok([beta.jobs.archive?.needs].flat().includes("inputs"));
@@ -366,6 +372,13 @@ test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", a
   const failed = await run({ FAKE_REF_STATUS: "1" });
   assert.equal(failed.status, 1);
   assert.equal(failed.summary, "");
+  const retry = await run({});
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.equal(retry.summary, created.summary);
+  const steps = job.steps ?? [];
+  const guard = steps.findIndex((step) => step.run === "node scripts/beta-journal.ts candidate");
+  assert.ok(guard >= 0 && guard < steps.findIndex((step) => step.id === "token"));
+  assert.doesNotMatch(JSON.stringify(steps), /beta-journal\.ts (begin|deliver)|beta-archive|publish testflight/);
 });
 
 test("Submit ships only the newest tagged upload and reads its build number from the tag", async (t) => {

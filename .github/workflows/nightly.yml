@@ -8,7 +8,10 @@ permissions: {}
 
 jobs:
   plan:
-    if: github.ref == 'refs/heads/main' && vars.APPLE_NIGHTLY_ENABLED == 'true'
+    if: >-
+      github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' &&
+      ((vars.APPLE_NIGHTLY_ENABLED == 'true' && !vars.APPLE_NIGHTLY_FIRST_SHA) ||
+      (vars.APPLE_NIGHTLY_ENABLED != 'true' && vars.APPLE_NIGHTLY_FIRST_SHA == github.sha))
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -32,6 +35,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           APPLE_NIGHTLY_ENABLED: ${{ vars.APPLE_NIGHTLY_ENABLED }}
+          APPLE_NIGHTLY_FIRST_SHA: ${{ vars.APPLE_NIGHTLY_FIRST_SHA }}
           APPLE_NIGHTLY_VERSION: ${{ vars.APPLE_NIGHTLY_VERSION }}
         run: node scripts/beta-journal.ts plan >> "$GITHUB_OUTPUT"
 
@@ -60,7 +64,7 @@ jobs:
 
   distribute:
     needs: [plan, notes]
-    if: needs.plan.outputs.eligible == 'true' && vars.APPLE_NIGHTLY_ENABLED == 'true'
+    if: needs.plan.outputs.eligible == 'true'
     permissions:
       actions: read
       contents: write
@@ -74,7 +78,7 @@ jobs:
 
   report:
     needs: [plan, notes, distribute]
-    if: failure() && github.ref == 'refs/heads/main' && vars.APPLE_NIGHTLY_ENABLED == 'true'
+    if: failure() && github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     timeout-minutes: 3
     permissions: {}

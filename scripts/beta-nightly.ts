@@ -4,6 +4,22 @@ import { dictionary } from "./beta-delivery.ts";
 import type { Ledger } from "./beta-state.ts";
 
 export type Read = (path: string) => unknown;
+export function permission(env: NodeJS.ProcessEnv, sha: string) {
+  if (env.GITHUB_REPOSITORY !== "putdotio/putio-ios" || env.GITHUB_REF !== "refs/heads/main" ||
+    env.GITHUB_EVENT_NAME !== "schedule" || env.GITHUB_SHA !== sha || !/^[a-f0-9]{40}$/.test(sha)) return;
+  if (env.APPLE_NIGHTLY_FIRST_SHA) {
+    if (env.APPLE_NIGHTLY_FIRST_SHA === sha && env.APPLE_NIGHTLY_ENABLED !== "true") return "first";
+    return;
+  }
+  if (env.APPLE_NIGHTLY_ENABLED === "true") return "daily";
+}
+
+export function permitted(state: Ledger, env: NodeJS.ProcessEnv, sha: string) {
+  const access = permission(env, sha);
+  if (!access || (access === "first" && (state.firstSha || state.pending))) return false;
+  return eligible(state, sha, changed);
+}
+
 export const read: Read = (path) => JSON.parse(execFileSync("gh", ["api", `repos/putdotio/putio-ios/${path}`],
   { encoding: "utf8", timeout: 30_000 }));
 
@@ -54,7 +70,7 @@ export function testerNotes(input: string) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sha = process.env.RUN_SHA;
-  if (process.env.RUN_REF !== "refs/heads/main") throw new Error("Delivery runs only from main, not " + process.env.RUN_REF);
+  if (process.env.GITHUB_REPOSITORY !== "putdotio/putio-ios" || process.env.RUN_REF !== "refs/heads/main") throw new Error("unexpected delivery source");
   if (!sha || process.env.EXPECTED_SHA !== sha || !/^\d+\.\d+\.\d+$/.test(process.env.VERSION ?? "")) throw new Error("unexpected source or version");
   if (green(read, sha)) console.log(`sha=${sha}`);
   else if (process.env.GITHUB_EVENT_NAME !== "schedule") throw new Error("main moved or its current push CI has not passed");

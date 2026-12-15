@@ -4,12 +4,30 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { eligible, green, relevant, testerNotes } from "./beta-nightly.ts";
+import { eligible, green, permission, permitted, relevant, testerNotes } from "./beta-nightly.ts";
 import { ledger, reserve } from "./beta-state.ts";
 
 const sha = "e".repeat(40);
 const baseline = { sha: "a".repeat(40), mode: "candidate", version: "4.0.0", build: "1" };
 const initial = ledger({ baseline, floor: "1", revision: 1, candidate: null, pending: null, receipts: null });
+
+test("the first scheduled tick needs one exact unshipped main SHA and cannot replay a claim", () => {
+  const env = { GITHUB_EVENT_NAME: "schedule", GITHUB_REF: "refs/heads/main", GITHUB_SHA: sha,
+    GITHUB_REPOSITORY: "putdotio/putio-ios", APPLE_NIGHTLY_FIRST_SHA: sha };
+  assert.equal(permission(env, sha), "first");
+  assert.equal(permission({ ...env, APPLE_NIGHTLY_ENABLED: "false" }, sha), "first");
+  assert.equal(permission({ ...env, APPLE_NIGHTLY_ENABLED: "true", APPLE_NIGHTLY_FIRST_SHA: "" }, sha), "daily");
+  for (const change of [{ APPLE_NIGHTLY_FIRST_SHA: "" }, { APPLE_NIGHTLY_FIRST_SHA: baseline.sha },
+    { GITHUB_SHA: baseline.sha }, { GITHUB_EVENT_NAME: "workflow_dispatch" }, { GITHUB_REF: "refs/heads/dev" },
+    { GITHUB_REPOSITORY: "fork/putio-ios" }, { APPLE_NIGHTLY_ENABLED: "true" }]) {
+    assert.equal(permission({ ...env, ...change }, sha), undefined);
+  }
+  assert.equal(permitted({ ...initial, baseline: { ...initial.baseline, sha } }, env, sha), false);
+  const pending = reserve(initial, { mode: "nightly", sha, version: baseline.version }, ["staff"], 1);
+  assert.equal(permitted(pending, env, sha), false);
+  assert.equal(permitted(ledger({ ...initial, firstSha: sha }), env, sha), false);
+  assert.throws(() => ledger({ ...initial, firstSha: "unknown" }));
+});
 
 test("disabled planning and dry runs never access a journal, store or notifier", () => {
   for (const command of ["plan", "begin"]) {
@@ -75,6 +93,45 @@ test("the real range includes a product file moved into docs and rejects an unre
     { env, encoding: "utf8" });
   assert.deepEqual(JSON.parse(run(base).stdout), ["App.swift", "docs/App.swift"]);
   assert.notEqual(run(sha).status, 0);
+
+  const head = git("rev-parse", "HEAD");
+  const file = join(cwd, "state.json");
+  writeFileSync(file, JSON.stringify({ ...initial, baseline: { ...initial.baseline, sha: base } }));
+  writeFileSync(join(cwd, "gh"), `#!${process.execPath}
+const fs = require("node:fs");
+const sha = process.env.GITHUB_SHA;
+const path = process.argv.at(-1);
+const show = value => console.log(JSON.stringify(value));
+if (path.endsWith("branches/main")) show({commit: {sha}});
+else if (path.includes("ci.yml/runs?")) show({workflow_runs: [{head_sha:sha,head_branch:"main",
+  head_repository:{full_name:"putdotio/putio-ios"},status:"completed",conclusion:"success",event:"push"}]});
+else if (path.endsWith("distribution.json?ref=apple-delivery")) {
+  show({sha:"old",encoding:"base64",content:fs.readFileSync(process.env.FILE).toString("base64")});
+} else if (path === "-" && process.argv.includes("PUT")) {
+  const body = JSON.parse(fs.readFileSync(0));
+  fs.writeFileSync(process.env.FILE,Buffer.from(body.content,"base64"));
+  show({});
+} else process.exit(2);
+`, { mode: 0o755 });
+  const invoke = (command: string, first: string) => {
+    const result = spawnSync(process.execPath, ["scripts/beta-journal.ts", command], {
+      encoding: "utf8", env: {
+        GIT_DIR: env.GIT_DIR, GIT_WORK_TREE: cwd, FILE: file, PATH: `${cwd}:/usr/bin:/bin`,
+        GITHUB_SHA: head, SHA: head, GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "schedule",
+        GITHUB_REPOSITORY: "putdotio/putio-ios", APPLE_NIGHTLY_FIRST_SHA: first,
+        PUTIO_BETA_MODE: "nightly", PUTIO_BETA_VERSION: baseline.version, DRY_RUN: "false",
+        NOTES_BASE: base, BETA_GROUPS: "staff",
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  assert.equal(invoke("plan", base), "");
+  assert.match(invoke("plan", head), /eligible=true/);
+  assert.match(invoke("begin", head), /build-number=/);
+  assert.match(invoke("inspect", head), new RegExp(`"firstSha": "${head}"`));
+  assert.equal(invoke("plan", head), "");
+  assert.equal(invoke("begin", head), "");
 });
 
 test("notes cannot forward secrets, links or excessive output", () => {

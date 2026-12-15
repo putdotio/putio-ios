@@ -3,3 +3,7 @@ self-hosted-runner:
     - xcode-27
     - ubuntu-26.04
     - ubuntu-26.04-arm
+paths:
+  .github/workflows/{beta,screenshots,submit}.yml:
+    ignore:
+      - '^unexpected key "queue" for "concurrency" section\.'

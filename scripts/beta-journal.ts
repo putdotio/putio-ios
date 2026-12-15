@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { allocate, application, asc, dictionary, groupIDs, identity, type Mode } from "./beta-delivery.ts";
 import { cancel, ledger, reconcile, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
-import { changed, eligible, green, read, testerNotes } from "./beta-nightly.ts";
+import { green, permission, permitted, read, testerNotes } from "./beta-nightly.ts";
 
 type Git = (method: "GET" | "POST" | "PUT", path: string, body?: unknown) => unknown;
 const branch = "apple-delivery";
@@ -34,7 +34,7 @@ export function github(api: Git): Journal {
 }
 
 function ready(sha: string, nightly: boolean) {
-  if (nightly && process.env.APPLE_NIGHTLY_ENABLED !== "true") throw new Error("nightly disabled");
+  if (nightly && !permission(process.env, sha)) throw new Error("nightly disabled");
   if (!green(read, sha)) throw new Error("main moved or its current CI is not green");
 }
 
@@ -62,10 +62,10 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
     console.log(`build-number=${allocate(Date.now(), "1")}`);
     return;
   }
-  if (command === "plan" && (env.APPLE_NIGHTLY_ENABLED !== "true" || !green(read, env.GITHUB_SHA ?? ""))) return;
+  if (command === "plan" && (!permission(env, env.GITHUB_SHA ?? "") || !green(read, env.GITHUB_SHA ?? ""))) return;
   const state = journal.read();
   if (command === "plan") {
-    if (!eligible(state, env.GITHUB_SHA ?? "", changed)) return;
+    if (!permitted(state, env, env.GITHUB_SHA ?? "")) return;
     const version = state.pending?.version ?? (env.APPLE_NIGHTLY_VERSION || state.baseline.version);
     identity({ ...state.baseline, version });
     console.log(`base=${state.baseline.sha}\nversion=${version}\neligible=true`);
@@ -93,12 +93,12 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
   if (command === "begin") {
     if (env.DRY_RUN !== "false") throw new Error("expected an explicit distribution request");
     const nightly = request.mode === "nightly";
-    if (nightly && (env.APPLE_NIGHTLY_ENABLED !== "true" || state.baseline.sha !== env.NOTES_BASE || !eligible(state, sha, changed))) return;
+    if (nightly && (state.baseline.sha !== env.NOTES_BASE || !permitted(state, env, sha))) return;
     if (nightly) {
       if (!green(read, sha)) return;
     } else ready(sha, false);
     const next = reserve(state, request, groupIDs(env.BETA_GROUPS ?? ""), Date.now(), env.REPLACE_BUILD || undefined);
-    if (next !== state) journal.save(state, next);
+    if (next !== state) journal.save(state, nightly && permission(env, sha) === "first" ? { ...next, firstSha: sha } : next);
     console.log(`build-number=${next.floor}`);
     return;
   }

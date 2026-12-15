@@ -18,7 +18,7 @@ permissions: {}
 
 concurrency:
   group: store-main
-  cancel-in-progress: false
+  queue: max
 
 env:
   PUTIO_BETA_MODE: candidate
@@ -32,6 +32,7 @@ defaults:
 
 jobs:
   inputs:
+    if: github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main'
     name: Validate inputs
     runs-on: ubuntu-26.04
     timeout-minutes: 5
