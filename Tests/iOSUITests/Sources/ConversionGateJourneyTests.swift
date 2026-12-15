@@ -37,7 +37,7 @@ final class ConversionGateJourneyTests: XCTestCase {
       waitForValue(
         requests,
         "1|vlc-x-callback://x-callback-url/stream?url=https://api.put.io/v2/files/441/download"
-          + "&x-success=putio:///files/440"),
+          + "&x-success=io.put.dev.ios.vlc:///files/440"),
       "Open in VLC did not hand the episode off: \(requests.value ?? "")")
 
     app.buttons["Cancel"].tap()

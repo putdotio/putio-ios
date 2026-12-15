@@ -56,7 +56,7 @@ final class PreviewJourneyTests: XCTestCase {
       waitForValue(
         requests,
         "2|vlc-x-callback://x-callback-url/stream?url=https://api.put.io/v2/files/412/download"
-          + "&x-success=putio:///files/0"),
+          + "&x-success=io.put.dev.ios.vlc:///files/0"),
       "the handoff after installing VLC did not open: \(requests.value ?? "")")
     XCTAssertFalse(app.putioAlert("VLC isn’t installed").exists)
     signOut()
@@ -95,7 +95,7 @@ final class PreviewJourneyTests: XCTestCase {
       waitForValue(
         requests,
         "2|vlc-x-callback://x-callback-url/stream?url=https://api.put.io/v2/files/412/download"
-          + "&x-success=putio:///files/0"),
+          + "&x-success=io.put.dev.ios.vlc:///files/0"),
       "the second tap did not hand off: \(requests.value ?? "")")
     signOut()
   }
@@ -113,7 +113,7 @@ final class PreviewJourneyTests: XCTestCase {
       waitForValue(
         requests,
         "1|vlc-x-callback://x-callback-url/stream?url=https://api.put.io/v2/files/412/download"
-          + "&x-success=putio:///files/0"),
+          + "&x-success=io.put.dev.ios.vlc:///files/0"),
       "the next tap did not hand the file to VLC: \(requests.value ?? "")")
   }
 
@@ -246,7 +246,7 @@ final class PreviewJourneyTests: XCTestCase {
       waitForValue(
         vlcRequests,
         "1|vlc-x-callback://x-callback-url/stream?url=https://api.put.io/v2/files/408/download"
-          + "&x-success=putio:///files/0"),
+          + "&x-success=io.put.dev.ios.vlc:///files/0"),
       "handoff was not requested: \(vlcRequests.value ?? "")")
     XCTAssertFalse(app.staticTexts["VLC isn’t installed"].exists)
     XCTAssertTrue(element("files.screen.0").exists)

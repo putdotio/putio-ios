@@ -66,11 +66,11 @@ stateDiagram-v2
 
 ## Deep-link routing (iOS)
 
-Owned by [DeepLinks.swift](../Apps/iOS/Sources/App/DeepLinks.swift); only the `Putio` target registers the `putio` scheme in [Project.swift](../Project.swift).
+[DeepLinks.swift](../Apps/iOS/Sources/App/DeepLinks.swift) handles navigation. The [development app](../Project.swift) registers `putio-dev`; [TestFlight and App Store builds](../scripts/beta.ts) register `putio`. VLC returns to the originating app through `$(PRODUCT_BUNDLE_IDENTIFIER).vlc:///files/<id>`. Keep the `putio://auth` web sign-in callback separate from navigation.
 
 ```mermaid
 flowchart LR
-  URL["Incoming URL (putio:// or https://*.put.io)"] --> Auth{"putio://auth?"}
+  URL["Incoming URL (app scheme, VLC return or HTTPS)"] --> Auth{"putio://auth?"}
   Auth -->|yes| WebAuth["ASWebAuthenticationSession"]
   Auth -->|no| Parse["PutioDeepLink.parse"]
   Parse --> Gate{"PutioSessionState"}

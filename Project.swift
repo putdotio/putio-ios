@@ -126,6 +126,7 @@ private let appIconBuildSettings: SettingsDictionary = [
 ]
 private let identityBuildSettings: SettingsDictionary = [
   "PUTIO_IOS_BUNDLE_ID": "io.put.dev.ios",
+  "PUTIO_IOS_URL_SCHEME": "putio-dev",
   "PUTIO_TVOS_BUNDLE_ID": "io.put.dev.tvos",
   "PUTIO_IOS_PROVISIONING_PROFILE": "",
   "PUTIO_WATCH_PROVISIONING_PROFILE": "",
@@ -178,7 +179,8 @@ let project = Project(
         "PUTIO_APP_STORE_ID": appStoreInfoPlist,
         "CFBundleURLTypes": [
           [
-            "CFBundleURLName": "putio", "CFBundleURLSchemes": ["putio"],
+            "CFBundleURLName": "putio",
+            "CFBundleURLSchemes": ["$(PUTIO_IOS_URL_SCHEME)", "$(PRODUCT_BUNDLE_IDENTIFIER).vlc"],
             "CFBundleTypeRole": "Viewer",
           ]
         ],

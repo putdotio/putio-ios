@@ -40,6 +40,7 @@ test("each platform builds its production identity with its own OAuth client", (
     "MARKETING_VERSION=1.0.0",
     "CURRENT_PROJECT_VERSION=261129.905",
     "PUTIO_IOS_BUNDLE_ID=io.put.putio",
+    "PUTIO_IOS_URL_SCHEME=putio",
     "PUTIO_OAUTH_CLIENT_ID=3001",
     "DEVELOPMENT_TEAM=TEAM123456",
     "PUTIO_SENTRY_DSN=https://canary-key@sentry.example/42",
