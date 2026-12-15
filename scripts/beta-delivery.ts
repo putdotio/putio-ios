@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
 export type Mode = "candidate" | "nightly";
 export type Platform = "IOS" | "TV_OS";
@@ -106,32 +105,4 @@ export function application(): string {
   const config: unknown = JSON.parse(readFileSync("Config/AppStore.json", "utf8"));
   if (!dictionary(config) || typeof config.appId !== "string" || !/^\d+$/.test(config.appId)) throw new Error("invalid app");
   return config.appId;
-}
-
-export function deliver(store: Store, app: string, platform: Platform, plan: Identity, groups: string[], ipa: string) {
-  checkGroups(store, app, groups);
-  const existing = inspect(store, app, platform, plan, groups);
-  if (existing.state !== "absent") throw new Error("build already exists; reconcile before retry");
-  store(["publish", "testflight", "--app", app, "--platform", platform, "--ipa", ipa, "--wait", "--timeout", "30m",
-    "--group", groups.join(","), "--notify"]);
-  const final = inspect(store, app, platform, plan, groups);
-  if (final.state !== "delivered") throw new Error(`${platform} delivery not confirmed: ${final.state}`);
-  return final.id;
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [command, ipa] = process.argv.slice(2);
-  const env = process.env;
-  if (command === "number") console.log(`build-number=${allocate(Date.now(), env.BUILD_FLOOR || "1")}`);
-  else {
-    const plan = identity({ mode: env.PUTIO_BETA_MODE, sha: env.SHA, version: env.PUTIO_BETA_VERSION, build: env.PUTIO_BETA_BUILD_NUMBER });
-    const app = application();
-    if (command === "deliver" && ipa && (env.ASC_PLATFORM === "IOS" || env.ASC_PLATFORM === "TV_OS")) {
-      deliver(asc, app, env.ASC_PLATFORM, plan, groupIDs(env.BETA_GROUPS ?? ""), ipa);
-    } else if (command === "candidate" && plan.mode === "candidate") {
-      for (const platform of ["IOS", "TV_OS"] as const) {
-        if (inspect(asc, app, platform, plan, []).state !== "delivered") throw new Error(`${platform} candidate not confirmed`);
-      }
-    } else throw new Error("invalid delivery command");
-  }
 }

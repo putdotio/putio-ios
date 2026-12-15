@@ -1,0 +1,102 @@
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { allocate, application, asc, dictionary, groupIDs, identity, type Mode } from "./beta-delivery.ts";
+import { cancel, ledger, reconcile, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
+
+type Git = (method: "GET" | "POST" | "PUT", path: string, body?: unknown) => unknown;
+const branch = "apple-delivery";
+const path = "contents/distribution.json";
+const git: Git = (method, endpoint, body) => {
+  const repository = process.env.GITHUB_REPOSITORY ?? "putdotio/putio-ios";
+  if (repository !== "putdotio/putio-ios") throw new Error("unexpected delivery repository");
+  const raw = execFileSync("gh", ["api", "--method", method, `repos/${repository}/${endpoint}`, ...(body ? ["--input", "-"] : [])],
+    { input: JSON.stringify(body), encoding: "utf8", timeout: 30_000 });
+  return JSON.parse(raw);
+};
+
+const content = (state: Ledger) => Buffer.from(JSON.stringify(ledger(state))).toString("base64");
+export function github(api: Git): Journal {
+  return {
+    read() {
+      const file = api("GET", `${path}?ref=${branch}`);
+      if (!dictionary(file) || file.encoding !== "base64" || typeof file.content !== "string") throw new Error("unreadable distribution state");
+      return ledger(JSON.parse(Buffer.from(file.content, "base64").toString("utf8")));
+    },
+    save(previous, next) {
+      if (next.revision !== previous.revision + 1) throw new Error("invalid revision");
+      const file = api("GET", `${path}?ref=${branch}`);
+      if (!dictionary(file) || typeof file.sha !== "string" || typeof file.content !== "string" ||
+        file.content.replace(/\s/g, "") !== content(previous)) throw new Error("distribution state changed");
+      api("PUT", path, { branch, sha: file.sha, message: "chore: record Apple delivery transition", content: content(next) });
+    },
+  };
+}
+
+export function currentHead(api: Git, expected: string) {
+  const head = api("GET", "branches/main");
+  if (!dictionary(head) || !dictionary(head.commit) || head.commit.sha !== expected) throw new Error("main moved");
+}
+
+function mode(raw: string | undefined): Mode {
+  if (raw === "candidate" || raw === "nightly") return raw;
+  throw new Error("missing delivery mode");
+}
+
+function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
+  const journal = github(git);
+  if (command === "initialize") {
+    const [sha, version, build, floor, confirmation] = rest;
+    const baseline = identity({ mode: arg, sha, version, build });
+    const state = ledger({ baseline, revision: 1, floor, candidate: null, pending: null, receipts: null });
+    if (confirmation !== "no-active-candidate") throw new Error("confirm that no candidate is active");
+    const head = git("GET", "branches/main");
+    if (!dictionary(head) || !dictionary(head.commit)) throw new Error("cannot resolve main");
+    const comparison = git("GET", `compare/${sha}...${head.commit.sha}`);
+    if (!dictionary(comparison) || !["ahead", "identical"].includes(String(comparison.status))) throw new Error("baseline not on main");
+    git("POST", "git/refs", { ref: `refs/heads/${branch}`, sha: head.commit.sha });
+    git("PUT", path, { branch, message: "chore: initialize Apple delivery", content: content(state) });
+    return;
+  }
+  if (command === "begin" && env.DRY_RUN === "true") {
+    console.log(`build-number=${allocate(Date.now(), "1")}`);
+    return;
+  }
+  const state = journal.read();
+  if (command === "inspect") return console.log(JSON.stringify(state, null, 2));
+  if (command === "cancel" || command === "release") {
+    if (!arg) throw new Error("supply the exact reserved build");
+    return journal.save(state, command === "cancel" ? cancel(state, arg) : release(state, arg, asc, application()));
+  }
+  if (command === "recover") {
+    const [platform, groups, decision] = rest;
+    if (!state.pending || state.pending.build !== arg || (platform !== "IOS" && platform !== "TV_OS")) throw new Error("wrong pending build");
+    return reconcile(journal, asc, application(), state.pending, platform, groupIDs(groups),
+      { confirmAbsent: decision === "confirmed-absent", beforeSend: () => { throw new Error("recovery cannot publish"); } });
+  }
+  if (command === "listing") {
+    if (state.pending || (state.candidate && state.candidate.version !== env.STORE_VERSION)) throw new Error("listing conflicts with delivery");
+    return;
+  }
+  const version = env.PUTIO_BETA_VERSION;
+  const sha = env.SHA;
+  if (!sha || !version) throw new Error("missing source or version");
+  const request = { mode: mode(env.PUTIO_BETA_MODE), version, sha };
+  if (command === "begin") {
+    if (env.DRY_RUN !== "false") throw new Error("expected an explicit distribution request");
+    currentHead(git, sha);
+    const next = reserve(state, request, groupIDs(env.BETA_GROUPS ?? ""), Date.now(), env.REPLACE_BUILD || undefined);
+    if (next !== state) journal.save(state, next);
+    console.log(`build-number=${next.floor}`);
+    return;
+  }
+  const plan = identity({ ...request, build: env.PUTIO_BETA_BUILD_NUMBER });
+  if (command === "candidate") return requireCandidate(state, plan);
+  if (command === "submit") return requireCandidate(state, plan, { store: asc, app: application() });
+  const platform = env.ASC_PLATFORM;
+  if (command !== "deliver" || !arg || (platform !== "IOS" && platform !== "TV_OS")) throw new Error("invalid journal command");
+  reconcile(journal, asc, application(), plan, platform, groupIDs(env.BETA_GROUPS ?? ""), {
+    ipa: arg, beforeSend: () => currentHead(git, sha),
+  });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2), process.env);
