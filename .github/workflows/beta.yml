@@ -18,7 +18,7 @@ on:
         default: true
         type: boolean
       groups:
-        description: Comma-separated TestFlight groups; empty uploads the build without distributing it
+        description: Comma-separated internal TestFlight group IDs, required for distribution
         required: false
         default: ""
         type: string
@@ -30,6 +30,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  PUTIO_BETA_MODE: candidate
   ASC_TELEMETRY_DISABLED: "1"
   ASC_SKILLS_AUTO_CHECK: "0"
 
@@ -58,6 +59,15 @@ jobs:
     outputs:
       build-number: ${{ steps.inputs.outputs.build-number }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.ref.outputs.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: "2026.12.7"
+          cache_save: false
+          install_args: node
       - name: Require a version with no upload yet
         if: ${{ !inputs.dry_run }}
         env:
@@ -74,9 +84,9 @@ jobs:
 
       - name: Pick the build number
         id: inputs
-        run: |
-          read -r day clock < <(date -u '+%y%m%d %H%M')
-          echo "build-number=$day.$((10#$clock))" >> "$GITHUB_OUTPUT"
+        env:
+          BUILD_FLOOR: ${{ vars.APPLE_BUILD_FLOOR }}
+        run: node scripts/beta-delivery.ts number >> "$GITHUB_OUTPUT"
 
   archive:
     name: ${{ matrix.name }} beta
@@ -163,15 +173,8 @@ jobs:
           ASC_BYPASS_KEYCHAIN: "1"
           ASC_PLATFORM: ${{ matrix.asc-platform }}
           BETA_GROUPS: ${{ inputs.groups }}
-        run: |
-          distribution=(--upload-only)
-          if [[ -n "$BETA_GROUPS" ]]; then
-            distribution=(--group "$BETA_GROUPS" --notify)
-          fi
-          app="$(jq -er .appId Config/AppStore.json)"
-          asc publish testflight --app "$app" --platform "$ASC_PLATFORM" \
-            --ipa "$RUNNER_TEMP/beta/$PUTIO_BETA_PLATFORM.ipa" --wait --timeout 30m \
-            "${distribution[@]}" --output markdown | tee -a "$GITHUB_STEP_SUMMARY"
+          SHA: ${{ needs.ref.outputs.sha }}
+        run: node scripts/beta-delivery.ts deliver "$RUNNER_TEMP/beta/$PUTIO_BETA_PLATFORM.ipa"
 
       - name: Delete the signing keychain
         if: always() && env.PUTIO_SIGNING_KEYCHAIN != ''
@@ -206,6 +209,7 @@ jobs:
           SHA: ${{ needs.ref.outputs.sha }}
         run: |
           tag="v$VERSION"
+          message="$(printf 'put.io %s\n\nBuild-Number: %s\nArtwork: Charcoal\nSource: %s' "$VERSION" "$BUILD_NUMBER" "$SHA")"
           if ref="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" 2>/dev/null)"; then
             if [ "$(jq -r .object.type <<< "$ref")" != tag ]; then
               echo "$tag already exists without a build number" >&2
@@ -213,13 +217,13 @@ jobs:
             fi
             existing="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<< "$ref")")"
             if [ "$(jq -r .object.sha <<< "$existing")" != "$SHA" ] \
-              || ! jq -r .message <<< "$existing" | grep -xF "Build-Number: $BUILD_NUMBER" > /dev/null; then
+              || [ "$(jq -r .message <<< "$existing")" != "$message" ]; then
               echo "$tag already exists for another commit or build" >&2
               exit 1
             fi
           else
             object="$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/tags" -f tag="$tag" -f object="$SHA" -f type=commit \
-              -f message="$(printf 'put.io %s\n\nBuild-Number: %s' "$VERSION" "$BUILD_NUMBER")" | jq -r .sha)"
+              -f message="$message" | jq -r .sha)"
             gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$object" > /dev/null
           fi
           echo "- Tagged \`$tag\` at \`$SHA\` (build $BUILD_NUMBER)" >> "$GITHUB_STEP_SUMMARY"

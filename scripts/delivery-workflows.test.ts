@@ -48,7 +48,7 @@ const attachSteps = submit.jobs.attach?.steps ?? [];
 
 test("a beta dry run uploads nothing, and only the uploads skip", () => {
   assert.equal(beta.on.workflow_dispatch?.inputs?.dry_run?.default, true);
-  const uploads = betaSteps.filter((step) => /asc publish|upload-dsyms/.test(step.run ?? ""));
+  const uploads = betaSteps.filter((step) => /beta-delivery.ts deliver|upload-dsyms/.test(step.run ?? ""));
   assert.equal(uploads.length, 2);
   assert.deepEqual(betaSteps.filter((step) => /inputs\.dry_run/.test(step.if ?? "")), uploads);
   for (const upload of uploads) assert.equal(upload.if, "${{ !inputs.dry_run }}", upload.name);
@@ -254,8 +254,8 @@ test("Store listing and Submit queue on one lock and never cancel each other", (
 const tagSha = "a".repeat(40);
 const tagEnv = { GH_TOKEN: "test-token", GITHUB_REPOSITORY: "putdotio/putio-ios", VERSION: "4.0.1" };
 const annotatedRef = JSON.stringify({ object: { type: "tag", sha: "d".repeat(40) } });
-const tagObject = (commit: string, build: string) =>
-  JSON.stringify({ object: { type: "commit", sha: commit }, message: `put.io 4.0.1\n\nBuild-Number: ${build}` });
+const tagObject = (commit: string, build: string, version = "4.0.1") =>
+  JSON.stringify({ object: { type: "commit", sha: commit }, message: `put.io ${version}\n\nBuild-Number: ${build}\nArtwork: Charcoal\nSource: ${commit}` });
 
 test("Beta refuses a version that already has an upload, before it builds", async (t) => {
   const job = beta.jobs.inputs;
@@ -309,7 +309,7 @@ test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", a
   assert.equal(created.status, 0, created.stderr);
   assert.ok(
     created.calls.includes(
-      `api --method POST repos/putdotio/putio-ios/git/tags -f tag=v4.0.1 -f object=${tagSha} -f type=commit -f message=put.io 4.0.1\n\nBuild-Number: 261206.1512\n`,
+      `api --method POST repos/putdotio/putio-ios/git/tags -f tag=v4.0.1 -f object=${tagSha} -f type=commit -f message=put.io 4.0.1\n\nBuild-Number: 261206.1512\nArtwork: Charcoal\nSource: ${tagSha}\n`,
     ),
     created.calls,
   );
@@ -359,11 +359,11 @@ test("Submit ships only the newest tagged upload and reads its build number from
 
   const newest = await run({});
   assert.equal(newest.status, 0, newest.stderr);
-  assert.equal(newest.output, "build_number=261206.1512\n");
+  assert.equal(newest.output, `sha=${tagSha}\nbuild_number=261206.1512\n`);
   assert.equal(newest.summary, "- `v4.0.1` names build 261206.1512\n");
   assert.doesNotMatch(newest.calls, /--method/);
 
-  const numeric = await run({ VERSION: "4.0.10", FAKE_REFS: `${refs} refs/tags/v4.0.9 refs/tags/v4.0.10` });
+  const numeric = await run({ VERSION: "4.0.10", FAKE_TAG: tagObject(tagSha, "301234.1.0", "4.0.10"), FAKE_REFS: `${refs} refs/tags/v4.0.9 refs/tags/v4.0.10` });
   assert.equal(numeric.status, 0, numeric.stderr);
 
   const refused: [Env, RegExp][] = [
@@ -374,6 +374,9 @@ test("Submit ships only the newest tagged upload and reads its build number from
     [{ FAKE_REF: JSON.stringify({ object: { type: "commit", sha: tagSha } }) }, /^v4\.0\.1 is not the annotated tag Beta creates, so it names no build$/m],
     [{ FAKE_TAG: JSON.stringify({ object: { type: "commit", sha: tagSha }, message: "put.io 4.0.1" }) }, /^v4\.0\.1 names no build number$/m],
     [{ FAKE_TAG: tagObject(tagSha, "latest") }, /^v4\.0\.1 names no build number$/m],
+    [{ FAKE_TAG: tagObject(tagSha, "301234.1.0").replace("Charcoal", "Starfield") }, /candidate identity mismatch/],
+    [{ FAKE_TAG: tagObject(tagSha, "301234.1.0").replace(tagSha, "d".repeat(40)) }, /candidate identity mismatch/],
+    [{ FAKE_TAG: tagObject(tagSha, "301234.1.0", "4.0.2") }, /candidate identity mismatch/],
   ];
   for (const [env, reason] of refused) {
     const result = await run(env);
