@@ -142,6 +142,91 @@ required journey or snapshot command. Proof and journey commands require a clean
 committed worktree. Publishing artifacts is a separate action; the pull request
 template names the upload route, and media never goes in the branch.
 
+## Apple distribution
+
+Only the owner runs [Beta](.github/workflows/beta.yml), [Store listing](.github/workflows/screenshots.yml)
+and [Submit](.github/workflows/submit.yml). [Nightly](.github/workflows/nightly.yml) is off by default.
+It checks main at 06:00 Istanbul time. Keep daily delivery off through the first controlled delivery.
+
+Use a trusted, up-to-date main checkout. Confirm the highest historical build across both platforms,
+the last commit, version and build actually delivered to both internal groups, and no active candidate.
+Initialize once with `MODE` set to `candidate` or `nightly`:
+
+```bash
+node scripts/beta-journal.ts initialize "$MODE" "$SHA" "$VERSION" "$BUILD" "$FLOOR" no-active-candidate
+node scripts/beta-journal.ts inspect
+```
+
+Keep the `apple-delivery` branch. Its versioned record serializes claims across runs.
+Never edit it by hand. Confirm release signing, tester groups, store permissions and the failure
+destination. Confirm this repository has access to the shared, selected-repository organization
+secret `SLACK_BOT_TOKEN`. Set repository variables:
+
+```bash
+gh variable set SLACK_CHANNEL_ID --body "$CHANNEL_ID"
+gh variable set APPLE_INTERNAL_GROUP_IDS --body "$INTERNAL_GROUP_IDS"
+gh variable set APPLE_NIGHTLY_VERSION --body "$OPEN_VERSION"
+gh variable set APPLE_NIGHTLY_ENABLED --body false
+```
+
+Use comma-separated internal group IDs. Choose an open marketing version on both platforms.
+For the first scheduled Starfield delivery, review the exact green main SHA and the diff
+from the last confirmed distribution. Arm only that unshipped SHA before the next tick:
+
+```bash
+gh variable set APPLE_NIGHTLY_FIRST_SHA --body "$REVIEWED_MAIN_SHA"
+```
+
+The first reservation consumes the one-time permission. A moved head cannot use it.
+Clear the variable after the tick, including on failure. Inspect both receipts and confirm
+artwork, internal delivery, notifications and failure routing before enabling daily runs:
+
+```bash
+gh variable delete APPLE_NIGHTLY_FIRST_SHA
+node scripts/beta-journal.ts inspect
+```
+
+Only after acceptance run `gh variable set APPLE_NIGHTLY_ENABLED --body true`.
+To stop, set `gh variable set APPLE_NIGHTLY_ENABLED --body false` and remove any first SHA.
+Do not rearm an interrupted first upload. Reconcile it below. If an upload was never sent,
+keep daily runs off and the reservation paused until the owner decides how to proceed.
+Wait for all writers to finish before recovery. Inspect the journal and both store records.
+Do not restart an uncertain upload. For regular deliveries, rerun failed jobs only at the
+same main SHA with the same inputs after resolving any uncertain state.
+A reporting failure does not require another upload.
+
+If both receipts exist and tagging failed, confirm the active candidate matches the run's
+commit, version and build. Retry only **Tag the uploaded commit** from the original Beta run:
+
+```bash
+gh run view "$RUN_ID" --json jobs --jq '.jobs[] | [.databaseId, .name, .conclusion]'
+gh run rerun --job "$TAG_JOB_ID"
+```
+
+The job accepts an identical annotated tag. Investigate a conflicting tag before retrying.
+A full rerun cannot reserve the same delivered candidate. Do not cancel or replace it to fix tagging.
+
+```bash
+node scripts/beta-journal.ts recover "$BUILD" IOS "$INTERNAL_GROUP_IDS"
+node scripts/beta-journal.ts recover "$BUILD" TV_OS "$INTERNAL_GROUP_IDS"
+```
+
+Run recovery only for an `uploading` platform. If the owner confirms Apple never received
+the binary, append `confirmed-absent` to that platform's command. A missing lookup alone is
+insufficient. If main moved after one receipt, leave that receipt intact. Reconcile each
+`uploading` platform first. If both receipts now exist, inspect the completed distribution.
+Otherwise cancel the partial build explicitly. Start a higher build for both platforms on
+green main. The previous complete distribution remains the baseline until both succeed.
+
+Beta reserves a candidate until the owner confirms release or cancels. For replacement,
+give Beta the active build in `replace_build` and a fresh version. Review submission or rejection
+keeps the reservation. After both platforms release the exact candidate, run
+`node scripts/beta-journal.ts release "$BUILD"`. Each platform must report `READY_FOR_DISTRIBUTION`
+and either no phased release or a linked `COMPLETE` rollout. For an active, paused, inactive
+or uncertain rollout, keep the pause and retry the release check after completion.
+For explicit abandonment only, run
+`node scripts/beta-journal.ts cancel "$BUILD"`. Cancellation does not recall a store upload.
+
 ## Pull requests
 
 Target `main` for the native rewrite. For changes to the shipping 3.x app,

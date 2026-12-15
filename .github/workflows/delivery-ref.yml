@@ -29,6 +29,16 @@ jobs:
     outputs:
       sha: ${{ steps.validate.outputs.sha }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.ref == 'refs/heads/main'
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        if: github.ref == 'refs/heads/main'
+        with:
+          version: "2026.12.7"
+          cache_save: false
+          install_args: node
       - name: Require main at the expected SHA with CI passed
         id: validate
         shell: bash
@@ -44,26 +54,4 @@ jobs:
             exit 1
           fi
 
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "version must look like 1.0.0" >&2
-            exit 1
-          fi
-
-          if [ "$EXPECTED_SHA" != "$RUN_SHA" ]; then
-            echo "This run is for $RUN_SHA, not the expected $EXPECTED_SHA" >&2
-            exit 1
-          fi
-
-          head="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)"
-          if [ "$head" != "$RUN_SHA" ]; then
-            echo "main moved to $head after this run started" >&2
-            exit 1
-          fi
-
-          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$RUN_SHA&event=push&status=success" --jq .total_count)"
-          if [ "$passed" = 0 ]; then
-            echo "CI has not passed on $RUN_SHA; wait for its push run or rerun it" >&2
-            exit 1
-          fi
-
-          echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"
+          node scripts/beta-nightly.ts >> "$GITHUB_OUTPUT"

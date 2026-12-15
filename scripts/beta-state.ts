@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { parseRemoteVersion } from "./app-store.ts";
 import { allocate, checkGroups, dictionary, groupIDs, identity, inspect, type Identity, type Mode, type Platform, type Store } from "./beta-delivery.ts";
 
 export type Result = "reserved" | "uploading" | { delivered: string };
@@ -10,6 +11,7 @@ export type Ledger = {
   receipts: Record<Platform, string> | null;
   pending: Intent | null;
   candidate: Identity | null;
+  firstSha?: string;
 };
 export type Journal = { read(): Ledger; save(previous: Ledger, next: Ledger): void };
 export const platforms = ["IOS", "TV_OS"] as const;
@@ -48,7 +50,9 @@ export function ledger(raw: unknown): Ledger {
     receipts = { IOS: ios.delivered, TV_OS: tv.delivered };
   }
   if (candidate && !pending && !receipts) throw new Error("missing candidate receipts");
-  return { revision: raw.revision, floor, baseline, pending, candidate, receipts };
+  const firstSha = raw.firstSha;
+  if (firstSha !== undefined && (typeof firstSha !== "string" || !/^[a-f0-9]{40}$/.test(firstSha))) throw new Error("invalid first delivery");
+  return { revision: raw.revision, floor, baseline, pending, candidate, receipts, ...(firstSha ? { firstSha } : {}) };
 }
 
 export function reserve(state: Ledger, request: { mode: Mode; version: string; sha: string }, groups: string[],
@@ -61,6 +65,7 @@ export function reserve(state: Ledger, request: { mode: Mode; version: string; s
   }
   if (state.candidate && (request.mode !== "candidate" || replace !== state.candidate.build)) throw new Error("candidate reserved");
   if (replace && state.candidate?.build !== replace) throw new Error("stale replacement");
+  if (replace && state.candidate?.version === request.version) throw new Error("replacement requires a new version");
   const plan = identity({ ...request, build: allocate(now, state.floor) });
   return ledger({ ...state, revision: state.revision + 1, floor: plan.build, candidate: plan.mode === "candidate" ? plan : null,
     pending: { ...plan, groups: key, IOS: "reserved", TV_OS: "reserved" } });
@@ -103,8 +108,9 @@ export function release(state: Ledger, build: string, store: Store, app: string)
     const row: unknown = response.data[0];
     if (!dictionary(row) || !dictionary(row.attributes) || row.attributes.platform !== platform || row.attributes.versionString !== state.candidate.version
       || row.attributes.appVersionState !== "READY_FOR_DISTRIBUTION" || !dictionary(row.relationships)) throw new Error("release not confirmed");
-    const { build: link, appStoreVersionPhasedRelease: phased } = row.relationships;
-    if (!dictionary(phased) || phased.data !== null || !dictionary(link) || !dictionary(link.data) || typeof link.data.id !== "string") {
+    const phased = parseRemoteVersion(response)?.phasedRelease;
+    const link = row.relationships.build;
+    if ((phased && phased.state !== "COMPLETE") || !dictionary(link) || !dictionary(link.data) || typeof link.data.id !== "string") {
       throw new Error("phased or uncertain release");
     }
     const id = link.data.id;

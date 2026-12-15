@@ -20,7 +20,9 @@ function explore(unsafe: boolean) {
       let result: Ledger;
       try {
         const input = unsafe && mode === "candidate" && state.pending?.mode === "nightly" ? { ...state, pending: null } : state;
-        result = reserve(input, request(mode), ["staff"], 1, !state.pending && mode === "candidate" ? state.candidate?.build : undefined);
+        const replacing = !state.pending && mode === "candidate" ? state.candidate?.build : undefined;
+        const version = replacing ? `4.0.${state.revision}` : state.pending?.version ?? request(mode).version;
+        result = reserve(input, { ...request(mode), version }, ["staff"], 1, replacing);
       } catch (error) {
         if (!blocked) throw error;
         continue;

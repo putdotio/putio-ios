@@ -42,9 +42,38 @@ const beta = await load("beta.yml");
 const listing = await load("screenshots.yml");
 const submit = await load("submit.yml");
 const deliveryRef = await load("delivery-ref.yml");
+const nightly = await load("nightly.yml");
 const betaSteps = beta.jobs.archive?.steps ?? [];
 const listingSteps = listing.jobs.listing?.steps ?? [];
 const attachSteps = submit.jobs.attach?.steps ?? [];
+
+test("the disabled schedule cannot queue a writer, mint signing credentials or notify Slack", () => {
+  assert.deepEqual(nightly.on, { schedule: [{ cron: "0 3 * * *" }] });
+  assert.equal(nightly.concurrency, undefined);
+  const { plan, notes, distribute, report } = nightly.jobs;
+  for (const gate of [plan, beta.jobs.ref, listing.jobs.ref, submit.jobs.inputs]) {
+    assert.match(gate.if ?? "", /github.repository == 'putdotio\/putio-ios' && github.ref == 'refs\/heads\/main'/);
+  }
+  for (const gate of [plan, beta.jobs.ref]) {
+    assert.match(gate.if ?? "", /vars.APPLE_NIGHTLY_ENABLED == 'true' && !vars.APPLE_NIGHTLY_FIRST_SHA/);
+    assert.match(gate.if ?? "", /vars.APPLE_NIGHTLY_ENABLED != 'true' && vars.APPLE_NIGHTLY_FIRST_SHA == github.sha/);
+  }
+  assert.doesNotMatch(JSON.stringify([plan, notes]), /secrets\.|environment":/);
+  assert.match(notes.if ?? "", /outputs.eligible == 'true'/);
+  const action = notes.steps?.find((s) => s.id === "notes");
+  assert.equal(action?.with?.base, "${{ needs.plan.outputs.base }}");
+  assert.equal(action?.with?.notes, undefined);
+  assert.equal(distribute.uses, "./.github/workflows/beta.yml");
+  assert.deepEqual(distribute.needs, ["plan", "notes"]);
+  assert.equal(distribute.if, "needs.plan.outputs.eligible == 'true'");
+  assert.match(report.if ?? "", /^failure\(\) && github.repository == 'putdotio\/putio-ios' && github.ref == 'refs\/heads\/main'/);
+  assert.deepEqual(report.needs, ["plan", "notes", "distribute"]);
+  assert.equal(report.steps?.length, 1);
+  assert.match(report.steps?.[0].uses ?? "", /actions\/slack@[a-f0-9]{40}$/);
+  assert.match(String(report.steps?.[0].with?.text), /github.repository.*env.STAGE.*env.RUN/);
+  assert.match(String(report.steps?.[0].with?.blocks), /header.*plain_text/);
+  assert.match(action?.uses ?? "", /actions\/beta-notes@[a-f0-9]{40}$/);
+});
 
 test("a beta dry run uploads nothing, and only the uploads skip", () => {
   assert.equal(beta.on.workflow_dispatch?.inputs?.dry_run?.default, true);
@@ -130,7 +159,7 @@ test("both platforms pass strict validation before either submits", () => {
 const fakeGh = `#!/bin/bash
 echo "$*" >> "$GH_LOG"
 case "$2" in
-  */branches/*) echo "$FAKE_HEAD" ;;
+  */branches/*) printf '{"commit":{"sha":"%s"}}\\n' "$FAKE_HEAD" ;;
   */actions/workflows/ci.yml/runs*) echo "$FAKE_PASSED" ;;
   *) exit 1 ;;
 esac
@@ -196,27 +225,33 @@ test("the delivery ref gate admits main at its head and refuses every other ref"
   assert.equal(gate?.env?.RUN_SHA, "${{ github.sha }}");
   const sha = "a".repeat(40);
   const execute = await stepRunner(t, gate?.run ?? "");
-  const validate = (ref: string, head = sha) =>
+  const validate = (ref: string, head = sha, event = "workflow_dispatch") =>
     execute({
       GH_TOKEN: "test-token",
       GITHUB_REPOSITORY: "putdotio/putio-ios",
       EXPECTED_SHA: sha,
       VERSION: "4.0.0",
       RUN_REF: ref,
+      GITHUB_EVENT_NAME: event,
       RUN_SHA: sha,
       FAKE_HEAD: head,
-      FAKE_PASSED: "1",
+      FAKE_PASSED: JSON.stringify({ workflow_runs: [{ head_sha: sha, head_branch: "main", event: "push",
+        head_repository: { full_name: "putdotio/putio-ios" }, status: "completed", conclusion: "success" }] }),
     });
 
   const admitted = await validate("refs/heads/main");
   assert.equal(admitted.status, 0, admitted.stderr);
-  assert.match(admitted.calls, /^api repos\/putdotio\/putio-ios\/branches\/main --jq \.commit\.sha$/m);
+  assert.match(admitted.calls, /^api repos\/putdotio\/putio-ios\/branches\/main$/m);
   assert.equal(admitted.output, `sha=${sha}\n`);
 
   const moved = await validate("refs/heads/main", "b".repeat(40));
   assert.equal(moved.status, 1);
-  assert.match(moved.stderr, /^main moved to b{40} after this run started$/m);
+  assert.match(moved.stderr, /main moved/);
   assert.equal(moved.output, "");
+  const stale = await validate("refs/heads/main", "b".repeat(40), "schedule");
+  assert.equal(stale.status, 0, stale.stderr);
+  assert.equal(stale.output, "");
+  assert.equal(beta.jobs.inputs.if, "needs.ref.outputs.sha != ''");
 
   for (const ref of refusedRefs) {
     const run = await validate(ref);
@@ -248,7 +283,7 @@ test("Submit runs only from main, and the release Environment loads only after t
 });
 
 test("Store listing and Submit queue on one lock and never cancel each other", () => {
-  for (const workflow of [listing, submit]) assert.deepEqual(workflow.concurrency, { group: "store-main", "cancel-in-progress": false });
+  for (const workflow of [listing, submit]) assert.deepEqual(workflow.concurrency, { group: "store-main", queue: "max" });
 });
 
 const tagSha = "a".repeat(40);
@@ -262,12 +297,12 @@ test("Beta refuses a version that already has an upload, before it builds", asyn
   assert.equal(job?.needs, "ref", "the ref gate checks the version's shape first");
   assert.deepEqual(
     beta.concurrency,
-    { group: "store-main", "cancel-in-progress": false },
+    { group: "store-main", queue: "max" },
     "a second Beta of one version must queue until the first has tagged it",
   );
   assert.ok([beta.jobs.archive?.needs].flat().includes("inputs"));
   const step = job?.steps?.find((value) => /git\/ref\/tags\/v\$VERSION/.test(value.run ?? ""));
-  assert.equal(step?.if, "${{ !inputs.dry_run }}");
+  assert.equal(step?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' }}");
   assert.equal(step?.env?.VERSION, "${{ inputs.version }}");
   const execute = await stepRunner(t, step?.run ?? "", fakeTagGh);
   const fresh = await execute({ ...tagEnv, FAKE_REF: "" });
@@ -285,7 +320,7 @@ test("Beta refuses a version that already has an upload, before it builds", asyn
 
 test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", async (t) => {
   const job = beta.jobs.tag;
-  assert.equal(job?.if, "${{ !inputs.dry_run }}", "a status function would tag a build one platform never uploaded");
+  assert.equal(job?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' }}", "only an owner candidate can consume the tag");
   assert.deepEqual(job?.needs, ["ref", "inputs", "archive"]);
   const mint = job?.steps?.find((step) => /actions\/create-github-app-token@/.test(step.uses ?? ""));
   assert.equal(mint?.id, "token");
@@ -337,6 +372,13 @@ test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", a
   const failed = await run({ FAKE_REF_STATUS: "1" });
   assert.equal(failed.status, 1);
   assert.equal(failed.summary, "");
+  const retry = await run({});
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.equal(retry.summary, created.summary);
+  const steps = job.steps ?? [];
+  const guard = steps.findIndex((step) => step.run === "node scripts/beta-journal.ts candidate");
+  assert.ok(guard >= 0 && guard < steps.findIndex((step) => step.id === "token"));
+  assert.doesNotMatch(JSON.stringify(steps), /beta-journal\.ts (begin|deliver)|beta-archive|publish testflight/);
 });
 
 test("Submit ships only the newest tagged upload and reads its build number from the tag", async (t) => {

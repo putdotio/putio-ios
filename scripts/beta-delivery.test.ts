@@ -3,6 +3,7 @@ import test from "node:test";
 import { allocate, groupIDs, identity, inspect, type Identity, type Platform, type Store } from "./beta-delivery.ts";
 import { cancel, ledger, reconcile, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
 import { github } from "./beta-journal.ts";
+import { eligible, testerNotes } from "./beta-nightly.ts";
 
 const plan = identity({ mode: "nightly", sha: "e".repeat(40), version: "4.0.0", build: "301234.1.0" });
 
@@ -137,6 +138,36 @@ test("crash after upload and lost response reconcile without a second upload", (
   assert.equal(journal.read().baseline.build, "1");
 });
 
+test("retrying an interrupted nightly reconciles both platforms and skips the completed range", () => {
+  const start = begin({ ...plan, sha: "f".repeat(40) });
+  const intent = identity(start.pending);
+  const journal = memory(start);
+  const ios = fixture("IOS", intent);
+  const tv = fixture("TV_OS", intent);
+  const attempt = (store: Store) => {
+    if (!eligible(journal.read(), intent.sha, () => ["Project.swift"])) return;
+    const config = { ...options, notes: testerNotes("• Fixed a playback issue.") };
+    reconcile(journal, ios.store, "42", intent, "IOS", ["staff"], config);
+    reconcile(journal, store, "42", intent, "TV_OS", ["staff"], config);
+  };
+  assert.throws(() => attempt((args) => {
+    const response = tv.store(args);
+    if (args[0] === "publish") throw new Error("interrupted");
+    return response;
+  }), /interrupted/);
+  const partial = journal.read();
+  assert.throws(() => reserve(partial, { ...intent, mode: "candidate" }, ["staff"], 2));
+  assert.equal(partial.baseline.build, "1");
+  assert.equal(partial.pending?.TV_OS, "uploading");
+  attempt(tv.store);
+  attempt(tv.store);
+  assert.deepEqual(journal.read().baseline, intent);
+  for (const platform of [ios, tv]) {
+    assert.equal(platform.sends.length, 1);
+    assert.ok(platform.sends[0].includes("--test-notes"));
+  }
+});
+
 test("writer conflicts fail before a stale claim can send", () => {
   const state = initial();
   const file = { encoding: "base64", content: Buffer.from(JSON.stringify(state)).toString("base64"), sha: "first" };
@@ -154,7 +185,49 @@ test("writer conflicts fail before a stale claim can send", () => {
   assert.throws(() => ledger({ ...state, baseline: null }));
 });
 
-test("only both released artifacts resume distribution, never submission or phased rollout", () => {
+test("failed tagging keeps the delivered candidate and blocks a full retry", () => {
+  const journal = memory(begin({ ...plan, mode: "candidate" }));
+  const intent = identity(journal.read().pending);
+  const ios = fixture("IOS", intent);
+  const tv = fixture("TV_OS", intent);
+  const archive = () => {
+    reconcile(journal, ios.store, "42", intent, "IOS", ["staff"], options);
+    reconcile(journal, tv.store, "42", intent, "TV_OS", ["staff"], options);
+  };
+  archive();
+  const delivered = journal.read();
+  requireCandidate(delivered, intent);
+  assert.throws(() => reserve(delivered, intent, ["staff"], 2), /candidate reserved/);
+  assert.throws(() => reserve(delivered, intent, ["staff"], 2, intent.build), /new version/);
+  assert.equal(eligible(delivered, "f".repeat(40), () => assert.fail()), false);
+  archive();
+  requireCandidate(journal.read(), intent);
+  assert.equal(journal.read(), delivered);
+  assert.deepEqual([ios.sends.length, tv.sends.length], [1, 1]);
+});
+
+test("main advancing after one receipt needs explicit abandonment and a new number", () => {
+  const journal = memory(begin({ ...plan, sha: "a".repeat(40) }));
+  const intent = identity(journal.read().pending);
+  const ios = fixture("IOS", intent);
+  const tv = fixture("TV_OS", intent);
+  reconcile(journal, ios.store, "42", intent, "IOS", ["staff"], options);
+  const partial = journal.read();
+  const next = { ...intent, sha: "b".repeat(40) };
+  assert.throws(() => eligible(partial, next.sha, () => []), /interrupted/);
+  assert.throws(() => reserve(partial, next, ["staff"], 2), /reconcile/);
+  assert.throws(() => reconcile(journal, tv.store, "42", intent, "TV_OS", ["staff"], {
+    ...options, beforeSend() { throw new Error("main moved"); },
+  }), /main moved/);
+  assert.equal(journal.read(), partial);
+  assert.deepEqual([ios.sends.length, tv.sends.length], [1, 0]);
+  const resumed = reserve(cancel(partial, intent.build), next, ["staff"], 1);
+  assert.deepEqual(resumed.baseline, initial().baseline);
+  assert.equal(resumed.floor, allocate(1, intent.build));
+  assert.equal(resumed.pending?.IOS, "reserved");
+});
+
+test("both exact builds must be released with no rollout or a confirmed complete rollout", () => {
   const start = begin({ ...plan, mode: "candidate" });
   const intent = identity(start.pending);
   const journal = memory(start);
@@ -162,16 +235,25 @@ test("only both released artifacts resume distribution, never submission or phas
     reconcile(journal, fixture(platform, intent).store, "42", intent, platform, ["staff"], options);
   }
   const state = journal.read();
-  const status = (tv: string, phased: unknown = null): Store => (args) => {
+  const status = (tv: string, phased: unknown = null, resources: unknown[] = []): Store => (args) => {
     const id = args[args.indexOf("--platform") + 1];
-    return { data: [{ attributes: { platform: id, versionString: intent.version, appVersionState: id === "IOS" ? "READY_FOR_DISTRIBUTION" : tv },
-      relationships: { build: { data: { id } }, appStoreVersionPhasedRelease: { data: phased } } }],
-      included: [{ type: "builds", id, attributes: { version: intent.build, buildAudienceType: "APP_STORE_ELIGIBLE" } }] };
+    return { data: [{ id: `version-${id}`, attributes: { platform: id, versionString: intent.version, appVersionState: id === "IOS" ? "READY_FOR_DISTRIBUTION" : tv },
+      relationships: { build: { data: { id } }, appStoreVersionPhasedRelease: { data: id === "IOS" ? null : phased } } }],
+      included: [{ type: "builds", id, attributes: { version: intent.build, buildAudienceType: "APP_STORE_ELIGIBLE" } }, ...resources] };
   };
   for (const value of ["WAITING_FOR_REVIEW", "REJECTED", "PENDING_DEVELOPER_RELEASE"]) {
     assert.throws(() => release(state, intent.build, status(value), "42"));
   }
   assert.throws(() => release(state, intent.build, status("READY_FOR_DISTRIBUTION", { id: "halted" }), "42"));
+  const link = { type: "appStoreVersionPhasedReleases", id: "rollout" };
+  const phase = (phasedReleaseState: string) => ({ ...link, attributes: { phasedReleaseState } });
+  const complete = phase("COMPLETE");
+  for (const resources of [[], [{ ...complete, id: "other" }], [complete, phase("PAUSED")],
+    ...["INACTIVE", "PAUSED", "ACTIVE", "UNKNOWN"].map((value) => [phase(value)])]) {
+    assert.throws(() => release(state, intent.build, status("READY_FOR_DISTRIBUTION", link, resources), "42"));
+    assert.deepEqual(state.candidate, intent);
+  }
+  assert.equal(release(state, intent.build, status("READY_FOR_DISTRIBUTION", link, [complete]), "42").candidate, null);
   assert.equal(release(state, intent.build, status("READY_FOR_DISTRIBUTION"), "42").candidate, null);
   const replaced = reserve(state, { ...intent, version: "4.0.1" }, ["staff"], 2, intent.build);
   assert.throws(() => requireCandidate(replaced, intent));

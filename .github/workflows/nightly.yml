@@ -1,0 +1,99 @@
+name: Apple nightly
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+
+permissions: {}
+
+jobs:
+  plan:
+    if: >-
+      github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' &&
+      ((vars.APPLE_NIGHTLY_ENABLED == 'true' && !vars.APPLE_NIGHTLY_FIRST_SHA) ||
+      (vars.APPLE_NIGHTLY_ENABLED != 'true' && vars.APPLE_NIGHTLY_FIRST_SHA == github.sha))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      eligible: ${{ steps.plan.outputs.eligible }}
+      base: ${{ steps.plan.outputs.base }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: "2026.12.7"
+          cache_save: false
+          install_args: node
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPLE_NIGHTLY_ENABLED: ${{ vars.APPLE_NIGHTLY_ENABLED }}
+          APPLE_NIGHTLY_FIRST_SHA: ${{ vars.APPLE_NIGHTLY_FIRST_SHA }}
+          APPLE_NIGHTLY_VERSION: ${{ vars.APPLE_NIGHTLY_VERSION }}
+        run: node scripts/beta-journal.ts plan >> "$GITHUB_OUTPUT"
+
+  notes:
+    needs: plan
+    if: needs.plan.outputs.eligible == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    outputs:
+      text: ${{ steps.notes.outputs.notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: notes
+        uses: putdotio/.github/.github/actions/beta-notes@c7b4bc5334a6065fc3d27658ddc2e0cd4fa14f99 # v3.1.0
+        with:
+          app: put.io for iPhone, iPad and Apple TV
+          base: ${{ needs.plan.outputs.base }}
+          max-length: "4000"
+
+  distribute:
+    needs: [plan, notes]
+    if: needs.plan.outputs.eligible == 'true'
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/beta.yml # zizmor: ignore[self-repository]
+    with:
+      expected_sha: ${{ github.sha }}
+      version: ${{ needs.plan.outputs.version }}
+      groups: ${{ vars.APPLE_INTERNAL_GROUP_IDS }}
+      base: ${{ needs.plan.outputs.base }}
+      notes: ${{ needs.notes.outputs.text }}
+
+  report:
+    needs: [plan, notes, distribute]
+    if: failure() && github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    permissions: {}
+    env:
+      STAGE: ${{ needs.plan.result == 'failure' && 'eligibility' || needs.notes.result == 'failure' && 'tester notes' || 'distribution' }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: putdotio/.github/.github/actions/slack@c7b4bc5334a6065fc3d27658ddc2e0cd4fa14f99 # v3.1.0
+        with:
+          bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
+          channel-id: ${{ vars.SLACK_CHANNEL_ID }}
+          text: "${{ github.repository }}: nightly ${{ env.STAGE }} failed. Inspect delivery state before retrying. ${{ env.RUN }}"
+          blocks: |
+            [
+              {"type":"header","text":{"type":"plain_text","text":"Apple nightly failed"}},
+              {"type":"section","text":{"type":"plain_text","text":"${{ github.repository }} · ${{ env.STAGE }}\nInspect delivery state before retrying."}},
+              {"type":"divider"}
+            ]

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { allocate, application, asc, dictionary, groupIDs, identity, type Mode } from "./beta-delivery.ts";
 import { cancel, ledger, reconcile, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
+import { green, permission, permitted, read, testerNotes } from "./beta-nightly.ts";
 
 type Git = (method: "GET" | "POST" | "PUT", path: string, body?: unknown) => unknown;
 const branch = "apple-delivery";
@@ -32,9 +33,9 @@ export function github(api: Git): Journal {
   };
 }
 
-export function currentHead(api: Git, expected: string) {
-  const head = api("GET", "branches/main");
-  if (!dictionary(head) || !dictionary(head.commit) || head.commit.sha !== expected) throw new Error("main moved");
+function ready(sha: string, nightly: boolean) {
+  if (nightly && !permission(process.env, sha)) throw new Error("nightly disabled");
+  if (!green(read, sha)) throw new Error("main moved or its current CI is not green");
 }
 
 function mode(raw: string | undefined): Mode {
@@ -61,7 +62,15 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
     console.log(`build-number=${allocate(Date.now(), "1")}`);
     return;
   }
+  if (command === "plan" && (!permission(env, env.GITHUB_SHA ?? "") || !green(read, env.GITHUB_SHA ?? ""))) return;
   const state = journal.read();
+  if (command === "plan") {
+    if (!permitted(state, env, env.GITHUB_SHA ?? "")) return;
+    const version = state.pending?.version ?? (env.APPLE_NIGHTLY_VERSION || state.baseline.version);
+    identity({ ...state.baseline, version });
+    console.log(`base=${state.baseline.sha}\nversion=${version}\neligible=true`);
+    return;
+  }
   if (command === "inspect") return console.log(JSON.stringify(state, null, 2));
   if (command === "cancel" || command === "release") {
     if (!arg) throw new Error("supply the exact reserved build");
@@ -83,9 +92,13 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
   const request = { mode: mode(env.PUTIO_BETA_MODE), version, sha };
   if (command === "begin") {
     if (env.DRY_RUN !== "false") throw new Error("expected an explicit distribution request");
-    currentHead(git, sha);
+    const nightly = request.mode === "nightly";
+    if (nightly && (state.baseline.sha !== env.NOTES_BASE || !permitted(state, env, sha))) return;
+    if (nightly) {
+      if (!green(read, sha)) return;
+    } else ready(sha, false);
     const next = reserve(state, request, groupIDs(env.BETA_GROUPS ?? ""), Date.now(), env.REPLACE_BUILD || undefined);
-    if (next !== state) journal.save(state, next);
+    if (next !== state) journal.save(state, nightly && permission(env, sha) === "first" ? { ...next, firstSha: sha } : next);
     console.log(`build-number=${next.floor}`);
     return;
   }
@@ -95,7 +108,8 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
   const platform = env.ASC_PLATFORM;
   if (command !== "deliver" || !arg || (platform !== "IOS" && platform !== "TV_OS")) throw new Error("invalid journal command");
   reconcile(journal, asc, application(), plan, platform, groupIDs(env.BETA_GROUPS ?? ""), {
-    ipa: arg, beforeSend: () => currentHead(git, sha),
+    ipa: arg, beforeSend: () => ready(sha, plan.mode === "nightly"),
+    notes: plan.mode === "nightly" ? testerNotes(env.TEST_NOTES ?? "") : undefined,
   });
 }
 

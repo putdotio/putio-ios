@@ -22,7 +22,7 @@ permissions: {}
 
 concurrency:
   group: store-main
-  cancel-in-progress: false
+  queue: max
 
 env:
   ASC_TELEMETRY_DISABLED: "1"
@@ -34,6 +34,7 @@ defaults:
 
 jobs:
   ref:
+    if: github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main'
     name: Validate ref
     uses: ./.github/workflows/delivery-ref.yml # zizmor: ignore[self-repository]
     permissions:
