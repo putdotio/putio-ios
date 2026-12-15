@@ -84,17 +84,9 @@ enum PutioRuntimeFactory {
         let signOutIntentStore: PutioSignOutIntentStore
         var accountSnapshotStore: PutioAccountSnapshotStore?
         if scenario == .filesBrowser || scenario == .deviceSignIn {
-          let keychain = PutioKeychainTokenStore(service: harnessKeychainService)
+          let keychain = seededKeychain
           let arguments = ProcessInfo.processInfo.arguments
           accountSnapshotStore = harnessAccountSnapshotStore
-          if arguments.contains(signedOutAtLaunchArgument) {
-            try? keychain.clear()
-          }
-          if arguments.contains(savedCredentialAtLaunchArgument) {
-            try? keychain.write(HarnessSeededAPI.token)
-            harnessSignOutIntentStore.setPending(false)
-            accountSnapshotStore?.clear()
-          }
           let failsCredentialRead = arguments.contains(credentialReadFailsOnceArgument)
           let failsRemovalMark = arguments.contains("--putio-harness-fail-removal-mark-once")
           tokenStore =
@@ -174,6 +166,20 @@ enum PutioRuntimeFactory {
     static let signedOutAtLaunchArgument = "--putio-harness-signed-out-at-launch"
     static let savedCredentialAtLaunchArgument = "--putio-harness-saved-credential-at-launch"
     static let credentialReadFailsOnceArgument = "--putio-harness-credential-read-fails-once"
+
+    @MainActor
+    private static let seededKeychain: PutioKeychainTokenStore = {
+      let keychain = PutioKeychainTokenStore(service: harnessKeychainService)
+      if HarnessLaunch.arguments.contains(signedOutAtLaunchArgument) {
+        try? keychain.clear()
+      }
+      if HarnessLaunch.arguments.contains(savedCredentialAtLaunchArgument) {
+        try? keychain.write(HarnessSeededAPI.token)
+        harnessSignOutIntentStore.setPending(false)
+        harnessAccountSnapshotStore?.clear()
+      }
+      return keychain
+    }()
 
     // Harness sign-in still round-trips the keychain for cold restore, but
     // never under the real login's item, which a proof run would overwrite
