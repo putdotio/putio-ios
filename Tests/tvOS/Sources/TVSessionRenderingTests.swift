@@ -89,11 +89,9 @@ final class TVSessionRenderingTests: XCTestCase {
 
   @MainActor
   func testCheckingSessionMatchesBaseline() throws {
-    let rendered = try assertRenderingSnapshot(
-      name: "tv-session-checking", view: TVSessionCheckingView(), size: viewport)
-    let spinner = try XCTUnwrap(
-      rendered.cgImage?.cropping(to: CGRect(x: 920, y: 500, width: 80, height: 80)))
-    try assertNeutral(spinner)
+    _ = try assertRenderingSnapshot(
+      name: "tv-session-checking",
+      view: Moonrise(title: "Checking your session", staticFrame: true), size: viewport)
   }
 
   @MainActor

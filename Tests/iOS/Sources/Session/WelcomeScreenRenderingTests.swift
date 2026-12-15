@@ -70,6 +70,13 @@ final class WelcomeScreenRenderingTests: XCTestCase {
   }
 
   @MainActor
+  func testReducedMotionRestore() throws {
+    let view = Moonrise(title: "Restoring your session…", staticFrame: true)
+    _ = try assertRenderingSnapshot(name: "phone", view: Self.phone(view), size: Self.phoneSize)
+    _ = try assertRenderingSnapshot(name: "tablet", view: Self.pad(view), size: Self.padSize)
+  }
+
+  @MainActor
   func testSessionProgressKeepsTheWordmarkAndCentresTheSpinner() throws {
     let states = [
       ("session-restoring", SessionProgressScreen(title: "Restoring your session…")),
