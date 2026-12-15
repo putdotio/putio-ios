@@ -53,7 +53,13 @@
   }
 
   private struct MoonriseFrame {
-    static let artwork = Bundle.main.object(forInfoDictionaryKey: "PutioArtwork") as? String
+    private enum Artwork: String {
+      case blueprint, starfield, charcoal
+    }
+    private static let artwork =
+      Artwork(
+        rawValue: (Bundle.main.object(forInfoDictionaryKey: "PutioArtwork") as? String)?
+          .lowercased() ?? "") ?? .charcoal
     let time: Double
     let height: Double
     let regular: Bool
@@ -83,7 +89,7 @@
     }
 
     func draw(in context: GraphicsContext) {
-      let blueprint = Self.artwork == "Blueprint"
+      let blueprint = Self.artwork == .blueprint
       var logo = context.resolve(
         Image("MoonriseLogo").renderingMode(blueprint ? .template : .original))
       if blueprint { logo.shading = .color(.white) }
@@ -103,11 +109,11 @@
         c.draw(logo, in: frame)
       }
       switch Self.artwork {
-      case "Blueprint":
+      case .blueprint:
         penPlotter(context, part)
-      case "Starfield":
+      case .starfield:
         encounter(context, part)
-      default:
+      case .charcoal:
         pixelDrop(context, part)
       }
     }
