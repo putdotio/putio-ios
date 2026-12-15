@@ -178,7 +178,8 @@ let project = Project(
         "PUTIO_APP_STORE_ID": appStoreInfoPlist,
         "CFBundleURLTypes": [
           [
-            "CFBundleURLName": "putio", "CFBundleURLSchemes": ["putio"],
+            "CFBundleURLName": "putio",
+            "CFBundleURLSchemes": ["putio", "$(PRODUCT_BUNDLE_IDENTIFIER).vlc"],
             "CFBundleTypeRole": "Viewer",
           ]
         ],

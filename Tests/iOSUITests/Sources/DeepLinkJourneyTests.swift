@@ -34,6 +34,8 @@ final class DeepLinkJourneyTests: XCTestCase {
     try open("putio://put.io/settings")
     XCTAssertTrue(app.navigationBars["Account"].appears(within: 10))
     XCTAssertFalse(app.textFields["security.link-code"].exists)
+    try open("io.put.dev.ios.vlc:///files/410")
+    XCTAssertTrue(element("files.screen.410").appears(within: 10))
     try open("putio:///files/411")
     XCTAssertTrue(element("video.error").appears(within: 10))
     app.buttons["Try again"].tap()

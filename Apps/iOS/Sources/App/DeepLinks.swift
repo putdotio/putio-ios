@@ -18,11 +18,15 @@ enum PutioDeepLink: Equatable {
 
   static func parse(_ url: URL) -> Self? {
     guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-      let scheme = components.scheme?.lowercased(), ["putio", "https"].contains(scheme)
+      let scheme = components.scheme?.lowercased()
     else { return nil }
     let host = components.host?.lowercased() ?? ""
     let ownedHost = host == "put.io" || host.hasSuffix(".put.io")
-    guard scheme == "putio" || ownedHost, host != "auth" else { return nil }
+    let vlcReturn = scheme == PutioVLCHandoff.returnScheme
+    guard scheme == "putio" || (scheme == "https" && ownedHost) || vlcReturn,
+      host != "auth"
+    else { return nil }
+    if vlcReturn && (!host.isEmpty || !components.path.hasPrefix("/files/")) { return nil }
     guard components.user == nil, components.password == nil, components.port == nil,
       components.fragment == nil, components.percentEncodedPath == components.path,
       components.percentEncodedHost == components.host

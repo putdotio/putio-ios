@@ -3,7 +3,7 @@ import Observation
 
 /// The VLC handoff contract: `vlc-x-callback://x-callback-url/stream?url=…`
 /// streams the tokened download URL, and `x-success` brings the user back to
-/// the file's folder when this bundle registers the `putio` scheme.
+/// the file's folder when this bundle registers its VLC return scheme.
 public enum PutioVLCHandoff {
   public static let scheme = "vlc-x-callback"
   public static let probeURL = URL(string: "\(scheme)://x-callback-url/stream")!
@@ -13,15 +13,18 @@ public enum PutioVLCHandoff {
     String(localized: "VLC isn’t installed", bundle: .module)
   }
 
-  public static func streamURL(for source: URL, returnTo folderID: PutioFileID?) -> URL? {
+  public static func streamURL(
+    for source: URL, returnTo folderID: PutioFileID?, returnScheme: String?
+  ) -> URL? {
     var components = URLComponents()
     components.scheme = scheme
     components.host = "x-callback-url"
     components.path = "/stream"
     var items = [URLQueryItem(name: "url", value: encoded(source.absoluteString))]
-    if let folderID {
+    if let folderID, let returnScheme {
       items.append(
-        URLQueryItem(name: "x-success", value: encoded("putio:///files/\(folderID.rawValue)")))
+        URLQueryItem(
+          name: "x-success", value: encoded("\(returnScheme):///files/\(folderID.rawValue)")))
     }
     components.percentEncodedQueryItems = items
     return components.url
@@ -35,13 +38,14 @@ public enum PutioVLCHandoff {
     return value.addingPercentEncoding(withAllowedCharacters: allowed)
   }
 
-  /// Nightly installs beside the store app without the `putio` scheme, so its
-  /// handoff omits the return link instead of bouncing into the wrong app.
-  public static func registersPutioScheme(bundle: Bundle = .main) -> Bool {
-    let types = bundle.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? []
+  public static var returnScheme: String? {
+    guard let identifier = Bundle.main.bundleIdentifier,
+      let types = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]]
+    else { return nil }
+    let scheme = identifier + ".vlc"
     return types.contains { type in
-      (type["CFBundleURLSchemes"] as? [String])?.contains("putio") == true
-    }
+      (type["CFBundleURLSchemes"] as? [String])?.contains(scheme) == true
+    } ? scheme : nil
   }
 }
 
@@ -106,16 +110,16 @@ public final class PutioExternalPlaybackModel {
   public private(set) var openedRequestCount = 0
   private let opener: PutioExternalURLOpening
   private let resolve: PutioExternalPlaybackResolve
-  private let returnsToFolder: Bool
+  private let returnScheme: String?
   private var generation: UInt64 = 0
 
   public init(
     opener: PutioExternalURLOpening,
-    returnsToFolder: Bool = PutioVLCHandoff.registersPutioScheme(),
+    returnScheme: String? = PutioVLCHandoff.returnScheme,
     resolve: @escaping PutioExternalPlaybackResolve
   ) {
     self.opener = opener
-    self.returnsToFolder = returnsToFolder
+    self.returnScheme = returnScheme
     self.resolve = resolve
   }
 
@@ -140,7 +144,7 @@ public final class PutioExternalPlaybackModel {
       guard request == generation else { return }
       guard
         let url = PutioVLCHandoff.streamURL(
-          for: source.url, returnTo: returnsToFolder ? route.item.parentID : nil)
+          for: source.url, returnTo: route.item.parentID, returnScheme: returnScheme)
       else {
         report(.refused, for: route)
         return

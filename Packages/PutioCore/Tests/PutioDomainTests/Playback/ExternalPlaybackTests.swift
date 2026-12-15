@@ -44,19 +44,22 @@ final class ExternalPlaybackTests: XCTestCase {
   func testStreamURLSurvivesVLCsQueryParsing() async throws {
     let source = URL(string: "https://api.put.io/v2/files/412/download?oauth_token=secret&mp4=1")!
     let url = try XCTUnwrap(
-      PutioVLCHandoff.streamURL(for: source, returnTo: PutioFileID(rawValue: 410)))
+      PutioVLCHandoff.streamURL(
+        for: source, returnTo: PutioFileID(rawValue: 410), returnScheme: "io.put.putio.vlc"))
     XCTAssertTrue(url.absoluteString.hasPrefix("vlc-x-callback://x-callback-url/stream?"))
     XCTAssertEqual(
-      vlcParameters(url), ["url": source.absoluteString, "x-success": "putio:///files/410"])
+      vlcParameters(url),
+      ["url": source.absoluteString, "x-success": "io.put.putio.vlc:///files/410"])
 
-    let detached = try XCTUnwrap(PutioVLCHandoff.streamURL(for: source, returnTo: nil))
+    let detached = try XCTUnwrap(
+      PutioVLCHandoff.streamURL(for: source, returnTo: .root, returnScheme: nil))
     XCTAssertEqual(vlcParameters(detached), ["url": source.absoluteString])
   }
 
   func testInstalledHandoffOpensTheOriginalStreamOnce() async throws {
     let opener = Opener()
     var resolved = 0
-    let model = PutioExternalPlaybackModel(opener: opener, returnsToFolder: true) { _ in
+    let model = PutioExternalPlaybackModel(opener: opener, returnScheme: "io.put.putio.vlc") { _ in
       resolved += 1
       return self.source
     }
@@ -72,12 +75,12 @@ final class ExternalPlaybackTests: XCTestCase {
       handoff.queryItems?.first { $0.name == "url" }?.value,
       "https://api.put.io/v2/files/412/download?oauth_token=secret")
     XCTAssertEqual(
-      handoff.queryItems?.first { $0.name == "x-success" }?.value, "putio:///files/410")
+      handoff.queryItems?.first { $0.name == "x-success" }?.value, "io.put.putio.vlc:///files/410")
   }
 
   func testMissingVLCSkipsResolutionAndOffersTheStore() async {
     let opener = Opener()
-    let model = PutioExternalPlaybackModel(opener: opener, returnsToFolder: true) { _ in
+    let model = PutioExternalPlaybackModel(opener: opener, returnScheme: "io.put.putio.vlc") { _ in
       XCTFail("resolved a file for a missing VLC")
       return self.source
     }
@@ -101,7 +104,7 @@ final class ExternalPlaybackTests: XCTestCase {
       PutioDownloadTokenUnavailable(), PutioRuntimeError.transient, PutioRuntimeError.rateLimited,
       PutioRuntimeError.notFound, PutioRuntimeError.invalidResponse,
     ]
-    let model = PutioExternalPlaybackModel(opener: opener, returnsToFolder: false) { _ in
+    let model = PutioExternalPlaybackModel(opener: opener, returnScheme: nil) { _ in
       if !errors.isEmpty { throw errors.removeFirst() }
       return self.source
     }
@@ -132,7 +135,7 @@ final class ExternalPlaybackTests: XCTestCase {
 
   func testSessionLossShowsNothing() async {
     let opener = Opener()
-    let model = PutioExternalPlaybackModel(opener: opener, returnsToFolder: false) { _ in
+    let model = PutioExternalPlaybackModel(opener: opener, returnScheme: nil) { _ in
       throw PutioRuntimeError.sessionExpired
     }
     await model.open(route())
@@ -145,7 +148,7 @@ final class ExternalPlaybackTests: XCTestCase {
     let opener = Opener()
     let gate = Gate()
     var attempts = 0
-    let model = PutioExternalPlaybackModel(opener: opener, returnsToFolder: false) { _ in
+    let model = PutioExternalPlaybackModel(opener: opener, returnScheme: nil) { _ in
       attempts += 1
       if attempts == 1 {
         await gate.wait()
@@ -178,7 +181,7 @@ final class ExternalPlaybackTests: XCTestCase {
 
   func testNonMediaRoutesAreIgnored() async {
     let opener = Opener()
-    let model = PutioExternalPlaybackModel(opener: opener, returnsToFolder: false) { _ in
+    let model = PutioExternalPlaybackModel(opener: opener, returnScheme: nil) { _ in
       XCTFail("resolved a preview route")
       return self.source
     }
