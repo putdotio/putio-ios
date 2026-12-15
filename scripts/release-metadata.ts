@@ -86,15 +86,16 @@ export const readCatalogIcons = (app: string): string[] | undefined =>
 
 export type Artwork = "Charcoal" | "Blueprint" | "Starfield";
 
-export const artworkProblems = (built: CatalogAsset[], expected: CatalogAsset[], tv: boolean): string[] => {
+export const artworkProblems = (built: CatalogAsset[], expected: CatalogAsset[], tv: boolean, artwork: Artwork): string[] => {
   const images = (assets: CatalogAsset[]) => assets.filter(({ name, type }) => tv
-    ? type === "Image" && /^(App Icon( - App Store)?\/(Back|Front)\/Content|Top Shelf Image( Wide)?)$/.test(name)
+    ? type === "Image" && /^(App Icon( - App Store)?\/(Back|Scenery|Front)\/Content|Top Shelf Image( Wide)?)$/.test(name)
     : type === "Icon Image" && name === "AppIcon");
   const actual = images(built);
   const reference = images(expected);
   const key = (asset: CatalogAsset) => `${asset.name} ${asset.width}px`;
   const problems = new Set<string>();
-  if (new Set(reference.map(key)).size !== (tv ? 10 : 1)) problems.add("incomplete reference artwork");
+  const count = tv ? (artwork === "Starfield" ? 13 : 10) : 1;
+  if (new Set(reference.map(key)).size !== count) problems.add("incomplete reference artwork");
   for (const [from, to] of [[reference, actual], [actual, reference]]) {
     for (const image of from) {
       if (!image.digest || !to.some((other) => key(other) === key(image) && other.digest === image.digest)) {
@@ -124,7 +125,7 @@ export const validateArtwork = (app: string, plist: unknown, artwork: Artwork): 
       join(output, folder, `${artwork}.xcassets`)]);
     const catalog = readCatalog(app);
     const problems = tv ? tvIconProblems(plist, catalog) : iconProblems(plist, readCatalogIcons(app));
-    return [...problems, ...artworkProblems(catalog ?? [], readCatalog(output) ?? [], tv)];
+    return [...problems, ...artworkProblems(catalog ?? [], readCatalog(output) ?? [], tv, artwork)];
   } finally {
     rmSync(output, { recursive: true, force: true });
   }

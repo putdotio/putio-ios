@@ -6,10 +6,28 @@ import { artworkProblems, iconProblems, metadataProblems, tvIconProblems } from 
 test("matching icon names cannot hide a different rendition, even beside the right one", () => {
   const icon = { type: "Icon Image", name: "AppIcon", width: 1024, digest: "charcoal" };
   const wrong = { ...icon, digest: "starfield" };
-  assert.deepEqual(artworkProblems([icon], [icon], false), []);
+  assert.deepEqual(artworkProblems([icon], [icon], false, "Charcoal"), []);
   for (const catalog of [[wrong], [icon, wrong], [], [{ ...icon, digest: undefined }]]) {
-    assert.match(artworkProblems(catalog, [icon], false).join(), /AppIcon 1024px/);
+    assert.match(artworkProblems(catalog, [icon], false, "Charcoal").join(), /AppIcon 1024px/);
   }
+});
+
+test("Starfield requires matching scenery in both TV stacks and at each scale", () => {
+  const image = (name: string, width: number) => ({ type: "Image", name, width, digest: `${name}-${width}` });
+  const expected = [
+    ...["Front", "Scenery", "Back"].flatMap((layer) => [
+      image(`App Icon/${layer}/Content`, 400), image(`App Icon/${layer}/Content`, 800),
+      image(`App Icon - App Store/${layer}/Content`, 1280),
+    ]),
+    ...[1, 2].flatMap((scale) => [image("Top Shelf Image", 1920 * scale), image("Top Shelf Image Wide", 2320 * scale)]),
+  ];
+  assert.deepEqual(artworkProblems(expected, expected, true, "Starfield"), []);
+  for (const layer of expected.filter((item) => item.name.includes("/Scenery/"))) {
+    const wrong = expected.map((item) => item === layer ? { ...item, digest: "inverted" } : item);
+    assert.match(artworkProblems(wrong, expected, true, "Starfield").join(), /Scenery/);
+  }
+  const missing = expected.filter((item) => !item.name.includes("/Scenery/"));
+  assert.match(artworkProblems(missing, missing, true, "Starfield").join(), /incomplete/);
 });
 
 const expected = { version: "9.9.9", build: "42" };
