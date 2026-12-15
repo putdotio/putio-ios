@@ -82,22 +82,46 @@ func moonrise(at catalog: URL, name: String) throws {
   }
 }
 
+func addScenery(to stack: URL) throws {
+  let middle = "Scenery.imagestacklayer"
+  try files.copyItem(
+    at: stack.appendingPathComponent("Front.imagestacklayer"),
+    to: stack.appendingPathComponent(middle))
+  let contents = """
+    {"info":{"author":"xcode","version":1},"layers":[
+      {"filename":"Front.imagestacklayer"},
+      {"filename":"\(middle)"},
+      {"filename":"Back.imagestacklayer"}]}
+    """
+  try contents.write(
+    to: stack.appendingPathComponent("Contents.json"), atomically: true, encoding: .utf8)
+}
+
 func television(at catalog: URL, blueprint: Bool) throws {
   let tile = try image(blueprint ? "blueprint-grid.png" : "nightly-starfield.png")
   let logo = try image("logo-retro-dark.svg")
   let moon = try image("nightly-fullmoon.png")
   let saucer = try image("nightly-saucer.png")
+  if !blueprint {
+    for path in try files.subpathsOfDirectory(atPath: catalog.path)
+    where path.hasSuffix(".imagestack") {
+      try addScenery(to: catalog.appendingPathComponent(path))
+    }
+  }
   for path in try files.subpathsOfDirectory(atPath: catalog.path) where path.hasSuffix(".png") {
     let url = catalog.appendingPathComponent(path)
-    let front = url.lastPathComponent.hasPrefix("front")
-    let back = url.lastPathComponent.hasPrefix("back")
-    let shelf = !front && !back
+    let front = path.contains("/Front.imagestacklayer/")
+    let back = path.contains("/Back.imagestacklayer/")
+    let scenery = path.contains("/Scenery.imagestacklayer/")
+    let shelf = !front && !back && !scenery
     let original = try NSBitmapImageRep(data: Data(contentsOf: url))
     guard let original else { throw CocoaError(.fileReadCorruptFile) }
     let size = NSSize(width: original.pixelsWide, height: original.pixelsHigh)
-    try render(url, size: size, alpha: front) { rect in
+    try render(url, size: size, alpha: front || scenery) { rect in
       let h = rect.height
-      if !front {
+      let width = shelf ? h * 8 / 3 : rect.width
+      let inset = (rect.width - width) / 2
+      if back || shelf {
         let color =
           blueprint
           ? NSColor(srgbRed: 25 / 255, green: 121 / 255, blue: 230 / 255, alpha: 1)
@@ -105,21 +129,31 @@ func television(at catalog: URL, blueprint: Bool) throws {
         color.setFill()
         rect.fill()
         let step = h * (blueprint ? 0.08 : 0.8)
-        for x in stride(from: CGFloat.zero, to: rect.width, by: step) {
+        let origin = !blueprint && inset > 0 ? inset - step : 0
+        for x in stride(from: origin, to: rect.width, by: step) {
           for y in stride(from: CGFloat.zero, to: h, by: step) {
             tile.draw(in: NSRect(x: x, y: y, width: step, height: step))
           }
         }
-        if !blueprint {
-          moon.draw(
-            in: NSRect(x: rect.midX - h * 0.61, y: h * 0.69, width: h * 0.18, height: h * 0.18))
-        }
       }
-      if !back {
-        let width = h * (shelf ? 1.1 : 0.96)
-        let height = width * 112 / 376
+      if !blueprint && (scenery || shelf) {
+        let diameter = h * (shelf ? 0.28 : 0.22)
+        let moonX = max(width * 0.13 - diameter / 2, width * 0.08)
+        moon.draw(
+          in: NSRect(
+            x: inset + moonX, y: h * (shelf ? 0.05 : 0.1), width: diameter, height: diameter))
+        let shipWidth = width * 0.2
+        let shipHeight = shipWidth * saucer.size.height / saucer.size.width
+        saucer.draw(
+          in: NSRect(
+            x: inset + width * (shelf ? 0.75 : 0.72),
+            y: h * 0.8 - shipHeight / 2, width: shipWidth, height: shipHeight))
+      }
+      if front || shelf {
+        let logoWidth = blueprint ? h * (shelf ? 1.1 : 0.96) : width * (shelf ? 0.52 : 0.6875)
+        let height = logoWidth * 112 / 376
         let frame = NSRect(
-          x: rect.midX - width / 2, y: rect.midY - height / 2, width: width, height: height)
+          x: rect.midX - logoWidth / 2, y: rect.midY - height / 2, width: logoWidth, height: height)
         NSGraphicsContext.current?.cgContext.beginTransparencyLayer(auxiliaryInfo: nil)
         logo.draw(in: frame)
         if blueprint {
@@ -127,10 +161,6 @@ func television(at catalog: URL, blueprint: Bool) throws {
           frame.fill(using: .sourceIn)
         }
         NSGraphicsContext.current?.cgContext.endTransparencyLayer()
-        if !blueprint {
-          saucer.draw(
-            in: NSRect(x: rect.midX + h * 0.23, y: h * 0.12, width: h * 0.32, height: h * 0.1475))
-        }
       }
     }
   }
