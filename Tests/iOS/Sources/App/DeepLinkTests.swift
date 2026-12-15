@@ -7,6 +7,16 @@ import XCTest
 
 @MainActor
 final class DeepLinkTests: XCTestCase {
+  func testDevelopmentBuildLeavesPublicLinksToTheStoreApp() throws {
+    let types = try XCTUnwrap(
+      Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]])
+    let schemes = types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
+    XCTAssertTrue(schemes.contains("putio-dev"))
+    XCTAssertFalse(schemes.contains("putio"))
+    XCTAssertEqual(PutioDeepLink.parse(try XCTUnwrap(URL(string: "putio-dev://history"))), .history)
+    XCTAssertNil(PutioDeepLink.parse(try XCTUnwrap(URL(string: "putio-dev://auth"))))
+  }
+
   func testVLCReturnOnlyAcceptsThisAppsFilePaths() throws {
     let scheme = try XCTUnwrap(PutioVLCHandoff.returnScheme)
     XCTAssertEqual(scheme, "io.put.dev.ios.vlc")

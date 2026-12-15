@@ -15,7 +15,7 @@ final class DeepLinkJourneyTests: XCTestCase {
   }
 
   func testColdWarmAndSignedOutLinksUseExistingScreens() throws {
-    try openCold("putio:///files/410")
+    try openCold("putio-dev:///files/410")
     signIn()
     XCTAssertTrue(element("link.loading").appears(within: 5))
     screenshot("runtime-deep-link-loading")
@@ -26,34 +26,34 @@ final class DeepLinkJourneyTests: XCTestCase {
     XCTAssertTrue(element("files.item.411").exists)
     screenshot("runtime-deep-link-folder")
 
-    try open("putio:///link?code=ab12cd")
+    try open("putio-dev:///link?code=ab12cd")
     let linkCode = app.textFields["security.link-code"]
     XCTAssertTrue(linkCode.appears(within: 10))
     XCTAssertEqual(linkCode.value as? String, "AB12CD", "the link did not prefill its code")
     // An account link returns the stack to its root.
-    try open("putio://put.io/settings")
+    try open("putio-dev://put.io/settings")
     XCTAssertTrue(app.navigationBars["Account"].appears(within: 10))
     XCTAssertFalse(app.textFields["security.link-code"].exists)
     try open("io.put.dev.ios.vlc:///files/410")
     XCTAssertTrue(element("files.screen.410").appears(within: 10))
-    try open("putio:///files/411")
+    try open("putio-dev:///files/411")
     XCTAssertTrue(element("video.error").appears(within: 10))
     app.buttons["Try again"].tap()
     app.answerResumePrompt()
     XCTAssertTrue(element("video.ready").appears(within: 15))
-    try open("putio://history")
+    try open("putio-dev://history")
     XCTAssertTrue(element("history.item.810").appears(within: 10))
     XCTAssertTrue(element("video.ready").disappears(within: 5))
 
-    try open("putio:///files/413")
+    try open("putio-dev:///files/413")
     XCTAssertTrue(element("preview.screen.413").appears(within: 10))
     XCTAssertTrue(element("preview.document").appears(within: 10))
     app.buttons["preview.back"].tap()
     XCTAssertTrue(element("preview.screen.413").disappears(within: 5))
     // Nothing is queued, so the item link falls back to the Downloads list.
-    try open("putio:///downloads/411")
+    try open("putio-dev:///downloads/411")
     XCTAssertTrue(element("downloads.screen").appears(within: 10))
-    try open("putio:///downloads/abc")
+    try open("putio-dev:///downloads/abc")
     XCTAssertTrue(
       app.staticTexts["This link can’t be opened in this app yet."].appears(within: 5))
     app.buttons["link.close"].tap()
@@ -67,7 +67,7 @@ final class DeepLinkJourneyTests: XCTestCase {
 
     app.terminate()
     app.launchArguments.append("--putio-harness-link-restoration")
-    try openCold("putio:///files/412")
+    try openCold("putio-dev:///files/412")
     app.answerResumePrompt()
     XCTAssertTrue(element("video.error").appears(within: 10))
     app.buttons["Try again"].tap()
@@ -83,26 +83,26 @@ final class DeepLinkJourneyTests: XCTestCase {
 
     app.terminate()
     app.launchArguments.removeAll { $0 == "--putio-harness-link-restoration" }
-    try openCold("putio:///account")
+    try openCold("putio-dev:///account")
     XCTAssertTrue(app.navigationBars["Account"].appears(within: 10))
     XCTAssertFalse(element("auth.sign-in").exists)
     signOut()
-    try open("putio://history")
+    try open("putio-dev://history")
     XCTAssertTrue(element("auth.sign-in").appears(within: 5))
     XCTAssertFalse(element("history.item.810").exists)
     signIn()
     XCTAssertTrue(element("history.item.810").appears(within: 10))
-    try open("putio:///account")
+    try open("putio-dev:///account")
     signOut()
 
     app.terminate()
-    try openCold("putio:///link")
+    try openCold("putio-dev:///link")
     signIn()
     XCTAssertTrue(app.textFields["security.link-code"].appears(within: 10))
 
-    try open("putio:///files/0")
+    try open("putio-dev:///files/0")
     XCTAssertTrue(element("files.item.412").appears(within: 10))
-    try open("putio:///link")
+    try open("putio-dev:///link")
     XCTAssertTrue(app.textFields["security.link-code"].appears(within: 10))
     XCTAssertTrue(app.textFields["security.link-code"].becomesHittable(within: 5))
     app.navigationBars.buttons["BackButton"].tap()

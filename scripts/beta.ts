@@ -87,7 +87,7 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
     destination: "generic/platform=iOS",
     bundleSetting: "PUTIO_IOS_BUNDLE_ID",
     oauthClientId: "3001",
-    settings: [`PUTIO_APP_STORE_ID=${appStoreId}`],
+    settings: [`PUTIO_APP_STORE_ID=${appStoreId}`, "PUTIO_IOS_URL_SCHEME=putio"],
     values: [
       developmentTeam,
       sentryDsn,

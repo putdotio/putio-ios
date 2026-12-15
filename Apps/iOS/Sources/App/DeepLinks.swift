@@ -23,7 +23,8 @@ enum PutioDeepLink: Equatable {
     let host = components.host?.lowercased() ?? ""
     let ownedHost = host == "put.io" || host.hasSuffix(".put.io")
     let vlcReturn = scheme == PutioVLCHandoff.returnScheme
-    guard scheme == "putio" || (scheme == "https" && ownedHost) || vlcReturn,
+    let developmentLink = scheme == "putio-dev" && Bundle.main.bundleIdentifier == "io.put.dev.ios"
+    guard scheme == "putio" || developmentLink || (scheme == "https" && ownedHost) || vlcReturn,
       host != "auth"
     else { return nil }
     if vlcReturn && (!host.isEmpty || !components.path.hasPrefix("/files/")) { return nil }
