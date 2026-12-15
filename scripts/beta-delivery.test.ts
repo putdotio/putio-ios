@@ -3,6 +3,7 @@ import test from "node:test";
 import { allocate, groupIDs, identity, inspect, type Identity, type Platform, type Store } from "./beta-delivery.ts";
 import { cancel, ledger, reconcile, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
 import { github } from "./beta-journal.ts";
+import { eligible, testerNotes } from "./beta-nightly.ts";
 
 const plan = identity({ mode: "nightly", sha: "e".repeat(40), version: "4.0.0", build: "301234.1.0" });
 
@@ -135,6 +136,36 @@ test("crash after upload and lost response reconcile without a second upload", (
   assert.equal(f.sends.length, 1);
   assert.equal(journal.read().pending?.TV_OS, "reserved");
   assert.equal(journal.read().baseline.build, "1");
+});
+
+test("retrying an interrupted nightly reconciles both platforms and skips the completed range", () => {
+  const start = begin({ ...plan, sha: "f".repeat(40) });
+  const intent = identity(start.pending);
+  const journal = memory(start);
+  const ios = fixture("IOS", intent);
+  const tv = fixture("TV_OS", intent);
+  const attempt = (store: Store) => {
+    if (!eligible(journal.read(), intent.sha, () => ["Project.swift"])) return;
+    const config = { ...options, notes: testerNotes("• Fixed a playback issue.") };
+    reconcile(journal, ios.store, "42", intent, "IOS", ["staff"], config);
+    reconcile(journal, store, "42", intent, "TV_OS", ["staff"], config);
+  };
+  assert.throws(() => attempt((args) => {
+    const response = tv.store(args);
+    if (args[0] === "publish") throw new Error("interrupted");
+    return response;
+  }), /interrupted/);
+  const partial = journal.read();
+  assert.throws(() => reserve(partial, { ...intent, mode: "candidate" }, ["staff"], 2));
+  assert.equal(partial.baseline.build, "1");
+  assert.equal(partial.pending?.TV_OS, "uploading");
+  attempt(tv.store);
+  attempt(tv.store);
+  assert.deepEqual(journal.read().baseline, intent);
+  for (const platform of [ios, tv]) {
+    assert.equal(platform.sends.length, 1);
+    assert.ok(platform.sends[0].includes("--test-notes"));
+  }
 });
 
 test("writer conflicts fail before a stale claim can send", () => {

@@ -142,6 +142,53 @@ required journey or snapshot command. Proof and journey commands require a clean
 committed worktree. Publishing artifacts is a separate action; the pull request
 template names the upload route, and media never goes in the branch.
 
+## Apple distribution
+
+Only the owner runs [Beta](.github/workflows/beta.yml), [Store listing](.github/workflows/screenshots.yml)
+and [Submit](.github/workflows/submit.yml). [Nightly](.github/workflows/nightly.yml) is off by default.
+It checks main at 06:00 Istanbul time. Keep it off through the first controlled delivery.
+
+Use a trusted, up-to-date main checkout. Confirm the highest historical build across both platforms,
+the last commit, version and build actually delivered to both internal groups, and no active candidate.
+Initialize once with `MODE` set to `candidate` or `nightly`:
+
+```bash
+node scripts/beta-journal.ts initialize "$MODE" "$SHA" "$VERSION" "$BUILD" "$FLOOR" no-active-candidate
+node scripts/beta-journal.ts inspect
+```
+
+Keep the `apple-delivery` branch. Its versioned record serializes claims across runs.
+Never edit it by hand. Confirm release signing, tester groups, store permissions and the failure
+destination. Set `SLACK_BOT_TOKEN` through the Actions secret settings. Set repository variables:
+
+```bash
+gh variable set SLACK_CHANNEL_ID --body "$CHANNEL_ID"
+gh variable set APPLE_INTERNAL_GROUP_IDS --body "$INTERNAL_GROUP_IDS"
+gh variable set APPLE_NIGHTLY_VERSION --body "$OPEN_VERSION"
+gh variable set APPLE_NIGHTLY_ENABLED --body true
+```
+
+Use comma-separated internal group IDs. Choose an open marketing version on both platforms.
+To stop new nightlies, run `gh variable set APPLE_NIGHTLY_ENABLED --body false`.
+Wait for all writers to finish before recovery. Inspect the journal and both store records.
+Do not restart an uncertain upload. Rerun failed jobs at the same main SHA with the same inputs.
+For a failed tag, rerun only the failed job. A reporting failure does not require another upload.
+
+```bash
+node scripts/beta-journal.ts recover "$BUILD" IOS "$INTERNAL_GROUP_IDS"
+node scripts/beta-journal.ts recover "$BUILD" TV_OS "$INTERNAL_GROUP_IDS"
+```
+
+Run recovery only for an `uploading` platform. If the owner confirms Apple never received
+the binary, append `confirmed-absent` to that platform's command. A missing lookup alone is
+insufficient. If main moved, reconcile first, then explicitly cancel and start a new build.
+
+Beta reserves a candidate until the owner confirms release or cancels. For replacement,
+give Beta the active build in `replace_build` and a fresh version. Review submission or rejection
+keeps the reservation. After both platforms release the exact candidate, run
+`node scripts/beta-journal.ts release "$BUILD"`. For explicit abandonment only, run
+`node scripts/beta-journal.ts cancel "$BUILD"`. Cancellation does not recall a store upload.
+
 ## Pull requests
 
 Target `main` for the native rewrite. For changes to the shipping 3.x app,

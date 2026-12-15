@@ -2,6 +2,26 @@ name: Beta
 run-name: Beta ${{ inputs.version }} from ${{ inputs.expected_sha }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
 on:
+  workflow_call:
+    inputs:
+      expected_sha:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      groups:
+        required: true
+        type: string
+      base:
+        required: true
+        type: string
+      notes:
+        required: true
+        type: string
+      dry_run:
+        default: false
+        type: boolean
   workflow_dispatch:
     inputs:
       expected_sha:
@@ -34,7 +54,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PUTIO_BETA_MODE: candidate
+  PUTIO_BETA_MODE: ${{ github.event_name == 'schedule' && 'nightly' || 'candidate' }}
   ASC_TELEMETRY_DISABLED: "1"
   ASC_SKILLS_AUTO_CHECK: "0"
 
@@ -45,6 +65,7 @@ defaults:
 jobs:
   ref:
     name: Validate ref
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.APPLE_NIGHTLY_ENABLED == 'true')
     uses: ./.github/workflows/delivery-ref.yml # zizmor: ignore[self-repository]
     permissions:
       actions: read
@@ -59,6 +80,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: write
     outputs:
       build-number: ${{ steps.inputs.outputs.build-number }}
@@ -66,6 +88,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.ref.outputs.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
@@ -73,7 +96,7 @@ jobs:
           cache_save: false
           install_args: node
       - name: Require a version with no upload yet
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' }}
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
@@ -95,15 +118,19 @@ jobs:
           BETA_GROUPS: ${{ inputs.groups }}
           REPLACE_BUILD: ${{ inputs.replace_build }}
           DRY_RUN: ${{ inputs.dry_run }}
+          NOTES_BASE: ${{ inputs.base }}
+          APPLE_NIGHTLY_ENABLED: ${{ vars.APPLE_NIGHTLY_ENABLED }}
         run: node scripts/beta-journal.ts begin >> "$GITHUB_OUTPUT"
 
   archive:
     name: ${{ matrix.name }} beta
     needs: [ref, inputs]
+    if: needs.inputs.outputs.build-number != ''
     runs-on: xcode-27
     environment: release
     timeout-minutes: 120
     permissions:
+      actions: read
       contents: write
     strategy:
       max-parallel: 1
@@ -182,6 +209,8 @@ jobs:
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
           ASC_BYPASS_KEYCHAIN: "1"
           ASC_PLATFORM: ${{ matrix.asc-platform }}
+          TEST_NOTES: ${{ inputs.notes }}
+          APPLE_NIGHTLY_ENABLED: ${{ vars.APPLE_NIGHTLY_ENABLED }}
           BETA_GROUPS: ${{ inputs.groups }}
           SHA: ${{ needs.ref.outputs.sha }}
           GH_TOKEN: ${{ github.token }}
@@ -194,7 +223,7 @@ jobs:
 
   tag:
     name: Tag the uploaded commit
-    if: ${{ !inputs.dry_run }}
+    if: ${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' }}
     needs: [ref, inputs, archive]
     runs-on: ubuntu-26.04
     environment: release

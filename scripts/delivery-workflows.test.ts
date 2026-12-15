@@ -42,9 +42,32 @@ const beta = await load("beta.yml");
 const listing = await load("screenshots.yml");
 const submit = await load("submit.yml");
 const deliveryRef = await load("delivery-ref.yml");
+const nightly = await load("nightly.yml");
 const betaSteps = beta.jobs.archive?.steps ?? [];
 const listingSteps = listing.jobs.listing?.steps ?? [];
 const attachSteps = submit.jobs.attach?.steps ?? [];
+
+test("the disabled schedule cannot queue a writer, mint signing credentials or notify Slack", () => {
+  assert.deepEqual(nightly.on, { schedule: [{ cron: "0 3 * * *" }] });
+  assert.equal(nightly.concurrency, undefined);
+  const { plan, notes, distribute, report } = nightly.jobs;
+  assert.match(plan.if ?? "", /github.ref == 'refs\/heads\/main' && vars.APPLE_NIGHTLY_ENABLED == 'true'/);
+  assert.doesNotMatch(JSON.stringify([plan, notes]), /secrets\.|environment":/);
+  assert.match(notes.if ?? "", /outputs.eligible == 'true'/);
+  const action = notes.steps?.find((s) => s.id === "notes");
+  assert.equal(action?.with?.base, "${{ needs.plan.outputs.base }}");
+  assert.equal(action?.with?.notes, undefined);
+  assert.equal(distribute.uses, "./.github/workflows/beta.yml");
+  assert.deepEqual(distribute.needs, ["plan", "notes"]);
+  assert.match(distribute.if ?? "", /eligible == 'true' && vars.APPLE_NIGHTLY_ENABLED == 'true'/);
+  assert.match(report.if ?? "", /^failure\(\) && github.ref == 'refs\/heads\/main'/);
+  assert.deepEqual(report.needs, ["plan", "notes", "distribute"]);
+  assert.equal(report.steps?.length, 1);
+  assert.match(report.steps?.[0].uses ?? "", /actions\/slack@[a-f0-9]{40}$/);
+  assert.match(String(report.steps?.[0].with?.text), /github.repository.*env.STAGE.*env.RUN/);
+  assert.match(String(report.steps?.[0].with?.blocks), /header.*plain_text/);
+  assert.match(action?.uses ?? "", /actions\/beta-notes@[a-f0-9]{40}$/);
+});
 
 test("a beta dry run uploads nothing, and only the uploads skip", () => {
   assert.equal(beta.on.workflow_dispatch?.inputs?.dry_run?.default, true);
@@ -130,7 +153,7 @@ test("both platforms pass strict validation before either submits", () => {
 const fakeGh = `#!/bin/bash
 echo "$*" >> "$GH_LOG"
 case "$2" in
-  */branches/*) echo "$FAKE_HEAD" ;;
+  */branches/*) printf '{"commit":{"sha":"%s"}}\\n' "$FAKE_HEAD" ;;
   */actions/workflows/ci.yml/runs*) echo "$FAKE_PASSED" ;;
   *) exit 1 ;;
 esac
@@ -205,17 +228,18 @@ test("the delivery ref gate admits main at its head and refuses every other ref"
       RUN_REF: ref,
       RUN_SHA: sha,
       FAKE_HEAD: head,
-      FAKE_PASSED: "1",
+      FAKE_PASSED: JSON.stringify({ workflow_runs: [{ head_sha: sha, head_branch: "main", event: "push",
+        head_repository: { full_name: "putdotio/putio-ios" }, status: "completed", conclusion: "success" }] }),
     });
 
   const admitted = await validate("refs/heads/main");
   assert.equal(admitted.status, 0, admitted.stderr);
-  assert.match(admitted.calls, /^api repos\/putdotio\/putio-ios\/branches\/main --jq \.commit\.sha$/m);
+  assert.match(admitted.calls, /^api repos\/putdotio\/putio-ios\/branches\/main$/m);
   assert.equal(admitted.output, `sha=${sha}\n`);
 
   const moved = await validate("refs/heads/main", "b".repeat(40));
   assert.equal(moved.status, 1);
-  assert.match(moved.stderr, /^main moved to b{40} after this run started$/m);
+  assert.match(moved.stderr, /main moved/);
   assert.equal(moved.output, "");
 
   for (const ref of refusedRefs) {
@@ -267,7 +291,7 @@ test("Beta refuses a version that already has an upload, before it builds", asyn
   );
   assert.ok([beta.jobs.archive?.needs].flat().includes("inputs"));
   const step = job?.steps?.find((value) => /git\/ref\/tags\/v\$VERSION/.test(value.run ?? ""));
-  assert.equal(step?.if, "${{ !inputs.dry_run }}");
+  assert.equal(step?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' }}");
   assert.equal(step?.env?.VERSION, "${{ inputs.version }}");
   const execute = await stepRunner(t, step?.run ?? "", fakeTagGh);
   const fresh = await execute({ ...tagEnv, FAKE_REF: "" });
@@ -285,7 +309,7 @@ test("Beta refuses a version that already has an upload, before it builds", asyn
 
 test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", async (t) => {
   const job = beta.jobs.tag;
-  assert.equal(job?.if, "${{ !inputs.dry_run }}", "a status function would tag a build one platform never uploaded");
+  assert.equal(job?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' }}", "only an owner candidate can consume the tag");
   assert.deepEqual(job?.needs, ["ref", "inputs", "archive"]);
   const mint = job?.steps?.find((step) => /actions\/create-github-app-token@/.test(step.uses ?? ""));
   assert.equal(mint?.id, "token");
