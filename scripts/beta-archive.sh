@@ -42,6 +42,7 @@ fi
 
 node scripts/beta.ts export-options "$platform" >"$output/ExportOptions.plist"
 plutil -lint "$output/ExportOptions.plist" >/dev/null
+node scripts/beta.ts validate-export "$output/ExportOptions.plist"
 xcodebuild -exportArchive -quiet \
   -archivePath "$archive" \
   -exportOptionsPlist "$output/ExportOptions.plist" \

@@ -21,6 +21,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  PUTIO_BETA_MODE: candidate
+  PUTIO_BETA_VERSION: ${{ inputs.version }}
   ASC_TELEMETRY_DISABLED: "1"
   ASC_SKILLS_AUTO_CHECK: "0"
 
@@ -37,6 +39,7 @@ jobs:
       contents: read
     outputs:
       build_number: ${{ steps.tag.outputs.build_number }}
+      sha: ${{ steps.tag.outputs.sha }}
     steps:
       - name: Require main and a version
         env:
@@ -71,12 +74,19 @@ jobs:
             echo "$tag is not the annotated tag Beta creates, so it names no build" >&2
             exit 1
           fi
-          message="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<< "$ref")" --jq .message)"
+          record="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<< "$ref")")"
+          message="$(jq -er .message <<< "$record")"
+          sha="$(jq -er '.object | select(.type == "commit") | .sha' <<< "$record")"
           build_number="$(sed -n 's/^Build-Number: //p' <<< "$message")"
-          if ! [[ "$build_number" =~ ^[0-9]{6}\.(0|[1-9][0-9]{0,3})$ ]]; then
+          if ! [[ "$build_number" =~ ^[1-9][0-9]{0,5}(\.(0|[1-9][0-9]{0,5})){1,2}$ ]]; then
             echo "$tag names no build number" >&2
             exit 1
           fi
+          if ! [[ "$sha" =~ ^[a-f0-9]{40}$ ]] || [ "$message" != "$(printf 'put.io %s\n\nBuild-Number: %s\nArtwork: Charcoal\nSource: %s' "$VERSION" "$build_number" "$sha")" ]; then
+            echo "candidate identity mismatch" >&2
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
           echo "- \`$tag\` names build $build_number" >> "$GITHUB_STEP_SUMMARY"
 
@@ -115,6 +125,16 @@ jobs:
           version: "2026.12.7"
           cache_save: false
           install_args: node github:rorkai/App-Store-Connect-CLI
+
+      - &confirm-candidate
+        name: Confirm the candidate on both platforms
+        env:
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+          SHA: ${{ needs.inputs.outputs.sha }}
+          PUTIO_BETA_BUILD_NUMBER: ${{ needs.inputs.outputs.build_number }}
+        run: node scripts/beta-delivery.ts candidate
 
       - name: Check the listing and the build
         if: inputs.dry_run
@@ -168,6 +188,8 @@ jobs:
           version: "2026.12.7"
           cache_save: false
           install_args: node github:rorkai/App-Store-Connect-CLI
+
+      - *confirm-candidate
 
       - name: Submit for App Review
         env:
