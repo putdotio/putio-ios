@@ -48,7 +48,7 @@ const attachSteps = submit.jobs.attach?.steps ?? [];
 
 test("a beta dry run uploads nothing, and only the uploads skip", () => {
   assert.equal(beta.on.workflow_dispatch?.inputs?.dry_run?.default, true);
-  const uploads = betaSteps.filter((step) => /beta-delivery.ts deliver|upload-dsyms/.test(step.run ?? ""));
+  const uploads = betaSteps.filter((step) => /beta-journal.ts deliver|upload-dsyms/.test(step.run ?? ""));
   assert.equal(uploads.length, 2);
   assert.deepEqual(betaSteps.filter((step) => /inputs\.dry_run/.test(step.if ?? "")), uploads);
   for (const upload of uploads) assert.equal(upload.if, "${{ !inputs.dry_run }}", upload.name);
@@ -262,7 +262,7 @@ test("Beta refuses a version that already has an upload, before it builds", asyn
   assert.equal(job?.needs, "ref", "the ref gate checks the version's shape first");
   assert.deepEqual(
     beta.concurrency,
-    { group: "beta-main", "cancel-in-progress": false },
+    { group: "store-main", "cancel-in-progress": false },
     "a second Beta of one version must queue until the first has tagged it",
   );
   assert.ok([beta.jobs.archive?.needs].flat().includes("inputs"));

@@ -79,6 +79,12 @@ jobs:
           cache_save: false
           install_args: node github:rorkai/App-Store-Connect-CLI
 
+      - name: Check the delivery reservation
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/beta-journal.ts listing
+
       - name: Plan
         env:
           ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
