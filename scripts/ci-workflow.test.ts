@@ -460,6 +460,7 @@ test("no tracked path reaches a macOS lane unclassified", async () => {
       "Tuist.swift",
       "mise.lock",
       "mise.toml",
+      "scripts/artwork.swift",
       "scripts/build.sh",
       "scripts/check-signing-profile.test.ts",
       "scripts/check-signing-profile.ts",
