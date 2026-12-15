@@ -35,6 +35,8 @@
             .opacity(slow ? 1 : 0)
         }
         .padding()
+        .background(.black.opacity(slow ? 0.72 : 0), in: RoundedRectangle(cornerRadius: 16))
+        .padding()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityAddTraits(.isStaticText)
