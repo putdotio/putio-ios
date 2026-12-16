@@ -5,7 +5,7 @@ on:
     inputs:
       operation:
         type: choice
-        options: [recover-ios, recover-tvos, release, absent-ios, absent-tvos, cancel]
+        options: [recover-ios, recover-tvos, release, absent-ios, absent-tvos, reject-first, cancel]
         required: true
         description: Verify an interrupted TestFlight delivery or the completed App Store rollout
       build:
@@ -64,8 +64,11 @@ jobs:
           OPERATION: ${{ inputs.operation }}
           BUILD: ${{ inputs.build }}
           BETA_GROUPS: ${{ inputs.groups }}
+          APPLE_NIGHTLY_FIRST_SHA: ${{ vars.APPLE_NIGHTLY_FIRST_SHA }}
+          APPLE_NIGHTLY_ENABLED: ${{ vars.APPLE_NIGHTLY_ENABLED }}
         run: |
           case "$OPERATION" in
+            reject-first) node scripts/beta-journal.ts reject-first "$BUILD" ;;
             recover-ios) node scripts/beta-journal.ts recover "$BUILD" IOS "$BETA_GROUPS" ;;
             recover-tvos) node scripts/beta-journal.ts recover "$BUILD" TV_OS "$BETA_GROUPS" ;;
             absent-ios) node scripts/beta-journal.ts recover "$BUILD" IOS "$BETA_GROUPS" confirmed-absent ;;

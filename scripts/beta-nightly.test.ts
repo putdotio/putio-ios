@@ -27,6 +27,10 @@ test("the first scheduled tick needs one exact unshipped main SHA and cannot rep
   const pending = reserve(initial, { mode: "nightly", sha, version: baseline.version }, ["staff"], 1);
   assert.equal(permitted(pending, env, sha), false);
   assert.equal(permitted(ledger({ ...initial, firstSha: sha }), env, sha), false);
+  assert.equal(permitted(ledger({ ...initial, firstSha: sha, firstRejected: true }), env, sha), false);
+  assert.equal(permitted(ledger({ ...initial, firstSha: baseline.sha, firstRejected: true }),
+    { ...env, APPLE_NIGHTLY_FIRST_SHA: "", APPLE_NIGHTLY_ENABLED: "true" }, sha), false);
+  assert.throws(() => ledger({ ...initial, firstRejected: true }));
   assert.throws(() => ledger({ ...initial, firstSha: "unknown" }));
 });
 
@@ -75,7 +79,7 @@ test("unknown inputs ship; docs, tests and CI alone do not", () => {
   assert.equal(eligible(reserve(initial, { mode: "candidate", sha, version: baseline.version }, ["staff"], 1), sha, () => assert.fail()), false);
 });
 
-test("the real range includes a product file moved into docs and rejects an unresolved baseline", (t) => {
+test("the planner checks the real Git range and consumes a fresh pin once after a verified rejection", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "nightly-diff-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -117,8 +121,8 @@ else if (path.endsWith("actions/variables/DELIVERY_STATE") && process.env.GH_TOK
   fs.writeFileSync(process.env.FILE,body.value);
 } else process.exit(2);
 `, { mode: 0o755 });
-  const invoke = (command: string, first: string, event = "workflow_dispatch") => {
-    const result = spawnSync(process.execPath, [join(process.cwd(), "scripts/beta-journal.ts"), command], {
+  const invoke = (command: string, first: string, event = "workflow_dispatch", ...args: string[]) => {
+    const result = spawnSync(process.execPath, [join(process.cwd(), "scripts/beta-journal.ts"), command, ...args], {
       cwd, encoding: "utf8", env: {
         GIT_DIR: env.GIT_DIR, GIT_WORK_TREE: cwd, FILE: file, PATH: `${cwd}:/usr/bin:/bin`,
         GITHUB_SHA: head, SHA: head, GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: event,
@@ -139,6 +143,40 @@ else if (path.endsWith("actions/variables/DELIVERY_STATE") && process.env.GH_TOK
   assert.equal(invoke("plan", head), "");
   assert.equal(invoke("begin", head), "");
   assert.equal(invoke("begin", head, "schedule"), "");
+
+  const rejected = "301797.426494.868000";
+  const state = JSON.parse(readFileSync(file, "utf8"));
+  state.floor = state.pending.build = rejected;
+  state.firstSha = state.pending.sha = sha;
+  state.pending.IOS = "uploading";
+  writeFileSync(file, JSON.stringify(state));
+  writeFileSync(join(cwd, "Config/AppStore.json"), JSON.stringify({ appId: "42" }));
+  writeFileSync(join(cwd, "asc"), `#!${process.execPath}
+const args = process.argv.slice(2);
+const value = flag => args[args.indexOf(flag) + 1];
+if (value("--app") !== "42" || args[0] !== "builds") process.exit(1);
+if (args[1] === "list") console.log('{"data":[]}');
+else if (args[1] === "uploads" && args[2] === "list") {
+  const platform = value("--platform");
+  console.log(JSON.stringify({data: platform === "TV_OS" ? [] : [{
+    type:"buildUploads", id:"upload-1", attributes:{platform, cfBundleVersion:"${rejected}",
+      cfBundleShortVersionString:"5.0.0", state:{state:"FAILED"}}
+  }]}));
+} else process.exit(1);
+`, { mode: 0o755 });
+  assert.equal(invoke("reject-first", "", "workflow_dispatch", rejected), "");
+  const recovered = JSON.parse(invoke("inspect", ""));
+  assert.equal(recovered.floor, rejected);
+  assert.equal(recovered.pending, null);
+  assert.deepEqual(recovered.baseline, state.baseline);
+  assert.equal(invoke("plan", ""), "");
+  assert.match(invoke("plan", head), /eligible=true/);
+  assert.match(invoke("begin", head), /build-number=/);
+  const replacement = JSON.parse(invoke("inspect", head));
+  assert.equal(replacement.firstSha, head);
+  assert.equal(replacement.firstRejected, undefined);
+  assert.ok(replacement.floor.length <= 18 && replacement.floor.localeCompare(rejected, "en", { numeric: true }) > 0);
+  assert.equal(invoke("begin", head), "");
 });
 
 test("notes cannot forward secrets, links or excessive output", () => {

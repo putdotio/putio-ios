@@ -213,6 +213,13 @@ and the failure channel. [Only candidates retain receipts](scripts/beta-state.ts
 Wait for all `store-main` workflows to finish. Run `node scripts/beta-journal.ts inspect`
 and check both TestFlight records. Never repeat a store operation to repair a notification.
 
+If Apple marked every attempted upload of the first nightly **Failed** and neither
+platform has a build, keep daily delivery off and clear the pin. In
+[Confirm Apple delivery](.github/workflows/confirm-delivery.yml) on `main`, the owner
+selects `reject-first` with the exact build number and leaves groups blank.
+After verification, [pin a different green commit](#run-the-first-nightly).
+The rejected number remains the build floor.
+
 For each `uploading` platform, the owner runs
 [Confirm Apple delivery](.github/workflows/confirm-delivery.yml) on `main` with
 the pending build and original group IDs:

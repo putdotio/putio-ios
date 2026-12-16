@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { allocate, application, asc, dictionary, groupIDs, identity, type Identity, type Mode } from "./beta-delivery.ts";
-import { cancel, ledger, reconcile, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
+import { cancel, ledger, reconcile, rejectFirst, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
 import { green, permission, permitted, read, testerNotes } from "./beta-nightly.ts";
 
 type Git = (method: "GET" | "POST" | "PATCH", path: string, body?: unknown) => unknown;
@@ -83,6 +83,10 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
     return;
   }
   if (command === "inspect") return console.log(JSON.stringify(state, null, 2));
+  if (command === "reject-first") {
+    if (!arg || env.APPLE_NIGHTLY_FIRST_SHA || env.APPLE_NIGHTLY_ENABLED === "true") throw new Error("supply the build and disarm nightlies first");
+    return journal.save(state, rejectFirst(state, arg, asc, application()));
+  }
   if (command === "cancel" || command === "release") {
     if (!arg) throw new Error("supply the exact reserved build");
     if (command === "cancel") return journal.save(state, cancel(state, arg));
