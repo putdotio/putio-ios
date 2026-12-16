@@ -144,28 +144,35 @@ template names the upload route, and media never goes in the branch.
 
 ## Apple distribution
 
-[Apple nightly](.github/workflows/nightly.yml) calls [Beta](.github/workflows/beta.yml)
-to deliver internal TestFlight builds. Dispatching Beta directly creates a release
-candidate unless you select a dry run. See [dispatch permissions](AGENTS.md#hazards).
+Use [Apple nightly](.github/workflows/nightly.yml) for internal TestFlight builds.
+Starting [Beta](.github/workflows/beta.yml) directly creates a release candidate
+unless you select a dry run. Check [who can start each workflow](AGENTS.md#hazards).
 
-Nightly checks main at 06:00 Istanbul time. Keep daily delivery off through the first controlled delivery.
+Set [the app version](Config/Version.txt) once for all Apple targets.
+Keep that version open on iOS and tvOS. Each nightly gets a new build number.
 
-Use a trusted, up-to-date main checkout. Confirm the highest historical build across both platforms,
-the last commit, version and build actually delivered to both internal groups, and no active candidate.
-Check both TestFlight upload steps against the store. A green run can be a dry run.
-Check that putio-ci has Variables read and write. Create the `DELIVERY_STATE`
-repository variable once with `MODE` set to `candidate` or `nightly`:
+### Set up delivery once
+
+Use a trusted checkout of current `main`. Verify signing, App Store Connect access,
+and `putio-ci` read and write access to Actions variables.
+
+Before creating `DELIVERY_STATE`, confirm there is no active candidate or pending upload.
+Match the last successful iOS and tvOS uploads to both TestFlight records.
+A green workflow alone can be a dry run. Use the delivered commit, version, build
+and mode (`candidate` or `nightly`). Set `FLOOR` to the highest build ever used
+on either platform.
 
 ```bash
 node scripts/beta-journal.ts initialize "$MODE" "$SHA" "$VERSION" "$BUILD" "$FLOOR" no-active-candidate
 node scripts/beta-journal.ts inspect
 ```
 
-Only workflows in `store-main` may update the checkpoint. The variable API has no
-conditional writes. Never edit it during a run or restore an old value. Reconcile
-missing state with Apple before proceeding. Confirm release signing, tester groups, store permissions and the failure
-destination. Confirm this repository has access to the shared, selected-repository organization
-secret `SLACK_BOT_TOKEN`. Set repository variables:
+Only workflows in `store-main` may update this checkpoint. GitHub cannot reject
+stale variable writes. Never restore an old value or edit the checkpoint during
+a run. If it disappears, reconcile both platforms with Apple before continuing.
+
+Verify access to the organization secret `SLACK_BOT_TOKEN`. Confirm the Slack
+channel for delivery and failure alerts and the comma-separated internal group IDs.
 
 ```bash
 gh variable set SLACK_CHANNEL_ID --body "$CHANNEL_ID"
@@ -173,71 +180,78 @@ gh variable set APPLE_INTERNAL_GROUP_IDS --body "$INTERNAL_GROUP_IDS"
 gh variable set APPLE_NIGHTLY_ENABLED --body false
 ```
 
-Use comma-separated internal group IDs. Bump [the app version](Config/Version.txt)
-once for all Apple targets. Nightlies use that commit's version and allocate
-a new build number. Keep the version open on both platforms.
-For the first Starfield delivery, review the exact green main SHA and the diff
-from the last confirmed distribution. Arm only that unshipped SHA before the next tick:
+### Run the first nightly
+
+Keep daily delivery off. Review the changes since the last confirmed delivery.
+Pin the full SHA of the unshipped `main` commit after its push CI passes:
 
 ```bash
 gh variable set APPLE_NIGHTLY_FIRST_SHA --body "$REVIEWED_MAIN_SHA"
 ```
 
-Wait for the schedule or run `gh workflow run nightly.yml --ref main`.
-Both paths share the same one-time permission. The first reservation consumes it.
-A moved head cannot use it. Daily enablement alone cannot authorize a manual run.
-Clear the variable after the run, including on failure. Inspect both receipts and confirm
-artwork, internal delivery, notifications and failure routing before enabling daily runs:
+Run `gh workflow run nightly.yml --ref main` or wait for 06:00 Istanbul time.
+Both paths use the same pin. The first reservation consumes it, even if delivery
+fails. Daily delivery alone cannot authorize a manual run.
+
+Keep `main` at the pinned commit until both uploads finish. After the run,
+even on failure, clear the pin and inspect the checkpoint:
 
 ```bash
 gh variable delete APPLE_NIGHTLY_FIRST_SHA
 node scripts/beta-journal.ts inspect
 ```
 
-Only after acceptance run `gh variable set APPLE_NIGHTLY_ENABLED --body true`.
-To stop, set `gh variable set APPLE_NIGHTLY_ENABLED --body false` and remove any first SHA.
-Do not rearm an interrupted first upload. Reconcile it below. If an upload was never sent,
-keep daily runs off and the reservation paused until the owner decides how to proceed.
-Wait for all writers to finish before recovery. Inspect the journal and both store records.
-Do not restart an uncertain upload. For regular deliveries, rerun failed jobs only at the
-same main SHA with the same inputs after resolving any uncertain state.
-A reporting failure does not require another upload.
+Match `baseline` to the pinned commit and both TestFlight builds. Confirm `pending`
+is empty, testers have access, and both apps use Starfield artwork. Check notifications
+and the failure channel. [Only candidates retain receipts](scripts/beta-state.ts).
 
-If both receipts exist and tagging failed, confirm the active candidate matches the run's
-commit, version and build. Retry only **Tag the uploaded commit** from the original Beta run:
+- After acceptance, enable daily delivery with `gh variable set APPLE_NIGHTLY_ENABLED --body true`.
+- To stop, run `gh variable set APPLE_NIGHTLY_ENABLED --body false` and clear any first-run pin.
+
+### Recover an interrupted delivery
+
+Wait for all `store-main` workflows to finish. Run `node scripts/beta-journal.ts inspect`
+and check both TestFlight records. Never repeat a store operation to repair a notification.
+
+For each `uploading` platform, the owner runs
+[Confirm Apple delivery](.github/workflows/confirm-delivery.yml) on `main` with
+the pending build and original group IDs:
+
+- If Apple received the build, select `recover-ios` or `recover-tvos`.
+- If the owner confirms Apple never received it, select `absent-ios` or `absent-tvos`.
+  A missing search result alone is insufficient. Leave uncertain uploads paused.
+
+Keep any confirmed receipt. If both platforms finish, verify the new `baseline`.
+Otherwise:
+
+- **First nightly:** Keep daily delivery off. Do not rearm the pin. Leave an unsent
+  reservation paused for the owner.
+- **Same `main` commit, regular delivery:** Retry only failed jobs with the original inputs.
+- **`main` moved:** Once no platform is `uploading`, the owner can cancel the partial
+  build and start a higher build for both platforms on green `main`. The last complete
+  delivery remains the baseline.
+
+### Manage a release candidate
+
+Submission and rejection keep the candidate reserved. To replace it, give Beta
+the active build in `replace_build` and a new version.
+
+If tagging fails, match both receipts and the active candidate to the original
+Beta run's commit, version and build. Investigate any conflicting tag.
+Retry only **Tag the uploaded commit** from that run:
 
 ```bash
 gh run view "$RUN_ID" --json jobs --jq '.jobs[] | [.databaseId, .name, .conclusion]'
 gh run rerun --job "$TAG_JOB_ID"
 ```
 
-The job accepts an identical annotated tag. Investigate a conflicting tag before retrying.
-A full rerun cannot reserve the same delivered candidate. Do not cancel or replace it to fix tagging.
+Keep the candidate reserved while repairing its tag. In **Confirm Apple delivery**,
+use the exact build number:
 
-For a received upload, use [Confirm Apple delivery](.github/workflows/confirm-delivery.yml)
-on main. Select `recover-ios` or `recover-tvos` with the pending build and its
-original group IDs. Only the owner runs this workflow. It checks existing builds
-without uploading. The second confirmed receipt announces tester access in Slack.
-The same check runs after a normal upload. Dry runs, skips and tag retries stay silent.
-
-Run recovery only for an `uploading` platform. If the owner confirms Apple never received
-the binary, select `absent-ios` or `absent-tvos` in **Confirm Apple delivery**
-with the original group IDs. A missing lookup alone is
-insufficient. If main moved after one receipt, leave that receipt intact. Reconcile each
-`uploading` platform first. If both receipts now exist, inspect the completed distribution.
-Otherwise cancel the partial build explicitly. Start a higher build for both platforms on
-green main. The previous complete distribution remains the baseline until both succeed.
-
-Beta reserves a candidate until the owner confirms release or cancels. For replacement,
-give Beta the active build in `replace_build` and a fresh version. Review submission or rejection
-keeps the reservation. After both platforms release the exact candidate, select
-`release` in **Confirm Apple delivery** with the candidate build number.
-This records the release and announces it in Slack. Never repeat a store operation to repair a message.
-Each platform must report `READY_FOR_DISTRIBUTION`
-and either no phased release or a linked `COMPLETE` rollout. For an active, paused, inactive
-or uncertain rollout, keep the pause and retry the release check after completion.
-For explicit abandonment only, select `cancel` with the exact build in
-**Confirm Apple delivery**. Cancellation does not recall a store upload.
+- `release` announces the release in Slack. Wait until both platforms report
+  `READY_FOR_DISTRIBUTION` for that candidate and any phased rollout is `COMPLETE`.
+  If either status is uncertain, keep the reservation and check again later.
+- `cancel` abandons the reservation. It cannot recall a store upload.
 
 ## Pull requests
 
