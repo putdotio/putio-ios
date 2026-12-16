@@ -31,7 +31,7 @@ jobs:
     outputs:
       receipt: ${{ steps.delivery.outputs.receipt }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment: release
     permissions:
       contents: read

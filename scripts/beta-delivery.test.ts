@@ -246,6 +246,15 @@ test("TestFlight propagation only retries reads, never another upload or group a
   }), /processing|testing/);
   assert.equal(tv.sends.length, 1);
   assert.equal(journal.read().pending?.TV_OS, "uploading");
+  const recovered = await confirmDelivery(journal, tv.store, "42", intent, "TV_OS", ["staff"], {
+    beforeSend: () => assert.fail("recovery cannot publish"),
+  }, async () => {
+    assert.equal(journal.read().pending?.TV_OS, "uploading");
+    tv.detail.internalBuildState = "IN_BETA_TESTING";
+  });
+  assert.deepEqual(recovered, intent);
+  assert.equal(journal.read().pending, null);
+  assert.equal(tv.sends.length, 1);
 });
 
 test("crash after upload and lost response reconcile without a second upload", () => {

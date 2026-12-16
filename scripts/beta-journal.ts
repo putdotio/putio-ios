@@ -46,7 +46,7 @@ function ready(sha: string, nightly: boolean) {
 }
 
 export async function confirmDelivery(...args: [...Parameters<typeof reconcile>, (() => Promise<void>)?]) {
-  const [journal, store, app, plan, platform, groups, options, wait = () => delay(15_000)] = args;
+  const [journal, store, app, plan, platform, groups, options, wait = () => delay(30_000)] = args;
   const readOnly = { beforeSend() { throw new Error("confirmation cannot publish"); } };
   for (let attempt = 0; ; attempt++) {
     try {
@@ -114,7 +114,7 @@ async function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
   if (command === "recover") {
     const [platform, groups, decision] = rest;
     if (!state.pending || state.pending.build !== arg || (platform !== "IOS" && platform !== "TV_OS")) throw new Error("wrong pending build");
-    return notify(reconcile(journal, asc, application(), state.pending, platform, groupIDs(groups),
+    return notify(await confirmDelivery(journal, asc, application(), state.pending, platform, groupIDs(groups),
       { confirmAbsent: decision === "confirmed-absent", beforeSend: () => { throw new Error("recovery cannot publish"); } }));
   }
   if (command === "listing") {
