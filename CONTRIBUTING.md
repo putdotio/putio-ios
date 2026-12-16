@@ -142,7 +142,14 @@ required journey or snapshot command. Proof and journey commands require a clean
 committed worktree. Publishing artifacts is a separate action; the pull request
 template names the upload route, and media never goes in the branch.
 
+## Pull requests
+
+Target `main` for the native rewrite. For changes to the shipping 3.x app,
+use `gh pr create --base legacy`.
+
 ## Apple distribution
+
+[Verification](#verification) and pull requests need no TestFlight or App Store access.
 
 Use [Apple nightly](.github/workflows/nightly.yml) for internal TestFlight builds.
 Starting [Beta](.github/workflows/beta.yml) directly creates a release candidate
@@ -259,8 +266,3 @@ use the exact build number:
   `READY_FOR_DISTRIBUTION` for that candidate and any phased rollout is `COMPLETE`.
   If either status is uncertain, keep the reservation and check again later.
 - `cancel` abandons the reservation. It cannot recall a store upload.
-
-## Pull requests
-
-Target `main` for the native rewrite. For changes to the shipping 3.x app,
-use `gh pr create --base legacy`.
