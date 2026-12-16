@@ -58,7 +58,7 @@ concurrency:
   queue: max
 
 env:
-  PUTIO_BETA_MODE: ${{ github.event_name == 'schedule' && 'nightly' || 'candidate' }}
+  PUTIO_BETA_MODE: ${{ inputs.base && 'nightly' || 'candidate' }}
   ASC_TELEMETRY_DISABLED: "1"
   ASC_SKILLS_AUTO_CHECK: "0"
 
@@ -71,8 +71,9 @@ jobs:
     name: Validate ref
     if: >-
       github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' &&
-      ((vars.APPLE_NIGHTLY_ENABLED == 'true' && !vars.APPLE_NIGHTLY_FIRST_SHA) ||
+      ((github.event_name == 'workflow_dispatch' && github.workflow == 'Beta' && !inputs.base) ||
+      (inputs.base && github.workflow == 'Apple nightly' &&
+      ((github.event_name == 'schedule' && vars.APPLE_NIGHTLY_ENABLED == 'true' && !vars.APPLE_NIGHTLY_FIRST_SHA) ||
       (vars.APPLE_NIGHTLY_ENABLED != 'true' && vars.APPLE_NIGHTLY_FIRST_SHA == github.sha))))
     uses: ./.github/workflows/delivery-ref.yml # zizmor: ignore[self-repository]
     permissions:
@@ -106,7 +107,7 @@ jobs:
           cache_save: false
           install_args: node
       - name: Require a version with no upload yet
-        if: ${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' }}
+        if: ${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
@@ -253,7 +254,7 @@ jobs:
 
   announce:
     needs: archive
-    if: github.event_name == 'workflow_dispatch' && !inputs.dry_run && needs.archive.outputs.receipt != ''
+    if: github.event_name == 'workflow_dispatch' && !inputs.base && !inputs.dry_run && needs.archive.outputs.receipt != ''
     runs-on: ubuntu-26.04
     timeout-minutes: 3
     permissions: {}
@@ -270,7 +271,7 @@ jobs:
 
   tag:
     name: Tag the uploaded commit
-    if: ${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' }}
+    if: ${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}
     needs: [ref, inputs, archive]
     runs-on: ubuntu-26.04
     environment: release

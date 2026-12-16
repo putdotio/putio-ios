@@ -6,12 +6,13 @@ import type { Ledger } from "./beta-state.ts";
 export type Read = (path: string) => unknown;
 export function permission(env: NodeJS.ProcessEnv, sha: string) {
   if (env.GITHUB_REPOSITORY !== "putdotio/putio-ios" || env.GITHUB_REF !== "refs/heads/main" ||
-    env.GITHUB_EVENT_NAME !== "schedule" || env.GITHUB_SHA !== sha || !/^[a-f0-9]{40}$/.test(sha)) return;
+    (env.GITHUB_EVENT_NAME !== "schedule" && env.GITHUB_EVENT_NAME !== "workflow_dispatch") ||
+    env.GITHUB_SHA !== sha || !/^[a-f0-9]{40}$/.test(sha)) return;
   if (env.APPLE_NIGHTLY_FIRST_SHA) {
     if (env.APPLE_NIGHTLY_FIRST_SHA === sha && env.APPLE_NIGHTLY_ENABLED !== "true") return "first";
     return;
   }
-  if (env.APPLE_NIGHTLY_ENABLED === "true") return "daily";
+  if (env.GITHUB_EVENT_NAME === "schedule" && env.APPLE_NIGHTLY_ENABLED === "true") return "daily";
 }
 
 export function permitted(state: Ledger, env: NodeJS.ProcessEnv, sha: string) {
