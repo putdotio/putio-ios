@@ -1,0 +1,31 @@
+name: Install the Apple toolchain
+description: Select Xcode, install pinned tools and provision brand fonts.
+inputs:
+  cache:
+    description: Allow verification jobs to restore the shared mise cache.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Read the Xcode version
+      id: xcode
+      shell: bash
+      run: echo "version=$(tr -d '[:space:]' < .xcode-version)" >> "$GITHUB_OUTPUT"
+
+    - name: Select Xcode ${{ steps.xcode.outputs.version }}
+      uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+      with:
+        xcode-version: ${{ steps.xcode.outputs.version }}
+
+    - name: Install the pinned toolchain
+      uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      with:
+        version: "2026.12.8"
+        cache: ${{ inputs.cache }}
+        cache_save: ${{ inputs.cache == 'true' && github.event_name == 'push' }}
+
+    - name: Provision licensed brand fonts
+      shell: bash
+      run: |
+        pnpm run fonts:setup
+        echo "PUTIO_REQUIRE_BRAND_FONTS=1" >> "$GITHUB_ENV"

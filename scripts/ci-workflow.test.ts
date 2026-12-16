@@ -484,7 +484,7 @@ test("package.json keeps the scripts the macOS lanes run", async () => {
     "scripts",
     "package.json",
   );
-  const callers = ["../scripts/generate.sh", "../.github/actions/setup-apple/action.yml"];
+  const callers = ["../scripts/generate.sh", "../.github/actions/setup-apple/toolchain/action.yml"];
   const called = (await Promise.all(callers.map((path) => readFile(new URL(path, import.meta.url), "utf8"))))
     .flatMap((source) => [...source.matchAll(/pnpm run ([\w:-]+)/g)].map((match) => match[1] ?? ""));
   const pinned: Record<string, string> = {
