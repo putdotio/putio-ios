@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { parseRemoteVersion } from "./app-store.ts";
-import { allocate, checkGroups, dictionary, groupIDs, identity, inspect, type Identity, type Mode, type Platform, type Store } from "./beta-delivery.ts";
+import { allocate, checkGroups, dictionary, groupIDs, identity, inspect, verifyRejectedUpload, type Identity, type Mode, type Platform, type Store } from "./beta-delivery.ts";
 
 export type Result = "reserved" | "uploading" | { delivered: string };
 type Intent = Identity & { groups: string; IOS: Result; TV_OS: Result };
@@ -12,6 +12,7 @@ export type Ledger = {
   pending: Intent | null;
   candidate: Identity | null;
   firstSha?: string;
+  firstRejected?: true;
 };
 export type Journal = { read(): Ledger; save(previous: Ledger, next: Ledger): void };
 export const platforms = ["IOS", "TV_OS"] as const;
@@ -52,7 +53,10 @@ export function ledger(raw: unknown): Ledger {
   if (candidate && !pending && !receipts) throw new Error("missing candidate receipts");
   const firstSha = raw.firstSha;
   if (firstSha !== undefined && (typeof firstSha !== "string" || !/^[a-f0-9]{40}$/.test(firstSha))) throw new Error("invalid first delivery");
-  return { revision: raw.revision, floor, baseline, pending, candidate, receipts, ...(firstSha ? { firstSha } : {}) };
+  const firstRejected = raw.firstRejected;
+  if (firstRejected !== undefined && (firstRejected !== true || !firstSha || pending || candidate)) throw new Error("invalid first rejection");
+  return { revision: raw.revision, floor, baseline, pending, candidate, receipts, ...(firstSha ? { firstSha } : {}),
+    ...(firstRejected ? { firstRejected } : {}) };
 }
 
 export function reserve(state: Ledger, request: { mode: Mode; version: string; sha: string }, groups: string[],
@@ -67,7 +71,7 @@ export function reserve(state: Ledger, request: { mode: Mode; version: string; s
   if (replace && state.candidate?.build !== replace) throw new Error("stale replacement");
   if (replace && state.candidate?.version === request.version) throw new Error("replacement requires a new version");
   const plan = identity({ ...request, build: allocate(now, state.floor) });
-  return ledger({ ...state, revision: state.revision + 1, floor: plan.build, candidate: plan.mode === "candidate" ? plan : null,
+  return ledger({ ...state, firstRejected: undefined, revision: state.revision + 1, floor: plan.build, candidate: plan.mode === "candidate" ? plan : null,
     pending: { ...plan, groups: key, IOS: "reserved", TV_OS: "reserved" } });
 }
 
@@ -82,6 +86,16 @@ export function record(state: Ledger, plan: Identity, platform: Platform, value:
       receipts: plan.mode === "candidate" ? { IOS: pending.IOS.delivered, TV_OS: pending.TV_OS.delivered } : null });
   }
   return ledger({ ...state, revision: state.revision + 1, pending });
+}
+
+export function rejectFirst(state: Ledger, build: string, store: Store, app: string): Ledger {
+  const p = state.pending;
+  if (!p || p.mode !== "nightly" || p.sha !== state.firstSha || p.build !== build ||
+    !platforms.some((key) => p[key] === "uploading") || platforms.some((key) => typeof p[key] === "object")) {
+    throw new Error("expected an unconfirmed first nightly upload");
+  }
+  for (const platform of platforms) verifyRejectedUpload(store, app, platform, p, p[platform] === "uploading");
+  return ledger({ ...state, revision: state.revision + 1, pending: null, firstRejected: true });
 }
 
 export function cancel(state: Ledger, build: string): Ledger {

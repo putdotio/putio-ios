@@ -107,6 +107,23 @@ export function inspect(store: Store, app: string, platform: Platform, plan: Ide
   return { state: "delivered", id: build.id } as const;
 }
 
+export function verifyRejectedUpload(store: Store, app: string, platform: Platform, plan: Identity, sent: boolean) {
+  const uploads = store(["builds", "uploads", "list", "--app", app, "--platform", platform,
+    "--cf-bundle-short-version", plan.version, "--cf-bundle-version", plan.build]);
+  if (!dictionary(uploads) || !Array.isArray(uploads.data) || (dictionary(uploads.links) && uploads.links.next) ||
+    uploads.data.length !== (sent ? 1 : 0)) throw new Error(`${platform}: unexpected upload history`);
+  if (sent) {
+    const row: unknown = uploads.data[0];
+    if (!dictionary(row) || row.type !== "buildUploads" || typeof row.id !== "string" || !row.id ||
+      !dictionary(row.attributes) || row.attributes.platform !== platform ||
+      row.attributes.cfBundleShortVersionString !== plan.version || row.attributes.cfBundleVersion !== plan.build ||
+      !dictionary(row.attributes.state) || row.attributes.state.state !== "FAILED") {
+      throw new Error(`${platform}: Apple has not confirmed rejection of this upload`);
+    }
+  }
+  if (inspect(store, app, platform, plan, []).state !== "absent") throw new Error(`${platform}: build exists`);
+}
+
 export function application(): string {
   const config: unknown = JSON.parse(readFileSync("Config/AppStore.json", "utf8"));
   if (!dictionary(config) || typeof config.appId !== "string" || !/^\d+$/.test(config.appId)) throw new Error("invalid app");

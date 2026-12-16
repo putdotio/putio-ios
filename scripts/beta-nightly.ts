@@ -17,7 +17,9 @@ export function permission(env: NodeJS.ProcessEnv, sha: string) {
 
 export function permitted(state: Ledger, env: NodeJS.ProcessEnv, sha: string) {
   const access = permission(env, sha);
-  if (!access || (access === "first" && (state.firstSha || state.pending))) return false;
+  if (!access) return false;
+  if (state.firstRejected && (access !== "first" || state.firstSha === sha)) return false;
+  if (access === "first" && (state.pending || (state.firstSha && !state.firstRejected))) return false;
   return eligible(state, sha, changed);
 }
 
