@@ -14,8 +14,8 @@
     private var skip: Bool {
       if interrupted || navigating || reduceMotion || scenePhase == .background { return true }
       switch session {
-      case .unknown, .signedOut(nil), .signedIn, .signedInUnconfirmed: return false
-      case .signedOut, .authenticating, .signingOut: return true
+      case .unknown, .signedOut(nil), .signedIn, .signedInUnconfirmed, .authenticating: return false
+      case .signedOut, .signingOut: return true
       }
     }
 
@@ -28,14 +28,10 @@
         .accessibilityHidden(covered)
         .overlay {
           if covered {
-            Moonrise(title: title, staticFrame: !animate, restoring: restoring)
-              .accessibilityHidden(!restoring)
-              .task {
-                do {
-                  try await Task.sleep(for: .milliseconds(2300))
-                  playing = false
-                } catch {}
-              }
+            Moonrise(title: title, staticFrame: !animate, restoring: restoring) {
+              playing = false
+            }
+            .accessibilityHidden(!restoring)
           }
         }
         .onChange(of: skip, initial: true) { _, skip in
@@ -48,21 +44,29 @@
     let title: String
     var staticFrame = false
     var restoring = true
+    var onFinished: () -> Void = {}
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var reduced: Bool { reduceMotion || staticFrame }
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var start = Date.now
+    @State private var start: Date?
     @State private var slow = false
 
     var body: some View {
-      TimelineView(.animation(paused: reduced)) { tick in
-        let elapsed = reduced ? 3.2 : max(0, tick.date.timeIntervalSince(start))
+      TimelineView(.animation(paused: reduced || scenePhase != .active)) { tick in
+        let elapsed = reduced ? 3.2 : max(0, tick.date.timeIntervalSince(start ?? tick.date))
         Canvas { context, size in
           let factor = size.width / 350
           guard factor > 0 else { return }
           context.scaleBy(x: factor, y: factor)
           MoonriseFrame(time: elapsed, height: size.height / factor, regular: sizeClass == .regular)
             .draw(in: context)
+        }
+        .onChange(of: tick.date) { _, date in
+          if start == nil && scenePhase == .active && !reduced { start = date }
+        }
+        .onChange(of: elapsed >= 2.3) { _, finished in
+          if finished { onFinished() }
         }
       }
       .background(Color("MoonriseBackground"))
