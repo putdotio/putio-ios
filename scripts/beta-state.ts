@@ -98,6 +98,25 @@ export function rejectFirst(state: Ledger, build: string, store: Store, app: str
   return ledger({ ...state, revision: state.revision + 1, pending: null, firstRejected: true });
 }
 
+export function retirePartialFirst(state: Ledger, build: string, store: Store, app: string, groups: string[]) {
+  const p = state.pending;
+  if (!p || p.mode !== "nightly" || p.build !== build || p.sha !== state.firstSha || p.groups !== groupsKey(groups) ||
+    !platforms.some((key) => typeof p[key] === "object") || !platforms.some((key) => p[key] === "reserved")) {
+    throw new Error("expected one confirmed and one unsent first nightly platform");
+  }
+  checkGroups(store, app, groups);
+  for (const platform of platforms) {
+    const receipt = p[platform];
+    if (typeof receipt === "object") {
+      const found = inspect(store, app, platform, p, groups);
+      if (found.state !== "delivered" || digest(found.id) !== receipt.delivered) throw new Error("delivery receipt mismatch");
+    } else {
+      verifyRejectedUpload(store, app, platform, p, false);
+    }
+  }
+  return ledger({ ...state, revision: state.revision + 1, pending: null, firstRejected: true });
+}
+
 export function cancel(state: Ledger, build: string): Ledger {
   if (state.pending && platforms.some((key) => state.pending?.[key] === "uploading")) throw new Error("uncertain upload; reconcile first");
   if ((state.pending ?? state.candidate)?.build !== build) throw new Error("stale cancellation");
@@ -137,6 +156,8 @@ export function release(state: Ledger, build: string, store: Store, app: string)
   return cancel(state, build);
 }
 
+export class PendingTesting extends Error {}
+
 export function reconcile(journal: Journal, store: Store, app: string, plan: Identity, platform: Platform, groups: string[],
   options: { ipa?: string; confirmAbsent?: boolean; beforeSend: () => void; notes?: string }) {
   let state = journal.read();
@@ -167,6 +188,9 @@ export function reconcile(journal: Journal, store: Store, app: string, plan: Ide
     store(["publish", "testflight", "--app", app, "--platform", platform, "--build-id", observation.id,
       "--group", observation.missing.join(","), "--notify"]);
     observation = inspect(store, app, platform, plan, groups);
+  }
+  if (observation.state === "processing" || observation.state === "awaiting-testing") {
+    throw new PendingTesting(`${platform}: ${observation.state}; inspect before retry`);
   }
   if (observation.state !== "delivered") throw new Error(`${platform}: ${observation.state}; inspect before retry`);
   write({ delivered: digest(observation.id) });

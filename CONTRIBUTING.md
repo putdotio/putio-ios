@@ -200,7 +200,8 @@ Run `gh workflow run nightly.yml --ref main` or wait for 06:00 Istanbul time.
 Both paths use the same pin. The first reservation consumes it, even if delivery
 fails. Daily delivery alone cannot authorize a manual run.
 
-Keep `main` at the pinned commit until both uploads finish. After the run,
+After reservation, only test and documentation changes can land on `main`
+without stopping the uploads. The pinned commit still needs green CI. After the run,
 even on failure, clear the pin and inspect the checkpoint:
 
 ```bash
@@ -239,7 +240,11 @@ the pending build and original group IDs:
 Keep any confirmed receipt. If both platforms finish, verify the new `baseline`.
 Otherwise:
 
-- **First nightly:** Keep daily delivery off. Never reuse the original pin.
+- **First nightly, one delivered and one reserved:** Keep daily delivery off and
+  clear the pin. Use `retire-partial-first` with the exact build and original
+  groups. It checks the delivered receipt and requires no upload or build for
+  the reserved platform. The existing build stays available to testers. Pin
+  a different green commit for a new pair above the reserved number.
 - **Same `main` commit, regular delivery:** Retry only failed jobs with the original inputs.
 - **`main` moved:** Once no platform is `uploading`, the owner can cancel the partial
   build and start a higher build for both platforms on green `main`. The last complete
