@@ -27,10 +27,12 @@ in `Apps`; shared models, session, API, and feature logic belong in
 
 ## Hazards
 
-- **App Store delivery.** [Beta](.github/workflows/beta.yml),
-  [Store listing](.github/workflows/screenshots.yml), and
-  [Submit](.github/workflows/submit.yml) mutate TestFlight or App Store Connect
-  with production credentials. Only the owner dispatches them; agents never do.
+- **Apple distribution.** Agents may dispatch [Apple nightly](.github/workflows/nightly.yml)
+  with explicit owner approval for that run. Follow the
+  [TestFlight procedure](CONTRIBUTING.md#apple-distribution).
+  Only the owner may start these workflows directly:
+  [Beta](.github/workflows/beta.yml), [Store listing](.github/workflows/screenshots.yml),
+  [Submit](.github/workflows/submit.yml), and [Confirm Apple delivery](.github/workflows/confirm-delivery.yml).
 - **Shared test account.** Live journeys and `live-fixture` use the `devs-auto`
   put.io CLI profile ([live account][live-account]),
   shared with the web, Android, and TV harnesses. Each live journey approves a
