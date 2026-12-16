@@ -1,20 +1,62 @@
 #if os(iOS) || os(tvOS)
+  import PutioCore
   import SwiftUI
+
+  struct MoonriseLaunch: ViewModifier {
+    let title: String
+    let session: PutioSessionState
+    let interrupted: Bool
+    var navigating = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var playing = true
+
+    private var skip: Bool {
+      if interrupted || navigating || reduceMotion || scenePhase == .background { return true }
+      switch session {
+      case .unknown, .signedOut(nil), .signedIn, .signedInUnconfirmed: return false
+      case .signedOut, .authenticating, .signingOut: return true
+      }
+    }
+
+    func body(content: Content) -> some View {
+      let restoring = session == .unknown && !interrupted
+      let animate = playing && !skip
+      let covered = restoring || animate
+      content
+        .disabled(covered)
+        .accessibilityHidden(covered)
+        .overlay {
+          if covered {
+            Moonrise(title: title, staticFrame: !animate, restoring: restoring)
+              .accessibilityHidden(!restoring)
+              .task {
+                do {
+                  try await Task.sleep(for: .milliseconds(2300))
+                  playing = false
+                } catch {}
+              }
+          }
+        }
+        .onChange(of: skip, initial: true) { _, skip in
+          if skip { playing = false }
+        }
+    }
+  }
 
   struct Moonrise: View {
     let title: String
     var staticFrame = false
+    var restoring = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var reduced: Bool { reduceMotion || staticFrame }
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var start = Date.now
     @State private var slow = false
-    @State private var finished = false
 
     var body: some View {
-      TimelineView(.animation(paused: reduced || finished)) { tick in
-        let elapsed =
-          reduced ? 3.2 : finished ? 3.6 : min(3.6, max(0, tick.date.timeIntervalSince(start)))
+      TimelineView(.animation(paused: reduced)) { tick in
+        let elapsed = reduced ? 3.2 : max(0, tick.date.timeIntervalSince(start))
         Canvas { context, size in
           let factor = size.width / 350
           guard factor > 0 else { return }
@@ -28,14 +70,16 @@
       .accessibilityHidden(true)
       .overlay(alignment: .bottom) {
         VStack {
-          if slow && !reduced { ProgressView().tint(.white) }
+          if slow && restoring && !reduceMotion { ProgressView().tint(.white) }
           Text(verbatim: title)
             .multilineTextAlignment(.center)
             .foregroundStyle(.white)
-            .opacity(slow ? 1 : 0)
+            .opacity(slow && restoring ? 1 : 0)
         }
         .padding()
-        .background(.black.opacity(slow ? 0.72 : 0), in: RoundedRectangle(cornerRadius: 16))
+        .background(
+          .black.opacity(slow && restoring ? 0.72 : 0), in: RoundedRectangle(cornerRadius: 16)
+        )
         .padding()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
@@ -45,8 +89,6 @@
         do {
           try await Task.sleep(for: .seconds(1.5))
           slow = true
-          try await Task.sleep(for: .seconds(2.1))
-          finished = true
         } catch {}
       }
     }
