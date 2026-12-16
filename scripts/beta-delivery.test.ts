@@ -77,6 +77,24 @@ function fixture(platform: Platform, intent: Identity) {
   return { attributes, release, detail, membership, group, sends, store, data };
 }
 
+test("an unsent first nightly needs empty upload and build records on both platforms", () => {
+  const state = ledger({ ...begin(plan), firstSha: plan.sha });
+  const checked = new Set<string>();
+  const store = (conflict?: string): Store => (args) => {
+    const lookup = `${args[1]}:${args[args.indexOf("--platform") + 1]}`;
+    checked.add(lookup);
+    return { data: conflict === lookup ? [{ id: "unexpected" }] : [] };
+  };
+  const recovered = rejectFirst(state, state.floor, store(), "42");
+  assert.deepEqual(checked, new Set(["uploads:IOS", "list:IOS", "uploads:TV_OS", "list:TV_OS"]));
+  assert.equal(recovered.pending, null);
+  assert.equal(recovered.floor, state.floor);
+  assert.deepEqual(recovered.baseline, state.baseline);
+  assert.equal(recovered.firstSha, plan.sha);
+  assert.equal(recovered.firstRejected, true);
+  for (const conflict of checked) assert.throws(() => rejectFirst(state, state.floor, store(conflict), "42"), /upload|build/);
+});
+
 test("first nightly recovery needs an exact terminal failure and no build on either platform", () => {
   const start = begin(plan);
   const state = ledger({ ...start, firstSha: plan.sha, pending: { ...start.pending, IOS: "uploading" } });
