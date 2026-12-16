@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
 import { allocate, application, asc, dictionary, groupIDs, identity, type Identity, type Mode } from "./beta-delivery.ts";
-import { cancel, ledger, reconcile, rejectFirst, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
+import { cancel, ledger, PendingTesting, reconcile, rejectFirst, release, requireCandidate, reserve, retirePartialFirst, type Journal, type Ledger } from "./beta-state.ts";
 import { green, permission, permitted, read, testerNotes } from "./beta-nightly.ts";
 
 type Git = (method: "GET" | "POST" | "PATCH", path: string, body?: unknown) => unknown;
@@ -41,7 +42,20 @@ export function github(api: Git): Journal {
 
 function ready(sha: string, nightly: boolean) {
   if (nightly && !permission(process.env, sha)) throw new Error("nightly disabled");
-  if (!green(read, sha)) throw new Error("main moved or its current CI is not green");
+  if (!green(read, sha, nightly)) throw new Error("main moved or its current CI is not green");
+}
+
+export async function confirmDelivery(...args: [...Parameters<typeof reconcile>, (() => Promise<void>)?]) {
+  const [journal, store, app, plan, platform, groups, options, wait = () => delay(15_000)] = args;
+  const readOnly = { beforeSend() { throw new Error("confirmation cannot publish"); } };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return reconcile(journal, store, app, plan, platform, groups, attempt === 0 ? options : readOnly);
+    } catch (error) {
+      if (!(error instanceof PendingTesting) || attempt >= 20) throw error;
+      await wait();
+    }
+  }
 }
 
 function mode(raw: string | undefined): Mode {
@@ -49,7 +63,7 @@ function mode(raw: string | undefined): Mode {
   throw new Error("missing delivery mode");
 }
 
-function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
+async function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
   const journal = github(git);
   function notify(receipt: Identity | undefined, notes?: string) {
     if (!receipt || !env.GITHUB_OUTPUT) return;
@@ -83,8 +97,11 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
     return;
   }
   if (command === "inspect") return console.log(JSON.stringify(state, null, 2));
-  if (command === "reject-first") {
+  if (command === "reject-first" || command === "retire-partial-first") {
     if (!arg || env.APPLE_NIGHTLY_FIRST_SHA || env.APPLE_NIGHTLY_ENABLED === "true") throw new Error("supply the build and disarm nightlies first");
+    if (command === "retire-partial-first") {
+      return journal.save(state, retirePartialFirst(state, arg, asc, application(), groupIDs(rest[0] ?? "")));
+    }
     return journal.save(state, rejectFirst(state, arg, asc, application()));
   }
   if (command === "cancel" || command === "release") {
@@ -126,11 +143,11 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
   const platform = env.ASC_PLATFORM;
   if (command !== "deliver" || !arg || (platform !== "IOS" && platform !== "TV_OS")) throw new Error("invalid journal command");
   const notes = plan.mode === "nightly" ? testerNotes(env.TEST_NOTES ?? "") : undefined;
-  const delivered = reconcile(journal, asc, application(), plan, platform, groupIDs(env.BETA_GROUPS ?? ""), {
+  const delivered = await confirmDelivery(journal, asc, application(), plan, platform, groupIDs(env.BETA_GROUPS ?? ""), {
     ipa: arg, beforeSend: () => ready(sha, plan.mode === "nightly"),
     notes,
   });
   notify(delivered, notes);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2), process.env);
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv.slice(2), process.env);

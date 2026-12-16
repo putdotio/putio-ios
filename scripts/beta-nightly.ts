@@ -26,11 +26,20 @@ export function permitted(state: Ledger, env: NodeJS.ProcessEnv, sha: string) {
 export const read: Read = (path) => JSON.parse(execFileSync("gh", ["api", `repos/putdotio/putio-ios/${path}`],
   { encoding: "utf8", timeout: 30_000 }));
 
-export function green(api: Read, sha: string) {
+function onlyTestsOrDocs(api: Read, sha: string, head: string) {
+  const comparison = api(`compare/${sha}...${head}`);
+  const safe = (path: unknown) => typeof path === "string" && /^(?:Tests\/|docs\/|(?:README|CONTRIBUTING|DESIGN)\.md$)/.test(path);
+  return dictionary(comparison) && comparison.status === "ahead" && Array.isArray(comparison.files) &&
+    comparison.files.length > 0 && comparison.files.length < 300 &&
+    comparison.files.every((file: unknown) => dictionary(file) && safe(file.filename) &&
+      (file.previous_filename === undefined || safe(file.previous_filename)));
+}
+
+export function green(api: Read, sha: string, reservedNightly = false) {
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("invalid main SHA");
   const head = api("branches/main");
   if (!dictionary(head) || !dictionary(head.commit) || typeof head.commit.sha !== "string" || !/^[a-f0-9]{40}$/.test(head.commit.sha)) throw new Error("invalid main response");
-  if (head.commit.sha !== sha) return false;
+  if (head.commit.sha !== sha && !(reservedNightly && onlyTestsOrDocs(api, sha, head.commit.sha))) return false;
   const response = api(`actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=${sha}&per_page=1`);
   if (!dictionary(response) || !Array.isArray(response.workflow_runs)) throw new Error("invalid CI response");
   if (response.workflow_runs.length === 0) return false;
