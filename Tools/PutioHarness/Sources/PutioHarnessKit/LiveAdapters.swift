@@ -111,7 +111,7 @@ public struct LiveAdapters: Sendable {
     let status = try JSONDecoder().decode(PutioAuthStatus.self, from: Data(output.stdout.utf8))
     guard status.authenticated, status.source == "profile", status.profile == profile else {
       throw HarnessFailure(
-        "putio profile \(profile) is not authenticated from profile storage; run putio auth login --profile \(profile)"
+        "putio profile \(profile) is not authenticated from profile storage; follow the Live account guide to import the provisioned test token"
       )
     }
     return HarnessResult(
