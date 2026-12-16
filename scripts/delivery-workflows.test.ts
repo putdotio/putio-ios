@@ -48,14 +48,14 @@ const listingSteps = listing.jobs.listing?.steps ?? [];
 const attachSteps = submit.jobs.attach?.steps ?? [];
 
 test("the disabled schedule cannot queue a writer, mint signing credentials or notify Slack", () => {
-  assert.deepEqual(nightly.on, { schedule: [{ cron: "0 3 * * *" }] });
+  assert.deepEqual(nightly.on, { workflow_dispatch: null, schedule: [{ cron: "0 3 * * *" }] });
   assert.equal(nightly.concurrency, undefined);
   const { plan, notes, distribute, report } = nightly.jobs;
   for (const gate of [plan, beta.jobs.ref, listing.jobs.ref, submit.jobs.inputs]) {
     assert.match(gate.if ?? "", /github.repository == 'putdotio\/putio-ios' && github.ref == 'refs\/heads\/main'/);
   }
   for (const gate of [plan, beta.jobs.ref]) {
-    assert.match(gate.if ?? "", /vars.APPLE_NIGHTLY_ENABLED == 'true' && !vars.APPLE_NIGHTLY_FIRST_SHA/);
+    assert.match(gate.if ?? "", /github.event_name == 'schedule' && vars.APPLE_NIGHTLY_ENABLED == 'true' && !vars.APPLE_NIGHTLY_FIRST_SHA/);
     assert.match(gate.if ?? "", /vars.APPLE_NIGHTLY_ENABLED != 'true' && vars.APPLE_NIGHTLY_FIRST_SHA == github.sha/);
   }
   assert.doesNotMatch(JSON.stringify([plan, notes]), /secrets\.|environment":/);
@@ -64,6 +64,8 @@ test("the disabled schedule cannot queue a writer, mint signing credentials or n
   assert.equal(action?.with?.base, "${{ needs.plan.outputs.base }}");
   assert.equal(action?.with?.notes, undefined);
   assert.equal(distribute.uses, "./.github/workflows/beta.yml");
+  assert.equal(beta.env?.PUTIO_BETA_MODE, "${{ inputs.base && 'nightly' || 'candidate' }}");
+  assert.match(beta.jobs.ref.if ?? "", /inputs.base && github.workflow == 'Apple nightly'/);
   assert.deepEqual(distribute.needs, ["plan", "notes"]);
   assert.equal(distribute.if, "needs.plan.outputs.eligible == 'true'");
   assert.match(report.if ?? "", /^failure\(\) && github.repository == 'putdotio\/putio-ios' && github.ref == 'refs\/heads\/main'/);
@@ -91,7 +93,7 @@ test("only a new journal receipt can announce a build or public release", async 
     assert.equal(job.steps?.[0].with?.event, event);
     assert.match(String(job.steps?.[0].with?.commit), /outputs\.receipt\).sha/);
   }
-  assert.match(beta.jobs.announce.if ?? "", /workflow_dispatch.*!inputs\.dry_run/);
+  assert.match(beta.jobs.announce.if ?? "", /workflow_dispatch.*!inputs\.base.*!inputs\.dry_run/);
   assert.doesNotMatch(JSON.stringify([submit, beta.jobs.tag]), /actions\/notify@/);
 });
 
@@ -324,7 +326,7 @@ test("Beta refuses a version that already has an upload, before it builds", asyn
   );
   assert.ok([beta.jobs.archive?.needs].flat().includes("inputs"));
   const step = job?.steps?.find((value) => /git\/ref\/tags\/v\$VERSION/.test(value.run ?? ""));
-  assert.equal(step?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' }}");
+  assert.equal(step?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}");
   assert.equal(step?.env?.VERSION, "${{ inputs.version }}");
   const execute = await stepRunner(t, step?.run ?? "", fakeTagGh);
   const fresh = await execute({ ...tagEnv, FAKE_REF: "" });
@@ -342,7 +344,7 @@ test("Beta refuses a version that already has an upload, before it builds", asyn
 
 test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", async (t) => {
   const job = beta.jobs.tag;
-  assert.equal(job?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' }}", "only an owner candidate can consume the tag");
+  assert.equal(job?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}", "only an owner candidate can consume the tag");
   assert.deepEqual(job?.needs, ["ref", "inputs", "archive"]);
   const mint = job?.steps?.find((step) => step.id === "token");
   assert.equal(mint?.id, "token");

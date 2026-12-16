@@ -174,15 +174,17 @@ gh variable set APPLE_NIGHTLY_ENABLED --body false
 Use comma-separated internal group IDs. Bump [the app version](Config/Version.txt)
 once for all Apple targets. Nightlies use that commit's version and allocate
 a new build number. Keep the version open on both platforms.
-For the first scheduled Starfield delivery, review the exact green main SHA and the diff
+For the first Starfield delivery, review the exact green main SHA and the diff
 from the last confirmed distribution. Arm only that unshipped SHA before the next tick:
 
 ```bash
 gh variable set APPLE_NIGHTLY_FIRST_SHA --body "$REVIEWED_MAIN_SHA"
 ```
 
-The first reservation consumes the one-time permission. A moved head cannot use it.
-Clear the variable after the tick, including on failure. Inspect both receipts and confirm
+Wait for the schedule or run `gh workflow run nightly.yml --ref main` as the owner.
+Both paths share the same one-time permission. The first reservation consumes it.
+A moved head cannot use it. Daily enablement alone cannot authorize a manual run.
+Clear the variable after the run, including on failure. Inspect both receipts and confirm
 artwork, internal delivery, notifications and failure routing before enabling daily runs:
 
 ```bash

@@ -17,8 +17,9 @@ test("the first scheduled tick needs one exact unshipped main SHA and cannot rep
   assert.equal(permission(env, sha), "first");
   assert.equal(permission({ ...env, APPLE_NIGHTLY_ENABLED: "false" }, sha), "first");
   assert.equal(permission({ ...env, APPLE_NIGHTLY_ENABLED: "true", APPLE_NIGHTLY_FIRST_SHA: "" }, sha), "daily");
+  assert.equal(permission({ ...env, GITHUB_EVENT_NAME: "workflow_dispatch", APPLE_NIGHTLY_ENABLED: "true", APPLE_NIGHTLY_FIRST_SHA: "" }, sha), undefined);
   for (const change of [{ APPLE_NIGHTLY_FIRST_SHA: "" }, { APPLE_NIGHTLY_FIRST_SHA: baseline.sha },
-    { GITHUB_SHA: baseline.sha }, { GITHUB_EVENT_NAME: "workflow_dispatch" }, { GITHUB_REF: "refs/heads/dev" },
+    { GITHUB_SHA: baseline.sha }, { GITHUB_EVENT_NAME: "push" }, { GITHUB_REF: "refs/heads/dev" },
     { GITHUB_REPOSITORY: "fork/putio-ios" }, { APPLE_NIGHTLY_ENABLED: "true" }]) {
     assert.equal(permission({ ...env, ...change }, sha), undefined);
   }
@@ -116,11 +117,11 @@ else if (path.endsWith("actions/variables/DELIVERY_STATE") && process.env.GH_TOK
   fs.writeFileSync(process.env.FILE,body.value);
 } else process.exit(2);
 `, { mode: 0o755 });
-  const invoke = (command: string, first: string) => {
+  const invoke = (command: string, first: string, event = "workflow_dispatch") => {
     const result = spawnSync(process.execPath, [join(process.cwd(), "scripts/beta-journal.ts"), command], {
       cwd, encoding: "utf8", env: {
         GIT_DIR: env.GIT_DIR, GIT_WORK_TREE: cwd, FILE: file, PATH: `${cwd}:/usr/bin:/bin`,
-        GITHUB_SHA: head, SHA: head, GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "schedule",
+        GITHUB_SHA: head, SHA: head, GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: event,
         GITHUB_REPOSITORY: "putdotio/putio-ios", APPLE_NIGHTLY_FIRST_SHA: first,
         GITHUB_ACTIONS: "true", CHECKPOINT_TOKEN: "fixture", DELIVERY_STATE: readFileSync(file, "utf8"),
         PUTIO_BETA_MODE: "nightly", PUTIO_BETA_VERSION: "5.0.0", DRY_RUN: "false",
@@ -131,11 +132,13 @@ else if (path.endsWith("actions/variables/DELIVERY_STATE") && process.env.GH_TOK
     return result.stdout;
   };
   assert.equal(invoke("plan", base), "");
+  assert.match(invoke("plan", head, "schedule"), /eligible=true/);
   assert.match(invoke("plan", head), /version=5\.0\.0\neligible=true/);
   assert.match(invoke("begin", head), /build-number=/);
   assert.match(invoke("inspect", head), new RegExp(`"firstSha": "${head}"`));
   assert.equal(invoke("plan", head), "");
   assert.equal(invoke("begin", head), "");
+  assert.equal(invoke("begin", head, "schedule"), "");
 });
 
 test("notes cannot forward secrets, links or excessive output", () => {
