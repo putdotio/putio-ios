@@ -17,7 +17,10 @@ mise run harness -- journey --platform tvos --scenario live-device-sign-in
 [LiveAdapters](../../../../Tools/PutioHarness/Sources/PutioHarnessKit/LiveAdapters.swift)
 requires the `devs-auto` profile. It removes an ambient `PUTIO_CLI_TOKEN` from
 its put.io child processes and checks the profile's authentication before any
-write. If that check fails, run `putio auth login --profile devs-auto`.
+write. If the profile is missing, use the approved provider to pipe the existing
+test token into `putio auth login --profile devs-auto --token-stdin`.
+Recheck the profile. Stop if it fails. Never request a password or paste
+a token into a command.
 
 `live-fixture` reuses the `putio-ios-harness` root folder and its
 `live-fixture.png` image, uploaded from the
