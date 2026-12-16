@@ -267,13 +267,6 @@ extension TVSignInPhase {
   }
 }
 
-/// The launch check of a saved sign-in, before the shell or sign-in shows.
-struct TVSessionCheckingView: View {
-  var body: some View {
-    Moonrise(title: String(localized: "Checking your session", bundle: .putioCore))
-  }
-}
-
 private struct TVSignInFailure<Actions: View>: View {
   let title: String
   let message: String

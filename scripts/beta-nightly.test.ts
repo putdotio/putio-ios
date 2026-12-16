@@ -79,6 +79,25 @@ test("unknown inputs ship; docs, tests and CI alone do not", () => {
   assert.equal(eligible(reserve(initial, { mode: "candidate", sha, version: baseline.version }, ["staff"], 1), sha, () => assert.fail()), false);
 });
 
+test("only reserved nightlies tolerate a descendant with exclusively test or documentation changes", () => {
+  const after = "c".repeat(40);
+  const allowed = (files: unknown[], status = "ahead", conclusion = "success") => green((path) => {
+    if (path === "branches/main") return { commit: { sha: after } };
+    if (path === `compare/${sha}...${after}`) return { status, files };
+    assert.match(path, new RegExp(`head_sha=${sha}`));
+    return { workflow_runs: [{ head_sha: sha, head_branch: "main", head_repository: { full_name: "putdotio/putio-ios" },
+      status: "completed", conclusion, event: "push" }] };
+  }, sha, true);
+  const tests = { filename: "Tests/iOS/Sources/Offline/OfflineDownloadsTests.swift" };
+  assert.ok(allowed([tests, { filename: "CONTRIBUTING.md" }]));
+  assert.ok(!allowed([tests], "diverged"));
+  assert.ok(!allowed([tests], "ahead", "failure"));
+  assert.ok(!allowed([{ ...tests, previous_filename: "Apps/iOS/App.swift" }]));
+  assert.ok(!allowed([{ filename: ".github/workflows/beta.yml" }]));
+  assert.ok(!allowed(Array(300).fill(tests)));
+  assert.ok(!allowed([]));
+});
+
 test("the planner checks the real Git range and consumes a fresh pin once after a verified rejection", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "nightly-diff-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));

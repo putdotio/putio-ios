@@ -103,7 +103,11 @@ export function inspect(store: Store, app: string, platform: Platform, plan: Ide
   }
   const missing = groups.filter((id) => !ids.has(id));
   if (missing.length) return { state: "unassigned", id: build.id, missing } as const;
-  if (!ids.size || beta.internalBuildState !== "IN_BETA_TESTING") throw new Error("internal testing not confirmed");
+  if (!ids.size) throw new Error("internal testing group missing");
+  if (beta.internalBuildState === "READY_FOR_BETA_TESTING" || beta.internalBuildState === "PROCESSING") {
+    return { state: "awaiting-testing", id: build.id } as const;
+  }
+  if (beta.internalBuildState !== "IN_BETA_TESTING") throw new Error("internal testing not confirmed");
   return { state: "delivered", id: build.id } as const;
 }
 

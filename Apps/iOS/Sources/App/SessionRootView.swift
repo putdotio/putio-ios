@@ -19,13 +19,13 @@ struct SessionRootView: View {
   }
 
   var body: some View {
-    Group {
+    ZStack {
       switch runtime.session.state {
       case .unknown:
         if runtime.session.isSignOutCleanupPending {
           SessionProgressScreen(title: String(localized: "Signing out…"))
         } else {
-          Moonrise(title: String(localized: "Restoring your session…"))
+          Color("MoonriseBackground").ignoresSafeArea()
         }
       case .signingOut:
         SessionProgressScreen(title: String(localized: "Signing out…"))
@@ -46,6 +46,12 @@ struct SessionRootView: View {
       }
     }
     .background(PutioTheme.Colors.background)
+    .modifier(
+      MoonriseLaunch(
+        title: String(localized: "Restoring your session…"), session: runtime.session.state,
+        interrupted: runtime.session.isSignOutCleanupPending,
+        navigating: deepLinks.hasReceivedLink)
+    )
     .onOpenURL { deepLinks.receive($0) }
     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
       if let url = activity.webpageURL { deepLinks.receive(url) }

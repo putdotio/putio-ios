@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { allocate, groupIDs, identity, inspect, type Identity, type Platform, type Store } from "./beta-delivery.ts";
-import { cancel, ledger, reconcile, rejectFirst, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
-import { github } from "./beta-journal.ts";
+import { cancel, ledger, reconcile, rejectFirst, release, requireCandidate, reserve, retirePartialFirst, type Journal, type Ledger } from "./beta-state.ts";
+import { confirmDelivery, github } from "./beta-journal.ts";
 import { eligible, testerNotes } from "./beta-nightly.ts";
 
 const plan = identity({ mode: "nightly", sha: "e".repeat(40), version: "4.0.0", build: "301234.1.0" });
@@ -76,6 +76,32 @@ function fixture(platform: Platform, intent: Identity) {
   };
   return { attributes, release, detail, membership, group, sends, store, data };
 }
+
+test("retiring a partial first pair verifies the delivered receipt and the unsent platform", () => {
+  const start = ledger({ ...begin(plan), firstSha: plan.sha });
+  const intent = identity(start.pending);
+  const journal = memory(start);
+  const ios = fixture("IOS", intent);
+  reconcile(journal, ios.store, "42", intent, "IOS", ["staff"], options);
+  const partial = journal.read();
+  const store: Store = (args) => args.includes("TV_OS") ? { data: [] } : ios.store(args);
+  const retire = (state = partial, lookup = store, groups = ["staff"]) =>
+    retirePartialFirst(state, intent.build, lookup, "42", groups);
+  assert.throws(() => retire(start));
+  assert.throws(() => retire(partial, store, ["other"]));
+  assert.throws(() => retire(partial, (args) => args.includes("TV_OS") ? { data: [{}] } : store(args)));
+  const pending = partial.pending;
+  assert.ok(pending);
+  assert.throws(() => retire({ ...partial, pending: { ...pending, TV_OS: "uploading" } }));
+  assert.throws(() => retire({ ...partial, pending: { ...pending, IOS: { delivered: "a".repeat(64) } } }));
+  const retired = retire();
+  assert.equal(retired.pending, null);
+  assert.deepEqual(retired.baseline, start.baseline);
+  assert.equal(retired.floor, intent.build);
+  assert.equal(retired.firstSha, intent.sha);
+  assert.equal(retired.firstRejected, true);
+  assert.equal(ios.sends.length, 1);
+});
 
 test("an unsent first nightly needs empty upload and build records on both platforms", () => {
   const state = ledger({ ...begin(plan), firstSha: plan.sha });
@@ -172,6 +198,29 @@ test("a successful upload is insufficient evidence of matching tester delivery",
     assert.throws(() => deliver(f.store, "42", "IOS", plan, ["staff"], "app.ipa"));
     assert.equal(f.sends.length, 1);
   }
+});
+
+test("TestFlight propagation only retries reads, never another upload or group assignment", async () => {
+  const start = begin(plan);
+  const intent = identity(start.pending);
+  const journal = memory(start);
+  const f = fixture("IOS", intent);
+  f.detail.internalBuildState = "READY_FOR_BETA_TESTING";
+  let waits = 0;
+  await confirmDelivery(journal, f.store, "42", intent, "IOS", ["staff"], options, async () => {
+    assert.equal(journal.read().pending?.IOS, "uploading");
+    if (++waits === 2) f.detail.internalBuildState = "IN_BETA_TESTING";
+  });
+  assert.equal(waits, 2);
+  assert.equal(f.sends.length, 1);
+  assert.equal(typeof journal.read().pending?.IOS, "object");
+  const tv = fixture("TV_OS", intent);
+  tv.detail.internalBuildState = "PROCESSING";
+  await assert.rejects(confirmDelivery(journal, tv.store, "42", intent, "TV_OS", ["staff"], options, async () => {
+    assert.ok(++waits < 30);
+  }), /processing|testing/);
+  assert.equal(tv.sends.length, 1);
+  assert.equal(journal.read().pending?.TV_OS, "uploading");
 });
 
 test("crash after upload and lost response reconcile without a second upload", () => {
