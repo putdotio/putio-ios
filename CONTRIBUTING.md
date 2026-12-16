@@ -144,9 +144,11 @@ template names the upload route, and media never goes in the branch.
 
 ## Apple distribution
 
-Only the owner runs [Beta](.github/workflows/beta.yml), [Store listing](.github/workflows/screenshots.yml)
-and [Submit](.github/workflows/submit.yml). [Nightly](.github/workflows/nightly.yml) is off by default.
-It checks main at 06:00 Istanbul time. Keep daily delivery off through the first controlled delivery.
+[Apple nightly](.github/workflows/nightly.yml) calls [Beta](.github/workflows/beta.yml)
+to deliver internal TestFlight builds. Dispatching Beta directly creates a release
+candidate unless you select a dry run. See [dispatch permissions](AGENTS.md#hazards).
+
+Nightly checks main at 06:00 Istanbul time. Keep daily delivery off through the first controlled delivery.
 
 Use a trusted, up-to-date main checkout. Confirm the highest historical build across both platforms,
 the last commit, version and build actually delivered to both internal groups, and no active candidate.
@@ -181,7 +183,7 @@ from the last confirmed distribution. Arm only that unshipped SHA before the nex
 gh variable set APPLE_NIGHTLY_FIRST_SHA --body "$REVIEWED_MAIN_SHA"
 ```
 
-Wait for the schedule or run `gh workflow run nightly.yml --ref main` as the owner.
+Wait for the schedule or run `gh workflow run nightly.yml --ref main`.
 Both paths share the same one-time permission. The first reservation consumes it.
 A moved head cannot use it. Daily enablement alone cannot authorize a manual run.
 Clear the variable after the run, including on failure. Inspect both receipts and confirm
