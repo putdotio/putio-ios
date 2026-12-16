@@ -3,6 +3,20 @@ run-name: Beta ${{ inputs.version }} from ${{ inputs.expected_sha }}${{ inputs.d
 
 on:
   workflow_call:
+    secrets:
+      PUTIO_CI_APP_PRIVATE_KEY: { required: true }
+      APPLE_DISTRIBUTION_P12: { required: true }
+      APPLE_DISTRIBUTION_P12_PASSWORD: { required: true }
+      PUTIO_DEVELOPMENT_TEAM: { required: true }
+      APPSTORE_CONNECT_KEY_ID: { required: true }
+      APPSTORE_CONNECT_ISSUER_ID: { required: true }
+      APPSTORE_CONNECT_KEY_CONTENT: { required: true }
+      PUTIO_SENTRY_DSN: { required: true }
+      PUTIO_INTERCOM_API_KEY: { required: true }
+      PUTIO_INTERCOM_APP_ID: { required: true }
+      PUTIO_CHROMECAST_RECEIVER_APP_ID: { required: true }
+      SENTRY_AUTH_TOKEN: { required: true }
+      SLACK_BOT_TOKEN: { required: false }
     outputs:
       receipt:
         description: Newly confirmed TestFlight pair
