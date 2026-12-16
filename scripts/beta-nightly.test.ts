@@ -94,6 +94,10 @@ test("the real range includes a product file moved into docs and rejects an unre
   assert.deepEqual(JSON.parse(run(base).stdout), ["App.swift", "docs/App.swift"]);
   assert.notEqual(run(sha).status, 0);
 
+  mkdirSync(join(cwd, "Config"));
+  writeFileSync(join(cwd, "Config/Version.txt"), "5.0.0\n");
+  git("add", "Config/Version.txt");
+  commit();
   const head = git("rev-parse", "HEAD");
   const file = join(cwd, "state.json");
   writeFileSync(file, JSON.stringify({ ...initial, baseline: { ...initial.baseline, sha: base } }));
@@ -113,13 +117,13 @@ else if (path.endsWith("actions/variables/DELIVERY_STATE") && process.env.GH_TOK
 } else process.exit(2);
 `, { mode: 0o755 });
   const invoke = (command: string, first: string) => {
-    const result = spawnSync(process.execPath, ["scripts/beta-journal.ts", command], {
-      encoding: "utf8", env: {
+    const result = spawnSync(process.execPath, [join(process.cwd(), "scripts/beta-journal.ts"), command], {
+      cwd, encoding: "utf8", env: {
         GIT_DIR: env.GIT_DIR, GIT_WORK_TREE: cwd, FILE: file, PATH: `${cwd}:/usr/bin:/bin`,
         GITHUB_SHA: head, SHA: head, GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "schedule",
         GITHUB_REPOSITORY: "putdotio/putio-ios", APPLE_NIGHTLY_FIRST_SHA: first,
         GITHUB_ACTIONS: "true", CHECKPOINT_TOKEN: "fixture", DELIVERY_STATE: readFileSync(file, "utf8"),
-        PUTIO_BETA_MODE: "nightly", PUTIO_BETA_VERSION: baseline.version, DRY_RUN: "false",
+        PUTIO_BETA_MODE: "nightly", PUTIO_BETA_VERSION: "5.0.0", DRY_RUN: "false",
         NOTES_BASE: base, BETA_GROUPS: "staff",
       },
     });
@@ -127,7 +131,7 @@ else if (path.endsWith("actions/variables/DELIVERY_STATE") && process.env.GH_TOK
     return result.stdout;
   };
   assert.equal(invoke("plan", base), "");
-  assert.match(invoke("plan", head), /eligible=true/);
+  assert.match(invoke("plan", head), /version=5\.0\.0\neligible=true/);
   assert.match(invoke("begin", head), /build-number=/);
   assert.match(invoke("inspect", head), new RegExp(`"firstSha": "${head}"`));
   assert.equal(invoke("plan", head), "");

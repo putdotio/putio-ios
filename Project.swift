@@ -117,8 +117,23 @@ private let supportLocationUsage: Plist.Value =
   "Share your location in a support conversation when you choose to."
 private let photoLibraryAddUsage: Plist.Value =
   "Save photos and videos from put.io to your library."
+private func appVersion() -> String {
+  let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appending(path: "Config/Version.txt")
+  do {
+    let version = try String(contentsOf: url, encoding: .utf8)
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    guard version.wholeMatch(of: #/[0-9]+\.[0-9]+\.[0-9]+/#) != nil else {
+      fatalError("Config/Version.txt must contain a three-part version")
+    }
+    return version
+  } catch {
+    fatalError("Cannot read Config/Version.txt: \(error)")
+  }
+}
+
 private let versionBuildSettings: SettingsDictionary = [
-  "MARKETING_VERSION": "1.0.0",
+  "MARKETING_VERSION": .string(appVersion()),
   "CURRENT_PROJECT_VERSION": "1",
 ]
 private let appIconBuildSettings: SettingsDictionary = [

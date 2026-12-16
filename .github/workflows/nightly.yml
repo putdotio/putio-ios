@@ -37,7 +37,6 @@ jobs:
           DELIVERY_STATE: ${{ vars.DELIVERY_STATE }}
           APPLE_NIGHTLY_ENABLED: ${{ vars.APPLE_NIGHTLY_ENABLED }}
           APPLE_NIGHTLY_FIRST_SHA: ${{ vars.APPLE_NIGHTLY_FIRST_SHA }}
-          APPLE_NIGHTLY_VERSION: ${{ vars.APPLE_NIGHTLY_VERSION }}
         run: node scripts/beta-journal.ts plan >> "$GITHUB_OUTPUT"
 
   notes:

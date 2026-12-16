@@ -168,11 +168,12 @@ secret `SLACK_BOT_TOKEN`. Set repository variables:
 ```bash
 gh variable set SLACK_CHANNEL_ID --body "$CHANNEL_ID"
 gh variable set APPLE_INTERNAL_GROUP_IDS --body "$INTERNAL_GROUP_IDS"
-gh variable set APPLE_NIGHTLY_VERSION --body "$OPEN_VERSION"
 gh variable set APPLE_NIGHTLY_ENABLED --body false
 ```
 
-Use comma-separated internal group IDs. Choose an open marketing version on both platforms.
+Use comma-separated internal group IDs. Bump [the app version](Config/Version.txt)
+once for all Apple targets. Nightlies use that commit's version and allocate
+a new build number. Keep the version open on both platforms.
 For the first scheduled Starfield delivery, review the exact green main SHA and the diff
 from the last confirmed distribution. Arm only that unshipped SHA before the next tick:
 
