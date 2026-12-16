@@ -92,6 +92,10 @@ export function inspect(store: Store, app: string, platform: Platform, plan: Ide
     buildAudienceType !== (plan.mode === "nightly" ? "INTERNAL_ONLY" : "APP_STORE_ELIGIBLE")) {
     throw new Error("invalid build or wrong audience");
   }
+  const detail = dictionary(build.relationships) && build.relationships.buildBetaDetail;
+  if (detail == null || (dictionary(detail) && detail.data == null)) {
+    return { state: "awaiting-testing", id: build.id } as const;
+  }
   const beta = related(build, result.included, "buildBetaDetail", "buildBetaDetails");
   const lookup = store(["builds", "groups", "list", "--build-id", build.id]);
   if (!dictionary(lookup) || lookup.complete !== true || lookup.appId !== app || lookup.buildId !== build.id ||

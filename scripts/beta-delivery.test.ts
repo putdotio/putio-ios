@@ -200,6 +200,31 @@ test("a successful upload is insufficient evidence of matching tester delivery",
   }
 });
 
+test("a valid upload can appear before Apple links its TestFlight details", async () => {
+  for (const link of [undefined, null, { data: null }, { links: {} }]) {
+    const start = begin(plan);
+    const intent = identity(start.pending);
+    const journal = memory(start);
+    const f = fixture("IOS", intent);
+    let waits = 0;
+    const store: Store = (args) => {
+      if (args[0] === "builds" && args[1] === "list" && f.sends.length && !waits) {
+        return { data: f.data.map((build) => ({
+          ...build, relationships: { ...build.relationships, buildBetaDetail: link },
+        })), included: [{ type: "preReleaseVersions", id: "v", attributes: f.release }] };
+      }
+      return f.store(args);
+    };
+    await confirmDelivery(journal, store, "42", intent, "IOS", ["staff"], options, async () => {
+      assert.equal(journal.read().pending?.IOS, "uploading");
+      waits++;
+    });
+    assert.equal(waits, 1);
+    assert.equal(f.sends.length, 1);
+    assert.equal(typeof journal.read().pending?.IOS, "object");
+  }
+});
+
 test("TestFlight propagation only retries reads, never another upload or group assignment", async () => {
   const start = begin(plan);
   const intent = identity(start.pending);
