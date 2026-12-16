@@ -156,4 +156,5 @@ export function reconcile(journal: Journal, store: Store, app: string, plan: Ide
   }
   if (observation.state !== "delivered") throw new Error(`${platform}: ${observation.state}; inspect before retry`);
   write({ delivered: digest(observation.id) });
+  if (!state.pending) return state.baseline;
 }

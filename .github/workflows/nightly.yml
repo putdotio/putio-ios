@@ -76,6 +76,24 @@ jobs:
       base: ${{ needs.plan.outputs.base }}
       notes: ${{ needs.notes.outputs.text }}
 
+  announce:
+    needs: distribute
+    if: needs.distribute.outputs.receipt != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - uses: putdotio/.github/.github/actions/notify@d0e02b494f2aa68b1574d64fe36c51f6938f15d1 # v3.4.0
+        with:
+          bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
+          channel-id: ${{ vars.SLACK_CHANNEL_ID }}
+          platform: Apple
+          event: nightly-ready
+          version: ${{ fromJSON(needs.distribute.outputs.receipt).version }}
+          build: ${{ fromJSON(needs.distribute.outputs.receipt).build }}
+          commit: ${{ fromJSON(needs.distribute.outputs.receipt).sha }}
+          notes: ${{ fromJSON(needs.distribute.outputs.receipt).notes }}
+
   report:
     needs: [plan, notes, distribute]
     if: failure() && github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main'
@@ -83,13 +101,11 @@ jobs:
     timeout-minutes: 3
     permissions: {}
     steps:
-      - uses: putdotio/.github/.github/actions/slack@839af5a3db1e257a302c9fbcb58197ebf6e35fed # v3.2.0
+      - uses: putdotio/.github/.github/actions/notify@d0e02b494f2aa68b1574d64fe36c51f6938f15d1 # v3.4.0
         with:
           bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
           channel-id: ${{ vars.SLACK_CHANNEL_ID }}
-          title: 🔴 Apple nightly failed
-          text: >-
-            ${{ needs.plan.result == 'failure' && 'The eligibility check failed.' ||
-            needs.notes.result == 'failure' && 'Could not generate tester notes.' ||
-            'Distribution failed; check both TestFlight receipts before retrying.' }}
-          status: ${{ needs.plan.outputs.version && format('Starfield · {0}', needs.plan.outputs.version) || 'Starfield' }}
+          platform: Apple
+          event: failure
+          stage: ${{ needs.plan.result == 'failure' && 'eligibility' || needs.notes.result == 'failure' && 'notes' || 'distribution' }}
+          version: ${{ needs.plan.outputs.version }}

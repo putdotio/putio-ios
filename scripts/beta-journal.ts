@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { allocate, application, asc, dictionary, groupIDs, identity, type Mode } from "./beta-delivery.ts";
+import { allocate, application, asc, dictionary, groupIDs, identity, type Identity, type Mode } from "./beta-delivery.ts";
 import { cancel, ledger, reconcile, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
 import { green, permission, permitted, read, testerNotes } from "./beta-nightly.ts";
 
@@ -45,6 +46,11 @@ function mode(raw: string | undefined): Mode {
 
 function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
   const journal = github(git);
+  function notify(receipt: Identity | undefined, notes?: string) {
+    if (!receipt || !env.GITHUB_OUTPUT) return;
+    const event = command === "release" ? "release-live" : `${receipt.mode}-ready`;
+    appendFileSync(env.GITHUB_OUTPUT, `receipt=${JSON.stringify({ ...identity(receipt), event, notes })}\n`);
+  }
   if (command === "initialize") {
     const [sha, version, build, floor, confirmation] = rest;
     const baseline = identity({ mode: arg, sha, version, build });
@@ -74,13 +80,16 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
   if (command === "inspect") return console.log(JSON.stringify(state, null, 2));
   if (command === "cancel" || command === "release") {
     if (!arg) throw new Error("supply the exact reserved build");
-    return journal.save(state, command === "cancel" ? cancel(state, arg) : release(state, arg, asc, application()));
+    if (command === "cancel") return journal.save(state, cancel(state, arg));
+    const released = release(state, arg, asc, application());
+    journal.save(state, released);
+    return notify(released.baseline);
   }
   if (command === "recover") {
     const [platform, groups, decision] = rest;
     if (!state.pending || state.pending.build !== arg || (platform !== "IOS" && platform !== "TV_OS")) throw new Error("wrong pending build");
-    return reconcile(journal, asc, application(), state.pending, platform, groupIDs(groups),
-      { confirmAbsent: decision === "confirmed-absent", beforeSend: () => { throw new Error("recovery cannot publish"); } });
+    return notify(reconcile(journal, asc, application(), state.pending, platform, groupIDs(groups),
+      { confirmAbsent: decision === "confirmed-absent", beforeSend: () => { throw new Error("recovery cannot publish"); } }));
   }
   if (command === "listing") {
     if (state.pending || (state.candidate && state.candidate.version !== env.STORE_VERSION)) throw new Error("listing conflicts with delivery");
@@ -107,10 +116,12 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
   if (command === "submit") return requireCandidate(state, plan, { store: asc, app: application() });
   const platform = env.ASC_PLATFORM;
   if (command !== "deliver" || !arg || (platform !== "IOS" && platform !== "TV_OS")) throw new Error("invalid journal command");
-  reconcile(journal, asc, application(), plan, platform, groupIDs(env.BETA_GROUPS ?? ""), {
+  const notes = plan.mode === "nightly" ? testerNotes(env.TEST_NOTES ?? "") : undefined;
+  const delivered = reconcile(journal, asc, application(), plan, platform, groupIDs(env.BETA_GROUPS ?? ""), {
     ipa: arg, beforeSend: () => ready(sha, plan.mode === "nightly"),
-    notes: plan.mode === "nightly" ? testerNotes(env.TEST_NOTES ?? "") : undefined,
+    notes,
   });
+  notify(delivered, notes);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2), process.env);

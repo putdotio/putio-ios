@@ -206,13 +206,15 @@ gh run rerun --job "$TAG_JOB_ID"
 The job accepts an identical annotated tag. Investigate a conflicting tag before retrying.
 A full rerun cannot reserve the same delivered candidate. Do not cancel or replace it to fix tagging.
 
-```bash
-node scripts/beta-journal.ts recover "$BUILD" IOS "$INTERNAL_GROUP_IDS"
-node scripts/beta-journal.ts recover "$BUILD" TV_OS "$INTERNAL_GROUP_IDS"
-```
+For a received upload, use [Confirm Apple delivery](.github/workflows/confirm-delivery.yml)
+on main. Select `recover-ios` or `recover-tvos` with the pending build and its
+original group IDs. Only the owner runs this workflow. It checks existing builds
+without uploading. The second confirmed receipt announces tester access in Slack.
+The same check runs after a normal upload. Dry runs, skips and tag retries stay silent.
 
 Run recovery only for an `uploading` platform. If the owner confirms Apple never received
-the binary, append `confirmed-absent` to that platform's command. A missing lookup alone is
+the binary, use `node scripts/beta-journal.ts recover "$BUILD" "$PLATFORM" "$INTERNAL_GROUP_IDS" confirmed-absent`
+with `IOS` or `TV_OS`. A missing lookup alone is
 insufficient. If main moved after one receipt, leave that receipt intact. Reconcile each
 `uploading` platform first. If both receipts now exist, inspect the completed distribution.
 Otherwise cancel the partial build explicitly. Start a higher build for both platforms on
@@ -220,8 +222,11 @@ green main. The previous complete distribution remains the baseline until both s
 
 Beta reserves a candidate until the owner confirms release or cancels. For replacement,
 give Beta the active build in `replace_build` and a fresh version. Review submission or rejection
-keeps the reservation. After both platforms release the exact candidate, run
-`node scripts/beta-journal.ts release "$BUILD"`. Each platform must report `READY_FOR_DISTRIBUTION`
+keeps the reservation. After both platforms release the exact candidate, select
+`release` in **Confirm Apple delivery** with the candidate build number.
+This records the release and announces it in Slack. Direct local journal commands
+do not send notifications. Never repeat a store operation to repair a message.
+Each platform must report `READY_FOR_DISTRIBUTION`
 and either no phased release or a linked `COMPLETE` rollout. For an active, paused, inactive
 or uncertain rollout, keep the pause and retry the release check after completion.
 For explicit abandonment only, run
