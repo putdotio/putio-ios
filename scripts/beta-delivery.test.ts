@@ -171,17 +171,20 @@ test("retrying an interrupted nightly reconciles both platforms and skips the co
 
 test("writer conflicts fail before a stale claim can send", () => {
   const state = initial();
-  const file = { encoding: "base64", content: Buffer.from(JSON.stringify(state)).toString("base64"), sha: "first" };
+  const file = { name: "DELIVERY_STATE", value: JSON.stringify(state) };
+  let acknowledged = false;
   const journal = github((method, path, body) => {
+    assert.equal(path, "actions/variables/DELIVERY_STATE");
     if (method === "GET") return file;
-    assert.equal(method, "PUT");
-    assert.deepEqual(body, { branch: "apple-delivery", message: "chore: record Apple delivery transition", sha: "first",
-      content: Buffer.from(JSON.stringify(begin(plan))).toString("base64") });
-    throw new Error("409 conflict");
+    assert.equal(method, "PATCH");
+    assert.deepEqual(body, { value: JSON.stringify(begin(plan)) });
+    if (!acknowledged) throw new Error("503 unavailable");
   });
   const input = journal.read();
-  assert.throws(() => journal.save(input, begin(plan)), /409/);
-  file.content = Buffer.from(JSON.stringify(begin({ ...plan, mode: "candidate" }))).toString("base64");
+  assert.throws(() => journal.save(input, begin(plan)), /503/);
+  acknowledged = true;
+  assert.throws(() => journal.save(input, begin(plan)), /unconfirmed/);
+  file.value = JSON.stringify(begin({ ...plan, mode: "candidate" }));
   assert.throws(() => journal.save(input, begin(plan)), /changed/);
   assert.throws(() => ledger({ ...state, baseline: null }));
 });

@@ -86,11 +86,12 @@ jobs:
     name: Pick the build number
     needs: ref
     if: needs.ref.outputs.sha != ''
+    environment: release
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       actions: read
-      contents: write
+      contents: read
     outputs:
       build-number: ${{ steps.inputs.outputs.build-number }}
     steps:
@@ -118,9 +119,22 @@ jobs:
             exit 1
           fi
 
+      - &checkpoint
+        id: checkpoint
+        if: ${{ !inputs.dry_run }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        env:
+          INPUT_PERMISSION-ACTIONS-VARIABLES: write
+        with: &app
+          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
       - name: Pick the build number
         id: inputs
         env:
+          CHECKPOINT_TOKEN: ${{ steps.checkpoint.outputs.token }}
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.ref.outputs.sha }}
           PUTIO_BETA_VERSION: ${{ inputs.version }}
@@ -143,7 +157,7 @@ jobs:
     timeout-minutes: 120
     permissions:
       actions: read
-      contents: write
+      contents: read
     strategy:
       max-parallel: 1
       fail-fast: false
@@ -213,10 +227,12 @@ jobs:
           read -ra apps <<< "$DSYMS"
           mise run upload-dsyms "$RUNNER_TEMP/beta/dSYMs" "${apps[@]}"
 
+      - *checkpoint
       - name: Upload to TestFlight
         id: delivery
         if: ${{ !inputs.dry_run }}
         env:
+          CHECKPOINT_TOKEN: ${{ steps.checkpoint.outputs.token }}
           ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
@@ -272,9 +288,14 @@ jobs:
           version: "2026.12.8"
           cache_save: false
           install_args: node
+      - id: checkpoint
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        env:
+          INPUT_PERMISSION-ACTIONS-VARIABLES: read
+        with: *app
       - name: Require the active delivered candidate
         env:
-          GH_TOKEN: ${{ github.token }}
+          CHECKPOINT_TOKEN: ${{ steps.checkpoint.outputs.token }}
           SHA: ${{ needs.ref.outputs.sha }}
           PUTIO_BETA_VERSION: ${{ inputs.version }}
           PUTIO_BETA_BUILD_NUMBER: ${{ needs.inputs.outputs.build-number }}

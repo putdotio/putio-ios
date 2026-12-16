@@ -5,31 +5,36 @@ import { allocate, application, asc, dictionary, groupIDs, identity, type Identi
 import { cancel, ledger, reconcile, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
 import { green, permission, permitted, read, testerNotes } from "./beta-nightly.ts";
 
-type Git = (method: "GET" | "POST" | "PUT", path: string, body?: unknown) => unknown;
-const branch = "apple-delivery";
-const path = "contents/distribution.json";
+type Git = (method: "GET" | "POST" | "PATCH", path: string, body?: unknown) => unknown;
+const path = "actions/variables/DELIVERY_STATE";
 const git: Git = (method, endpoint, body) => {
   const repository = process.env.GITHUB_REPOSITORY ?? "putdotio/putio-ios";
   if (repository !== "putdotio/putio-ios") throw new Error("unexpected delivery repository");
+  const env = { ...process.env };
+  if (endpoint === path && env.GITHUB_ACTIONS) {
+    if (!env.CHECKPOINT_TOKEN || env.GITHUB_REF !== "refs/heads/main") throw new Error("missing main checkpoint authority");
+    env.GH_TOKEN = env.CHECKPOINT_TOKEN;
+  } else if (method === "PATCH") throw new Error("use the serialized delivery workflow");
   const raw = execFileSync("gh", ["api", "--method", method, `repos/${repository}/${endpoint}`, ...(body ? ["--input", "-"] : [])],
-    { input: JSON.stringify(body), encoding: "utf8", timeout: 30_000 });
-  return JSON.parse(raw);
+    { input: JSON.stringify(body), encoding: "utf8", timeout: 30_000, env });
+  return raw.trim() ? JSON.parse(raw) : undefined;
 };
 
-const content = (state: Ledger) => Buffer.from(JSON.stringify(ledger(state))).toString("base64");
+const content = (state: Ledger) => JSON.stringify(ledger(state));
 export function github(api: Git): Journal {
+  function read() {
+    const variable = api("GET", path);
+    if (!dictionary(variable) || variable.name !== "DELIVERY_STATE" || typeof variable.value !== "string") throw new Error("unreadable checkpoint");
+    return ledger(JSON.parse(variable.value));
+  }
   return {
-    read() {
-      const file = api("GET", `${path}?ref=${branch}`);
-      if (!dictionary(file) || file.encoding !== "base64" || typeof file.content !== "string") throw new Error("unreadable distribution state");
-      return ledger(JSON.parse(Buffer.from(file.content, "base64").toString("utf8")));
-    },
+    read,
     save(previous, next) {
       if (next.revision !== previous.revision + 1) throw new Error("invalid revision");
-      const file = api("GET", `${path}?ref=${branch}`);
-      if (!dictionary(file) || typeof file.sha !== "string" || typeof file.content !== "string" ||
-        file.content.replace(/\s/g, "") !== content(previous)) throw new Error("distribution state changed");
-      api("PUT", path, { branch, sha: file.sha, message: "chore: record Apple delivery transition", content: content(next) });
+      if (content(read()) !== content(previous)) throw new Error("distribution state changed");
+      const value = content(next);
+      api("PATCH", path, { value });
+      if (content(read()) !== value) throw new Error("unconfirmed checkpoint write");
     },
   };
 }
@@ -60,8 +65,7 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
     if (!dictionary(head) || !dictionary(head.commit)) throw new Error("cannot resolve main");
     const comparison = git("GET", `compare/${sha}...${head.commit.sha}`);
     if (!dictionary(comparison) || !["ahead", "identical"].includes(String(comparison.status))) throw new Error("baseline not on main");
-    git("POST", "git/refs", { ref: `refs/heads/${branch}`, sha: head.commit.sha });
-    git("PUT", path, { branch, message: "chore: initialize Apple delivery", content: content(state) });
+    git("POST", "actions/variables", { name: "DELIVERY_STATE", value: content(state) });
     return;
   }
   if (command === "begin" && env.DRY_RUN === "true") {
@@ -69,7 +73,7 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
     return;
   }
   if (command === "plan" && (!permission(env, env.GITHUB_SHA ?? "") || !green(read, env.GITHUB_SHA ?? ""))) return;
-  const state = journal.read();
+  const state = command === "plan" ? ledger(JSON.parse(env.DELIVERY_STATE ?? "")) : journal.read();
   if (command === "plan") {
     if (!permitted(state, env, env.GITHUB_SHA ?? "")) return;
     const version = state.pending?.version ?? (env.APPLE_NIGHTLY_VERSION || state.baseline.version);

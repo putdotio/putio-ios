@@ -150,15 +150,18 @@ It checks main at 06:00 Istanbul time. Keep daily delivery off through the first
 
 Use a trusted, up-to-date main checkout. Confirm the highest historical build across both platforms,
 the last commit, version and build actually delivered to both internal groups, and no active candidate.
-Initialize once with `MODE` set to `candidate` or `nightly`:
+Check both TestFlight upload steps against the store. A green run can be a dry run.
+Check that putio-ci has Variables read and write. Create the `DELIVERY_STATE`
+repository variable once with `MODE` set to `candidate` or `nightly`:
 
 ```bash
 node scripts/beta-journal.ts initialize "$MODE" "$SHA" "$VERSION" "$BUILD" "$FLOOR" no-active-candidate
 node scripts/beta-journal.ts inspect
 ```
 
-Keep the `apple-delivery` branch. Its versioned record serializes claims across runs.
-Never edit it by hand. Confirm release signing, tester groups, store permissions and the failure
+Only workflows in `store-main` may update the checkpoint. The variable API has no
+conditional writes. Never edit it during a run or restore an old value. Reconcile
+missing state with Apple before proceeding. Confirm release signing, tester groups, store permissions and the failure
 destination. Confirm this repository has access to the shared, selected-repository organization
 secret `SLACK_BOT_TOKEN`. Set repository variables:
 
@@ -213,8 +216,8 @@ without uploading. The second confirmed receipt announces tester access in Slack
 The same check runs after a normal upload. Dry runs, skips and tag retries stay silent.
 
 Run recovery only for an `uploading` platform. If the owner confirms Apple never received
-the binary, use `node scripts/beta-journal.ts recover "$BUILD" "$PLATFORM" "$INTERNAL_GROUP_IDS" confirmed-absent`
-with `IOS` or `TV_OS`. A missing lookup alone is
+the binary, select `absent-ios` or `absent-tvos` in **Confirm Apple delivery**
+with the original group IDs. A missing lookup alone is
 insufficient. If main moved after one receipt, leave that receipt intact. Reconcile each
 `uploading` platform first. If both receipts now exist, inspect the completed distribution.
 Otherwise cancel the partial build explicitly. Start a higher build for both platforms on
@@ -224,13 +227,12 @@ Beta reserves a candidate until the owner confirms release or cancels. For repla
 give Beta the active build in `replace_build` and a fresh version. Review submission or rejection
 keeps the reservation. After both platforms release the exact candidate, select
 `release` in **Confirm Apple delivery** with the candidate build number.
-This records the release and announces it in Slack. Direct local journal commands
-do not send notifications. Never repeat a store operation to repair a message.
+This records the release and announces it in Slack. Never repeat a store operation to repair a message.
 Each platform must report `READY_FOR_DISTRIBUTION`
 and either no phased release or a linked `COMPLETE` rollout. For an active, paused, inactive
 or uncertain rollout, keep the pause and retry the release check after completion.
-For explicit abandonment only, run
-`node scripts/beta-journal.ts cancel "$BUILD"`. Cancellation does not recall a store upload.
+For explicit abandonment only, select `cancel` with the exact build in
+**Confirm Apple delivery**. Cancellation does not recall a store upload.
 
 ## Pull requests
 

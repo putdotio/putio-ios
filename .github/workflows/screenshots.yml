@@ -80,10 +80,21 @@ jobs:
           cache_save: false
           install_args: node github:rorkai/App-Store-Connect-CLI
 
+      - id: checkpoint
+        if: ${{ !inputs.dry_run }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        env:
+          INPUT_PERMISSION-ACTIONS-VARIABLES: read
+        with:
+          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
       - name: Check the delivery reservation
         if: ${{ !inputs.dry_run }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          CHECKPOINT_TOKEN: ${{ steps.checkpoint.outputs.token }}
         run: node scripts/beta-journal.ts listing
 
       - name: Plan
