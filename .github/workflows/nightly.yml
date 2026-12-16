@@ -57,7 +57,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: notes
-        uses: putdotio/.github/.github/actions/beta-notes@839af5a3db1e257a302c9fbcb58197ebf6e35fed # v3.2.0
+        uses: putdotio/.github/.github/actions/beta-notes@d0e02b494f2aa68b1574d64fe36c51f6938f15d1 # v3.4.0
         with:
           app: put.io for iPhone, iPad and Apple TV
           base: ${{ needs.plan.outputs.base }}
