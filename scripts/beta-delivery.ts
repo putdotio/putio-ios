@@ -23,11 +23,17 @@ export function identity(value: unknown): Identity {
 
 export function allocate(now: number, floor: string): string {
   const [a, b = 0, c = 0] = identity({ mode: "candidate", sha: "0".repeat(40), version: "1.0.0", build: floor }).build.split(".").map(Number);
-  const next = BigInt(a) * 1_000_000_000_000n + BigInt(b) * 1_000_000n + BigInt(c) + 1n;
-  const clock = BigInt(now) * 1_000n + 300_000_000_000_000_000n;
+  const secondsPerBlock = 1_000_000n;
+  const ticksPerSecond = 10_000n;
+  const seconds = BigInt(a) * secondsPerBlock + BigInt(b);
+  const tick = BigInt(c) + 1n;
+  const next = seconds * ticksPerSecond + (tick < ticksPerSecond ? tick : ticksPerSecond);
+  const clock = 300_000n * secondsPerBlock * ticksPerSecond + BigInt(now) * (ticksPerSecond / 1000n);
   const n = next > clock ? next : clock;
-  if (n >= 1_000_000_000_000_000_000n) throw new Error("build numbers exhausted");
-  return `${n / 1_000_000_000_000n}.${n / 1_000_000n % 1_000_000n}.${n % 1_000_000n}`;
+  const totalSeconds = n / ticksPerSecond;
+  const block = totalSeconds / secondsPerBlock;
+  if (block > 999_999n) throw new Error("build numbers exhausted");
+  return `${block}.${totalSeconds % secondsPerBlock}.${n % ticksPerSecond}`;
 }
 
 export const asc: Store = (args) => JSON.parse(execFileSync("asc", [...args, "--output", "json"], {
