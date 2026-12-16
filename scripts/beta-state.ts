@@ -91,8 +91,8 @@ export function record(state: Ledger, plan: Identity, platform: Platform, value:
 export function rejectFirst(state: Ledger, build: string, store: Store, app: string): Ledger {
   const p = state.pending;
   if (!p || p.mode !== "nightly" || p.sha !== state.firstSha || p.build !== build ||
-    !platforms.some((key) => p[key] === "uploading") || platforms.some((key) => typeof p[key] === "object")) {
-    throw new Error("expected an unconfirmed first nightly upload");
+    platforms.some((key) => typeof p[key] === "object")) {
+    throw new Error("expected an unconfirmed first nightly reservation");
   }
   for (const platform of platforms) verifyRejectedUpload(store, app, platform, p, p[platform] === "uploading");
   return ledger({ ...state, revision: state.revision + 1, pending: null, firstRejected: true });

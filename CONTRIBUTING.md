@@ -220,12 +220,13 @@ and the failure channel. [Only candidates retain receipts](scripts/beta-state.ts
 Wait for all `store-main` workflows to finish. Run `node scripts/beta-journal.ts inspect`
 and check both TestFlight records. Never repeat a store operation to repair a notification.
 
-If Apple marked every attempted upload of the first nightly **Failed** and neither
-platform has a build, keep daily delivery off and clear the pin. In
+If the first nightly stopped before uploading or Apple marked every attempted
+upload **Failed**, keep daily delivery off and clear the pin. Verify that neither
+platform has a build and that unsent platforms have no upload record. In
 [Confirm Apple delivery](.github/workflows/confirm-delivery.yml) on `main`, the owner
 selects `reject-first` with the exact build number and leaves groups blank.
 After verification, [pin a different green commit](#run-the-first-nightly).
-The rejected number remains the build floor.
+The reserved number remains the build floor.
 
 For each `uploading` platform, the owner runs
 [Confirm Apple delivery](.github/workflows/confirm-delivery.yml) on `main` with
@@ -238,8 +239,7 @@ the pending build and original group IDs:
 Keep any confirmed receipt. If both platforms finish, verify the new `baseline`.
 Otherwise:
 
-- **First nightly:** Keep daily delivery off. Do not rearm the pin. Leave an unsent
-  reservation paused for the owner.
+- **First nightly:** Keep daily delivery off. Never reuse the original pin.
 - **Same `main` commit, regular delivery:** Retry only failed jobs with the original inputs.
 - **`main` moved:** Once no platform is `uploading`, the owner can cancel the partial
   build and start a higher build for both platforms on green `main`. The last complete
