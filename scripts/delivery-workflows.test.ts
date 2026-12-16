@@ -18,6 +18,7 @@ type Step = Readonly<{
   env?: Env;
 }>;
 type Job = Readonly<{
+  "runs-on"?: string;
   uses?: string;
   needs?: string | string[];
   if?: string;
@@ -46,6 +47,21 @@ const nightly = await load("nightly.yml");
 const betaSteps = beta.jobs.archive?.steps ?? [];
 const listingSteps = listing.jobs.listing?.steps ?? [];
 const attachSteps = submit.jobs.attach?.steps ?? [];
+
+test("nightly archives follow the macOS pool switch without restoring verification caches", async () => {
+  const archive = beta.jobs.archive;
+  assert.equal(archive["runs-on"], "${{ inputs.base && vars.CI_RUNNER_MACOS == 'zebroid-oss-macos' && 'zebroid-oss-macos' || 'xcode-27' }}");
+  assert.equal(archive.environment, "release");
+  const setup = archive.steps?.find((step) => step.uses?.startsWith("./"));
+  assert.equal(setup?.uses, "./.github/actions/setup-apple/toolchain");
+  const action = parse(await readFile(new URL(`../${setup.uses}/action.yml`, import.meta.url), "utf8")) as {
+    inputs: { cache: { default: string } }; runs: { steps: Step[] };
+  };
+  assert.equal(setup.with?.cache ?? action.inputs.cache.default, "false");
+  const steps = [...(archive.steps ?? []), ...action.runs.steps];
+  assert.deepEqual(steps.filter((step) => step.uses?.startsWith("actions/cache")), []);
+  assert.equal(steps.find((step) => step.uses?.startsWith("jdx/mise-action@"))?.with?.cache, "${{ inputs.cache }}");
+});
 
 test("the disabled schedule cannot queue a writer, mint signing credentials or notify Slack", () => {
   assert.deepEqual(nightly.on, { workflow_dispatch: null, schedule: [{ cron: "0 3 * * *" }] });

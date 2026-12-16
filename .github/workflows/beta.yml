@@ -167,9 +167,9 @@ jobs:
     name: ${{ matrix.name }} beta
     needs: [ref, inputs]
     if: needs.inputs.outputs.build-number != ''
-    runs-on: xcode-27
+    runs-on: ${{ inputs.base && vars.CI_RUNNER_MACOS == 'zebroid-oss-macos' && 'zebroid-oss-macos' || 'xcode-27' }}
     environment: release
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.base && vars.CI_RUNNER_MACOS == 'zebroid-oss-macos' && 55 || 120 }}
     permissions:
       actions: read
       contents: read
@@ -199,7 +199,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up the Apple toolchain
-        uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
+        uses: ./.github/actions/setup-apple/toolchain # zizmor: ignore[self-repository]
 
       - name: Install the App Store distribution identity
         env:

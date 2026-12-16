@@ -19,23 +19,9 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Read the Xcode version
-      id: xcode
-      shell: bash
-      run: echo "version=$(tr -d '[:space:]' < .xcode-version)" >> "$GITHUB_OUTPUT"
-
-    - name: Select Xcode ${{ steps.xcode.outputs.version }}
-      uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+    - uses: ./.github/actions/setup-apple/toolchain # zizmor: ignore[self-repository]
       with:
-        xcode-version: ${{ steps.xcode.outputs.version }}
-
-    # Only pushes save shared caches; a pull request's own entry would evict the
-    # Simulator template from the repository's 10 GB budget.
-    - name: Install the pinned toolchain
-      uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
-      with:
-        version: "2026.12.8"
-        cache_save: ${{ github.event_name == 'push' }}
+        cache: "true"
 
     - name: Restore and save pnpm store cache
       if: github.event_name == 'push'
@@ -191,10 +177,3 @@ runs:
           killall -9 com.apple.CoreSimulator.CoreSimulatorService 2>/dev/null || true
           echo "PUTIO_SIMULATOR_TEMPLATES=1" >> "$GITHUB_ENV"
         fi
-
-    # Once provisioned, a font-gated test that can't find a face fails instead of skipping.
-    - name: Provision licensed brand fonts
-      shell: bash
-      run: |
-        pnpm run fonts:setup
-        echo "PUTIO_REQUIRE_BRAND_FONTS=1" >> "$GITHUB_ENV"
