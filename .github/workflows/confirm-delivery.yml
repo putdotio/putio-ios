@@ -1,0 +1,80 @@
+name: Confirm Apple delivery
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [recover-ios, recover-tvos, release]
+        required: true
+        description: Verify an interrupted TestFlight delivery or the completed App Store rollout
+      build:
+        type: string
+        required: true
+        description: Exact build from the delivery journal
+      groups:
+        type: string
+        description: Original internal group IDs for recovery
+      confirmed:
+        type: boolean
+        default: false
+        description: I checked the store and stopped competing writers
+
+permissions: {}
+concurrency:
+  group: store-main
+  queue: max
+
+jobs:
+  confirm:
+    if: github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' && inputs.confirmed
+    outputs:
+      receipt: ${{ steps.delivery.outputs.receipt }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: "2026.12.8"
+          cache_save: false
+          install_args: node github:rorkai/App-Store-Connect-CLI
+      - id: delivery
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+          ASC_BYPASS_KEYCHAIN: "1"
+          OPERATION: ${{ inputs.operation }}
+          BUILD: ${{ inputs.build }}
+          BETA_GROUPS: ${{ inputs.groups }}
+        run: |
+          case "$OPERATION" in
+            recover-ios) node scripts/beta-journal.ts recover "$BUILD" IOS "$BETA_GROUPS" ;;
+            recover-tvos) node scripts/beta-journal.ts recover "$BUILD" TV_OS "$BETA_GROUPS" ;;
+            release) node scripts/beta-journal.ts release "$BUILD" ;;
+            *) exit 1 ;;
+          esac
+
+  announce:
+    needs: confirm
+    if: needs.confirm.outputs.receipt != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - uses: putdotio/.github/.github/actions/notify@d0e02b494f2aa68b1574d64fe36c51f6938f15d1 # v3.4.0
+        with:
+          bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
+          channel-id: ${{ vars.SLACK_CHANNEL_ID }}
+          platform: Apple
+          event: ${{ fromJSON(needs.confirm.outputs.receipt).event }}
+          version: ${{ fromJSON(needs.confirm.outputs.receipt).version }}
+          build: ${{ fromJSON(needs.confirm.outputs.receipt).build }}
+          commit: ${{ fromJSON(needs.confirm.outputs.receipt).sha }}

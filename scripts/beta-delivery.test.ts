@@ -72,9 +72,10 @@ test("only both confirmed platforms complete the same distribution", () => {
     const journal = memory(start);
     for (const platform of ["IOS", "TV_OS"] as const) {
       const { store, sends } = fixture(platform, intent);
-      reconcile(journal, store, "42", intent, platform, ["staff"], options);
+      const confirmed = reconcile(journal, store, "42", intent, platform, ["staff"], options);
+      assert.deepEqual(confirmed, platform === "IOS" ? undefined : intent);
       assert.ok(sends[0].includes("--notify"));
-      reconcile(journal, store, "42", intent, platform, ["staff"], options);
+      assert.equal(reconcile(journal, store, "42", intent, platform, ["staff"], options), undefined);
       assert.equal(journal.read().baseline.build, platform === "IOS" ? "1" : intent.build);
       assert.equal(sends.length, 1);
       assert.throws(() => inspect(store, "42", platform, { ...intent, mode: mode === "nightly" ? "candidate" : "nightly" }, ["staff"]));

@@ -3,6 +3,10 @@ run-name: Beta ${{ inputs.version }} from ${{ inputs.expected_sha }}${{ inputs.d
 
 on:
   workflow_call:
+    outputs:
+      receipt:
+        description: Newly confirmed TestFlight pair
+        value: ${{ jobs.archive.outputs.receipt }}
     inputs:
       expected_sha:
         required: true
@@ -129,6 +133,8 @@ jobs:
         run: node scripts/beta-journal.ts begin >> "$GITHUB_OUTPUT"
 
   archive:
+    outputs:
+      receipt: ${{ steps.delivery.outputs.receipt }}
     name: ${{ matrix.name }} beta
     needs: [ref, inputs]
     if: needs.inputs.outputs.build-number != ''
@@ -208,6 +214,7 @@ jobs:
           mise run upload-dsyms "$RUNNER_TEMP/beta/dSYMs" "${apps[@]}"
 
       - name: Upload to TestFlight
+        id: delivery
         if: ${{ !inputs.dry_run }}
         env:
           ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
@@ -227,6 +234,23 @@ jobs:
         if: always() && env.PUTIO_SIGNING_KEYCHAIN != ''
         run: |
           [ ! -e "$PUTIO_SIGNING_KEYCHAIN" ] || asc signing keychain delete --keychain "$PUTIO_SIGNING_KEYCHAIN" --confirm --output json > /dev/null
+
+  announce:
+    needs: archive
+    if: github.event_name == 'workflow_dispatch' && !inputs.dry_run && needs.archive.outputs.receipt != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - uses: putdotio/.github/.github/actions/notify@d0e02b494f2aa68b1574d64fe36c51f6938f15d1 # v3.4.0
+        with:
+          bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
+          channel-id: ${{ vars.SLACK_CHANNEL_ID }}
+          platform: Apple
+          event: candidate-ready
+          version: ${{ fromJSON(needs.archive.outputs.receipt).version }}
+          build: ${{ fromJSON(needs.archive.outputs.receipt).build }}
+          commit: ${{ fromJSON(needs.archive.outputs.receipt).sha }}
 
   tag:
     name: Tag the uploaded commit

@@ -69,13 +69,30 @@ test("the disabled schedule cannot queue a writer, mint signing credentials or n
   assert.match(report.if ?? "", /^failure\(\) && github.repository == 'putdotio\/putio-ios' && github.ref == 'refs\/heads\/main'/);
   assert.deepEqual(report.needs, ["plan", "notes", "distribute"]);
   assert.equal(report.steps?.length, 1);
-  assert.match(report.steps?.[0].uses ?? "", /actions\/slack@[a-f0-9]{40}$/);
+  assert.match(report.steps?.[0].uses ?? "", /actions\/notify@[a-f0-9]{40}$/);
   const alert = report.steps?.[0].with;
-  assert.match(String(alert?.title), /Apple nightly failed/);
-  assert.match(String(alert?.text), /needs\.plan\.result.*needs\.notes\.result.*before retrying/);
-  assert.match(String(alert?.status), /Starfield.*needs\.plan\.outputs\.version/);
-  assert.equal(alert?.blocks, undefined);
+  assert.equal(alert?.event, "failure");
+  assert.match(String(alert?.stage), /needs\.plan\.result.*needs\.notes\.result.*distribution/);
   assert.match(action?.uses ?? "", /actions\/beta-notes@[a-f0-9]{40}$/);
+});
+
+test("only a new journal receipt can announce a build or public release", async () => {
+  const confirmation = await load("confirm-delivery.yml");
+  assert.equal(confirmation.concurrency?.group, beta.concurrency?.group);
+  assert.equal(confirmation.on.workflow_dispatch?.inputs?.confirmed?.default, false);
+  assert.match(confirmation.jobs.confirm.if ?? "", /refs\/heads\/main.*inputs.confirmed/);
+  assert.doesNotMatch(JSON.stringify(confirmation), /beta-archive|beta-journal\.ts (deliver|begin)|publish testflight/);
+  const recovery = confirmation.jobs.announce;
+  assert.equal(recovery.if, "needs.confirm.outputs.receipt != ''");
+  assert.equal(recovery.steps?.[0].with?.event, "${{ fromJSON(needs.confirm.outputs.receipt).event }}");
+  for (const [job, event] of [[beta.jobs.announce, "candidate-ready"], [nightly.jobs.announce, "nightly-ready"]] as const) {
+    assert.match(job.if ?? "", /outputs\.receipt != ''/);
+    assert.deepEqual(job.permissions, {});
+    assert.equal(job.steps?.[0].with?.event, event);
+    assert.match(String(job.steps?.[0].with?.commit), /outputs\.receipt\).sha/);
+  }
+  assert.match(beta.jobs.announce.if ?? "", /workflow_dispatch.*!inputs\.dry_run/);
+  assert.doesNotMatch(JSON.stringify([submit, beta.jobs.tag]), /actions\/notify@/);
 });
 
 test("a beta dry run uploads nothing, and only the uploads skip", () => {
