@@ -767,7 +767,7 @@ final class DownloadsJourneyTests: XCTestCase {
 
   private func signIn() {
     let button = element("auth.sign-in")
-    XCTAssertTrue(button.appears(within: 10))
+    XCTAssertTrue(button.becomesTappable(within: 10))
     button.tap()
     XCTAssertTrue(element("files.screen.0").appears(within: 10))
   }
