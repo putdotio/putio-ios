@@ -26,6 +26,18 @@ function deliver(store: Store, app: string, platform: Platform, intent: Identity
   return reconcile(memory(start), store, app, { ...intent, build: start.floor }, platform, groups, { ...options, ipa });
 }
 
+test("new reservations fit TestFlight even after a rejected 20-character build", () => {
+  const rejected = "301797.426494.868000";
+  const now = 1_797_426_494_868;
+  for (const floor of ["261205.957", rejected, "301797.999999.9999"]) {
+    const state = ledger({ ...initial(), floor });
+    const next = reserve(state, plan, ["staff"], now);
+    assert.ok(next.floor.length <= 18, next.floor);
+    assert.ok(next.floor.localeCompare(floor, "en", { numeric: true }) > 0);
+    assert.equal(ledger(JSON.parse(JSON.stringify(next))).pending?.build, next.floor);
+  }
+});
+
 test("retries and candidate replacement advance past the reserved number even if the clock rolls back", () => {
   const first = allocate(Date.UTC(2026, 11, 15), "261215.1200");
   const second = allocate(Date.UTC(2026, 11, 15), first);

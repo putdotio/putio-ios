@@ -104,6 +104,12 @@ test("a signed build needs a profile for every app, and an unsigned one signs no
 });
 
 test("version and build number shapes are enforced", () => {
+  for (const [platform, env] of [["ios", iosEnv], ["tvos", tvosEnv]] as const) {
+    assert.doesNotThrow(() => xcodebuildArguments(platform, "4.0.0", "301797.426494.9999", env));
+    for (const build of ["301797.426494.10000", "301797.426494.868000"]) {
+      assert.throws(() => xcodebuildArguments(platform, "4.0.0", build, env), /18 characters/);
+    }
+  }
   assert.throws(() => xcodebuildArguments("ios", "1.0", "1", iosEnv), /marketing version/);
   assert.throws(() => xcodebuildArguments("ios", "1.0.0", "2611291.905", iosEnv), /build number/);
   assert.throws(() => xcodebuildArguments("watchos", "1.0.0", "1", iosEnv), /unknown platform/);

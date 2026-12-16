@@ -149,6 +149,7 @@ export const laneFor = (platform: string): Lane => {
 export const versionProblems = (version: string, build: string): string[] => {
   const problems: string[] = [];
   if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(version)) problems.push("the marketing version must look like 1.0.0");
+  if (build.length > 18) problems.push("Apple limits the build number to 18 characters including dots");
   if (!/^[0-9]{1,6}(\.[0-9]{1,6}){0,2}$/.test(build)) {
     problems.push("the build number must be up to three dotted parts of at most 6 digits, or Google Cast aborts at launch");
   }
