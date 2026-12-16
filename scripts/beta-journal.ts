@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { allocate, application, asc, dictionary, groupIDs, identity, type Identity, type Mode } from "./beta-delivery.ts";
 import { cancel, ledger, reconcile, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
@@ -76,7 +76,8 @@ function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
   const state = command === "plan" ? ledger(JSON.parse(env.DELIVERY_STATE ?? "")) : journal.read();
   if (command === "plan") {
     if (!permitted(state, env, env.GITHUB_SHA ?? "")) return;
-    const version = state.pending?.version ?? (env.APPLE_NIGHTLY_VERSION || state.baseline.version);
+    const version = readFileSync("Config/Version.txt", "utf8").trim();
+    if (state.pending && state.pending.version !== version) throw new Error("reconcile the pending version before delivery");
     identity({ ...state.baseline, version });
     console.log(`base=${state.baseline.sha}\nversion=${version}\neligible=true`);
     return;
