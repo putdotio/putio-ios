@@ -70,8 +70,11 @@ test("the disabled schedule cannot queue a writer, mint signing credentials or n
   assert.deepEqual(report.needs, ["plan", "notes", "distribute"]);
   assert.equal(report.steps?.length, 1);
   assert.match(report.steps?.[0].uses ?? "", /actions\/slack@[a-f0-9]{40}$/);
-  assert.match(String(report.steps?.[0].with?.text), /github.repository.*env.STAGE.*env.RUN/);
-  assert.match(String(report.steps?.[0].with?.blocks), /header.*plain_text/);
+  const alert = report.steps?.[0].with;
+  assert.match(String(alert?.title), /Apple nightly failed/);
+  assert.match(String(alert?.text), /needs\.plan\.result.*needs\.notes\.result.*before retrying/);
+  assert.match(String(alert?.status), /Starfield.*needs\.plan\.outputs\.version/);
+  assert.equal(alert?.blocks, undefined);
   assert.match(action?.uses ?? "", /actions\/beta-notes@[a-f0-9]{40}$/);
 });
 

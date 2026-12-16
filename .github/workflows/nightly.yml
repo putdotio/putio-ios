@@ -82,18 +82,14 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 3
     permissions: {}
-    env:
-      STAGE: ${{ needs.plan.result == 'failure' && 'eligibility' || needs.notes.result == 'failure' && 'tester notes' || 'distribution' }}
-      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      - uses: putdotio/.github/.github/actions/slack@c7b4bc5334a6065fc3d27658ddc2e0cd4fa14f99 # v3.1.0
+      - uses: putdotio/.github/.github/actions/slack@839af5a3db1e257a302c9fbcb58197ebf6e35fed # v3.2.0
         with:
           bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
           channel-id: ${{ vars.SLACK_CHANNEL_ID }}
-          text: "${{ github.repository }}: nightly ${{ env.STAGE }} failed. Inspect delivery state before retrying. ${{ env.RUN }}"
-          blocks: |
-            [
-              {"type":"header","text":{"type":"plain_text","text":"Apple nightly failed"}},
-              {"type":"section","text":{"type":"plain_text","text":"${{ github.repository }} · ${{ env.STAGE }}\nInspect delivery state before retrying."}},
-              {"type":"divider"}
-            ]
+          title: 🔴 Apple nightly failed
+          text: >-
+            ${{ needs.plan.result == 'failure' && 'The eligibility check failed.' ||
+            needs.notes.result == 'failure' && 'Could not generate tester notes.' ||
+            'Distribution failed; check both TestFlight receipts before retrying.' }}
+          status: ${{ needs.plan.outputs.version && format('Starfield · {0}', needs.plan.outputs.version) || 'Starfield' }}
