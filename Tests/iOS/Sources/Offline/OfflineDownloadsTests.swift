@@ -2711,13 +2711,14 @@ final class OfflineDownloadsTests: XCTestCase {
     await settle()
     await queue.recordPosition(fileID: PutioFileID(rawValue: 1), seconds: 5)
     let sync1 = Task { await queue.syncPendingPositions() }
-    await settle()
+    try await firstPass.waitUntilEntered()
     // Both arrive while the first pass is parked; it then fails, so both wake
     // with the position still pending.
     let sync2 = Task { await queue.syncPendingPositions() }
     let sync3 = Task { await queue.syncPendingPositions() }
     await settle()
     await firstPass.open()
+    try await followUp.waitUntilEntered()
     await settle()
     XCTAssertEqual(attempts, 3, "one follow-up pass, not one per waiter")
     await followUp.open()
