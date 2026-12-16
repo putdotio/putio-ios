@@ -34,6 +34,7 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          DELIVERY_STATE: ${{ vars.DELIVERY_STATE }}
           APPLE_NIGHTLY_ENABLED: ${{ vars.APPLE_NIGHTLY_ENABLED }}
           APPLE_NIGHTLY_FIRST_SHA: ${{ vars.APPLE_NIGHTLY_FIRST_SHA }}
           APPLE_NIGHTLY_VERSION: ${{ vars.APPLE_NIGHTLY_VERSION }}
@@ -67,7 +68,7 @@ jobs:
     if: needs.plan.outputs.eligible == 'true'
     permissions:
       actions: read
-      contents: write
+      contents: read
     uses: ./.github/workflows/beta.yml # zizmor: ignore[self-repository]
     with:
       expected_sha: ${{ github.sha }}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -105,12 +105,11 @@ const show = value => console.log(JSON.stringify(value));
 if (path.endsWith("branches/main")) show({commit: {sha}});
 else if (path.includes("ci.yml/runs?")) show({workflow_runs: [{head_sha:sha,head_branch:"main",
   head_repository:{full_name:"putdotio/putio-ios"},status:"completed",conclusion:"success",event:"push"}]});
-else if (path.endsWith("distribution.json?ref=apple-delivery")) {
-  show({sha:"old",encoding:"base64",content:fs.readFileSync(process.env.FILE).toString("base64")});
-} else if (path === "-" && process.argv.includes("PUT")) {
+else if (path.endsWith("actions/variables/DELIVERY_STATE") && process.env.GH_TOKEN === "fixture") {
+  show({name:"DELIVERY_STATE",value:fs.readFileSync(process.env.FILE,"utf8")});
+} else if (path === "-" && process.argv.includes("PATCH") && process.env.GH_TOKEN === "fixture") {
   const body = JSON.parse(fs.readFileSync(0));
-  fs.writeFileSync(process.env.FILE,Buffer.from(body.content,"base64"));
-  show({});
+  fs.writeFileSync(process.env.FILE,body.value);
 } else process.exit(2);
 `, { mode: 0o755 });
   const invoke = (command: string, first: string) => {
@@ -119,6 +118,7 @@ else if (path.endsWith("distribution.json?ref=apple-delivery")) {
         GIT_DIR: env.GIT_DIR, GIT_WORK_TREE: cwd, FILE: file, PATH: `${cwd}:/usr/bin:/bin`,
         GITHUB_SHA: head, SHA: head, GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "schedule",
         GITHUB_REPOSITORY: "putdotio/putio-ios", APPLE_NIGHTLY_FIRST_SHA: first,
+        GITHUB_ACTIONS: "true", CHECKPOINT_TOKEN: "fixture", DELIVERY_STATE: readFileSync(file, "utf8"),
         PUTIO_BETA_MODE: "nightly", PUTIO_BETA_VERSION: baseline.version, DRY_RUN: "false",
         NOTES_BASE: base, BETA_GROUPS: "staff",
       },

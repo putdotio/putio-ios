@@ -79,7 +79,7 @@ export function record(state: Ledger, plan: Identity, platform: Platform, value:
   const pending = { ...p, [platform]: value };
   if (typeof pending.IOS === "object" && typeof pending.TV_OS === "object") {
     return ledger({ ...state, revision: state.revision + 1, pending: null, baseline: identity(plan),
-      receipts: { IOS: pending.IOS.delivered, TV_OS: pending.TV_OS.delivered } });
+      receipts: plan.mode === "candidate" ? { IOS: pending.IOS.delivered, TV_OS: pending.TV_OS.delivered } : null });
   }
   return ledger({ ...state, revision: state.revision + 1, pending });
 }
@@ -87,7 +87,7 @@ export function record(state: Ledger, plan: Identity, platform: Platform, value:
 export function cancel(state: Ledger, build: string): Ledger {
   if (state.pending && platforms.some((key) => state.pending?.[key] === "uploading")) throw new Error("uncertain upload; reconcile first");
   if ((state.pending ?? state.candidate)?.build !== build) throw new Error("stale cancellation");
-  return ledger({ ...state, revision: state.revision + 1, pending: null, candidate: null });
+  return ledger({ ...state, revision: state.revision + 1, pending: null, candidate: null, receipts: null });
 }
 
 export function requireCandidate(state: Ledger, plan: Identity, remote?: { store: Store; app: string }) {

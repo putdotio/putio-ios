@@ -127,10 +127,21 @@ jobs:
           cache_save: false
           install_args: node github:rorkai/App-Store-Connect-CLI
 
+      - &checkpoint
+        id: checkpoint
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        env:
+          INPUT_PERMISSION-ACTIONS-VARIABLES: read
+        with:
+          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
       - &confirm-candidate
         name: Confirm the candidate on both platforms
         env:
-          GH_TOKEN: ${{ github.token }}
+          CHECKPOINT_TOKEN: ${{ steps.checkpoint.outputs.token }}
           ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
@@ -191,6 +202,7 @@ jobs:
           cache_save: false
           install_args: node github:rorkai/App-Store-Connect-CLI
 
+      - *checkpoint
       - *confirm-candidate
 
       - name: Submit for App Review

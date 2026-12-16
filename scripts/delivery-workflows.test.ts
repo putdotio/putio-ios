@@ -99,7 +99,9 @@ test("a beta dry run uploads nothing, and only the uploads skip", () => {
   assert.equal(beta.on.workflow_dispatch?.inputs?.dry_run?.default, true);
   const uploads = betaSteps.filter((step) => /beta-journal.ts deliver|upload-dsyms/.test(step.run ?? ""));
   assert.equal(uploads.length, 2);
-  assert.deepEqual(betaSteps.filter((step) => /inputs\.dry_run/.test(step.if ?? "")), uploads);
+  const checkpoint = betaSteps.find((step) => step.id === "checkpoint");
+  assert.equal(checkpoint?.if, "${{ !inputs.dry_run }}");
+  assert.deepEqual(betaSteps.filter((step) => step !== checkpoint && /inputs\.dry_run/.test(step.if ?? "")), uploads);
   for (const upload of uploads) assert.equal(upload.if, "${{ !inputs.dry_run }}", upload.name);
 });
 
@@ -342,7 +344,7 @@ test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", a
   const job = beta.jobs.tag;
   assert.equal(job?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' }}", "only an owner candidate can consume the tag");
   assert.deepEqual(job?.needs, ["ref", "inputs", "archive"]);
-  const mint = job?.steps?.find((step) => /actions\/create-github-app-token@/.test(step.uses ?? ""));
+  const mint = job?.steps?.find((step) => step.id === "token");
   assert.equal(mint?.id, "token");
   assert.equal(mint?.with?.["permission-contents"], "write");
   assert.equal(mint?.with?.repositories, "${{ github.event.repository.name }}");
@@ -448,16 +450,28 @@ test("Submit ships only the newest tagged upload and reads its build number from
   }
 });
 
-test("the putio-ci key reaches only the step that mints Beta's tag token", () => {
+test("only serialized delivery jobs mint scoped checkpoint tokens", async () => {
   const reached: string[] = [];
-  for (const [file, workflow] of [["beta.yml", beta], ["screenshots.yml", listing], ["submit.yml", submit], ["delivery-ref.yml", deliveryRef]] as const) {
+  const confirm = await load("confirm-delivery.yml");
+  for (const [file, workflow] of [["beta.yml", beta], ["screenshots.yml", listing], ["submit.yml", submit], ["delivery-ref.yml", deliveryRef], ["confirm", confirm]] as const) {
     if (/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([workflow.env]))) reached.push(file);
     for (const [name, job] of Object.entries(workflow.jobs)) {
       if (/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([job.env]))) reached.push(`${file} ${name}`);
       for (const step of job.steps ?? []) {
-        if (/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([step.with, step.env, step.run]))) reached.push(`${file} ${name} ${step.id}`);
+        if (!/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([step.with, step.env, step.run]))) continue;
+        assert.match(step.uses ?? "", /^actions\/create-github-app-token@[a-f0-9]{40}$/);
+        assert.equal(workflow.concurrency?.group, "store-main");
+        assert.equal(job.environment, "release");
+        assert.equal(step.with?.repositories, "${{ github.event.repository.name }}");
+        if (step.id === "checkpoint") {
+          assert.equal(step.with?.["permission-contents"], "read");
+          const access = step.env?.["INPUT_PERMISSION-ACTIONS-VARIABLES"];
+          if (access === "read") continue;
+          assert.equal(access, "write");
+        }
+        reached.push(`${file} ${name} ${step.id}`);
       }
     }
   }
-  assert.deepEqual(reached, ["beta.yml tag token"]);
+  assert.deepEqual(reached, ["beta.yml inputs checkpoint", "beta.yml archive checkpoint", "beta.yml tag token", "confirm confirm checkpoint"]);
 });

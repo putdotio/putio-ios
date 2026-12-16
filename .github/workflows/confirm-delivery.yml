@@ -5,7 +5,7 @@ on:
     inputs:
       operation:
         type: choice
-        options: [recover-ios, recover-tvos, release]
+        options: [recover-ios, recover-tvos, release, absent-ios, absent-tvos, cancel]
         required: true
         description: Verify an interrupted TestFlight delivery or the completed App Store rollout
       build:
@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 10
     environment: release
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,9 +44,19 @@ jobs:
           version: "2026.12.8"
           cache_save: false
           install_args: node github:rorkai/App-Store-Connect-CLI
+      - id: checkpoint
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        env:
+          INPUT_PERMISSION-ACTIONS-VARIABLES: write
+        with:
+          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
       - id: delivery
         env:
-          GH_TOKEN: ${{ github.token }}
+          CHECKPOINT_TOKEN: ${{ steps.checkpoint.outputs.token }}
           ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
@@ -58,6 +68,9 @@ jobs:
           case "$OPERATION" in
             recover-ios) node scripts/beta-journal.ts recover "$BUILD" IOS "$BETA_GROUPS" ;;
             recover-tvos) node scripts/beta-journal.ts recover "$BUILD" TV_OS "$BETA_GROUPS" ;;
+            absent-ios) node scripts/beta-journal.ts recover "$BUILD" IOS "$BETA_GROUPS" confirmed-absent ;;
+            absent-tvos) node scripts/beta-journal.ts recover "$BUILD" TV_OS "$BETA_GROUPS" confirmed-absent ;;
+            cancel) node scripts/beta-journal.ts cancel "$BUILD" ;;
             release) node scripts/beta-journal.ts release "$BUILD" ;;
             *) exit 1 ;;
           esac
