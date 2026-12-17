@@ -198,11 +198,11 @@ jobs:
           echo "schemes=${schemes[*]}" >> "$GITHUB_OUTPUT"
 
       - name: Check Markdown links
-        uses: putdotio/.github/.github/actions/links@d0e02b494f2aa68b1574d64fe36c51f6938f15d1 # v3.4.0
+        uses: putdotio/.github/.github/actions/links@9e12c2ffb4db6b2b8f6082d74d3c8a1d74c187a2 # v4.0.0
 
       - name: Scan secrets and workflows
         if: ${{ !cancelled() }}
-        uses: putdotio/.github/.github/actions/scan@d0e02b494f2aa68b1574d64fe36c51f6938f15d1 # v3.4.0
+        uses: putdotio/.github/.github/actions/scan@9e12c2ffb4db6b2b8f6082d74d3c8a1d74c187a2 # v4.0.0
 
   tooling:
     name: Tooling
