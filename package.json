@@ -18,13 +18,13 @@
   },
   "devDependencies": {
     "@putdotio/design": "5.5.0",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/picomatch": "4.0.3",
     "oxfmt": "0.82.0",
     "picomatch": "4.0.7",
-    "playwright": "1.65.2",
+    "playwright": "1.66.0",
     "typescript": "7.0.2",
     "yaml": "2.9.1"
   },
-  "packageManager": "pnpm@12.28.0"
+  "packageManager": "pnpm@12.29.0"
 }
