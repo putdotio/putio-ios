@@ -65,7 +65,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: notes
-        uses: putdotio/.github/.github/actions/beta-notes@0fa759d32bf6344a836b534f9948ab8c662458c6 # v4.1.0
+        uses: putdotio/.github/.github/actions/beta-notes@282238cf0045e0e362b4d15187b604856e600e55 # v4.2.0
         with:
           opencode-client-id: ${{ vars.OPENCODE_CLIENT_ID }}
           models: ${{ vars.BETA_NOTES_MODELS }}
