@@ -2,6 +2,11 @@ name: Apple nightly
 
 on:
   workflow_dispatch:
+    inputs:
+      preview_base:
+        description: Generate notes only since this commit. Skip distribution and Slack.
+        type: string
+        required: false
   schedule:
     - cron: "0 3 * * *"
 
@@ -10,6 +15,7 @@ permissions: {}
 jobs:
   plan:
     if: >-
+      inputs.preview_base == '' &&
       github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'schedule' && vars.APPLE_NIGHTLY_ENABLED == 'true' && !vars.APPLE_NIGHTLY_FIRST_SHA) ||
       (vars.APPLE_NIGHTLY_ENABLED != 'true' && vars.APPLE_NIGHTLY_FIRST_SHA == github.sha))
@@ -42,12 +48,14 @@ jobs:
 
   notes:
     needs: plan
-    if: needs.plan.outputs.eligible == 'true'
+    environment: beta-notes
+    if: >-
+      github.repository == 'putdotio/putio-ios' && !cancelled() && github.ref == 'refs/heads/main' &&
+      (inputs.preview_base != '' || needs.plan.outputs.eligible == 'true')
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: read
       id-token: write
     outputs:
       text: ${{ steps.notes.outputs.notes }}
@@ -57,10 +65,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: notes
-        uses: putdotio/.github/.github/actions/beta-notes@d0e02b494f2aa68b1574d64fe36c51f6938f15d1 # v3.4.0
+        uses: putdotio/.github/.github/actions/beta-notes@0fa759d32bf6344a836b534f9948ab8c662458c6 # v4.1.0
         with:
+          opencode-client-id: ${{ vars.OPENCODE_CLIENT_ID }}
+          models: ${{ vars.BETA_NOTES_MODELS }}
+          model: ${{ vars.BETA_NOTES_MODEL || 'auto' }}
           app: put.io for iPhone, iPad and Apple TV
-          base: ${{ needs.plan.outputs.base }}
+          base: ${{ inputs.preview_base || needs.plan.outputs.base }}
           max-length: "4000"
 
   distribute:
@@ -110,7 +121,7 @@ jobs:
 
   report:
     needs: [plan, notes, distribute]
-    if: failure() && github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main'
+    if: failure() && github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' && !inputs.preview_base
     runs-on: ubuntu-26.04
     timeout-minutes: 3
     permissions: {}

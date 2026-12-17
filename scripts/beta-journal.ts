@@ -115,7 +115,7 @@ async function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
     const [platform, groups, decision] = rest;
     if (!state.pending || state.pending.build !== arg || (platform !== "IOS" && platform !== "TV_OS")) throw new Error("wrong pending build");
     return notify(await confirmDelivery(journal, asc, application(), state.pending, platform, groupIDs(groups),
-      { confirmAbsent: decision === "confirmed-absent", beforeSend: () => { throw new Error("recovery cannot publish"); } }));
+      { confirmAbsent: decision === "confirmed-absent", beforeSend: () => { throw new Error("recovery cannot publish"); } }), state.pending.notes);
   }
   if (command === "listing") {
     if (state.pending || (state.candidate && state.candidate.version !== env.STORE_VERSION)) throw new Error("listing conflicts with delivery");
@@ -142,7 +142,7 @@ async function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
   if (command === "submit") return requireCandidate(state, plan, { store: asc, app: application() });
   const platform = env.ASC_PLATFORM;
   if (command !== "deliver" || !arg || (platform !== "IOS" && platform !== "TV_OS")) throw new Error("invalid journal command");
-  const notes = plan.mode === "nightly" ? testerNotes(env.TEST_NOTES ?? "") : undefined;
+  const notes = plan.mode === "nightly" ? state.pending?.notes ?? testerNotes(env.TEST_NOTES ?? "") : undefined;
   const delivered = await confirmDelivery(journal, asc, application(), plan, platform, groupIDs(env.BETA_GROUPS ?? ""), {
     ipa: arg, beforeSend: () => ready(sha, plan.mode === "nightly"),
     notes,
