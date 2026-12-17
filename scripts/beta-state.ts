@@ -1,9 +1,10 @@
+import { testerNotes } from "./beta-nightly.ts";
 import { createHash } from "node:crypto";
 import { parseRemoteVersion } from "./app-store.ts";
 import { allocate, checkGroups, dictionary, groupIDs, identity, inspect, verifyRejectedUpload, type Identity, type Mode, type Platform, type Store } from "./beta-delivery.ts";
 
 export type Result = "reserved" | "uploading" | { delivered: string };
-type Intent = Identity & { groups: string; IOS: Result; TV_OS: Result };
+type Intent = Identity & { notes?: string; groups: string; IOS: Result; TV_OS: Result };
 export type Ledger = {
   revision: number;
   floor: string;
@@ -37,6 +38,10 @@ export function ledger(raw: unknown): Ledger {
     const p = raw.pending;
     if (!dictionary(p) || typeof p.groups !== "string" || !/^[a-f0-9]{64}$/.test(p.groups)) throw new Error("invalid pending intent");
     pending = { ...identity(p), groups: p.groups, IOS: result(p.IOS), TV_OS: result(p.TV_OS) };
+    if (p.notes !== undefined) {
+      if (pending.mode !== "nightly" || typeof p.notes !== "string" || testerNotes(p.notes) !== p.notes) throw new Error("invalid pending notes");
+      pending.notes = p.notes;
+    }
     if (pending.build !== floor || platforms.every((key) => typeof pending?.[key] === "object") ||
       (pending.mode === "candidate" ? !same(candidate, pending) : candidate !== null)) throw new Error("inconsistent reservation");
   }
@@ -75,12 +80,13 @@ export function reserve(state: Ledger, request: { mode: Mode; version: string; s
     pending: { ...plan, groups: key, IOS: "reserved", TV_OS: "reserved" } });
 }
 
-export function record(state: Ledger, plan: Identity, platform: Platform, value: Result): Ledger {
+export function record(state: Ledger, plan: Identity, platform: Platform, value: Result, notes?: string): Ledger {
   const p = state.pending;
   if (!p || !same(p, plan)) throw new Error("stale intent");
   const prior = p[platform];
   if (typeof prior === "object" || (prior === "reserved") !== (value === "uploading")) throw new Error("invalid artifact transition");
   const pending = { ...p, [platform]: value };
+  if (value === "uploading" && notes) pending.notes ??= notes;
   if (typeof pending.IOS === "object" && typeof pending.TV_OS === "object") {
     return ledger({ ...state, revision: state.revision + 1, pending: null, baseline: identity(plan),
       receipts: plan.mode === "candidate" ? { IOS: pending.IOS.delivered, TV_OS: pending.TV_OS.delivered } : null });
@@ -168,16 +174,17 @@ export function reconcile(journal: Journal, store: Store, app: string, plan: Ide
   checkGroups(store, app, groups);
   let observation = inspect(store, app, platform, plan, groups);
   const write = (next: Result) => {
-    const updated = record(state, plan, platform, next);
+    const updated = record(state, plan, platform, next, options.notes);
     journal.save(state, updated);
     state = updated;
   };
   if (p[platform] === "reserved") {
     if (!options.ipa || observation.state !== "absent") throw new Error("fresh reservation requires an archive and unused build number");
     options.beforeSend();
+    const notes = p.notes ?? options.notes;
     write("uploading");
     store(["publish", "testflight", "--app", app, "--platform", platform, "--ipa", options.ipa, "--wait", "--timeout", "30m",
-      "--group", groups.join(","), "--notify", ...(options.notes ? ["--test-notes", options.notes, "--locale", "en-US"] : [])]);
+      "--group", groups.join(","), "--notify", ...(notes ? ["--test-notes", notes, "--locale", "en-US"] : [])]);
     observation = inspect(store, app, platform, plan, groups);
   } else if (observation.state === "absent" && options.confirmAbsent) {
     write("reserved");

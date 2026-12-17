@@ -95,3 +95,4 @@ jobs:
           version: ${{ fromJSON(needs.confirm.outputs.receipt).version }}
           build: ${{ fromJSON(needs.confirm.outputs.receipt).build }}
           commit: ${{ fromJSON(needs.confirm.outputs.receipt).sha }}
+          notes: ${{ fromJSON(needs.confirm.outputs.receipt).notes }}

@@ -302,6 +302,7 @@ test("retrying an interrupted nightly reconciles both platforms and skips the co
   assert.throws(() => reserve(partial, { ...intent, mode: "candidate" }, ["staff"], 2));
   assert.equal(partial.baseline.build, "1");
   assert.equal(partial.pending?.TV_OS, "uploading");
+  assert.equal(ledger(JSON.parse(JSON.stringify(partial))).pending?.notes, "• Fixed a playback issue.");
   attempt(tv.store);
   attempt(tv.store);
   assert.deepEqual(journal.read().baseline, intent);
