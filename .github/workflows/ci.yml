@@ -220,7 +220,7 @@ jobs:
       - name: Install Node.js and pnpm
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: "2026.12.10"
+          version: "2026.12.11"
           cache_save: ${{ github.event_name == 'push' }}
           install_args: node pnpm
 
@@ -266,7 +266,7 @@ jobs:
       - name: Install Node.js, pnpm, and asc
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: "2026.12.10"
+          version: "2026.12.11"
           cache_save: ${{ github.event_name == 'push' }}
           install_args: node pnpm github:rorkai/App-Store-Connect-CLI
 
@@ -502,7 +502,7 @@ jobs:
       - name: Install Node.js
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: "2026.12.10"
+          version: "2026.12.11"
           cache_save: false
           install_args: node
 
