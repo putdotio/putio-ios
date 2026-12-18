@@ -178,6 +178,11 @@ Only workflows in `store-main` may update this checkpoint. GitHub cannot reject
 stale variable writes. Never restore an old value or edit the checkpoint during
 a run. If it disappears, reconcile both platforms with Apple before continuing.
 
+For [tester notes](https://github.com/putdotio/.github#actionsbeta-notes), restrict
+the `beta-notes` environment to `main`. Store a dedicated inference key from a
+BYOK-only workspace as the `OPENROUTER_API_KEY` environment secret.
+Without it, the action uses filtered change titles.
+
 Verify access to the organization secret `SLACK_BOT_TOKEN`. Confirm the Slack
 channel for delivery and failure alerts and the comma-separated internal group IDs.
 
