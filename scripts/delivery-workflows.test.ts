@@ -79,15 +79,16 @@ test("the disabled schedule cannot queue a writer, mint signing credentials or n
   }
   assert.doesNotMatch(JSON.stringify(plan), /secrets\.|environment":/);
   assert.equal(notes.environment, "beta-notes");
-  assert.deepEqual(notes.permissions, { contents: "read", "id-token": "write" });
+  assert.deepEqual(notes.permissions, { contents: "read" });
   assert.match(plan.if ?? "", /inputs.preview_base == ''/);
   assert.match(report.if ?? "", /!inputs.preview_base/);
-  assert.doesNotMatch(JSON.stringify(notes), /secrets\./);
+  assert.deepEqual(JSON.stringify(notes).match(/secrets\.\w+/g), ["secrets.OPENROUTER_API_KEY"]);
   assert.match(notes.if ?? "", /outputs.eligible == 'true'/);
   const action = notes.steps?.find((s) => s.id === "notes");
   assert.equal(action?.with?.base, "${{ inputs.preview_base || needs.plan.outputs.base }}");
   assert.equal(action?.with?.notes, undefined);
-  assert.equal(action?.with?.["opencode-client-id"], "${{ vars.OPENCODE_CLIENT_ID }}");
+  assert.equal(action?.with?.["openrouter-api-key"], "${{ secrets.OPENROUTER_API_KEY }}");
+  assert.equal(action?.with?.["opencode-client-id"], undefined);
   assert.equal(distribute.uses, "./.github/workflows/beta.yml");
   assert.equal(beta.env?.PUTIO_BETA_MODE, "${{ inputs.base && 'nightly' || 'candidate' }}");
   assert.match(beta.jobs.ref.if ?? "", /inputs.base && github.workflow == 'Apple nightly'/);
