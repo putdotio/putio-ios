@@ -64,7 +64,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: notes
-        uses: putdotio/.github/.github/actions/beta-notes@2b8672d529a0d14b0f7fa3b1f0fd469734eaff11 # v4.3.0
+        uses: putdotio/.github/.github/actions/beta-notes@834df302498791152e36a6871a1bd439f85f7ffc # v4.4.0
         with:
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
           app: put.io for iPhone, iPad and Apple TV
