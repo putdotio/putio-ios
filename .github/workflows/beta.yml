@@ -273,7 +273,7 @@ jobs:
     timeout-minutes: 3
     permissions: {}
     steps:
-      - uses: putdotio/.github/.github/actions/notify@282238cf0045e0e362b4d15187b604856e600e55 # v4.2.0
+      - uses: putdotio/.github/.github/actions/notify@834df302498791152e36a6871a1bd439f85f7ffc # v4.4.0
         with:
           bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
           channel-id: ${{ vars.SLACK_CHANNEL_ID }}
