@@ -88,7 +88,7 @@ Android string as `android: <key>`, `android: <key> | differs: <reason>`, or
 putio-android checkout:
 
 ```bash
-pnpm strings:android ~/projects/putdotio/putio-android
+pnpm strings:android <path-to-putio-android-checkout>
 ```
 
 ### Brand fonts
