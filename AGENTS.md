@@ -28,8 +28,7 @@ in `Apps`; shared models, session, API, and feature logic belong in
 ## Hazards
 
 - **Apple distribution.** Agents may dispatch [Apple nightly](.github/workflows/nightly.yml)
-  with explicit owner approval for that run. Follow the
-  [TestFlight procedure](CONTRIBUTING.md#apple-distribution).
+  with explicit owner approval for that run.
   Only the owner may start these workflows directly:
   [Beta](.github/workflows/beta.yml), [Store listing](.github/workflows/screenshots.yml),
   [Submit](.github/workflows/submit.yml), and [Confirm Apple delivery](.github/workflows/confirm-delivery.yml).
