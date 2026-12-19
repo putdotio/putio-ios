@@ -100,6 +100,7 @@ test("the disabled schedule cannot queue a writer, mint signing credentials or n
   assert.match(report.steps?.[0].uses ?? "", /actions\/notify@[a-f0-9]{40}$/);
   const alert = report.steps?.[0].with;
   assert.equal(alert?.event, "failure");
+  assert.equal(alert?.["channel-id"], "${{ vars.SLACK_ALERTS_CHANNEL_ID }}");
   assert.match(String(alert?.stage), /needs\.plan\.result.*needs\.notes\.result.*distribution/);
   assert.match(action?.uses ?? "", /actions\/beta-notes@[a-f0-9]{40}$/);
 });
@@ -114,6 +115,9 @@ test("only a new journal receipt can announce a build or public release", async 
   assert.equal(recovery.steps?.[0].with?.notes, "${{ fromJSON(needs.confirm.outputs.receipt).notes }}");
   assert.equal(recovery.if, "needs.confirm.outputs.receipt != ''");
   assert.equal(recovery.steps?.[0].with?.event, "${{ fromJSON(needs.confirm.outputs.receipt).event }}");
+  for (const job of [recovery, beta.jobs.announce, nightly.jobs.announce]) {
+    assert.equal(job.steps?.[0].with?.["channel-id"], "${{ vars.SLACK_RELEASES_CHANNEL_ID }}");
+  }
   for (const [job, event] of [[beta.jobs.announce, "candidate-ready"], [nightly.jobs.announce, "nightly-ready"]] as const) {
     assert.match(job.if ?? "", /outputs\.receipt != ''/);
     assert.deepEqual(job.permissions, {});
