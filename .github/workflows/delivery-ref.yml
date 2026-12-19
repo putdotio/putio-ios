@@ -36,7 +36,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         if: github.ref == 'refs/heads/main'
         with:
-          version: "2026.12.10"
+          version: "2026.12.11"
           cache_save: false
           install_args: node
       - name: Require main at the expected SHA with CI passed
