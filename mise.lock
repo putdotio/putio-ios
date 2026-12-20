@@ -3,32 +3,32 @@
 lockfile_version = 4
 
 [[tools."github:rorkai/App-Store-Connect-CLI"]]
-version = "7.19.2"
+version = "7.21.1"
 backend = "github:rorkai/App-Store-Connect-CLI"
-specifiers = ["7.19.2"]
+specifiers = ["7.21.1"]
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.linux-arm64"]
-checksum = "sha256:ad452243309be0efa2613b34654687c43dc42ec675f20e4a256ec61f148df516"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.19.2/asc_7.19.2_linux_arm64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/891966575"
+checksum = "sha256:dbe428f90d15113c3d3669c4d97631cef801bef953ff329a4a7bc4117364e836"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.21.1/asc_7.21.1_linux_arm64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/902709934"
 provenance = "github-attestations"
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.linux-x64"]
-checksum = "sha256:d0b6819e246b67f16fc1e4e15fe888711657c4d1536c0892b9258c50a69764c1"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.19.2/asc_7.19.2_linux_amd64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/891966338"
+checksum = "sha256:52d7d7c40829b5bcdcc150a4d73469925d586fdbb0d8ba91026be51247d0d0c6"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.21.1/asc_7.21.1_linux_amd64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/902709714"
 provenance = "github-attestations"
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.macos-arm64"]
-checksum = "sha256:88d890b5acfc48087aac3b727f4a01f1bcacaa41e2a5f6c1594898abd59a894d"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.19.2/asc_7.19.2_macOS_arm64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/891967327"
+checksum = "sha256:e11bfb6b81c3b214678a94efdb2aec3ad151c9d405ffe5069ae316f6af30b58f"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.21.1/asc_7.21.1_macOS_arm64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/902710422"
 provenance = "github-attestations"
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.macos-x64"]
-checksum = "sha256:ceabdb0c1d4863a9004a2ac133ad68d80cb6fadd85a3688a7340a2b39cc5d1dd"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.19.2/asc_7.19.2_macOS_amd64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/891966968"
+checksum = "sha256:7b9f05032354cad848d9dab187d795628d4ba1c5dfdc74743385115ac47c5c22"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.21.1/asc_7.21.1_macOS_amd64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/902710121"
 provenance = "github-attestations"
 
 [[tools.java]]
@@ -153,30 +153,30 @@ url = "https://github.com/getsentry/sentry-cli/releases/download/3.8.2/sentry-cl
 url_api = "https://api.github.com/repos/getsentry/sentry-cli/releases/assets/665583207"
 
 [[tools.tuist]]
-version = "4.220.0"
+version = "4.220.1"
 backend = "aqua:tuist/tuist"
-specifiers = ["4.220.0"]
+specifiers = ["4.220.1"]
 
 [tools.tuist."platforms.linux-arm64"]
-checksum = "sha256:fa161626b1eb04032a503c5016ea1c91e904033d5335bf294aaa7b6427fb0ff7"
+checksum = "sha256:0f8858c83a862d690b39478e7ebb75b99e2104d845ec07bb0178e01fe752926e"
 checksum_source = "mise-versions"
-url = "https://github.com/tuist/tuist/releases/download/4.220.0/tuist-linux-aarch64.tar.gz"
-url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/878217295"
+url = "https://github.com/tuist/tuist/releases/download/4.220.1/tuist-linux-aarch64.tar.gz"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/900870389"
 
 [tools.tuist."platforms.linux-x64"]
-checksum = "sha256:7e80894ae1922e7aa2e320434afea1156a28c84fcb737630700dfcc44174c3c4"
+checksum = "sha256:4ffed0d3f501cd866c0716ee49d09adf7b53f541fb776f8351a3328e21f279d6"
 checksum_source = "mise-versions"
-url = "https://github.com/tuist/tuist/releases/download/4.220.0/tuist-linux-x86_64.tar.gz"
-url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/878217293"
+url = "https://github.com/tuist/tuist/releases/download/4.220.1/tuist-linux-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/900870394"
 
 [tools.tuist."platforms.macos-arm64"]
-checksum = "sha256:3a045932a93aaf4e328e0bc0a5f6a3b475d76bb5736f8e7f86a5983bef83bfa0"
+checksum = "sha256:aa15f43e635d5cdf0f0f5df818b798ccb29cf2f589b8b9ae96b527ce9a426da4"
 checksum_source = "mise-versions"
-url = "https://github.com/tuist/tuist/releases/download/4.220.0/tuist.zip"
-url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/878217292"
+url = "https://github.com/tuist/tuist/releases/download/4.220.1/tuist.zip"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/900870385"
 
 [tools.tuist."platforms.macos-x64"]
-checksum = "sha256:3a045932a93aaf4e328e0bc0a5f6a3b475d76bb5736f8e7f86a5983bef83bfa0"
+checksum = "sha256:aa15f43e635d5cdf0f0f5df818b798ccb29cf2f589b8b9ae96b527ce9a426da4"
 checksum_source = "mise-versions"
-url = "https://github.com/tuist/tuist/releases/download/4.220.0/tuist.zip"
-url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/878217292"
+url = "https://github.com/tuist/tuist/releases/download/4.220.1/tuist.zip"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/900870385"
