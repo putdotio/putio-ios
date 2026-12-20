@@ -234,7 +234,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     container:
-      image: swift:6.3.3-bookworm@sha256:b9e0e29363c4463ea1726ccc9d9b6a0b37ade2c8794dcec6e2c8fdcf1eef7a99
+      image: swift:6.3.3-bookworm@sha256:c9f794576de5de709a83bae11b5cc184e817a6fcbd326534520d0583b947f5cd
 
     steps:
       - name: Check out repository
