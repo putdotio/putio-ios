@@ -11,30 +11,20 @@ const sha = "e".repeat(40);
 const baseline = { sha: "a".repeat(40), mode: "candidate", version: "4.0.0", build: "1" };
 const initial = ledger({ baseline, floor: "1", revision: 1, candidate: null, pending: null, receipts: null });
 
-test("the first scheduled tick needs one exact unshipped main SHA and cannot replay a claim", () => {
-  const env = { GITHUB_EVENT_NAME: "schedule", GITHUB_REF: "refs/heads/main", GITHUB_SHA: sha,
-    GITHUB_REPOSITORY: "putdotio/putio-ios", APPLE_NIGHTLY_FIRST_SHA: sha };
-  assert.equal(permission(env, sha), "first");
-  assert.equal(permission({ ...env, APPLE_NIGHTLY_ENABLED: "false" }, sha), "first");
-  assert.equal(permission({ ...env, APPLE_NIGHTLY_ENABLED: "true", APPLE_NIGHTLY_FIRST_SHA: "" }, sha), "daily");
-  assert.equal(permission({ ...env, GITHUB_EVENT_NAME: "workflow_dispatch", APPLE_NIGHTLY_ENABLED: "true", APPLE_NIGHTLY_FIRST_SHA: "" }, sha), undefined);
-  for (const change of [{ APPLE_NIGHTLY_FIRST_SHA: "" }, { APPLE_NIGHTLY_FIRST_SHA: baseline.sha },
-    { GITHUB_SHA: baseline.sha }, { GITHUB_EVENT_NAME: "push" }, { GITHUB_REF: "refs/heads/dev" },
-    { GITHUB_REPOSITORY: "fork/putio-ios" }, { APPLE_NIGHTLY_ENABLED: "true" }]) {
-    assert.equal(permission({ ...env, ...change }, sha), undefined);
+const scheduler = { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_ACTOR: "putio-scheduler[bot]" };
+
+test("only putio-scheduler starts a nightly, for the exact unshipped main SHA", () => {
+  const env = { ...scheduler, GITHUB_REF: "refs/heads/main", GITHUB_SHA: sha, GITHUB_REPOSITORY: "putdotio/putio-ios" };
+  assert.equal(permission(env, sha), true);
+  for (const change of [{ GITHUB_ACTOR: "altaywtf" }, { GITHUB_ACTOR: undefined }, { GITHUB_SHA: baseline.sha },
+    { GITHUB_EVENT_NAME: "push" }, { GITHUB_EVENT_NAME: "schedule" }, { GITHUB_REF: "refs/heads/dev" },
+    { GITHUB_REPOSITORY: "fork/putio-ios" }]) {
+    assert.equal(permission({ ...env, ...change }, sha), false);
   }
   assert.equal(permitted({ ...initial, baseline: { ...initial.baseline, sha } }, env, sha), false);
-  const pending = reserve(initial, { mode: "nightly", sha, version: baseline.version }, ["staff"], 1);
-  assert.equal(permitted(pending, env, sha), false);
-  assert.equal(permitted(ledger({ ...initial, firstSha: sha }), env, sha), false);
-  assert.equal(permitted(ledger({ ...initial, firstSha: sha, firstRejected: true }), env, sha), false);
-  assert.equal(permitted(ledger({ ...initial, firstSha: baseline.sha, firstRejected: true }),
-    { ...env, APPLE_NIGHTLY_FIRST_SHA: "", APPLE_NIGHTLY_ENABLED: "true" }, sha), false);
-  assert.throws(() => ledger({ ...initial, firstRejected: true }));
-  assert.throws(() => ledger({ ...initial, firstSha: "unknown" }));
 });
 
-test("disabled planning and dry runs never access a journal, store or notifier", () => {
+test("unscheduled planning and dry runs never access a journal, store or notifier", () => {
   for (const command of ["plan", "begin"]) {
     const run = spawnSync(process.execPath, ["scripts/beta-journal.ts", command], {
       encoding: "utf8", env: { PATH: "", DRY_RUN: "true" },
@@ -98,7 +88,7 @@ test("only reserved nightlies tolerate a descendant with exclusively test or doc
   assert.ok(!allowed([]));
 });
 
-test("the planner checks the real Git range and consumes a fresh pin once after a verified rejection", (t) => {
+test("the planner checks the real Git range and ships each commit once, and again after a verified rejection", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "nightly-diff-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -140,12 +130,12 @@ else if (path.endsWith("actions/variables/DELIVERY_STATE") && process.env.GH_TOK
   fs.writeFileSync(process.env.FILE,body.value);
 } else process.exit(2);
 `, { mode: 0o755 });
-  const invoke = (command: string, first: string, event = "workflow_dispatch", ...args: string[]) => {
+  const invoke = (command: string, actor = scheduler.GITHUB_ACTOR, ...args: string[]) => {
     const result = spawnSync(process.execPath, [join(process.cwd(), "scripts/beta-journal.ts"), command, ...args], {
       cwd, encoding: "utf8", env: {
         GIT_DIR: env.GIT_DIR, GIT_WORK_TREE: cwd, FILE: file, PATH: `${cwd}:/usr/bin:/bin`,
-        GITHUB_SHA: head, SHA: head, GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: event,
-        GITHUB_REPOSITORY: "putdotio/putio-ios", APPLE_NIGHTLY_FIRST_SHA: first,
+        GITHUB_SHA: head, SHA: head, GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_ACTOR: actor,
+        GITHUB_REPOSITORY: "putdotio/putio-ios",
         GITHUB_ACTIONS: "true", CHECKPOINT_TOKEN: "fixture", DELIVERY_STATE: readFileSync(file, "utf8"),
         PUTIO_BETA_MODE: "nightly", PUTIO_BETA_VERSION: "5.0.0", DRY_RUN: "false",
         NOTES_BASE: base, BETA_GROUPS: "staff",
@@ -154,19 +144,16 @@ else if (path.endsWith("actions/variables/DELIVERY_STATE") && process.env.GH_TOK
     assert.equal(result.status, 0, result.stderr);
     return result.stdout;
   };
-  assert.equal(invoke("plan", base), "");
-  assert.match(invoke("plan", head, "schedule"), /eligible=true/);
-  assert.match(invoke("plan", head), /version=5\.0\.0\neligible=true/);
-  assert.match(invoke("begin", head), /build-number=/);
-  assert.match(invoke("inspect", head), new RegExp(`"firstSha": "${head}"`));
-  assert.equal(invoke("plan", head), "");
-  assert.equal(invoke("begin", head), "");
-  assert.equal(invoke("begin", head, "schedule"), "");
+  assert.equal(invoke("plan", "altaywtf"), "");
+  assert.equal(invoke("begin", "altaywtf"), "");
+  assert.match(invoke("plan"), /version=5\.0\.0\neligible=true/);
+  const build = invoke("begin");
+  assert.match(build, /build-number=/);
+  assert.equal(invoke("begin"), build);
 
   const rejected = "301797.426494.868000";
   const state = JSON.parse(readFileSync(file, "utf8"));
   state.floor = state.pending.build = rejected;
-  state.firstSha = state.pending.sha = sha;
   state.pending.IOS = "uploading";
   writeFileSync(file, JSON.stringify(state));
   writeFileSync(join(cwd, "Config/AppStore.json"), JSON.stringify({ appId: "42" }));
@@ -183,19 +170,22 @@ else if (args[1] === "uploads" && args[2] === "list") {
   }]}));
 } else process.exit(1);
 `, { mode: 0o755 });
-  assert.equal(invoke("reject-first", "", "workflow_dispatch", rejected), "");
-  const recovered = JSON.parse(invoke("inspect", ""));
+  assert.equal(invoke("reject", "altaywtf", rejected), "");
+  const recovered = JSON.parse(invoke("inspect"));
   assert.equal(recovered.floor, rejected);
   assert.equal(recovered.pending, null);
   assert.deepEqual(recovered.baseline, state.baseline);
-  assert.equal(invoke("plan", ""), "");
-  assert.match(invoke("plan", head), /eligible=true/);
-  assert.match(invoke("begin", head), /build-number=/);
-  const replacement = JSON.parse(invoke("inspect", head));
-  assert.equal(replacement.firstSha, head);
-  assert.equal(replacement.firstRejected, undefined);
+  assert.match(invoke("plan"), /eligible=true/);
+  assert.match(invoke("begin"), /build-number=/);
+  const replacement = JSON.parse(invoke("inspect"));
+  assert.equal(replacement.pending.sha, head);
   assert.ok(replacement.floor.length <= 18 && replacement.floor.localeCompare(rejected, "en", { numeric: true }) > 0);
-  assert.equal(invoke("begin", head), "");
+  state.pending = null;
+  state.floor = replacement.floor;
+  state.baseline = { ...state.baseline, sha: head };
+  writeFileSync(file, JSON.stringify(state));
+  assert.equal(invoke("plan"), "");
+  assert.equal(invoke("begin"), "");
 });
 
 test("notes cannot forward secrets, links or excessive output", () => {

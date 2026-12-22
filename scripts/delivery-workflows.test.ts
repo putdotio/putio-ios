@@ -63,19 +63,18 @@ test("nightly archives follow the macOS pool switch without restoring verificati
   assert.equal(steps.find((step) => step.uses?.startsWith("jdx/mise-action@"))?.with?.cache, "${{ inputs.cache }}");
 });
 
-test("the disabled schedule cannot queue a writer, mint signing credentials or notify Slack", () => {
+test("a manual nightly cannot queue a writer, mint signing credentials or notify Slack", () => {
   assert.deepEqual(nightly.on, { workflow_dispatch: { inputs: { preview_base: {
     description: "Generate notes only since this commit. Skip distribution and Slack.",
     type: "string", required: false,
-  } } }, schedule: [{ cron: "0 3 * * *" }] });
+  } } } });
   assert.equal(nightly.concurrency, undefined);
   const { plan, notes, distribute, report } = nightly.jobs;
   for (const gate of [plan, beta.jobs.ref, listing.jobs.ref, submit.jobs.inputs]) {
     assert.match(gate.if ?? "", /github.repository == 'putdotio\/putio-ios' && github.ref == 'refs\/heads\/main'/);
   }
   for (const gate of [plan, beta.jobs.ref]) {
-    assert.match(gate.if ?? "", /github.event_name == 'schedule' && vars.APPLE_NIGHTLY_ENABLED == 'true' && !vars.APPLE_NIGHTLY_FIRST_SHA/);
-    assert.match(gate.if ?? "", /vars.APPLE_NIGHTLY_ENABLED != 'true' && vars.APPLE_NIGHTLY_FIRST_SHA == github.sha/);
+    assert.match(gate.if ?? "", /github.actor == 'putio-scheduler\[bot\]'/);
   }
   assert.doesNotMatch(JSON.stringify(plan), /secrets\.|environment":/);
   assert.equal(notes.environment, "beta-notes");
@@ -276,14 +275,15 @@ test("the delivery ref gate admits main at its head and refuses every other ref"
   assert.equal(gate?.env?.RUN_SHA, "${{ github.sha }}");
   const sha = "a".repeat(40);
   const execute = await stepRunner(t, gate?.run ?? "");
-  const validate = (ref: string, head = sha, event = "workflow_dispatch") =>
+  const validate = (ref: string, head = sha, actor = "altaywtf") =>
     execute({
       GH_TOKEN: "test-token",
       GITHUB_REPOSITORY: "putdotio/putio-ios",
       EXPECTED_SHA: sha,
       VERSION: "4.0.0",
       RUN_REF: ref,
-      GITHUB_EVENT_NAME: event,
+      GITHUB_EVENT_NAME: "workflow_dispatch",
+      GITHUB_ACTOR: actor,
       RUN_SHA: sha,
       FAKE_HEAD: head,
       FAKE_PASSED: JSON.stringify({ workflow_runs: [{ head_sha: sha, head_branch: "main", event: "push",
@@ -299,7 +299,7 @@ test("the delivery ref gate admits main at its head and refuses every other ref"
   assert.equal(moved.status, 1);
   assert.match(moved.stderr, /main moved/);
   assert.equal(moved.output, "");
-  const stale = await validate("refs/heads/main", "b".repeat(40), "schedule");
+  const stale = await validate("refs/heads/main", "b".repeat(40), "putio-scheduler[bot]");
   assert.equal(stale.status, 0, stale.stderr);
   assert.equal(stale.output, "");
   assert.equal(beta.jobs.inputs.if, "needs.ref.outputs.sha != ''");

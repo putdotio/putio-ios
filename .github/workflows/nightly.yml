@@ -7,8 +7,6 @@ on:
         description: Generate notes only since this commit. Skip distribution and Slack.
         type: string
         required: false
-  schedule:
-    - cron: "0 3 * * *"
 
 permissions: {}
 
@@ -17,8 +15,7 @@ jobs:
     if: >-
       inputs.preview_base == '' &&
       github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'schedule' && vars.APPLE_NIGHTLY_ENABLED == 'true' && !vars.APPLE_NIGHTLY_FIRST_SHA) ||
-      (vars.APPLE_NIGHTLY_ENABLED != 'true' && vars.APPLE_NIGHTLY_FIRST_SHA == github.sha))
+      github.actor == 'putio-scheduler[bot]'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -42,8 +39,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DELIVERY_STATE: ${{ vars.DELIVERY_STATE }}
-          APPLE_NIGHTLY_ENABLED: ${{ vars.APPLE_NIGHTLY_ENABLED }}
-          APPLE_NIGHTLY_FIRST_SHA: ${{ vars.APPLE_NIGHTLY_FIRST_SHA }}
         run: node scripts/beta-journal.ts plan >> "$GITHUB_OUTPUT"
 
   notes:

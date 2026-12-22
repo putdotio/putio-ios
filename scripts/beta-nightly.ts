@@ -4,23 +4,16 @@ import { dictionary } from "./beta-delivery.ts";
 import type { Ledger } from "./beta-state.ts";
 
 export type Read = (path: string) => unknown;
+export const scheduled = (env: NodeJS.ProcessEnv) =>
+  env.GITHUB_EVENT_NAME === "workflow_dispatch" && env.GITHUB_ACTOR === "putio-scheduler[bot]";
+
 export function permission(env: NodeJS.ProcessEnv, sha: string) {
-  if (env.GITHUB_REPOSITORY !== "putdotio/putio-ios" || env.GITHUB_REF !== "refs/heads/main" ||
-    (env.GITHUB_EVENT_NAME !== "schedule" && env.GITHUB_EVENT_NAME !== "workflow_dispatch") ||
-    env.GITHUB_SHA !== sha || !/^[a-f0-9]{40}$/.test(sha)) return;
-  if (env.APPLE_NIGHTLY_FIRST_SHA) {
-    if (env.APPLE_NIGHTLY_FIRST_SHA === sha && env.APPLE_NIGHTLY_ENABLED !== "true") return "first";
-    return;
-  }
-  if (env.GITHUB_EVENT_NAME === "schedule" && env.APPLE_NIGHTLY_ENABLED === "true") return "daily";
+  return env.GITHUB_REPOSITORY === "putdotio/putio-ios" && env.GITHUB_REF === "refs/heads/main" &&
+    scheduled(env) && env.GITHUB_SHA === sha && /^[a-f0-9]{40}$/.test(sha);
 }
 
 export function permitted(state: Ledger, env: NodeJS.ProcessEnv, sha: string) {
-  const access = permission(env, sha);
-  if (!access) return false;
-  if (state.firstRejected && (access !== "first" || state.firstSha === sha)) return false;
-  if (access === "first" && (state.pending || (state.firstSha && !state.firstRejected))) return false;
-  return eligible(state, sha, changed);
+  return permission(env, sha) && eligible(state, sha, changed);
 }
 
 export const read: Read = (path) => JSON.parse(execFileSync("gh", ["api", `repos/putdotio/putio-ios/${path}`],
@@ -85,5 +78,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.env.GITHUB_REPOSITORY !== "putdotio/putio-ios" || process.env.RUN_REF !== "refs/heads/main") throw new Error("unexpected delivery source");
   if (!sha || process.env.EXPECTED_SHA !== sha || !/^\d+\.\d+\.\d+$/.test(process.env.VERSION ?? "")) throw new Error("unexpected source or version");
   if (green(read, sha)) console.log(`sha=${sha}`);
-  else if (process.env.GITHUB_EVENT_NAME !== "schedule") throw new Error("main moved or its current push CI has not passed");
+  else if (!scheduled(process.env)) throw new Error("main moved or its current push CI has not passed");
 }

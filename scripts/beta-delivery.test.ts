@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { allocate, groupIDs, identity, inspect, type Identity, type Platform, type Store } from "./beta-delivery.ts";
-import { cancel, ledger, reconcile, rejectFirst, release, requireCandidate, reserve, retirePartialFirst, type Journal, type Ledger } from "./beta-state.ts";
+import { cancel, ledger, reconcile, reject, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
 import { confirmDelivery, github } from "./beta-journal.ts";
 import { eligible, testerNotes } from "./beta-nightly.ts";
 
@@ -77,53 +77,42 @@ function fixture(platform: Platform, intent: Identity) {
   return { attributes, release, detail, membership, group, sends, store, data };
 }
 
-test("retiring a partial first pair verifies the delivered receipt and the unsent platform", () => {
-  const start = ledger({ ...begin(plan), firstSha: plan.sha });
+test("rejecting a half-delivered nightly checks only the platform that did not arrive", () => {
+  const start = begin(plan);
   const intent = identity(start.pending);
   const journal = memory(start);
   const ios = fixture("IOS", intent);
   reconcile(journal, ios.store, "42", intent, "IOS", ["staff"], options);
-  const partial = journal.read();
-  const store: Store = (args) => args.includes("TV_OS") ? { data: [] } : ios.store(args);
-  const retire = (state = partial, lookup = store, groups = ["staff"]) =>
-    retirePartialFirst(state, intent.build, lookup, "42", groups);
-  assert.throws(() => retire(start));
-  assert.throws(() => retire(partial, store, ["other"]));
-  assert.throws(() => retire(partial, (args) => args.includes("TV_OS") ? { data: [{}] } : store(args)));
-  const pending = partial.pending;
-  assert.ok(pending);
-  assert.throws(() => retire({ ...partial, pending: { ...pending, TV_OS: "uploading" } }));
-  assert.throws(() => retire({ ...partial, pending: { ...pending, IOS: { delivered: "a".repeat(64) } } }));
-  const retired = retire();
-  assert.equal(retired.pending, null);
-  assert.deepEqual(retired.baseline, start.baseline);
-  assert.equal(retired.floor, intent.build);
-  assert.equal(retired.firstSha, intent.sha);
-  assert.equal(retired.firstRejected, true);
-  assert.equal(ios.sends.length, 1);
+  const store = (rows: unknown[]): Store => (args) => {
+    assert.ok(args.includes("TV_OS"));
+    return { data: rows };
+  };
+  assert.throws(() => reject(journal.read(), intent.build, store([{}]), "42"), /TV_OS/);
+  const rejected = reject(journal.read(), intent.build, store([]), "42");
+  assert.equal(rejected.pending, null);
+  assert.deepEqual(rejected.baseline, start.baseline);
+  assert.equal(rejected.floor, intent.build);
 });
 
-test("an unsent first nightly needs empty upload and build records on both platforms", () => {
-  const state = ledger({ ...begin(plan), firstSha: plan.sha });
+test("rejecting an unsent nightly needs empty upload and build records on both platforms", () => {
+  const state = begin(plan);
   const checked = new Set<string>();
   const store = (conflict?: string): Store => (args) => {
     const lookup = `${args[1]}:${args[args.indexOf("--platform") + 1]}`;
     checked.add(lookup);
     return { data: conflict === lookup ? [{ id: "unexpected" }] : [] };
   };
-  const recovered = rejectFirst(state, state.floor, store(), "42");
+  const recovered = reject(state, state.floor, store(), "42");
   assert.deepEqual(checked, new Set(["uploads:IOS", "list:IOS", "uploads:TV_OS", "list:TV_OS"]));
   assert.equal(recovered.pending, null);
   assert.equal(recovered.floor, state.floor);
   assert.deepEqual(recovered.baseline, state.baseline);
-  assert.equal(recovered.firstSha, plan.sha);
-  assert.equal(recovered.firstRejected, true);
-  for (const conflict of checked) assert.throws(() => rejectFirst(state, state.floor, store(conflict), "42"), /upload|build/);
+  for (const conflict of checked) assert.throws(() => reject(state, state.floor, store(conflict), "42"), /upload|build/);
 });
 
-test("first nightly recovery needs an exact terminal failure and no build on either platform", () => {
+test("rejecting a nightly needs an exact terminal failure and no build on either platform", () => {
   const start = begin(plan);
-  const state = ledger({ ...start, firstSha: plan.sha, pending: { ...start.pending, IOS: "uploading" } });
+  const state = ledger({ ...start, pending: { ...start.pending, IOS: "uploading" } });
   const attributes = { platform: "IOS", cfBundleVersion: start.floor, cfBundleShortVersionString: plan.version, state: { state: "FAILED" } };
   const upload = { type: "buildUploads", id: "upload-1", attributes };
   const store = (history: unknown, other: unknown = { data: [] }, builds: unknown = { data: [] }): Store => (args) => {
@@ -137,17 +126,15 @@ test("first nightly recovery needs an exact terminal failure and no build on eit
     ...[{ platform: "TV_OS" }, { cfBundleVersion: "1" }, { cfBundleShortVersionString: "1.0.0" },
       { state: { state: "PROCESSING" } }, { state: { state: "COMPLETE" } }, { state: null }]
       .map((change) => ({ data: [{ ...upload, attributes: { ...attributes, ...change } }] }))]) {
-    assert.throws(() => rejectFirst(state, state.floor, store(history), "42"), /upload|rejection/);
+    assert.throws(() => reject(state, state.floor, store(history), "42"), /upload|rejection/);
   }
-  assert.throws(() => rejectFirst(state, state.floor, store(failed, failed), "42"), /TV_OS/);
-  assert.throws(() => rejectFirst(state, state.floor, store(failed, undefined, { data: [{}] }), "42"), /build/);
-  for (const invalid of [start, { ...state, firstSha: undefined },
-    ledger({ ...state, pending: { ...state.pending, TV_OS: { delivered: "b".repeat(64) } } })]) {
-    assert.throws(() => rejectFirst(invalid, state.floor, store(failed), "42"), /unconfirmed/);
-  }
-  assert.throws(() => rejectFirst(state, "1", store(failed), "42"), /unconfirmed/);
-  const recovered = rejectFirst(state, state.floor, store(failed), "42");
-  assert.throws(() => rejectFirst(recovered, state.floor, store(failed), "42"), /unconfirmed/);
+  assert.throws(() => reject(state, state.floor, store(failed, failed), "42"), /TV_OS/);
+  assert.throws(() => reject(state, state.floor, store(failed, undefined, { data: [{}] }), "42"), /build/);
+  assert.throws(() => reject(start, state.floor, store(failed), "42"), /IOS/);
+  assert.throws(() => reject(begin({ ...plan, mode: "candidate" }), state.floor, store(failed), "42"), /pending nightly/);
+  assert.throws(() => reject(state, "1", store(failed), "42"), /pending nightly/);
+  const recovered = reject(state, state.floor, store(failed), "42");
+  assert.throws(() => reject(recovered, state.floor, store(failed), "42"), /pending nightly/);
 });
 
 test("only both confirmed platforms complete the same distribution", () => {

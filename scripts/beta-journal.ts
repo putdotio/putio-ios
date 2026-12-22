@@ -3,7 +3,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { allocate, application, asc, dictionary, groupIDs, identity, type Identity, type Mode } from "./beta-delivery.ts";
-import { cancel, ledger, PendingTesting, reconcile, rejectFirst, release, requireCandidate, reserve, retirePartialFirst, type Journal, type Ledger } from "./beta-state.ts";
+import { cancel, ledger, PendingTesting, reconcile, reject, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
 import { green, permission, permitted, read, testerNotes } from "./beta-nightly.ts";
 
 type Git = (method: "GET" | "POST" | "PATCH", path: string, body?: unknown) => unknown;
@@ -41,7 +41,7 @@ export function github(api: Git): Journal {
 }
 
 function ready(sha: string, nightly: boolean) {
-  if (nightly && !permission(process.env, sha)) throw new Error("nightly disabled");
+  if (nightly && !permission(process.env, sha)) throw new Error("only putio-scheduler starts nightlies");
   if (!green(read, sha, nightly)) throw new Error("main moved or its current CI is not green");
 }
 
@@ -97,16 +97,10 @@ async function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
     return;
   }
   if (command === "inspect") return console.log(JSON.stringify(state, null, 2));
-  if (command === "reject-first" || command === "retire-partial-first") {
-    if (!arg || env.APPLE_NIGHTLY_FIRST_SHA || env.APPLE_NIGHTLY_ENABLED === "true") throw new Error("supply the build and disarm nightlies first");
-    if (command === "retire-partial-first") {
-      return journal.save(state, retirePartialFirst(state, arg, asc, application(), groupIDs(rest[0] ?? "")));
-    }
-    return journal.save(state, rejectFirst(state, arg, asc, application()));
-  }
-  if (command === "cancel" || command === "release") {
+  if (command === "cancel" || command === "reject" || command === "release") {
     if (!arg) throw new Error("supply the exact reserved build");
     if (command === "cancel") return journal.save(state, cancel(state, arg));
+    if (command === "reject") return journal.save(state, reject(state, arg, asc, application()));
     const released = release(state, arg, asc, application());
     journal.save(state, released);
     return notify(released.baseline);
@@ -133,7 +127,7 @@ async function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
       if (!green(read, sha)) return;
     } else ready(sha, false);
     const next = reserve(state, request, groupIDs(env.BETA_GROUPS ?? ""), Date.now(), env.REPLACE_BUILD || undefined);
-    if (next !== state) journal.save(state, nightly && permission(env, sha) === "first" ? { ...next, firstSha: sha } : next);
+    if (next !== state) journal.save(state, next);
     console.log(`build-number=${next.floor}`);
     return;
   }
