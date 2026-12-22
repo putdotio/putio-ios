@@ -3,32 +3,32 @@
 lockfile_version = 4
 
 [[tools."github:rorkai/App-Store-Connect-CLI"]]
-version = "7.21.1"
+version = "7.21.3"
 backend = "github:rorkai/App-Store-Connect-CLI"
-specifiers = ["7.21.1"]
+specifiers = ["7.21.3"]
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.linux-arm64"]
-checksum = "sha256:dbe428f90d15113c3d3669c4d97631cef801bef953ff329a4a7bc4117364e836"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.21.1/asc_7.21.1_linux_arm64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/902709934"
+checksum = "sha256:002951b937ee23d582a7d9d3a27246ed91aafe4c123e1315f8e229fe39825d49"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.21.3/asc_7.21.3_linux_arm64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/910690358"
 provenance = "github-attestations"
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.linux-x64"]
-checksum = "sha256:52d7d7c40829b5bcdcc150a4d73469925d586fdbb0d8ba91026be51247d0d0c6"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.21.1/asc_7.21.1_linux_amd64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/902709714"
+checksum = "sha256:485ba99b68ea06fb0361a93718ac3adf01665d3a912a87b7cd2a64273a934dab"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.21.3/asc_7.21.3_linux_amd64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/910689573"
 provenance = "github-attestations"
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.macos-arm64"]
-checksum = "sha256:e11bfb6b81c3b214678a94efdb2aec3ad151c9d405ffe5069ae316f6af30b58f"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.21.1/asc_7.21.1_macOS_arm64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/902710422"
+checksum = "sha256:155ca583b126306219e06d8f97a36d22b36916db5a15244b5186c3528399c562"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.21.3/asc_7.21.3_macOS_arm64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/910690825"
 provenance = "github-attestations"
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.macos-x64"]
-checksum = "sha256:7b9f05032354cad848d9dab187d795628d4ba1c5dfdc74743385115ac47c5c22"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.21.1/asc_7.21.1_macOS_amd64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/902710121"
+checksum = "sha256:cf1ce5946a80e6c23291d7ea7130f458d1b5e0d331f26d8ab26bbfe01877fcf8"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.21.3/asc_7.21.3_macOS_amd64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/910690588"
 provenance = "github-attestations"
 
 [[tools.java]]
