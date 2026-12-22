@@ -86,9 +86,7 @@ jobs:
     if: >-
       github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && github.workflow == 'Beta' && !inputs.base) ||
-      (inputs.base && github.workflow == 'Apple nightly' &&
-      ((github.event_name == 'schedule' && vars.APPLE_NIGHTLY_ENABLED == 'true' && !vars.APPLE_NIGHTLY_FIRST_SHA) ||
-      (vars.APPLE_NIGHTLY_ENABLED != 'true' && vars.APPLE_NIGHTLY_FIRST_SHA == github.sha))))
+      (inputs.base && github.workflow == 'Apple nightly' && github.actor == 'putio-scheduler[bot]'))
     uses: ./.github/workflows/delivery-ref.yml # zizmor: ignore[self-repository]
     permissions:
       actions: read
@@ -157,8 +155,6 @@ jobs:
           REPLACE_BUILD: ${{ inputs.replace_build }}
           DRY_RUN: ${{ inputs.dry_run }}
           NOTES_BASE: ${{ inputs.base }}
-          APPLE_NIGHTLY_ENABLED: ${{ vars.APPLE_NIGHTLY_ENABLED }}
-          APPLE_NIGHTLY_FIRST_SHA: ${{ vars.APPLE_NIGHTLY_FIRST_SHA }}
         run: node scripts/beta-journal.ts begin >> "$GITHUB_OUTPUT"
 
   archive:
@@ -254,8 +250,6 @@ jobs:
           ASC_BYPASS_KEYCHAIN: "1"
           ASC_PLATFORM: ${{ matrix.asc-platform }}
           TEST_NOTES: ${{ inputs.notes }}
-          APPLE_NIGHTLY_ENABLED: ${{ vars.APPLE_NIGHTLY_ENABLED }}
-          APPLE_NIGHTLY_FIRST_SHA: ${{ vars.APPLE_NIGHTLY_FIRST_SHA }}
           BETA_GROUPS: ${{ inputs.groups }}
           SHA: ${{ needs.ref.outputs.sha }}
           GH_TOKEN: ${{ github.token }}

@@ -12,8 +12,6 @@ export type Ledger = {
   receipts: Record<Platform, string> | null;
   pending: Intent | null;
   candidate: Identity | null;
-  firstSha?: string;
-  firstRejected?: true;
 };
 export type Journal = { read(): Ledger; save(previous: Ledger, next: Ledger): void };
 export const platforms = ["IOS", "TV_OS"] as const;
@@ -56,12 +54,7 @@ export function ledger(raw: unknown): Ledger {
     receipts = { IOS: ios.delivered, TV_OS: tv.delivered };
   }
   if (candidate && !pending && !receipts) throw new Error("missing candidate receipts");
-  const firstSha = raw.firstSha;
-  if (firstSha !== undefined && (typeof firstSha !== "string" || !/^[a-f0-9]{40}$/.test(firstSha))) throw new Error("invalid first delivery");
-  const firstRejected = raw.firstRejected;
-  if (firstRejected !== undefined && (firstRejected !== true || !firstSha || pending || candidate)) throw new Error("invalid first rejection");
-  return { revision: raw.revision, floor, baseline, pending, candidate, receipts, ...(firstSha ? { firstSha } : {}),
-    ...(firstRejected ? { firstRejected } : {}) };
+  return { revision: raw.revision, floor, baseline, pending, candidate, receipts };
 }
 
 export function reserve(state: Ledger, request: { mode: Mode; version: string; sha: string }, groups: string[],
@@ -76,7 +69,7 @@ export function reserve(state: Ledger, request: { mode: Mode; version: string; s
   if (replace && state.candidate?.build !== replace) throw new Error("stale replacement");
   if (replace && state.candidate?.version === request.version) throw new Error("replacement requires a new version");
   const plan = identity({ ...request, build: allocate(now, state.floor) });
-  return ledger({ ...state, firstRejected: undefined, revision: state.revision + 1, floor: plan.build, candidate: plan.mode === "candidate" ? plan : null,
+  return ledger({ ...state, revision: state.revision + 1, floor: plan.build, candidate: plan.mode === "candidate" ? plan : null,
     pending: { ...plan, groups: key, IOS: "reserved", TV_OS: "reserved" } });
 }
 
@@ -94,33 +87,13 @@ export function record(state: Ledger, plan: Identity, platform: Platform, value:
   return ledger({ ...state, revision: state.revision + 1, pending });
 }
 
-export function rejectFirst(state: Ledger, build: string, store: Store, app: string): Ledger {
+export function reject(state: Ledger, build: string, store: Store, app: string): Ledger {
   const p = state.pending;
-  if (!p || p.mode !== "nightly" || p.sha !== state.firstSha || p.build !== build ||
-    platforms.some((key) => typeof p[key] === "object")) {
-    throw new Error("expected an unconfirmed first nightly reservation");
-  }
-  for (const platform of platforms) verifyRejectedUpload(store, app, platform, p, p[platform] === "uploading");
-  return ledger({ ...state, revision: state.revision + 1, pending: null, firstRejected: true });
-}
-
-export function retirePartialFirst(state: Ledger, build: string, store: Store, app: string, groups: string[]) {
-  const p = state.pending;
-  if (!p || p.mode !== "nightly" || p.build !== build || p.sha !== state.firstSha || p.groups !== groupsKey(groups) ||
-    !platforms.some((key) => typeof p[key] === "object") || !platforms.some((key) => p[key] === "reserved")) {
-    throw new Error("expected one confirmed and one unsent first nightly platform");
-  }
-  checkGroups(store, app, groups);
+  if (!p || p.mode !== "nightly" || p.build !== build) throw new Error("expected the pending nightly");
   for (const platform of platforms) {
-    const receipt = p[platform];
-    if (typeof receipt === "object") {
-      const found = inspect(store, app, platform, p, groups);
-      if (found.state !== "delivered" || digest(found.id) !== receipt.delivered) throw new Error("delivery receipt mismatch");
-    } else {
-      verifyRejectedUpload(store, app, platform, p, false);
-    }
+    if (typeof p[platform] !== "object") verifyRejectedUpload(store, app, platform, p, p[platform] === "uploading");
   }
-  return ledger({ ...state, revision: state.revision + 1, pending: null, firstRejected: true });
+  return ledger({ ...state, revision: state.revision + 1, pending: null });
 }
 
 export function cancel(state: Ledger, build: string): Ledger {
