@@ -20,7 +20,7 @@ runs:
     - name: Install the pinned toolchain
       uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       with:
-        version: "2026.12.12"
+        version: "2026.12.14"
         cache: ${{ inputs.cache }}
         cache_save: ${{ inputs.cache == 'true' && github.event_name == 'push' }}
 
