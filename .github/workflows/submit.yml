@@ -123,7 +123,7 @@ jobs:
       - name: Install Node.js and asc
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: "2026.12.12"
+          version: "2026.12.14"
           cache_save: false
           install_args: node github:rorkai/App-Store-Connect-CLI
 
@@ -198,7 +198,7 @@ jobs:
       - name: Install Node.js and asc
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: "2026.12.12"
+          version: "2026.12.14"
           cache_save: false
           install_args: node github:rorkai/App-Store-Connect-CLI
 
