@@ -83,7 +83,7 @@ defaults:
 jobs:
   ref:
     name: Validate ref
-    if: >-
+    if: >- # zizmor: ignore[bot-conditions]
       github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && github.workflow == 'Beta' && !inputs.base) ||
       (inputs.base && github.workflow == 'Apple nightly' && github.actor == 'putio-scheduler[bot]'))
