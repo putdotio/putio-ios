@@ -11,6 +11,11 @@ on:
         description: App Store version to build, for example 3.0.1
         required: true
         type: string
+      whats_new:
+        description: Hand-written What's New; leave empty to write it from the merged changes
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -59,7 +64,13 @@ jobs:
         shell: bash
         env:
           RELEASE_VERSION: ${{ inputs.version }}
+          HAND_WRITTEN_NOTES: ${{ inputs.whats_new }}
         run: |
+          if [ "${#HAND_WRITTEN_NOTES}" -gt 4000 ]; then
+            echo "whats_new must fit App Store Connect's 4000 characters" >&2
+            exit 1
+          fi
+
           if ! [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Release version must be three period-separated integers, for example 3.0.1" >&2
             exit 1
@@ -195,13 +206,12 @@ jobs:
   whats-new:
     name: Write What's New
     needs: [validate-ref, release]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-26.04
+    environment: beta-notes
+    timeout-minutes: 10
     continue-on-error: true
     permissions:
       contents: read
-      pull-requests: read
-      id-token: write
     outputs:
       notes: ${{ steps.notes.outputs.notes }}
 
@@ -223,9 +233,11 @@ jobs:
 
       - name: Write What's New
         id: notes
-        if: steps.base.outputs.ref != ''
-        uses: putdotio/.github/.github/actions/beta-notes@5f34c3a75a452ff6e72662483d657b50c3f8bc3a # v2.3.5
+        if: inputs.whats_new != '' || steps.base.outputs.ref != ''
+        uses: putdotio/.github/.github/actions/beta-notes@54f2bf9b4146a1be1eacfbc25b493f51da0b38e2 # v5.0.0
         with:
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+          notes: ${{ inputs.whats_new }}
           app: put.io for iPhone and iPad
           base: ${{ steps.base.outputs.ref }}
           max-length: "4000"
@@ -261,7 +273,7 @@ jobs:
 
       - name: Add What's New to the listing
         env:
-          WHATS_NEW: ${{ needs.whats-new.outputs.notes || 'Bug fixes and improvements.' }}
+          WHATS_NEW: ${{ inputs.whats_new || needs.whats-new.outputs.notes || 'Bug fixes and improvements.' }}
         run: |
           file="metadata/version/$RELEASE_VERSION/en-US.json"
           jq --arg whats_new "$WHATS_NEW" '.whatsNew = $whats_new' "$file" > "$RUNNER_TEMP/listing.json"
