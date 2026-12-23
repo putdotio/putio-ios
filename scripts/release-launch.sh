@@ -19,6 +19,18 @@ for bundle in GoogleCastCoreResources GoogleCastUIResources; do
     exit 1
   fi
 done
+cast_manifest="Frameworks/GoogleCast.framework/PrivacyInfo.xcprivacy"
+if ! cmp "$app/$cast_manifest" "$(dirname "$app")/GoogleCast.framework/PrivacyInfo.xcprivacy"; then
+  echo "$app/$cast_manifest is not Google Cast's own privacy manifest, so its required-reason APIs go undeclared" >&2
+  exit 1
+fi
+if ! plutil -convert json -o - "$app/PrivacyInfo.xcprivacy" | jq -e '
+  any(.NSPrivacyCollectedDataTypes[];
+    .NSPrivacyCollectedDataType == "NSPrivacyCollectedDataTypeSearchHistory" and .NSPrivacyCollectedDataTypeLinked)
+' >/dev/null; then
+  echo "$app/PrivacyInfo.xcprivacy does not declare Search history linked to the account" >&2
+  exit 1
+fi
 wait "$boot_pid"
 
 bundle_id="$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
