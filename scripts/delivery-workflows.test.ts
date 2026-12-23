@@ -335,7 +335,7 @@ test("beta uploads to TestFlight and hands the build to the Beta group with its 
   const notes = recordAt(recordAt(workflow, "jobs", "beta.yml"), "notes", "jobs");
   assert.equal(recordAt(notes, "outputs", "notes").text, "${{ steps.notes.outputs.notes }}");
   const publish = call("publish testflight");
-  assert.equal(recordAt(publish.step, "env", "publish").PUTIO_BETA_NOTES, "${{ needs.notes.outputs.text || 'Bug fixes and improvements.' }}");
+  assert.equal(recordAt(publish.step, "env", "publish").PUTIO_BETA_NOTES, "${{ inputs.notes || needs.notes.outputs.text || 'Bug fixes and improvements.' }}");
   for (const flag of ['--group "$PUTIO_BETA_GROUPS"', '--test-notes "$PUTIO_BETA_NOTES"', "--locale en-US", "--wait", "--notify", "--submit", "--confirm"]) {
     assert.ok(publish.line.includes(` ${flag}`), `publish testflight passes ${flag}`);
   }
@@ -365,7 +365,7 @@ test("release attaches its build to the version, writes What's New, applies the 
   const apply = listing.at(/node scripts\/app-store\.ts apply --version "\$RELEASE_VERSION" --confirm$/m);
   const validate = listing.at(/node scripts\/app-store\.ts validate --version "\$RELEASE_VERSION"$/m);
   assert.ok(whatsNew !== -1 && whatsNew < apply && apply < validate, "What's New, apply, then validate");
-  assert.equal(recordAt(listing.steps[whatsNew] ?? {}, "env", "whats-new").WHATS_NEW, "${{ needs.whats-new.outputs.notes || 'Bug fixes and improvements.' }}");
+  assert.equal(recordAt(listing.steps[whatsNew] ?? {}, "env", "whats-new").WHATS_NEW, "${{ inputs.whats_new || needs.whats-new.outputs.notes || 'Bug fixes and improvements.' }}");
 
   const dir = await tempDir(t);
   await mkdir(join(dir, "metadata/version/3.0.1"), { recursive: true });

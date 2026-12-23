@@ -239,7 +239,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
           ASC_BYPASS_KEYCHAIN: "1"
-          PUTIO_BETA_NOTES: ${{ needs.notes.outputs.text || 'Bug fixes and improvements.' }}
+          PUTIO_BETA_NOTES: ${{ inputs.notes || needs.notes.outputs.text || 'Bug fixes and improvements.' }}
         run: |
           asc telemetry status --output json | jq -e '.enabled == false' > /dev/null
           asc publish testflight --app 1260479699 --ipa "$PUTIO_BETA_IPA_PATH" \

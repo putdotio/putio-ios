@@ -267,7 +267,7 @@ jobs:
 
       - name: Add What's New to the listing
         env:
-          WHATS_NEW: ${{ needs.whats-new.outputs.notes || 'Bug fixes and improvements.' }}
+          WHATS_NEW: ${{ inputs.whats_new || needs.whats-new.outputs.notes || 'Bug fixes and improvements.' }}
         run: |
           file="metadata/version/$RELEASE_VERSION/en-US.json"
           jq --arg whats_new "$WHATS_NEW" '.whatsNew = $whats_new' "$file" > "$RUNNER_TEMP/listing.json"
