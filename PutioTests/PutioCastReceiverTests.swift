@@ -29,6 +29,14 @@ final class PutioCastReceiverTests: XCTestCase {
         XCTAssertTrue(services.contains("_CC1AD845._googlecast._tcp"))
     }
 
+    func testABlankSettingFallsBackLikeAMissingOne() {
+        for value in [nil, "", " \n"] as [String?] {
+            XCTAssertEqual(appSetting("KEY", fallback: "E3A4ADFA") { _ in value }, "E3A4ADFA")
+            XCTAssertEqual(appSetting("KEY") { _ in value }, "")
+        }
+        XCTAssertEqual(appSetting("KEY", fallback: "E3A4ADFA") { _ in " ABCDEF12 " }, "ABCDEF12")
+    }
+
     func testTheSwitchPicksTheReceiverAndTheSessionPicksTheLoad() {
         XCTAssertEqual(CastReceiver(usesPutioReceiver: false).applicationID, "CC1AD845")
         XCTAssertEqual(CastReceiver(usesPutioReceiver: true).applicationID, "E3A4ADFA")

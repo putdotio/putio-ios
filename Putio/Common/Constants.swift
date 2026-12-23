@@ -1,11 +1,12 @@
 import Foundation
 
-private func appSetting(_ key: String, fallback: String = "") -> String {
-    guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String else {
-        return fallback
-    }
-
-    return value.trimmingCharacters(in: .whitespacesAndNewlines)
+func appSetting(
+    _ key: String,
+    fallback: String = "",
+    lookup: (String) -> Any? = Bundle.main.object(forInfoDictionaryKey:)
+) -> String {
+    let value = (lookup(key) as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return value.isEmpty ? fallback : value
 }
 
 let APP_STORE_APP_ID = "id1260479699"
