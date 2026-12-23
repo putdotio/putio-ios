@@ -461,7 +461,9 @@ enum SentryTelemetry {
         }
     }
 
-    static func options(dsn: String) -> Options {
+    private static let launchLimit = SentryReportLimit()
+
+    static func options(dsn: String, limit: SentryReportLimit = launchLimit) -> Options {
         let options = Options()
         options.dsn = dsn
         options.enableAutoSessionTracking = true
@@ -483,7 +485,9 @@ enum SentryTelemetry {
         options.enableMetricKitRawPayload = false
         options.beforeSend = { event in
             guard isCapturing, !predatesConsent(event) else { return nil }
-            return event.type == transactionType ? allowlistedTransaction(event) : allowlisted(event)
+            if event.type == transactionType { return allowlistedTransaction(event) }
+            let sent = allowlisted(event)
+            return limit.allows(sent) ? sent : nil
         }
         return options
     }
@@ -735,6 +739,38 @@ enum SentryTelemetry {
               keys(trace["data"], within: timingDataKeys)
         else { return false }
         return true
+    }
+}
+
+final class SentryReportLimit {
+    static let perError = 3
+    static let perLaunch = 20
+
+    private struct ErrorKey: Hashable {
+        let exceptionTypes: [String?]
+        let fingerprint: [String]
+        let tags: [String: String]
+    }
+
+    private let counts = OSAllocatedUnfairLock(initialState: [ErrorKey: Int]())
+
+    func allows(_ event: Event) -> Bool {
+        if Self.isCrash(event) { return true }
+        let tags = event.tags ?? [:]
+        let key = ErrorKey(
+            exceptionTypes: event.exceptions?.map(\.type) ?? [],
+            fingerprint: event.fingerprint ?? [],
+            tags: event.fingerprint == nil ? tags : tags.filter { $0.key == "file_id" }
+        )
+        return counts.withLock { counts in
+            guard counts.values.reduce(0, +) < Self.perLaunch, counts[key, default: 0] < Self.perError else { return false }
+            counts[key, default: 0] += 1
+            return true
+        }
+    }
+
+    private static func isCrash(_ event: Event) -> Bool {
+        event.level == .fatal || event.exceptions?.contains { $0.mechanism?.handled == false } == true
     }
 }
 

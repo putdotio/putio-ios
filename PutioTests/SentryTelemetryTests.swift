@@ -82,7 +82,7 @@ final class SentryTelemetryTests: XCTestCase {
         event.setValue([breadcrumb.serialize()], forKey: "serializedBreadcrumbs")
 
         allowCapture()
-        let options = SentryTelemetry.options(dsn: dsn)
+        let options = SentryTelemetry.options(dsn: dsn, limit: SentryReportLimit())
         let sent = try XCTUnwrap(options.beforeSend?(event))
         let json = String(decoding: try JSONSerialization.data(withJSONObject: sent.serialize()), as: UTF8.self)
 
@@ -105,7 +105,7 @@ final class SentryTelemetryTests: XCTestCase {
 
     func testSwitchingOffDropsEventsCancelsUploadsAndDeletesTheCache() throws {
         let defaults = try isolatedDefaults()
-        let options = SentryTelemetry.options(dsn: dsn)
+        let options = SentryTelemetry.options(dsn: dsn, limit: SentryReportLimit())
         XCTAssertEqual(options.cacheDirectoryPath, SentryTelemetry.cacheDirectory.path)
         try cacheEnvelope()
         let configuration = URLSessionConfiguration.ephemeral
@@ -346,7 +346,7 @@ final class SentryTelemetryTests: XCTestCase {
         event.breadcrumbs = [screen]
 
         allowCapture()
-        let options = SentryTelemetry.options(dsn: dsn)
+        let options = SentryTelemetry.options(dsn: dsn, limit: SentryReportLimit())
         XCTAssertNotNil(options.beforeBreadcrumb?(screen), "the breadcrumb is one other events keep")
         let sent = try XCTUnwrap(options.beforeSend?(event))
 
@@ -441,7 +441,7 @@ final class SentryTelemetryTests: XCTestCase {
             ("NSInvalidArgumentException", "Synthetic reason at \(path)", nil),
         ]
         allowCapture()
-        let options = SentryTelemetry.options(dsn: dsn)
+        let options = SentryTelemetry.options(dsn: dsn, limit: SentryReportLimit())
 
         for fixture in fixtures {
             let sent = try XCTUnwrap(options.beforeSend?(crash(type: fixture.type, reason: fixture.reason, handled: false)))
@@ -591,14 +591,14 @@ final class SentryTelemetryTests: XCTestCase {
     }
 
     func testAppHangTrackingKeepsNonFullyBlockingHangsOnAtTheSDKDefaultTimeout() {
-        let options = SentryTelemetry.options(dsn: dsn)
+        let options = SentryTelemetry.options(dsn: dsn, limit: SentryReportLimit())
         XCTAssertTrue(options.enableAppHangTracking)
         XCTAssertTrue(options.enableReportNonFullyBlockingAppHangs)
         XCTAssertEqual(options.appHangTimeoutInterval, 2)
     }
 
     func testMetricKitHangsLeaveWithTheirMechanism() throws {
-        let options = SentryTelemetry.options(dsn: dsn)
+        let options = SentryTelemetry.options(dsn: dsn, limit: SentryReportLimit())
         XCTAssertTrue(options.enableMetricKit)
         XCTAssertFalse(options.enableMetricKitRawPayload)
 
@@ -626,7 +626,7 @@ final class SentryTelemetryTests: XCTestCase {
         let defaults = try isolatedDefaults()
         let cleared = try isolatedDefaults()
         addTeardownBlock { SentryTelemetry.start(dsn: nil, defaults: cleared) }
-        let options = SentryTelemetry.options(dsn: dsn)
+        let options = SentryTelemetry.options(dsn: dsn, limit: SentryReportLimit())
         func hang(at timestamp: Date) -> Event {
             let event = Event(level: .warning)
             event.timestamp = timestamp
@@ -723,7 +723,7 @@ final class SentryTelemetryTests: XCTestCase {
         ]
 
         allowCapture()
-        let options = SentryTelemetry.options(dsn: dsn)
+        let options = SentryTelemetry.options(dsn: dsn, limit: SentryReportLimit())
         XCTAssertEqual(options.maxBreadcrumbs, 30)
         let beforeBreadcrumb = try XCTUnwrap(options.beforeBreadcrumb)
         let kept = trail.compactMap(beforeBreadcrumb)
@@ -795,7 +795,7 @@ final class SentryTelemetryTests: XCTestCase {
     func testSampledTimingsSendOnlyStaticTransactions() throws {
         let fileName = "Synthetic.Feature.Title.2001.mkv"
         let url = "https://api.put.io/v2/files/list?oauth_token=synthetic-token-5f1c9e"
-        let options = SentryTelemetry.options(dsn: dsn)
+        let options = SentryTelemetry.options(dsn: dsn, limit: SentryReportLimit())
         XCTAssertEqual(options.tracesSampleRate?.doubleValue, 0.1)
         for interval in SentryTelemetry.Interval.allCases {
             XCTAssertEqual("\(interval.signpostName)", interval.rawValue)
@@ -905,6 +905,102 @@ final class SentryTelemetryTests: XCTestCase {
         XCTAssertEqual(statuses.sorted(), ["cancelled", "cancelled", "cancelled", "internal_error", "ok", "ok"])
     }
 
+    func testTwoErrorsTakingTurnsSendThreeReportsEach() throws {
+        allowCapture()
+        let send = try limitedSend()
+
+        let sent = (0..<200).compactMap { send(failure($0.isMultiple(of: 2) ? "realm_open" : "support_login")) }
+
+        XCTAssertEqual(sent.count, 6)
+    }
+
+    func testALaunchSendsAtMostTwentyReports() throws {
+        allowCapture()
+        let send = try limitedSend()
+
+        XCTAssertEqual((0..<200).compactMap { send(failure("support_login", type: "Error\($0)")) }.count, 20)
+    }
+
+    func testTheSamePlaybackFailureIsLimitedPerFile() throws {
+        allowCapture()
+        let send = try limitedSend()
+        func playbackFailure(fileID: String, codec: String) -> Event {
+            let event = Event(level: .error)
+            event.tags = ["telemetry_event": "playback_failure", "failure_mode": "network", "file_id": fileID, "video_codec": codec]
+            return event
+        }
+
+        XCTAssertEqual(["h264", "hevc", "av1", "vp9"].compactMap { send(playbackFailure(fileID: "42", codec: $0)) }.count, 3)
+        XCTAssertNotNil(send(playbackFailure(fileID: "43", codec: "h264")))
+    }
+
+    func testCrashesAreNeverLimitedOrCounted() throws {
+        allowCapture()
+        let send = try limitedSend()
+        func metricKitCrash() -> Event {
+            let event = failure("support_login", type: "MXCrashDiagnostic")
+            event.exceptions?.first?.mechanism = Mechanism(type: "MXCrashDiagnostic")
+            event.exceptions?.first?.mechanism?.handled = false
+            return event
+        }
+
+        for _ in 0..<30 {
+            XCTAssertNotNil(send(crash(type: "SIGABRT", reason: nil, handled: false)))
+            XCTAssertNotNil(send(metricKitCrash()))
+        }
+        XCTAssertEqual((0..<50).compactMap { send(failure("support_login", type: "Error\($0)")) }.count, 20)
+        XCTAssertNotNil(send(crash(type: "SIGABRT", reason: nil, handled: false)))
+    }
+
+    func testReportsDroppedWhileDiagnosticsAreOffDoNotCount() throws {
+        let send = try limitedSend()
+        for _ in 0..<50 { XCTAssertNil(send(failure("support_login"))) }
+
+        allowCapture()
+        XCTAssertEqual((0..<5).compactMap { _ in send(failure("support_login")) }.count, 3)
+    }
+
+    func testSwitchingDiagnosticsOffAndOnKeepsTheLaunchLimit() throws {
+        allowCapture()
+        let limit = SentryReportLimit()
+        let before = try limitedSend(limit)
+        XCTAssertEqual((0..<5).compactMap { _ in before(failure("support_login")) }.count, 3)
+
+        XCTAssertNil(try limitedSend(limit)(failure("support_login")))
+    }
+
+    func testTracesAreNotCountedAsReports() throws {
+        let sent = try startRecordingSentEvents(tracesSampleRate: 1)
+        allowCapture()
+        for _ in 0..<25 { SentryTelemetry.end(SentryTelemetry.begin(.filesFetch), outcome: .succeeded) }
+        SentryTelemetry.capture(.supportLogin)
+
+        let settled = expectation(for: NSPredicate { _, _ in sent().count == 26 }, evaluatedWith: nil)
+        wait(for: [settled], timeout: 10)
+    }
+
+    func testConcurrentReportsStayWithinTheLimit() {
+        let limit = SentryReportLimit()
+        let allowed = OSAllocatedUnfairLock(initialState: 0)
+
+        DispatchQueue.concurrentPerform(iterations: 2_000) { index in
+            if limit.allows(failure("support_login", type: "Error\(index % 50)")) { allowed.withLock { $0 += 1 } }
+        }
+
+        XCTAssertEqual(allowed.withLock { $0 }, 20)
+    }
+
+    private func limitedSend(_ limit: SentryReportLimit = SentryReportLimit()) throws -> (Event) -> Event? {
+        try XCTUnwrap(SentryTelemetry.options(dsn: dsn, limit: limit).beforeSend)
+    }
+
+    private func failure(_ category: String, type: String = "io.put.telemetry") -> Event {
+        let event = Event(level: .error)
+        event.tags = ["category": category]
+        event.exceptions = [Exception(value: nil, type: type)]
+        return event
+    }
+
     private func crash(type: String, reason: String?, handled: Bool) -> Event {
         let event = Event(level: .fatal)
         let exception = Exception(value: reason, type: type)
@@ -924,7 +1020,7 @@ final class SentryTelemetryTests: XCTestCase {
     private func startRecordingSentEvents(tracesSampleRate: Double? = nil) throws -> () -> [Event] {
         let defaults = try isolatedDefaults()
         addTeardownBlock { SentryTelemetry.update(diagnosticsEnabled: false, dsn: self.dsn, defaults: defaults) }
-        let options = SentryTelemetry.options(dsn: dsn)
+        let options = SentryTelemetry.options(dsn: dsn, limit: SentryReportLimit())
         tracesSampleRate.map { options.tracesSampleRate = NSNumber(value: $0) }
         let beforeSend = try XCTUnwrap(options.beforeSend)
         let sent = OSAllocatedUnfairLock(initialState: [Event]())
