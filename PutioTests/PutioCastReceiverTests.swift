@@ -123,6 +123,40 @@ final class PutioCastReceiverTests: XCTestCase {
         XCTAssertEqual(options.playPosition, 90)
     }
 
+    func testAnMP4CastToTheDefaultReceiverAsksForBothSignedStreamURLs() throws {
+        ChromecastManager.sharedInstance.setup()
+        try loadSession(playbackType: "mp4", hidesSubtitles: true)
+        try RecordedAPIStub.answer("/v2/files/list", with: [
+            "parent": [
+                "id": 42,
+                "name": "Episode",
+                "icon": "video",
+                "parent_id": 0,
+                "file_type": "VIDEO",
+                "size": 1024,
+                "created_at": "2026-04-20T00:00:00Z",
+                "updated_at": "2026-04-20T00:00:00Z",
+                "is_shared": false,
+                "screenshot": "https://put.io/screenshot.jpg"
+            ] as [String: Any],
+            "files": [Any](),
+            "total": 0
+        ], in: self)
+        let answered = expectation(description: "cast answered")
+        var reason: ChromecastManager.CastErrorReason?
+
+        ChromecastManager().castVideo(fileID: 42) { _, error in
+            reason = error?.reason
+            answered.fulfill()
+        }
+        wait(for: [answered], timeout: 10)
+
+        XCTAssertEqual(reason, .missingMetadata)
+        XCTAssertEqual(RecordedAPIStub.queries.map { $0["parent_id"] }, ["42"])
+        XCTAssertEqual(RecordedAPIStub.queries.map { $0["stream_url_parent"] }, ["1"])
+        XCTAssertEqual(RecordedAPIStub.queries.map { $0["mp4_stream_url_parent"] }, ["1"])
+    }
+
     func testReceiverStatusParsesTheContractMessages() {
         let cases: [(message: String, status: PutioReceiverStatus?)] = [
             (#"{"type":"STATUS","state":{"status":"idle"}}"#, .idle),

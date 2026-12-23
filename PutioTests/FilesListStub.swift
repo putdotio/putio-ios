@@ -88,6 +88,47 @@ final class FilesListStub: URLProtocol {
     }
 }
 
+final class RecordedAPIStub: URLProtocol {
+    private static let state = OSAllocatedUnfairLock(initialState: (path: "", body: Data(), queries: [[String: String]]()))
+
+    static var queries: [[String: String]] { state.withLock { $0.queries } }
+
+    static func answer(_ path: String, with payload: [String: Any], in testCase: XCTestCase) throws {
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        state.withLock { $0 = (path, body, []) }
+        URLProtocol.registerClass(RecordedAPIStub.self)
+        testCase.addTeardownBlock { URLProtocol.unregisterClass(RecordedAPIStub.self) }
+    }
+
+    override static func canInit(with request: URLRequest) -> Bool {
+        request.url?.host == "api.put.io" && request.url?.path == state.withLock { $0.path }
+    }
+
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        guard let url = request.url,
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])
+        else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let query = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { _, last in last })
+        let body = Self.state.withLock { state -> Data in
+            state.queries.append(query)
+            return state.body
+        }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
 extension XCTestCase {
     func makeFilesNavigation() throws -> UINavigationController {
         let previousRealm = Realm.Configuration.defaultConfiguration
