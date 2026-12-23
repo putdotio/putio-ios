@@ -60,6 +60,17 @@ struct AppConfig: Decodable {
     }
 }
 
+struct SavedStartFrom {
+    static let didChange = Notification.Name("PutioSavedStartFromDidChange")
+
+    let fileID: Int
+    let time: Int
+
+    func post() {
+        NotificationCenter.default.post(name: Self.didChange, object: self)
+    }
+}
+
 enum MediaTokenError: Error {
     case unavailable
 }
@@ -279,12 +290,14 @@ extension PutioSDK {
     }
 
     func setStartFrom(fileID: Int, time: Int, completion: @escaping PutioSDKBoolCompletion) {
+        SavedStartFrom(fileID: fileID, time: time).post()
         complete(completion) {
             try await self.setStartFrom(fileID: fileID, time: time)
         }
     }
 
     func resetStartFrom(fileID: Int, completion: @escaping PutioSDKBoolCompletion) {
+        SavedStartFrom(fileID: fileID, time: 0).post()
         complete(completion) {
             try await self.resetStartFrom(fileID: fileID)
         }

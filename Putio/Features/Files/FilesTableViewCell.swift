@@ -102,11 +102,8 @@ class FilesTableViewCell: UITableViewCell {
             relativeDate
         )
         subtitleIcon.isHidden = true
-        iconRight.isHidden = true
-        iconRight.alpha = 1
-        accessibilityValueWithoutExport = nil
+        showPlaybackMark(for: file, playedThresholdPercent: playedThresholdPercent)
         icon.tintColor = UIColor.Putio.Neutral.textSecondary
-        iconRight.tintColor = UIColor.Putio.Yellow.solid
         subtitleIcon.tintColor = UIColor.Putio.Neutral.textSecondary
 
         switch file.type {
@@ -115,14 +112,13 @@ class FilesTableViewCell: UITableViewCell {
             icon.tintColor = UIColor.Putio.Yellow.solid
             iconRight.isHidden = false
             iconRight.image = PutioIcon.caretRight.image
+            iconRight.tintColor = UIColor.Putio.Yellow.solid
 
         case .video:
             icon.image = PutioIcon.fileVideo.image
-            showsPlaybackMark(.eye, for: file, playedThresholdPercent: playedThresholdPercent)
 
         case .audio:
             icon.image = PutioIcon.fileAudio.image
-            showsPlaybackMark(.headphones, for: file, playedThresholdPercent: playedThresholdPercent)
 
         default:
             icon.image = PutioIcon.file.image
@@ -163,7 +159,29 @@ class FilesTableViewCell: UITableViewCell {
         )
     }
 
-    private func showsPlaybackMark(_ mark: PutioIcon, for file: PutioFile, playedThresholdPercent: Int?) {
+    func updatePlaybackMark(for file: PutioFile, playedThresholdPercent: Int?) {
+        showPlaybackMark(for: file, playedThresholdPercent: playedThresholdPercent)
+        if exportProgress.isHidden {
+            accessibilityValue = accessibilityValueWithoutExport
+        }
+        if isEditing {
+            prevIsHidden = iconRight.isHidden
+            iconRight.isHidden = true
+        }
+    }
+
+    private func showPlaybackMark(for file: PutioFile, playedThresholdPercent: Int?) {
+        iconRight.isHidden = true
+        iconRight.alpha = 1
+        accessibilityValueWithoutExport = nil
+
+        let mark: PutioIcon
+        switch file.type {
+        case .video: mark = .eye
+        case .audio: mark = .headphones
+        default: return
+        }
+
         let label: String
         switch PutioPlaybackState.from(startFrom: file.startFrom, playedThresholdPercent: playedThresholdPercent) {
         case .unplayed:

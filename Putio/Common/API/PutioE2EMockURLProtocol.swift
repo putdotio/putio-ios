@@ -307,6 +307,7 @@ private enum PutioE2EMockAPI {
         "GET /v2/oauth/grants": Fixture(body: grants),
         "GET /v2/files/43": Fixture(body: audioFileDetails),
         "GET /v2/files/43/start-from": Fixture(body: #"{"start_from":0}"#),
+        "POST /v2/files/43/start-from/set": Fixture(body: ok),
         "GET /v2/files/43/next-file": Fixture(body: #"{"next_file":null}"#),
         "GET /v2/files/43/subtitles": Fixture(body: #"{"default":null,"subtitles":[]}"#)
     ]

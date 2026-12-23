@@ -83,6 +83,13 @@ class FilesViewController: UIViewController, StatefulViewController, FilePresent
             name: OriginalFileExport.didChange,
             object: nil
         )
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(savedStartFromDidChange),
+            name: SavedStartFrom.didChange,
+            object: nil
+        )
     }
 
     deinit {
@@ -160,6 +167,7 @@ class FilesViewController: UIViewController, StatefulViewController, FilePresent
             stateMachine.transitionToState(.view("loading"))
         }
 
+        viewModel.willFetchFiles()
         let fetchSignpost = PerfSignpost.begin(.filesFetch)
 
         api.getFiles(parentID: viewModel.fileID, query: PutioFilesListQuery(mp4Status: true)) { result in
