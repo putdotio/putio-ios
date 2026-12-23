@@ -1,0 +1,17 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  refuse:
+    name: Refuse to run outside legacy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Point to the legacy workflow
+        run: |
+          echo "Release runs only from legacy; pass --ref legacy" >&2
+          exit 1
