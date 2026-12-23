@@ -154,6 +154,28 @@ final class PlaybackSmokeUITests: XCTestCase {
         XCTAssertEqual(speedButton.value as? String, "1.5×")
     }
 
+    func testReopenedAudioResumesWithoutRefreshingTheList() {
+        let app = launchFixtureApp()
+
+        guard app.waitForSignedInTabBar() else { return }
+        let song = app.tables["putio-files-table"].cells["putio-file-43"]
+        XCTAssertTrue(song.appears(within: 10))
+        XCTAssertNotEqual(song.value as? String, "Started")
+        song.tap()
+        XCTAssertTrue(app.staticTexts["10:00"].appears(within: 15))
+
+        let position = app.sliders["Playback position"]
+        position.adjust(toNormalizedSliderPosition: 0.5)
+        let halfway = NSPredicate(format: "label MATCHES %@", "0?[3-7]:[0-9]{2}")
+        XCTAssertTrue(app.staticTexts.matching(halfway).firstMatch.appears(within: 10))
+        app.navigationBars.buttons["Close"].tap()
+
+        XCTAssertTrue(song.reaches(NSPredicate(format: "value == %@", "Started"), within: 5), "the row should show the saved position")
+        song.tap()
+        XCTAssertTrue(app.staticTexts["10:00"].appears(within: 15))
+        XCTAssertTrue(app.staticTexts.matching(halfway).firstMatch.appears(within: 5), "audio should resume where it stopped")
+        attachScreenshot(of: app, named: "Reopened audio resumes")
+    }
 }
 
 final class LibrarySmokeUITests: XCTestCase {

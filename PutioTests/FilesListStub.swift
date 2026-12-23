@@ -10,6 +10,18 @@ final class FilesListStub: URLProtocol {
         case serverError
     }
 
+    enum Route {
+        case list
+        case save
+    }
+
+    private struct State {
+        var savedStartFrom = 0
+        var holds: Set<Route> = []
+        var held: [Route: [(_ succeeds: Bool) -> Void]] = [:]
+    }
+
+    private static let state = OSAllocatedUnfairLock(uncheckedState: State())
     private static let listedFiles = OSAllocatedUnfairLock(initialState: 0)
     private static let failures = OSAllocatedUnfairLock(initialState: [Failure?]())
 
@@ -22,7 +34,14 @@ final class FilesListStub: URLProtocol {
     }
 
     override func startLoading() {
-        guard let url = request.url, url.path == "/v2/files/list" else {
+        guard let url = request.url else { return }
+        if url.path.hasSuffix("/start-from/set") {
+            return answer(.save) { succeeds in
+                guard succeeds else { return self.fail() }
+                self.respond(url: url, statusCode: 200, body: Data(#"{"status": "OK"}"#.utf8))
+            }
+        }
+        guard url.path == "/v2/files/list" else {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             return
         }
@@ -33,8 +52,39 @@ final class FilesListStub: URLProtocol {
         case .serverError:
             respond(url: url, statusCode: 500, body: Data(#"{"error_type": "INTERNAL_ERROR", "status_code": 500}"#.utf8))
         case nil:
-            respond(url: url, statusCode: 200, body: Self.listing(fileCount: Self.listedFiles.withLock { $0 }))
+            let body = Self.listing(fileCount: Self.listedFiles.withLock { $0 })
+            answer(.list) { _ in self.respond(url: url, statusCode: 200, body: body) }
         }
+    }
+
+    private func fail() {
+        client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+    }
+
+    private func answer(_ route: Route, _ reply: @escaping (_ succeeds: Bool) -> Void) {
+        let isHeld = Self.state.withLockUnchecked { state in
+            guard state.holds.contains(route) else { return false }
+            state.held[route, default: []].append(reply)
+            return true
+        }
+        if !isHeld { reply(true) }
+    }
+
+    static func hold(_ routes: Set<Route>) {
+        state.withLockUnchecked { $0.holds = routes }
+    }
+
+    static func heldCount(_ route: Route) -> Int {
+        state.withLockUnchecked { $0.held[route]?.count ?? 0 }
+    }
+
+    static func release(_ route: Route, succeeds: Bool = true) {
+        let reply = state.withLockUnchecked { $0.held[route]?.removeFirst() }
+        reply?(succeeds)
+    }
+
+    static func list(startFrom: Int) {
+        state.withLockUnchecked { $0.savedStartFrom = startFrom }
     }
 
     private func respond(url: URL, statusCode: Int, body: Data) {
@@ -75,6 +125,7 @@ final class FilesListStub: URLProtocol {
           "updated_at": "2026-04-24T10:00:00Z",
           "file_type": "\(type)",
           "is_shared": false,
+          "start_from": \(state.withLockUnchecked { $0.savedStartFrom }),
           "sort_by": "NAME_ASC"
         }
         """
@@ -82,6 +133,7 @@ final class FilesListStub: URLProtocol {
 
     static func answerFilesList(with fileCount: Int, after scriptedFailures: [Failure?] = [], in testCase: XCTestCase) {
         listedFiles.withLock { $0 = fileCount }
+        state.withLockUnchecked { $0 = State() }
         failures.withLock { $0 = scriptedFailures }
         URLProtocol.registerClass(FilesListStub.self)
         testCase.addTeardownBlock { URLProtocol.unregisterClass(FilesListStub.self) }

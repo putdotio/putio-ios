@@ -69,6 +69,15 @@ extension FilesViewController {
     }
 }
 
+extension FilesViewController {
+    @objc func savedStartFromDidChange(_ notification: Notification) {
+        guard let saved = notification.object as? SavedStartFrom, let file = viewModel.update(with: saved) else { return }
+        for case let cell as FilesTableViewCell in tableView.visibleCells where cell.fileID == file.id {
+            cell.updatePlaybackMark(for: file, playedThresholdPercent: userSettings.playedThresholdPercent)
+        }
+    }
+}
+
 extension FilesViewController: AVPlayerViewControllerDelegate {
     func playerViewControllerDidStartPictureInPicture(_ playerViewController: AVPlayerViewController) {
         guard let videoPlayerViewController = playerViewController as? VideoPlayerViewController else {
