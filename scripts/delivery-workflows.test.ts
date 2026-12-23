@@ -34,9 +34,9 @@ const loadYaml = async (path: string): Promise<RecordValue> =>
   asRecord(parse(await readFile(new URL(`../${path}`, import.meta.url), "utf8")) as unknown, path);
 
 test("manual delivery validates before entering the release Environment", async () => {
-  for (const [name, deliveryJob] of [
-    ["beta.yml", "beta"],
-    ["release.yml", "release"],
+  for (const [name, deliveryJob, needs] of [
+    ["beta.yml", "beta", ["validate-ref", "notes"]],
+    ["release.yml", "release", "validate-ref"],
   ] as const) {
     const workflow = await loadYaml(`.github/workflows/${name}`);
     const jobs = recordAt(workflow, "jobs", name);
@@ -47,10 +47,29 @@ test("manual delivery validates before entering the release Environment", async 
     assert.equal(validate.uses, "./.github/workflows/delivery-ref.yml");
     assert.equal(validationInputs.expected_sha, "${{ inputs.expected_sha }}");
     assert.equal("environment" in validate, false);
-    assert.equal(delivery.needs, "validate-ref");
+    assert.deepEqual(delivery.needs, needs);
+    if (Array.isArray(needs)) assert.equal(delivery.if, "${{ !cancelled() && needs.validate-ref.result == 'success' }}");
     assert.equal(delivery.environment, "release");
     assert.match(JSON.stringify(delivery), /ref.*needs\.validate-ref\.outputs\.sha/);
     assert.doesNotMatch(JSON.stringify(delivery), /ref.*inputs\.expected_sha/);
+  }
+});
+
+test("notes jobs hold only the notes key and take hand-written notes", async () => {
+  for (const [name, jobName, input] of [
+    ["beta.yml", "notes", "notes"],
+    ["release.yml", "whats-new", "whats_new"],
+  ] as const) {
+    const workflow = await loadYaml(`.github/workflows/${name}`);
+    const job = recordAt(recordAt(workflow, "jobs", name), jobName, `${name}.jobs`);
+    assert.equal(job.environment, "beta-notes");
+    assert.equal(job["continue-on-error"], true);
+    assert.deepEqual(job.permissions, { contents: "read" });
+    assert.deepEqual(JSON.stringify(job).match(/secrets\.\w+/g), ["secrets.OPENROUTER_API_KEY"]);
+    const writer = arrayAt(job, "steps", jobName).map((step) => asRecord(step, jobName)).find((step) => step.id === "notes");
+    assert.match(String(writer?.uses), /actions\/beta-notes@[a-f0-9]{40}$/);
+    assert.equal(recordAt(writer ?? {}, "with", jobName).notes, `\${{ inputs.${input} }}`);
+    assert.doesNotMatch(JSON.stringify(workflow), /id-token/, name);
   }
 });
 
@@ -310,13 +329,13 @@ const lane = async (name: string, job: string) => {
 };
 
 test("beta uploads to TestFlight and hands the build to the Beta group with its tester notes", async () => {
-  const { workflow, steps, call } = await lane("beta.yml", "beta");
+  const { workflow, call } = await lane("beta.yml", "beta");
   const inputs = recordAt(recordAt(recordAt(workflow, "on", "beta.yml"), "workflow_dispatch", "beta.yml.on"), "inputs", "beta.yml.on.workflow_dispatch");
   assert.equal(recordAt(inputs, "groups", "inputs").default, "Beta");
-  const notes = steps.findIndex((step) => step.id === "notes");
+  const notes = recordAt(recordAt(workflow, "jobs", "beta.yml"), "notes", "jobs");
+  assert.equal(recordAt(notes, "outputs", "notes").text, "${{ steps.notes.outputs.notes }}");
   const publish = call("publish testflight");
-  assert.ok(notes !== -1 && notes < publish.index, "tester notes are written before the upload");
-  assert.equal(recordAt(publish.step, "env", "publish").PUTIO_BETA_NOTES, "${{ steps.notes.outputs.notes }}");
+  assert.equal(recordAt(publish.step, "env", "publish").PUTIO_BETA_NOTES, "${{ needs.notes.outputs.text || 'Bug fixes and improvements.' }}");
   for (const flag of ['--group "$PUTIO_BETA_GROUPS"', '--test-notes "$PUTIO_BETA_NOTES"', "--locale en-US", "--wait", "--notify", "--submit", "--confirm"]) {
     assert.ok(publish.line.includes(` ${flag}`), `publish testflight passes ${flag}`);
   }

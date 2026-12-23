@@ -19,6 +19,11 @@ on:
         description: Minutes to wait for App Store Connect processing before failing
         required: false
         default: '20'
+      notes:
+        description: Hand-written tester notes; leave empty to write them from the merged changes
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -43,17 +48,17 @@ jobs:
     with:
       expected_sha: ${{ inputs.expected_sha }}
 
-  beta:
-    name: Upload beta build
+  notes:
+    name: Write tester notes
     needs: validate-ref
-    runs-on: xcode-27
-    environment: release
-    timeout-minutes: 75
+    runs-on: ubuntu-26.04
+    environment: beta-notes
+    timeout-minutes: 10
+    continue-on-error: true
     permissions:
       contents: read
-      actions: read
-      pull-requests: read
-      id-token: write
+    outputs:
+      text: ${{ steps.notes.outputs.notes }}
 
     steps:
       - name: Check out repository
@@ -61,6 +66,33 @@ jobs:
         with:
           ref: ${{ needs.validate-ref.outputs.sha }}
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Write tester notes
+        id: notes
+        uses: putdotio/.github/.github/actions/beta-notes@54f2bf9b4146a1be1eacfbc25b493f51da0b38e2 # v5.0.0
+        with:
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+          app: put.io for iPhone and iPad
+          tag-pattern: v*
+          notes: ${{ inputs.notes }}
+
+  beta:
+    name: Upload beta build
+    needs: [validate-ref, notes]
+    if: ${{ !cancelled() && needs.validate-ref.result == 'success' }}
+    runs-on: xcode-27
+    environment: release
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.validate-ref.outputs.sha }}
           persist-credentials: false
 
       - name: Select Xcode 27
@@ -100,13 +132,6 @@ jobs:
       - name: Verify repository
         if: steps.ci.outputs.verified != 'true'
         run: mise run verify
-
-      - name: Write tester notes
-        id: notes
-        uses: putdotio/.github/.github/actions/beta-notes@5f34c3a75a452ff6e72662483d657b50c3f8bc3a # v2.3.5
-        with:
-          app: put.io for iPhone and iPad
-          tag-pattern: v*
 
       - name: Prepare beta metadata
         shell: bash
@@ -214,7 +239,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
           ASC_BYPASS_KEYCHAIN: "1"
-          PUTIO_BETA_NOTES: ${{ steps.notes.outputs.notes }}
+          PUTIO_BETA_NOTES: ${{ needs.notes.outputs.text || 'Bug fixes and improvements.' }}
         run: |
           asc telemetry status --output json | jq -e '.enabled == false' > /dev/null
           asc publish testflight --app 1260479699 --ipa "$PUTIO_BETA_IPA_PATH" \
