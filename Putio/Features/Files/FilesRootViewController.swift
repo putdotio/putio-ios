@@ -8,7 +8,7 @@ class FilesRootViewController: FilesViewController {
 
     enum Mode {
         case files
-        case search(cachedFiles: [PutioFile])
+        case search(cachedFiles: [PutioFile], requestedAt: Int)
     }
 
     var mode: Mode = .files {
@@ -101,17 +101,18 @@ class FilesRootViewController: FilesViewController {
     func performSearch(keyword: String) {
         switch mode {
         case .files:
-            mode = .search(cachedFiles: viewModel.files)
+            mode = .search(cachedFiles: viewModel.files, requestedAt: viewModel.filesRequestedAt)
         default:
             break
         }
 
         stateMachine.transitionToState(.view("loading"))
 
+        let requestedAt = SavedStartFromStore.shared.now
         api.searchFiles(keyword: keyword, perPage: 50) { result in
             switch result {
             case .success(let data):
-                self.viewModel.files = data.files
+                self.viewModel.show(data.files, requestedAt: requestedAt)
                 self.tableView.reloadData()
 
                 if self.viewModel.files.isEmpty {
@@ -137,8 +138,8 @@ class FilesRootViewController: FilesViewController {
 
     func cancelSearch() {
         switch mode {
-        case .search(let cachedFiles):
-            viewModel.files = cachedFiles
+        case .search(let cachedFiles, let requestedAt):
+            viewModel.show(cachedFiles, requestedAt: requestedAt)
             mode = .files
 
         case .files:

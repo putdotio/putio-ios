@@ -167,7 +167,7 @@ class FilesViewController: UIViewController, StatefulViewController, FilePresent
             stateMachine.transitionToState(.view("loading"))
         }
 
-        viewModel.willFetchFiles()
+        let requestedAt = SavedStartFromStore.shared.now
         let fetchSignpost = PerfSignpost.begin(.filesFetch)
 
         api.getFiles(parentID: viewModel.fileID, query: PutioFilesListQuery(mp4Status: true)) { result in
@@ -183,7 +183,7 @@ class FilesViewController: UIViewController, StatefulViewController, FilePresent
             switch result {
             case .success(let data):
                 self.viewModel.file = data.parent
-                self.viewModel.files = data.children
+                self.viewModel.show(data.children, requestedAt: requestedAt)
 
                 let reloadSignpost = PerfSignpost.begin("FilesReload", rows: data.children.count)
                 self.tableView.reloadData()

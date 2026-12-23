@@ -63,12 +63,89 @@ final class FilesSavedPositionTests: XCTestCase {
         XCTAssertEqual(folder.viewModel.files.first?.startFrom, 39)
         XCTAssertEqual(mark(in: folder), "Started")
 
-        let kept = try XCTUnwrap(folder.viewModel.files.first)
-        folder.fetchData()
-        waitForRefresh(of: folder, replacing: kept)
+        completeSave(39)
+        try refresh(folder)
 
         XCTAssertEqual(folder.viewModel.files.first?.startFrom, 0)
         XCTAssertNil(mark(in: folder))
+    }
+
+    func testAPositionOutlivesAListRequestedWhileItsSaveIsInFlight() throws {
+        let folder = try makeLoadedFolder(remembersPosition: true)
+        FilesListStub.hold([.save])
+        let saved = startSave(39)
+
+        try refresh(folder)
+        XCTAssertEqual(folder.viewModel.files.first?.startFrom, 39)
+        XCTAssertEqual(mark(in: folder), "Started")
+
+        let navigationController = try XCTUnwrap(folder.navigationController)
+        let reentered = try pushLoadedFolder(onto: navigationController, listing: 1)
+        XCTAssertEqual(reentered.viewModel.files.first?.startFrom, 39)
+
+        FilesListStub.release(.save)
+        wait(for: [saved], timeout: 10)
+        FilesListStub.list(startFrom: 77)
+        try refresh(folder)
+        XCTAssertEqual(folder.viewModel.files.first?.startFrom, 77)
+    }
+
+    func testAnOlderSaveDoesNotReleaseANewerPosition() throws {
+        let folder = try makeLoadedFolder(remembersPosition: true)
+        FilesListStub.hold([.save])
+        let older = startSave(39)
+        let newer = startSave(54)
+
+        FilesListStub.release(.save)
+        wait(for: [older], timeout: 10)
+        FilesListStub.list(startFrom: 39)
+        try refresh(folder)
+        XCTAssertEqual(folder.viewModel.files.first?.startFrom, 54)
+
+        FilesListStub.release(.save)
+        wait(for: [newer], timeout: 10)
+        FilesListStub.list(startFrom: 77)
+        try refresh(folder)
+        XCTAssertEqual(folder.viewModel.files.first?.startFrom, 77)
+    }
+
+    func testAFailedSaveGivesWayToTheNextRefresh() throws {
+        let folder = try makeLoadedFolder(remembersPosition: true)
+        FilesListStub.hold([.save])
+        let failed = startSave(39)
+        try refresh(folder)
+        XCTAssertEqual(folder.viewModel.files.first?.startFrom, 39)
+
+        FilesListStub.release(.save, succeeds: false)
+        wait(for: [failed], timeout: 10)
+        XCTAssertEqual(folder.viewModel.files.first?.startFrom, 39)
+
+        FilesListStub.list(startFrom: 12)
+        try refresh(folder)
+        XCTAssertEqual(folder.viewModel.files.first?.startFrom, 12)
+    }
+
+    func testOverlappingRefreshesKeepAPositionOnlyFromAnswersOlderThanItsSave() throws {
+        let folder = try makeLoadedFolder(remembersPosition: true)
+        FilesListStub.hold([.list, .save])
+        let saved = startSave(39)
+        folder.fetchData()
+        waitUntilHeld(1, .list)
+        FilesListStub.release(.save)
+        wait(for: [saved], timeout: 10)
+        FilesListStub.list(startFrom: 77)
+        folder.fetchData()
+        waitUntilHeld(2, .list)
+
+        var listed = try XCTUnwrap(folder.viewModel.files.first)
+        FilesListStub.release(.list)
+        waitForRefresh(of: folder, replacing: listed)
+        XCTAssertEqual(folder.viewModel.files.first?.startFrom, 39)
+
+        listed = try XCTUnwrap(folder.viewModel.files.first)
+        FilesListStub.release(.list)
+        waitForRefresh(of: folder, replacing: listed)
+        XCTAssertEqual(folder.viewModel.files.first?.startFrom, 77)
     }
 
     func testTheListKeepsItsPositionWhenTheAccountDoesNotRememberThem() throws {
@@ -99,12 +176,43 @@ final class FilesSavedPositionTests: XCTestCase {
 
     private func makeLoadedFolder(remembersPosition: Bool) throws -> FilesViewController {
         FilesListStub.answerFilesList(with: 1, in: self)
+        completeSave(0)
+        FilesListStub.hold([])
         let navigationController = try makeFilesNavigation()
         let realm = try XCTUnwrap(PutioRealm.open(context: "FilesSavedPositionTests.realm"))
         XCTAssertTrue(PutioRealm.write(realm, context: "FilesSavedPositionTests.settings") {
             realm.objects(Putio.User.self).first?.settings?.rememberVideoTime = remembersPosition
         })
         return try pushLoadedFolder(onto: navigationController, listing: 1)
+    }
+
+    private func startSave(_ time: Int) -> XCTestExpectation {
+        let completed = expectation(description: "save \(time)")
+        let heldBefore = FilesListStub.heldCount(.save)
+        api.setStartFrom(fileID: 1_000, time: time) { _ in
+            XCTAssertTrue(Thread.isMainThread)
+            completed.fulfill()
+        }
+        waitUntilHeld(heldBefore + 1, .save)
+        return completed
+    }
+
+    private func completeSave(_ time: Int) {
+        FilesListStub.hold([.save])
+        let completed = startSave(time)
+        FilesListStub.release(.save)
+        wait(for: [completed], timeout: 10)
+    }
+
+    private func waitUntilHeld(_ count: Int, _ route: FilesListStub.Route) {
+        let held = expectation(for: NSPredicate { _, _ in FilesListStub.heldCount(route) == count }, evaluatedWith: nil)
+        wait(for: [held], timeout: 10)
+    }
+
+    private func refresh(_ folder: FilesViewController) throws {
+        let listed = try XCTUnwrap(folder.viewModel.files.first)
+        folder.fetchData()
+        waitForRefresh(of: folder, replacing: listed)
     }
 
     private func waitForRefresh(of folder: FilesViewController, replacing listed: PutioFile) {

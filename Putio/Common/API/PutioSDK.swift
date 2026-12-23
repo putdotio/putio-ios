@@ -65,9 +65,41 @@ struct SavedStartFrom {
 
     let fileID: Int
     let time: Int
+}
 
-    func post() {
-        NotificationCenter.default.post(name: Self.didChange, object: self)
+final class SavedStartFromStore {
+    private struct Save {
+        let id: Int
+        let time: Int
+        var completedAt: Int?
+    }
+
+    static let shared = SavedStartFromStore()
+
+    private(set) var now = 0
+    private var latestSaves: [Int: Save] = [:]
+
+    func begin(_ saved: SavedStartFrom) -> Int {
+        now += 1
+        let saveID = now
+        latestSaves[saved.fileID] = Save(id: saveID, time: saved.time)
+        NotificationCenter.default.post(name: SavedStartFrom.didChange, object: saved)
+        return saveID
+    }
+
+    func complete(_ saveID: Int, fileID: Int) {
+        now += 1
+        guard latestSaves[fileID]?.id == saveID else { return }
+        latestSaves[fileID]?.completedAt = now
+    }
+
+    func apply(to files: [PutioFile], requestedAt: Int) {
+        guard !latestSaves.isEmpty else { return }
+        for file in files {
+            guard let save = latestSaves[file.id] else { continue }
+            if let completedAt = save.completedAt, completedAt <= requestedAt { continue }
+            file.startFrom = save.time
+        }
     }
 }
 
@@ -289,16 +321,29 @@ extension PutioSDK {
         }
     }
 
+    private func trackSave(
+        _ saved: SavedStartFrom,
+        _ completion: @escaping PutioSDKBoolCompletion,
+        operation: @escaping () async throws -> PutioOKResponse
+    ) {
+        guard Thread.isMainThread else {
+            return DispatchQueue.main.async { self.trackSave(saved, completion, operation: operation) }
+        }
+        let saveID = SavedStartFromStore.shared.begin(saved)
+        complete({ result in
+            SavedStartFromStore.shared.complete(saveID, fileID: saved.fileID)
+            completion(result)
+        }, operation: operation)
+    }
+
     func setStartFrom(fileID: Int, time: Int, completion: @escaping PutioSDKBoolCompletion) {
-        SavedStartFrom(fileID: fileID, time: time).post()
-        complete(completion) {
+        trackSave(SavedStartFrom(fileID: fileID, time: time), completion) {
             try await self.setStartFrom(fileID: fileID, time: time)
         }
     }
 
     func resetStartFrom(fileID: Int, completion: @escaping PutioSDKBoolCompletion) {
-        SavedStartFrom(fileID: fileID, time: 0).post()
-        complete(completion) {
+        trackSave(SavedStartFrom(fileID: fileID, time: 0), completion) {
             try await self.resetStartFrom(fileID: fileID)
         }
     }

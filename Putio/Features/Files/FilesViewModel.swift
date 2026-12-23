@@ -12,29 +12,19 @@ class FilesViewModel {
         }
     }
 
-    var files: [PutioFile] = [] {
-        didSet { applySavedStartFrom() }
-    }
+    var files: [PutioFile] = []
+    private(set) var filesRequestedAt = 0
 
-    private var savedSinceLastFetch: [Int: Int] = [:]
-
-    func willFetchFiles() {
-        savedSinceLastFetch = [:]
+    func show(_ files: [PutioFile], requestedAt: Int) {
+        SavedStartFromStore.shared.apply(to: files, requestedAt: requestedAt)
+        self.files = files
+        filesRequestedAt = requestedAt
     }
 
     func update(with saved: SavedStartFrom) -> PutioFile? {
-        savedSinceLastFetch[saved.fileID] = saved.time
         let file = files.first { $0.id == saved.fileID }
         file?.startFrom = saved.time
         return file
-    }
-
-    private func applySavedStartFrom() {
-        guard !savedSinceLastFetch.isEmpty else { return }
-        for file in files {
-            guard let startFrom = savedSinceLastFetch[file.id] else { continue }
-            file.startFrom = startFrom
-        }
     }
 
     func getSelectableFiles() -> [PutioFile] {
