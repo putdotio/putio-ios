@@ -54,6 +54,18 @@ test("manual delivery validates before entering the release Environment", async 
   }
 });
 
+test("delivery reads the public app IDs from the repository", async () => {
+  for (const name of ["beta.yml", "release.yml", "signing-check.yml"]) {
+    const workflow = await loadYaml(`.github/workflows/${name}`);
+    assert.equal(recordAt(workflow, "env", name).PUTIO_APP_IDENTIFIER, "com.putio.tvOS", name);
+    assert.doesNotMatch(JSON.stringify(workflow), /secrets\.PUTIO_(?:APP_IDENTIFIER|OAUTH_CLIENT_ID)/, name);
+  }
+  const action = await loadYaml(".github/actions/load-ios-release-secrets/action.yml");
+  assert.doesNotMatch(JSON.stringify(action), /PUTIO_(?:APP_IDENTIFIER|OAUTH_CLIENT_ID)/);
+  const defaults = await readFile(new URL("../Config/Shared.xcconfig", import.meta.url), "utf8");
+  assert.match(defaults, /^PUTIO_OAUTH_CLIENT_ID = 3001$/m);
+});
+
 test("the shared guard binds manual dispatch to the event SHA on the protected delivery branch", async () => {
   const workflow = await loadYaml(".github/workflows/delivery-ref.yml");
   assert.deepEqual(recordAt(workflow, "permissions", "delivery-ref.yml"), {
