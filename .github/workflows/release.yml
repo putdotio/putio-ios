@@ -64,7 +64,13 @@ jobs:
         shell: bash
         env:
           RELEASE_VERSION: ${{ inputs.version }}
+          HAND_WRITTEN_NOTES: ${{ inputs.whats_new }}
         run: |
+          if [ "${#HAND_WRITTEN_NOTES}" -gt 4000 ]; then
+            echo "whats_new must fit App Store Connect's 4000 characters" >&2
+            exit 1
+          fi
+
           if ! [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Release version must be three period-separated integers, for example 3.0.1" >&2
             exit 1

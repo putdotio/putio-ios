@@ -70,6 +70,15 @@ test("notes jobs hold only the notes key and take hand-written notes", async () 
     assert.match(String(writer?.uses), /actions\/beta-notes@[a-f0-9]{40}$/);
     assert.equal(recordAt(writer ?? {}, "with", jobName).notes, `\${{ inputs.${input} }}`);
     assert.doesNotMatch(JSON.stringify(workflow), /id-token/, name);
+    const build = recordAt(recordAt(workflow, "jobs", name), name === "beta.yml" ? "beta" : "release", name);
+    const prepare = arrayAt(build, "steps", name).map((step) => asRecord(step, name)).find((step) => /^Prepare (?:beta|release) metadata$/.test(String(step.name)));
+    assert.equal(recordAt(prepare ?? {}, "env", name).HAND_WRITTEN_NOTES, `\${{ inputs.${input} }}`);
+    const long = spawnSync("bash", ["-eo", "pipefail", "-c", String(prepare?.run)], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, HAND_WRITTEN_NOTES: "x".repeat(4001) },
+    });
+    assert.equal(long.status, 1);
+    assert.match(long.stderr, /must fit App Store Connect's 4000 characters/);
   }
 });
 

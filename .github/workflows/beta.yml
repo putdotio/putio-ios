@@ -141,7 +141,13 @@ jobs:
           PROCESSING_TIMEOUT_MINUTES: ${{ inputs.processing_timeout_minutes }}
           PUTIO_APP_DISPLAY_NAME: put.io
           PUTIO_PRIMARY_APP_ICON: AppIconNightly
+          HAND_WRITTEN_NOTES: ${{ inputs.notes }}
         run: |
+          if [ "${#HAND_WRITTEN_NOTES}" -gt 4000 ]; then
+            echo "notes must fit App Store Connect's 4000 characters" >&2
+            exit 1
+          fi
+
           if ! [[ "$PUTIO_BETA_APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "version must be three period-separated integers, for example 3.2.1" >&2
             exit 1
