@@ -910,6 +910,18 @@ final class DownloadCreationTests: XCTestCase {
         XCTAssertEqual(createdCount, 1)
     }
 
+    func testARecordFallsBackToTheFileSizeWhenTheMP4SizeIsMissing() throws {
+        let cases: [(fields: [String: Any], size: Int64)] = [
+            (["is_mp4_available": true], 1024),
+            (["is_mp4_available": true, "mp4_size": 512], 512),
+            (["is_mp4_available": false, "mp4_size": 512], 1024)
+        ]
+        for (fields, size) in cases {
+            let file = try makePutioFile(id: 9_004_990, fileType: "VIDEO", fields: fields)
+            XCTAssertEqual(Download(file: file, url: "")?.size, size, "\(fields)")
+        }
+    }
+
     private func createVideoRecord(id: Int, file: PutioFile, didCreate: @escaping () -> Void) -> Bool {
         DownloadSupport.createRecord(
             id: id,
@@ -925,8 +937,8 @@ final class DownloadCreationTests: XCTestCase {
         wait(for: [drained], timeout: 10)
     }
 
-    private func makePutioFile(id: Int, fileType: String) throws -> PutioFile {
-        try JSONDecoder().decode(PutioFile.self, from: JSONSerialization.data(withJSONObject: [
+    private func makePutioFile(id: Int, fileType: String, fields: [String: Any] = [:]) throws -> PutioFile {
+        try JSONDecoder().decode(PutioFile.self, from: JSONSerialization.data(withJSONObject: ([
             "id": id,
             "name": "Episode",
             "icon": "file",
@@ -937,7 +949,7 @@ final class DownloadCreationTests: XCTestCase {
             "updated_at": "2026-04-20T00:00:00Z",
             "is_shared": false,
             "start_from": 0
-        ]))
+        ] as [String: Any]).merging(fields) { _, new in new }))
     }
 }
 

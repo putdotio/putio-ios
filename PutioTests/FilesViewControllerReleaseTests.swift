@@ -1,3 +1,5 @@
+import ObjectiveC
+import PutioSDK
 import UIKit
 import XCTest
 @testable import Putio
@@ -16,5 +18,52 @@ final class FilesViewControllerReleaseTests: XCTestCase {
 
         let isReleased = expectation(for: NSPredicate { _, _ in released == nil }, evaluatedWith: nil)
         wait(for: [isReleased], timeout: 5)
+    }
+}
+
+final class VLCHandoffTests: XCTestCase {
+    func testTheVLCHandoffAsksForTheVideosStreamURLAndOpensIt() throws {
+        FilesListStub.answerFilesList(with: 1, in: self)
+        let folder = try pushLoadedFolder(onto: makeFilesNavigation(), listing: 1)
+        let payload: [String: Any] = [
+            "id": 42,
+            "name": "Episode",
+            "icon": "video",
+            "parent_id": 0,
+            "file_type": "VIDEO",
+            "size": 1024,
+            "created_at": "2026-04-20T00:00:00Z",
+            "updated_at": "2026-04-20T00:00:00Z",
+            "is_shared": false,
+            "stream_url": "https://api.put.io/v2/files/42/stream?oauth_token=signed"
+        ]
+        try RecordedAPIStub.answer("/v2/files/42", with: ["file": payload], in: self)
+        let file = try JSONDecoder().decode(PutioFile.self, from: JSONSerialization.data(withJSONObject: payload))
+
+        let opened = expectation(description: "VLC opened")
+        var openedURL: URL?
+        let canOpen: @convention(block) (UIApplication, URL) -> Bool = { _, url in url.scheme == "vlc" }
+        let open: @convention(block) (UIApplication, URL, NSDictionary, AnyObject?) -> Void = { _, url, _, _ in
+            openedURL = url
+            opened.fulfill()
+        }
+        try replace(#selector(UIApplication.canOpenURL(_:)), with: canOpen)
+        try replace(#selector(UIApplication.open(_:options:completionHandler:)), with: open)
+
+        folder.openInVLC(file)
+        wait(for: [opened], timeout: 10)
+
+        XCTAssertEqual(RecordedAPIStub.queries.map { $0["stream_url"] }, ["1"])
+        XCTAssertEqual(openedURL?.absoluteString, "vlc://https://api.put.io/v2/files/42/stream?oauth_token=signed")
+    }
+
+    private func replace(_ selector: Selector, with block: Any) throws {
+        let method = try XCTUnwrap(class_getInstanceMethod(UIApplication.self, selector))
+        let replacement = imp_implementationWithBlock(block)
+        let original = method_setImplementation(method, replacement)
+        addTeardownBlock {
+            method_setImplementation(method, original)
+            imp_removeBlock(replacement)
+        }
     }
 }

@@ -31,7 +31,7 @@ class Download: Object {
         self.init()
         self.id = file.id
         self.name = file.name
-        self.size = file.hasMp4 ? file.mp4Size : file.size
+        self.size = file.hasMp4 && file.mp4Size > 0 ? file.mp4Size : file.size
         self.completedAt = nil
         self.createdAt = Date()
         self.startFrom = file.startFrom

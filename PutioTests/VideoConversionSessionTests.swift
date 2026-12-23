@@ -226,6 +226,38 @@ final class VideoConversionSessionTests: XCTestCase {
         XCTAssertEqual(harness.polls.count, 2)
     }
 
+    func testTheConvertedDownloadAsksForTheMP4StatusAndRecordsTheMP4Size() throws {
+        try RecordedAPIStub.answer("/v2/files/42", with: ["file": [
+            "id": 42,
+            "name": "Episode",
+            "icon": "video",
+            "parent_id": 0,
+            "file_type": "VIDEO",
+            "size": 1024,
+            "created_at": "2026-04-20T00:00:00Z",
+            "updated_at": "2026-04-20T00:00:00Z",
+            "is_shared": false,
+            "is_mp4_available": true,
+            "mp4_size": 512
+        ] as [String: Any]], in: self)
+        let session = VideoConversionSession(
+            fileID: 42,
+            startRequest: { _, completion in completion(.success(())) },
+            statusRequest: { _, completion in
+                completion(.success(VideoConversionSession.Progress(status: .completed, percentDone: 1)))
+            }
+        )
+
+        session.start()
+        waitUntil { !session.isActive }
+
+        XCTAssertEqual(RecordedAPIStub.queries.map { $0["mp4_status"] }, ["1"])
+        guard case .finished(let file) = session.state else {
+            return XCTFail("expected finished, got \(session.state)")
+        }
+        XCTAssertEqual(Download(file: file, url: "")?.size, 512)
+    }
+
     func testConvertedFileFailureFails() {
         let harness = Harness()
         harness.session.start()
