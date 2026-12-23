@@ -260,6 +260,32 @@ const stepRunner = async (t: test.TestContext, script: string, gh = fakeGh) => {
   };
 };
 
+test("main registers the legacy-only delivery workflows but can only refuse to run them", async (t) => {
+  for (const [file, name] of [["release.yml", "Release"], ["signing-check.yml", "Signing Check"]] as const) {
+    const workflow = await load(file);
+    const refusal = `${name} runs only from legacy; pass --ref legacy`;
+    const run = `echo "${refusal}" >&2\nexit 1\n`;
+    assert.deepEqual(workflow, {
+      name,
+      on: { workflow_dispatch: null },
+      permissions: {},
+      jobs: {
+        refuse: {
+          name: "Refuse to run outside legacy",
+          "runs-on": "ubuntu-latest",
+          "timeout-minutes": 5,
+          steps: [{ name: "Point to the legacy workflow", run }],
+        },
+      },
+    }, `${file} holds no input, permission, Environment, secret or delivery step`);
+    const execute = await stepRunner(t, workflow.jobs.refuse?.steps?.[0]?.run ?? "");
+    const refused = await execute({});
+    assert.equal(refused.status, 1, file);
+    assert.equal(refused.stderr, `${refusal}\n`, file);
+    assert.equal(refused.calls, "", file);
+  }
+});
+
 const refusedRefs = [
   "refs/heads/next",
   "refs/heads/legacy",
