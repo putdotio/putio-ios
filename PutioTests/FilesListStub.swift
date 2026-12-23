@@ -67,7 +67,7 @@ final class FilesListStub: URLProtocol {
             state.held[route, default: []].append(reply)
             return true
         }
-        if !isHeld { reply(false) }
+        if !isHeld { reply(true) }
     }
 
     static func hold(_ routes: Set<Route>) {
