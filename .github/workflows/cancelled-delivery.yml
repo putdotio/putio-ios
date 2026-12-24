@@ -9,9 +9,10 @@ permissions: {}
 
 jobs:
   alert:
-    if: >-
+    if: >- # zizmor: ignore[bot-conditions]
       github.repository == 'putdotio/putio-ios' && github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.conclusion == 'cancelled'
+      github.event.workflow_run.conclusion == 'cancelled' &&
+      github.event.workflow_run.actor.login == 'putio-scheduler[bot]'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -27,7 +28,7 @@ jobs:
           WAIT: 10m
         run: |
           sleep "$WAIT"
-          latest="$(gh api "$RUN" --jq .run_attempt)"
+          latest="$(gh api "$RUN" --jq .run_attempt)" || latest=0
           echo "retried=$([ "$latest" -gt "$ATTEMPT" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - if: steps.retry.outputs.retried == 'false'
         uses: putdotio/.github/.github/actions/slack@54f2bf9b4146a1be1eacfbc25b493f51da0b38e2 # v5.0.0
