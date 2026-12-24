@@ -100,7 +100,7 @@ class DeeplinkManager {
         tabBarController?.setSelectedTab(.files)
         guard let id = extractIDFromPath(pattern: "/files/(.*)", path: path) else { return false }
 
-        api.getFile(fileID: id) { result in
+        api.getFile(fileID: id, query: PutioFileDetailsQuery(mp4Status: true)) { result in
             guard case .success(let file) = result else { return }
             self.openFilePage(file: file)
         }

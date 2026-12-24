@@ -247,7 +247,7 @@ extension HistoryViewController: UITableViewDelegate {
         tableView.deselectRow(at: indexPath, animated: false)
         guard let event = event(at: indexPath) as? PutioFileHistoryEvent else { return }
 
-        api.getFile(fileID: event.fileID) { result in
+        api.getFile(fileID: event.fileID, query: PutioFileDetailsQuery(mp4Status: true)) { result in
             switch result {
             case .success(let file):
                 self.presentFile(file)
