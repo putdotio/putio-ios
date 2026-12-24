@@ -21,6 +21,34 @@ final class FilesViewControllerReleaseTests: XCTestCase {
     }
 }
 
+final class FileOpenQueryTests: XCTestCase {
+    func testHistoryAndDeeplinkOpensAskForTheConversionStatus() throws {
+        try RecordedAPIStub.answer("/v2/files/42", with: ["file": [
+            "id": 42,
+            "name": "Notes",
+            "icon": "file",
+            "parent_id": 0,
+            "file_type": "OTHER",
+            "size": 1024,
+            "created_at": "2026-04-20T00:00:00Z",
+            "updated_at": "2026-04-20T00:00:00Z",
+            "is_shared": false
+        ] as [String: Any]], in: self)
+        let event = #"{"id": 1, "user_id": 1, "type": "upload", "file_id": 42, "created_at": "2026-04-20T00:00:00Z"}"#
+        let history = HistoryViewController()
+        history.viewModel.events = [try JSONDecoder().decode(PutioUploadEvent.self, from: Data(event.utf8))]
+        let deeplinks = DeeplinkManager()
+        deeplinks.isReadyToHandleURL = true
+
+        history.tableView(UITableView(), didSelectRowAt: IndexPath(row: 0, section: 0))
+        XCTAssertTrue(deeplinks.handleURL(url: try XCTUnwrap(URL(string: "putio://files/42"))))
+
+        let asked = expectation(for: NSPredicate { _, _ in RecordedAPIStub.queries.count == 2 }, evaluatedWith: nil)
+        wait(for: [asked], timeout: 10)
+        XCTAssertEqual(RecordedAPIStub.queries.map { $0["mp4_status"] }, ["1", "1"])
+    }
+}
+
 final class VLCHandoffTests: XCTestCase {
     func testTheVLCHandoffAsksForTheVideosStreamURLAndOpensIt() throws {
         FilesListStub.answerFilesList(with: 1, in: self)
