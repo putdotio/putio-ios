@@ -1,0 +1,66 @@
+name: Warm caches
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner label whose dependency caches to fill
+        required: true
+        default: zci-macos
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warm-caches
+
+jobs:
+  # Each Mac keeps its own cache. Three jobs at once fill every macOS slot, so
+  # both Macs get one. Jobs on other branches read only what main saved.
+  warm:
+    name: Dependencies (${{ matrix.slot }})
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [1, 2, 3]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Tuist
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: "2026.12.14"
+          cache: false
+          install_args: tuist
+
+      - name: Restore and save SwiftPM repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: ${{ runner.os }}-swiftpm-${{ hashFiles('**/Package.resolved') }}
+          restore-keys: |
+            ${{ runner.os }}-swiftpm-
+
+      - name: Restore and save Tuist dependency cache
+        id: tuist-dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            Tuist/.build
+            !Tuist/.build/repositories
+          key: ${{ runner.os }}-tuist-build-v2-${{ hashFiles('mise.toml', 'Tuist/Package.swift', 'Tuist/Package.resolved', 'Packages/GoogleCastSDK/Package.swift', 'Packages/SentrySDK/Package.swift') }}
+
+      - name: Fetch dependencies
+        if: steps.tuist-dependencies.outputs.cache-hit != 'true'
+        env:
+          TUIST_USE_SWIFTERPM: "0"
+        run: |
+          tuist install
+          git diff --exit-code -- Tuist/Package.resolved
