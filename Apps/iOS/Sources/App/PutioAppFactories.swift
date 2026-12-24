@@ -239,6 +239,7 @@ enum PutioCastControllerFactory {
   static func usesGoogleCast(scenario: HarnessScenario) -> Bool {
     #if DEBUG
       scenario != .filesBrowser && scenario != .gallery && scenario != .exercised
+        && LocalServer.current == nil
     #else
       true
     #endif

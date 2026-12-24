@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -131,6 +131,23 @@ export const validateArtwork = (app: string, plist: unknown, artwork: Artwork): 
   }
 };
 
+export const LOCAL_SERVER = "putio-local-server";
+export const API_URL = "https://api.put.io/v2";
+
+export const serverProblems = (plist: unknown, files: ReadonlyMap<string, Buffer>): string[] => {
+  const problems = [...files].flatMap(([path, content]) =>
+    content.includes(LOCAL_SERVER) ? [`${path} holds the debug setting ${LOCAL_SERVER}`] : []);
+  if (![...files.values()].some((content) => content.includes(API_URL))) problems.push(`no file holds ${API_URL}`);
+  if (record(plist).NSAppTransportSecurity !== undefined) problems.push("NSAppTransportSecurity is set; plain http must stay refused");
+  return problems;
+};
+
+export const validateServer = (app: string, plist: unknown): string[] =>
+  serverProblems(plist, new Map(readdirSync(app, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .map((path) => [path, readFileSync(path)])));
+
 const main = (): void => {
   const [version, build, ...apps] = process.argv.slice(2);
   if (!version || !build || apps.length === 0) {
@@ -139,7 +156,7 @@ const main = (): void => {
   const failures = apps.flatMap((app) => {
     const plist = readInfoPlist(app);
     const problems = metadataProblems(plist, { version, build });
-    problems.push(...validateArtwork(app, plist, "Charcoal"));
+    problems.push(...validateArtwork(app, plist, "Charcoal"), ...validateServer(app, plist));
     return problems.map((problem) => `${app}: ${problem}`);
   });
   if (failures.length > 0) throw new Error(`release metadata check failed\n${failures.join("\n")}`);
