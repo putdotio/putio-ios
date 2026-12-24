@@ -19,10 +19,13 @@ public final class PutioRuntime {
     urlSession: URLSession = .shared,
     deviceCodePollInterval: Duration = .seconds(3),
     deviceCodeBudgetStore: PutioDeviceCodeBudgetStore = PutioInMemoryDeviceCodeBudgetStore(),
-    supportIdentityPlatform: String? = nil
+    supportIdentityPlatform: String? = nil,
+    apiURL: String? = nil
   ) {
     let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: clientID, clientName: clientName),
+      config: apiURL.map {
+        PutioSDKConfig(baseURL: $0, clientID: clientID, clientName: clientName)
+      } ?? PutioSDKConfig(clientID: clientID, clientName: clientName),
       urlSession: urlSession
     )
     self.sdk = sdk

@@ -91,6 +91,26 @@ putio-android checkout:
 pnpm strings:android <path-to-putio-android-checkout>
 ```
 
+### Local put.io server
+
+A Debug build of the iOS or tvOS app can use a put.io server on your machine.
+Pass these launch arguments:
+
+```bash
+xcrun simctl launch <udid> io.put.dev.ios \
+  --putio-local-server http://127.0.0.1:7888 \
+  --putio-local-server-token <token>
+```
+
+The address takes only `127.0.0.1` or `localhost` with a port. Leave out the
+token to sign in with a device code on tvOS. The app keeps this sign-in in
+memory, so it ends when the app stops.
+
+An installed app belongs to put.io or to a local server, never to both. The
+first start decides. The app stops at launch when you start it the other way:
+delete it or use a fresh simulator. Release builds do not contain the setting;
+`mise run build` checks each app for it.
+
 ### Brand fonts
 
 Run `mise run bootstrap` in each new worktree. Both bootstrap and `mise run generate`

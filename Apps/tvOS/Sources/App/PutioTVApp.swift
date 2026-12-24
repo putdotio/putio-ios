@@ -6,6 +6,9 @@ struct PutioTVApp: App {
   private let scenario = HarnessLaunch.scenario
 
   init() {
+    #if DEBUG
+      _ = LocalServer.current
+    #endif
     PutioDiagnostics.start()
     HarnessLaunch.resetSeededDeviceChoices()
   }
