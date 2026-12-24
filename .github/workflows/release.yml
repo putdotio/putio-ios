@@ -43,7 +43,7 @@ jobs:
   release:
     name: Build and upload the App Store build
     needs: validate-ref
-    runs-on: xcode-27
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     environment: release
     timeout-minutes: 105
     permissions:

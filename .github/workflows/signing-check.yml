@@ -30,7 +30,7 @@ jobs:
   signing:
     name: Install and match the signing identity
     needs: validate-ref
-    runs-on: macos-latest
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     environment: release
     timeout-minutes: 10
 

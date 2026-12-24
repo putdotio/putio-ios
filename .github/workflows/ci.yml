@@ -25,7 +25,6 @@ jobs:
     outputs:
       app: ${{ steps.classify.outputs.app }}
       tooling: ${{ steps.classify.outputs.tooling }}
-      macos-runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !startsWith(github.head_ref || github.ref_name, 'dependabot/') && !startsWith(github.head_ref || github.ref_name, 'renovate/') && !endsWith(github.actor, '[bot]') && vars.CI_RUNNER_MACOS || 'xcode-27' }}
 
     steps:
       - name: Check out repository
@@ -71,7 +70,7 @@ jobs:
     name: Verify iOS app
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
-    runs-on: ${{ needs.changes.outputs.macos-runner || 'xcode-27' }}
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -157,7 +156,7 @@ jobs:
     name: Verify iOS E2E and screenshots
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
-    runs-on: ${{ needs.changes.outputs.macos-runner || 'xcode-27' }}
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     timeout-minutes: 30
     permissions:
       contents: read
