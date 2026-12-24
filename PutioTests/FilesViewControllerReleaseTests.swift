@@ -36,11 +36,13 @@ final class FileOpenQueryTests: XCTestCase {
         ] as [String: Any]], in: self)
         let event = #"{"id": 1, "user_id": 1, "type": "upload", "file_id": 42, "created_at": "2026-04-20T00:00:00Z"}"#
         let history = HistoryViewController()
+        let table = UITableView()
+        history.tableView = table
         history.viewModel.events = [try JSONDecoder().decode(PutioUploadEvent.self, from: Data(event.utf8))]
         let deeplinks = DeeplinkManager()
         deeplinks.isReadyToHandleURL = true
 
-        history.tableView(UITableView(), didSelectRowAt: IndexPath(row: 0, section: 0))
+        history.tableView(table, didSelectRowAt: IndexPath(row: 0, section: 0))
         XCTAssertTrue(deeplinks.handleURL(url: try XCTUnwrap(URL(string: "putio://files/42"))))
 
         let asked = expectation(for: NSPredicate { _, _ in RecordedAPIStub.queries.count == 2 }, evaluatedWith: nil)
