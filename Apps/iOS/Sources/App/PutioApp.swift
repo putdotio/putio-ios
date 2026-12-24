@@ -8,6 +8,9 @@ struct PutioApp: App {
   private let scenario = HarnessLaunch.scenario
 
   init() {
+    #if DEBUG
+      _ = LocalServer.current
+    #endif
     PutioDiagnostics.start()
     // The Cast context is process-global and set once; the seeded scenario
     // drives a stub receiver instead and never touches the SDK.

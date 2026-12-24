@@ -22,13 +22,8 @@ struct PutioOfflineStore: Sendable {
   let backupExclusionRoot: URL
 
   static var defaultRoot: URL {
-    #if DEBUG
-      let name = LocalServer.current == nil ? "OfflineDownloads" : "LocalServerDownloads"
-    #else
-      let name = "OfflineDownloads"
-    #endif
-    return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-      .appending(path: name, directoryHint: .isDirectory)
+    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+      .appending(path: "OfflineDownloads", directoryHint: .isDirectory)
   }
 
   /// Each account keeps its own queue so a later sign-in never sees, plays,

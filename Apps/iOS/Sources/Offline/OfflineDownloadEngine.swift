@@ -632,7 +632,8 @@ enum PutioOfflineEventJournal {
   private static let logger = Logger(subsystem: "io.put", category: "OfflineDownloads")
 
   static var fileURL: URL {
-    PutioOfflineStore.defaultRoot.appending(path: "events.json")
+    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+      .appending(path: "OfflineDownloads/events.json")
   }
 
   /// The entries a failed write could not put on disk. They are newer than

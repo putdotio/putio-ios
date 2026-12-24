@@ -154,8 +154,8 @@ enum PutioRuntimeFactory {
   }
 
   #if DEBUG
-    /// Every store lives in memory, so a local server never meets the token
-    /// of the real sign-in.
+    /// The sign-in lives in memory: a deleted app can leave the real one in
+    /// the keychain.
     @MainActor
     static func makeRuntime(server: LocalServer) -> PutioRuntime {
       PutioRuntime(

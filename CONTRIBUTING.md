@@ -104,8 +104,12 @@ xcrun simctl launch <udid> io.put.dev.ios \
 
 The address takes only `127.0.0.1` or `localhost` with a port. Leave out the
 token to sign in with a device code on tvOS. The app keeps this sign-in in
-memory, so it never touches your put.io sign-in. Release builds do not contain
-the setting; `mise run build` checks each app for it.
+memory, so it ends when the app stops.
+
+An installed app belongs to put.io or to a local server, never to both. The
+first start decides. The app stops at launch when you start it the other way:
+delete it or use a fresh simulator. Release builds do not contain the setting;
+`mise run build` checks each app for it.
 
 ### Brand fonts
 

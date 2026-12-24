@@ -23,7 +23,26 @@ final class LocalServerTests: XCTestCase {
   }
 
   @MainActor
-  func testAnAppSignedInToPutioNeverSendsThatTokenToTheLocalServer() async throws {
+  func testAnInstallNeverServesBothPutioAndALocalServer() async throws {
+    let signedIn = try Install()
+    defer { signedIn.remove() }
+    _ = try signedIn.open([])
+    try await assertRefused(signedIn, local: true)
+
+    let olderSignIn = try Install()
+    defer { olderSignIn.remove() }
+    olderSignIn.defaults.set(true, forKey: "saved by a build without the check")
+    try await assertRefused(olderSignIn, local: true)
+
+    let marked = try Install()
+    defer { marked.remove() }
+    XCTAssertNotNil(try marked.open([LocalServer.addressArgument, "http://127.0.0.1:7888"]))
+    XCTAssertNotNil(try marked.open([LocalServer.addressArgument, "http://localhost:7889"]))
+    try await assertRefused(marked, local: false)
+  }
+
+  @MainActor
+  func testAFreshInstallNeverSendsASignInLeftInTheKeychain() async throws {
     let realToken = "real-sign-in-token"
     let keychain = PutioKeychainTokenStore()
     let saved = try keychain.read()
@@ -33,11 +52,13 @@ final class LocalServerTests: XCTestCase {
     }
 
     for token in ["local-token", nil] {
+      let install = try Install()
+      defer { install.remove() }
       let recorder = try RequestRecorder()
       let origin = try await recorder.start()
       let server = try XCTUnwrap(
-        LocalServer.parse(
-          ["Putio", LocalServer.addressArgument, origin]
+        install.open(
+          [LocalServer.addressArgument, origin]
             + (token.map { [LocalServer.tokenArgument, $0] } ?? [])))
       let runtime = PutioRuntimeFactory.makeRuntime(server: server)
 
@@ -58,6 +79,41 @@ final class LocalServerTests: XCTestCase {
       recorder.stop()
     }
   }
+
+  /// Starts a session the way the app does. The recorder stands in for put.io
+  /// when the start has no local server.
+  @MainActor
+  private func assertRefused(
+    _ install: Install, local: Bool, line: UInt = #line
+  ) async throws {
+    let recorder = try RequestRecorder()
+    let origin = try await recorder.start()
+    defer { recorder.stop() }
+    let arguments = [LocalServer.addressArgument, origin, LocalServer.tokenArgument, "a-token"]
+    let putio = try XCTUnwrap(LocalServer.parse(arguments))
+    do {
+      let server = try install.open(local ? arguments : [])
+      await PutioRuntimeFactory.makeRuntime(server: server ?? putio).session.restore()
+      XCTFail("the app started", line: line)
+    } catch let refusal as LocalServer.Refusal {
+      XCTAssertTrue("\(refusal)".contains("fresh simulator"), line: line)
+    }
+    XCTAssertEqual(recorder.requests, [], line: line)
+  }
+}
+
+/// The saved defaults of an app, empty like those of a new install.
+private struct Install {
+  let name = "local-server-tests.\(UUID().uuidString)"
+  let defaults: UserDefaults
+
+  init() throws { defaults = try XCTUnwrap(UserDefaults(suiteName: name)) }
+
+  func open(_ arguments: [String]) throws -> LocalServer? {
+    try LocalServer.open(["Putio"] + arguments, install: defaults, name: name)
+  }
+
+  func remove() { defaults.removePersistentDomain(forName: name) }
 }
 
 /// Answers every request with 503 and keeps its head.
