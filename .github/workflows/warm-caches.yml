@@ -41,6 +41,7 @@ jobs:
           install_args: tuist
 
       - name: Restore and save SwiftPM repository cache
+        id: swiftpm
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Caches/org.swift.swiftpm
@@ -58,9 +59,10 @@ jobs:
           key: ${{ runner.os }}-tuist-build-v2-${{ hashFiles('mise.toml', 'Tuist/Package.swift', 'Tuist/Package.resolved', 'Packages/GoogleCastSDK/Package.swift', 'Packages/SentrySDK/Package.swift') }}
 
       - name: Fetch dependencies
-        if: steps.tuist-dependencies.outputs.cache-hit != 'true'
+        if: steps.tuist-dependencies.outputs.cache-hit != 'true' || steps.swiftpm.outputs.cache-hit != 'true'
         env:
           TUIST_USE_SWIFTERPM: "0"
         run: |
+          rm -rf Tuist/.build
           tuist install
           git diff --exit-code -- Tuist/Package.resolved
