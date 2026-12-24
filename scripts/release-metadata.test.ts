@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { artworkProblems, iconProblems, metadataProblems, tvIconProblems } from "./release-metadata.ts";
+import { API_URL, artworkProblems, iconProblems, LOCAL_SERVER, metadataProblems, serverProblems, tvIconProblems } from "./release-metadata.ts";
 
 test("matching icon names cannot hide a different rendition, even beside the right one", () => {
   const icon = { type: "Icon Image", name: "AppIcon", width: 1024, digest: "charcoal" };
@@ -102,4 +103,22 @@ test("a tvOS app with no icon, no Top Shelf image, or a flat icon fails", () => 
     'Assets.car holds no ImageStack named "App Icon"',
     'Assets.car holds no Image named "Top Shelf Image Wide"',
   ]);
+});
+
+test("a release talks to put.io over https and holds no local server setting", () => {
+  const app = Buffer.from(`\0${API_URL}\0`);
+  assert.deepEqual(serverProblems(built, new Map([["Putio", app]])), []);
+  assert.deepEqual(serverProblems(built, new Map([["Putio", Buffer.from(`${API_URL}\0--${LOCAL_SERVER}`)]])), [
+    "Putio holds the debug setting putio-local-server",
+  ]);
+  assert.deepEqual(serverProblems(built, new Map([["Putio", Buffer.from("http://api.put.io/v2")]])), [
+    "no file holds https://api.put.io/v2",
+  ]);
+  assert.match(serverProblems({ ...built, NSAppTransportSecurity: {} }, new Map([["Putio", app]])).join(), /plain http/);
+});
+
+test("the setting still has the name that the release check looks for", () => {
+  const source = readFileSync("Apps/Shared/Sources/Harness/LocalServer.swift", "utf8");
+  assert.ok(source.includes(`"--${LOCAL_SERVER}"`) && source.includes(`"--${LOCAL_SERVER}-token"`));
+  assert.ok(source.startsWith("#if DEBUG\n") && source.endsWith("#endif\n"));
 });

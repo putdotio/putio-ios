@@ -35,6 +35,7 @@ enum PutioRuntimeFactory {
   @MainActor
   private static func makeRuntime(scenario: HarnessScenario) -> PutioRuntime {
     #if DEBUG
+      if let server = LocalServer.current { return makeRuntime(server: server) }
       if scenario == .live {
         // Live runs sign in to the devs-auto test account against put.io,
         // under the harness keychain item rather than the real login's.
@@ -153,6 +154,21 @@ enum PutioRuntimeFactory {
   }
 
   #if DEBUG
+    /// Every store lives in memory, so a local server never meets the token
+    /// of the real sign-in.
+    @MainActor
+    static func makeRuntime(server: LocalServer) -> PutioRuntime {
+      PutioRuntime(
+        clientID: clientID,
+        clientName: clientName,
+        tokenStore: PutioInMemoryTokenStore(token: server.token),
+        signOutIntentStore: PutioInMemorySignOutIntentStore(),
+        urlSession: URLSession(configuration: .ephemeral),
+        supportIdentityPlatform: supportIdentityPlatform,
+        apiURL: server.apiURL
+      )
+    }
+
     /// A signed-out launch the harness asked for by name; a launch with no
     /// scenario, as from Xcode or on a paired device, stays on put.io.
     static var harnessHoldsSignedOutLaunch: Bool {
