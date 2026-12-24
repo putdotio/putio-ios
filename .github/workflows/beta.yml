@@ -163,7 +163,7 @@ jobs:
     name: ${{ matrix.name }} beta
     needs: [ref, inputs]
     if: needs.inputs.outputs.build-number != ''
-    runs-on: zci-macos
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     environment: release
     timeout-minutes: 90
     permissions:
