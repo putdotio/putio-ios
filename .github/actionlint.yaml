@@ -1,8 +1,8 @@
 self-hosted-runner:
   labels:
-    - xcode-27
     - ubuntu-26.04
-    - ubuntu-26.04-arm
+    - zci-linux
+    - zci-macos
 paths:
   .github/workflows/{beta,confirm-delivery,screenshots,submit}.yml:
     ignore:

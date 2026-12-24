@@ -100,7 +100,7 @@ jobs:
     needs: ref
     if: needs.ref.outputs.sha != ''
     environment: release
-    runs-on: ubuntu-26.04
+    runs-on: zci-linux
     timeout-minutes: 5
     permissions:
       actions: read
@@ -163,9 +163,9 @@ jobs:
     name: ${{ matrix.name }} beta
     needs: [ref, inputs]
     if: needs.inputs.outputs.build-number != ''
-    runs-on: ${{ inputs.base && vars.CI_RUNNER_MACOS == 'zebroid-oss-macos' && 'zebroid-oss-macos' || 'xcode-27' }}
+    runs-on: zci-macos
     environment: release
-    timeout-minutes: ${{ inputs.base && vars.CI_RUNNER_MACOS == 'zebroid-oss-macos' && 55 || 120 }}
+    timeout-minutes: 90
     permissions:
       actions: read
       contents: read
@@ -263,7 +263,7 @@ jobs:
   announce:
     needs: archive
     if: github.event_name == 'workflow_dispatch' && !inputs.base && !inputs.dry_run && needs.archive.outputs.receipt != ''
-    runs-on: ubuntu-26.04
+    runs-on: zci-linux
     timeout-minutes: 3
     permissions: {}
     steps:
@@ -281,7 +281,7 @@ jobs:
     name: Tag the uploaded commit
     if: ${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}
     needs: [ref, inputs, archive]
-    runs-on: ubuntu-26.04
+    runs-on: zci-linux
     environment: release
     timeout-minutes: 5
     permissions:

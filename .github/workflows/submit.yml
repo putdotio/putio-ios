@@ -34,7 +34,7 @@ jobs:
   inputs:
     if: github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main'
     name: Validate inputs
-    runs-on: ubuntu-26.04
+    runs-on: zci-linux
     timeout-minutes: 5
     permissions:
       contents: read
@@ -94,7 +94,7 @@ jobs:
   attach:
     name: ${{ matrix.name }} check
     needs: inputs
-    runs-on: ubuntu-26.04
+    runs-on: zci-linux
     environment: release
     timeout-minutes: 30
     permissions:
@@ -169,7 +169,7 @@ jobs:
     name: ${{ matrix.name }} submit for App Review
     needs: [inputs, attach]
     if: ${{ !inputs.dry_run }}
-    runs-on: ubuntu-26.04
+    runs-on: zci-linux
     environment: release
     timeout-minutes: 30
     permissions:

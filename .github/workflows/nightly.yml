@@ -16,7 +16,7 @@ jobs:
       inputs.preview_base == '' &&
       github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' &&
       github.actor == 'putio-scheduler[bot]'
-    runs-on: ubuntu-26.04
+    runs-on: zci-linux
     timeout-minutes: 5
     permissions:
       actions: read
@@ -47,7 +47,7 @@ jobs:
     if: >-
       github.repository == 'putdotio/putio-ios' && !cancelled() && github.ref == 'refs/heads/main' &&
       (inputs.preview_base != '' || needs.plan.outputs.eligible == 'true')
-    runs-on: ubuntu-26.04
+    runs-on: zci-linux
     timeout-minutes: 10
     permissions:
       contents: read
@@ -96,7 +96,7 @@ jobs:
   announce:
     needs: distribute
     if: needs.distribute.outputs.receipt != ''
-    runs-on: ubuntu-26.04
+    runs-on: zci-linux
     timeout-minutes: 3
     permissions: {}
     steps:
@@ -114,7 +114,7 @@ jobs:
   report:
     needs: [plan, notes, distribute]
     if: failure() && github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' && !inputs.preview_base
-    runs-on: ubuntu-26.04
+    runs-on: zci-linux
     timeout-minutes: 3
     permissions: {}
     steps:

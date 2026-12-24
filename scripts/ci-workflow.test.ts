@@ -63,7 +63,7 @@ test("CI result passes only when every lane passed or was skipped", async (t) =>
   const result = recordAt(jobs, "result", "ci.yml.jobs");
   assert.equal(result.name, "CI result");
   assert.equal(result.if, "always()", "a failed or cancelled lane must still report");
-  const lanes = Object.keys(jobs).filter((job) => job !== "result" && job !== "prune-caches");
+  const lanes = Object.keys(jobs).filter((job) => job !== "result");
   assert.deepEqual([...arrayAt(result, "needs", "result")].sort(), lanes.sort(), "CI result needs every lane");
 
   const step = stepIn(workflow, "result", (value) => typeof value.run === "string");
@@ -97,33 +97,24 @@ type GitHubContext = Readonly<{
 }>;
 
 // Covers the expression subset these concurrency settings and conditions use
-// (`github.*`, quoted strings, `==`, `!=`, `&&`, `||`, `!`, and `cancelled()`,
-// which is false here). Property access is null-safe, as in GitHub expressions.
-const evaluate = (
-  value: unknown,
-  github: GitHubContext,
-  needs: Record<string, { outputs?: Record<string, string> }> = {},
-): unknown => {
+// (`github.*`, quoted strings, `==`, `!=`, `&&`, `||`, and `!`). Property access
+// is null-safe, as in GitHub expressions.
+const evaluate = (value: unknown, github: GitHubContext): unknown => {
   if (typeof value !== "string") return value;
   const run = (expression: string): unknown => {
-    assert.match(expression, /^(?:[\w.\-\s'=!&|]|cancelled\(\))+$/, `unsupported expression: ${expression}`);
-    const bracketed = expression.replace(/\.([A-Za-z_][\w-]*-[\w-]*)/g, '?.["$1"]');
-    const nullSafe = bracketed.replace(/(\w)\.(?=\w)/g, "$1?.");
-    return new Function("github", "needs", "cancelled", `return (${nullSafe});`)(github, needs, () => false) as unknown;
+    assert.match(expression, /^[\w.\s'=!&|]+$/, `unsupported expression: ${expression}`);
+    const nullSafe = expression.replace(/(\w)\.(?=\w)/g, "$1?.");
+    return new Function("github", `return (${nullSafe});`)(github) as unknown;
   };
   const whole = /^\$\{\{([^}]*)\}\}$/.exec(value);
   if (whole) return run(whole[1] ?? "");
   return value.replace(/\$\{\{([^}]*)\}\}/g, (_, expression: string) => String(run(expression)));
 };
 
-const runs = (
-  condition: unknown,
-  github: GitHubContext,
-  needs: Record<string, { outputs?: Record<string, string> }> = {},
-): unknown => {
+const runs = (condition: unknown, github: GitHubContext): unknown => {
   if (condition === undefined) return true;
   const text = String(condition);
-  return evaluate(text.includes("${{") ? text : `\${{ ${text} }}`, github, needs);
+  return evaluate(text.includes("${{") ? text : `\${{ ${text} }}`, github);
 };
 
 const pushTo = (branch: string): GitHubContext => ({
@@ -332,19 +323,6 @@ test("a push skips Checks and a test lane that passed on its tree in a pull requ
   assert.equal(unknownTree.calls, "", "a push without a tree looks nothing up");
 });
 
-test("cache pruning runs only for a hosted push and keeps the newest entries on main", async () => {
-  const workflow = await loadWorkflow("ci.yml");
-  const job = recordAt(recordAt(workflow, "jobs", "ci.yml"), "prune-caches", "jobs");
-  const step = stepIn(workflow, "prune-caches", (value) => value.run === "node scripts/prune-actions-caches.ts");
-  const hosted = { changes: { outputs: { "macos-runner": "xcode-27" } } };
-  const pool = { changes: { outputs: { "macos-runner": "zebroid-oss-macos" } } };
-  assert.equal(runs(job.if, pushTo("main"), hosted), true);
-  assert.equal(runs(job.if, pushTo("main"), pool), false, "pool pushes write Falcondev caches, not GitHub Actions caches");
-  assert.equal(stepEnv(step, pushTo("main")).PRUNE_REF, "refs/heads/main");
-  assert.equal(runs(job.if, pullRequestInto("main"), hosted), false, "a pull request ref names no branch to prune");
-  assert.equal(runs(job.if, dispatchOn("main"), hosted), false, "a dispatch saves no caches");
-});
-
 const laneFilters = async (): Promise<Map<string, readonly string[]>> => {
   const workflow = await loadWorkflow("ci.yml");
   const changes = recordAt(recordAt(workflow, "jobs", "ci.yml"), "changes", "jobs");
@@ -379,7 +357,7 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
   assert.deepEqual(lanes("scripts/beta-archive.sh", "scripts/install-signing.sh", "scripts/upload-dsyms.sh"), []);
   assert.deepEqual(lanes(".github/workflows/a-new-workflow.yml", ".github/actionlint.yaml", ".github/zizmor.yml", ".gitignore"), []);
   assert.deepEqual(lanes("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"), [], "Tooling installs and runs the npm packages");
-  assert.deepEqual(lanes("scripts/prune-actions-caches.ts", "scripts/design-token-coverage.json"), []);
+  assert.deepEqual(lanes("scripts/design-token-coverage.json"), []);
   assert.deepEqual(lanes("Apps/iOS/Sources/Files/FileRow.swift"), ["checks", "build", "ios"]);
   assert.deepEqual(lanes("Apps/tvOS/Sources/App.swift"), ["checks", "build", "tvos"]);
   assert.deepEqual(lanes("Tests/iOS/Sources/FileRowTests.swift"), ["checks", "ios"]);

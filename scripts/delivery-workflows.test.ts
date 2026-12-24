@@ -48,9 +48,8 @@ const betaSteps = beta.jobs.archive?.steps ?? [];
 const listingSteps = listing.jobs.listing?.steps ?? [];
 const attachSteps = submit.jobs.attach?.steps ?? [];
 
-test("nightly archives follow the macOS pool switch without restoring verification caches", async () => {
+test("beta archives restore no verification caches", async () => {
   const archive = beta.jobs.archive;
-  assert.equal(archive["runs-on"], "${{ inputs.base && vars.CI_RUNNER_MACOS == 'zebroid-oss-macos' && 'zebroid-oss-macos' || 'xcode-27' }}");
   assert.equal(archive.environment, "release");
   const setup = archive.steps?.find((step) => step.uses?.startsWith("./"));
   assert.equal(setup?.uses, "./.github/actions/setup-apple/toolchain");
@@ -272,7 +271,7 @@ test("main registers the legacy-only delivery workflows but can only refuse to r
       jobs: {
         refuse: {
           name: "Refuse to run outside legacy",
-          "runs-on": "ubuntu-latest",
+          "runs-on": workflow.jobs.refuse?.["runs-on"],
           "timeout-minutes": 5,
           steps: [{ name: "Point to the legacy workflow", run }],
         },

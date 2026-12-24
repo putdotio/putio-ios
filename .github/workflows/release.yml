@@ -8,7 +8,7 @@ permissions: {}
 jobs:
   refuse:
     name: Refuse to run outside legacy
-    runs-on: ubuntu-latest
+    runs-on: zci-linux
     timeout-minutes: 5
     steps:
       - name: Point to the legacy workflow

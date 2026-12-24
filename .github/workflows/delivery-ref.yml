@@ -21,7 +21,7 @@ permissions: {}
 jobs:
   validate:
     name: Validate main at the expected SHA
-    runs-on: ubuntu-26.04
+    runs-on: zci-linux
     timeout-minutes: 5
     permissions:
       actions: read
