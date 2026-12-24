@@ -31,7 +31,7 @@ jobs:
           latest="$(gh api "$RUN" --jq .run_attempt)" || latest=0
           echo "retried=$([ "$latest" -gt "$ATTEMPT" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - if: steps.retry.outputs.retried == 'false'
-        uses: putdotio/.github/.github/actions/slack@54f2bf9b4146a1be1eacfbc25b493f51da0b38e2 # v5.0.0
+        uses: putdotio/.github/.github/actions/slack@78844d204dc880eb4bac08cae478e0741074690b # v6.0.1
         with:
           bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
           channel-id: ${{ vars.SLACK_ALERTS_CHANNEL_ID }}
