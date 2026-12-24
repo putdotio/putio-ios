@@ -31,7 +31,7 @@ permissions:
 jobs:
   changes:
     name: Select affected lanes
-    runs-on: zci-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: read
@@ -207,7 +207,7 @@ jobs:
     name: Tooling
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.tooling == 'true' }}
-    runs-on: zci-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
@@ -230,7 +230,7 @@ jobs:
     name: PutioDomain on Linux
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.linux == 'true' }}
-    runs-on: zci-linux
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     container:
       image: swift:6.3.3-bookworm@sha256:c9f794576de5de709a83bae11b5cc184e817a6fcbd326534520d0583b947f5cd
@@ -250,7 +250,7 @@ jobs:
     name: App Store tooling
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.store == 'true' }}
-    runs-on: zci-linux
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 10
     env:
       ASC_TELEMETRY_DISABLED: "1"
@@ -482,7 +482,7 @@ jobs:
     name: CI result
     needs: [changes, tooling, linux, app-store, checks, tvos, ios, dead-code, build]
     if: always()
-    runs-on: zci-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 5
 
     steps:

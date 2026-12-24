@@ -47,7 +47,7 @@ jobs:
   listing:
     name: ${{ matrix.name }} listing
     needs: ref
-    runs-on: zci-linux
+    runs-on: ubuntu-26.04
     environment: release
     timeout-minutes: 60
     permissions:

@@ -13,7 +13,7 @@ jobs:
       github.repository == 'putdotio/putio-ios' && github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.conclusion == 'cancelled' &&
       github.event.workflow_run.actor.login == 'putio-scheduler[bot]'
-    runs-on: zci-linux
+    runs-on: ubuntu-26.04
     timeout-minutes: 3
     steps:
       - uses: putdotio/.github/.github/actions/slack@78844d204dc880eb4bac08cae478e0741074690b # v6.0.1

@@ -100,7 +100,7 @@ jobs:
     needs: ref
     if: needs.ref.outputs.sha != ''
     environment: release
-    runs-on: zci-linux
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       actions: read
@@ -263,7 +263,7 @@ jobs:
   announce:
     needs: archive
     if: github.event_name == 'workflow_dispatch' && !inputs.base && !inputs.dry_run && needs.archive.outputs.receipt != ''
-    runs-on: zci-linux
+    runs-on: ubuntu-26.04
     timeout-minutes: 3
     permissions: {}
     steps:
@@ -281,7 +281,7 @@ jobs:
     name: Tag the uploaded commit
     if: ${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}
     needs: [ref, inputs, archive]
-    runs-on: zci-linux
+    runs-on: ubuntu-26.04
     environment: release
     timeout-minutes: 5
     permissions:

@@ -30,7 +30,7 @@ jobs:
     if: github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' && inputs.confirmed
     outputs:
       receipt: ${{ steps.delivery.outputs.receipt }}
-    runs-on: zci-linux
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     environment: release
     permissions:
@@ -79,7 +79,7 @@ jobs:
   announce:
     needs: confirm
     if: needs.confirm.outputs.receipt != ''
-    runs-on: zci-linux
+    runs-on: ubuntu-26.04
     timeout-minutes: 3
     permissions: {}
     steps:
