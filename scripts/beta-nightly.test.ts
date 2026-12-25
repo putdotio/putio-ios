@@ -56,10 +56,12 @@ test("the latest push verdict must be successful on this repository, branch and 
 
 test("unknown inputs ship; docs, tests and CI alone do not", () => {
   const skip = ["Tests/iOS/Files.swift", "Packages/PutioCore/Tests/A.swift", "scripts/a.test.ts", "docs/intro.md", "README.md",
-    ".github/workflows/ci.yml", "scripts/verify.sh", "Tools/PutioHarness/Sources/Harness.swift"];
+    ".github/workflows/ci.yml", "scripts/verify.sh", "Tools/PutioHarness/Sources/Harness.swift",
+    "scripts/beta-journal.ts", "scripts/beta-state.ts", "scripts/store-images.ts", "scripts/store-images/template.html", "scripts/upload-dsyms.sh"];
   for (const path of skip) assert.equal(relevant(path), false, path);
   for (const path of ["Apps/iOS/Sources/Localizable.xcstrings", "Packages/PutioCore/Sources/Core.swift", "Tuist/Package.resolved",
-    "Project.swift", "pnpm-lock.yaml", "scripts/artwork.swift", "Apps/tvOS/Resources/X.png", "new/input"]) {
+    "Project.swift", "pnpm-lock.yaml", "scripts/artwork.swift", "scripts/beta.ts", "scripts/app-store.ts", "scripts/release-metadata.ts", "scripts/beta-archive.sh",
+    "Apps/tvOS/Resources/X.png", "new/input"]) {
     assert.equal(eligible(initial, sha, () => [...skip, path]), true, path);
   }
   assert.equal(eligible(initial, sha, () => skip), false);
@@ -192,6 +194,6 @@ test("notes cannot forward secrets, links or excessive output", () => {
   const good = "• Open folders faster.\n• Resume video playback.";
   assert.equal(testerNotes(good), good);
   for (const text of ["", "secret", "https://example.com", "a".repeat(4001), "mail@example.com", "/Users/name/file", "a\0b"]) {
-    assert.equal(testerNotes(text), "Bug fixes and improvements.");
+    assert.equal(testerNotes(text), "Release notes unavailable.");
   }
 });
