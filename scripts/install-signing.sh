@@ -30,7 +30,8 @@ keychain="$RUNNER_TEMP/putio-signing-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMP
 echo "PUTIO_SIGNING_KEYCHAIN=$keychain" >>"$GITHUB_ENV"
 identity="$(asc signing keychain install --identity "$work/identity.p12" \
   --identity-password-file "$work/identity-password" --keychain "$keychain" \
-  --keychain-password-file "$work/keychain-password" --add-to-search-list --confirm --output json)"
+  --keychain-password-file "$work/keychain-password" --add-to-search-list \
+  --add-apple-intermediates --confirm --output json)"
 certificate_sha256="$(jq -er '.certificateSha256' <<<"$identity")"
 team_id="$(jq -er '.teamId' <<<"$identity")"
 [ "$team_id" = "$PUTIO_DEVELOPMENT_TEAM" ] \

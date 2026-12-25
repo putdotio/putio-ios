@@ -47,7 +47,7 @@ export function relevant(path: string) {
   if (/^(?:README|CLAUDE|AGENTS|CONTRIBUTING|DESIGN)\.md$/.test(path) || /^(?:LICENSE|renovate\.json|skills-lock\.json)$/.test(path)) return false;
   if (/^Packages\/[^/]+\/Tests\//.test(path) || /^Tools\/PutioHarness\//.test(path)) return false;
   if (/^scripts\/.*\.test\.ts$/.test(path) || /^scripts\/(?:test|test-harness-interruption|dead-code|verify|doctor|harness)\.sh$/.test(path)) return false;
-  if (/^scripts\/(?:prune-actions-caches|formal-session)\.ts$/.test(path)) return false;
+  if (/^scripts\/formal-session\.ts$/.test(path)) return false;
   return true;
 }
 

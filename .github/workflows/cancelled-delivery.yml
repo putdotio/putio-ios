@@ -14,28 +14,13 @@ jobs:
       github.event.workflow_run.conclusion == 'cancelled' &&
       github.event.workflow_run.actor.login == 'putio-scheduler[bot]'
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    permissions:
-      actions: read
+    timeout-minutes: 3
     steps:
-      # CI failover cancels a stalled run, then retries it on hosted runners.
-      - name: Wait for a retry
-        id: retry
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
-          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          WAIT: 10m
-        run: |
-          sleep "$WAIT"
-          latest="$(gh api "$RUN" --jq .run_attempt)" || latest=0
-          echo "retried=$([ "$latest" -gt "$ATTEMPT" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-      - if: steps.retry.outputs.retried == 'false'
-        uses: putdotio/.github/.github/actions/slack@78844d204dc880eb4bac08cae478e0741074690b # v6.0.1
+      - uses: putdotio/.github/.github/actions/slack@78844d204dc880eb4bac08cae478e0741074690b # v6.0.1
         with:
           bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
           channel-id: ${{ vars.SLACK_ALERTS_CHANNEL_ID }}
           title: Apple delivery cancelled
-          text: Nothing retried it. Check the run and DELIVERY_STATE for a held build.
+          text: Check the run and DELIVERY_STATE for a held build.
           commit: ${{ github.event.workflow_run.head_sha }}
           link: ${{ github.event.workflow_run.html_url }}

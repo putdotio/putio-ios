@@ -163,9 +163,9 @@ jobs:
     name: ${{ matrix.name }} beta
     needs: [ref, inputs]
     if: needs.inputs.outputs.build-number != ''
-    runs-on: ${{ inputs.base && vars.CI_RUNNER_MACOS == 'zebroid-oss-macos' && 'zebroid-oss-macos' || 'xcode-27' }}
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     environment: release
-    timeout-minutes: ${{ inputs.base && vars.CI_RUNNER_MACOS == 'zebroid-oss-macos' && 55 || 120 }}
+    timeout-minutes: 90
     permissions:
       actions: read
       contents: read
