@@ -81,7 +81,7 @@ jobs:
     name: Upload beta build
     needs: [validate-ref, notes]
     if: ${{ !cancelled() && needs.validate-ref.result == 'success' }}
-    runs-on: xcode-27
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     environment: release
     timeout-minutes: 75
     permissions:

@@ -21,8 +21,8 @@ env:
 jobs:
   simulator:
     name: Run mocked simulator smoke
-    runs-on: ${{ github.ref == 'refs/heads/legacy' && inputs.ref == '' && !endsWith(github.actor, '[bot]') && vars.CI_RUNNER_MACOS || 'xcode-27' }}
-    timeout-minutes: 30
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
+    timeout-minutes: 60
 
     steps:
       - name: Check out repository

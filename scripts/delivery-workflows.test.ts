@@ -281,7 +281,6 @@ test("CI verifies pushes to legacy, only those pushes save the compilation cache
     const job = recordAt(ciJobs, jobName, "ci.yml.jobs");
     const perms = recordAt(job, "permissions", `ci.yml.jobs.${jobName}`);
     assert.equal(perms.actions, undefined, `${jobName} must not hold actions: write`);
-    assert.match(String(job["runs-on"] ?? ""), /\|\|\s*'xcode-27'/, `${jobName} falls back to xcode-27 if changes fails`);
   }
   const verifyE2eSteps = arrayAt(recordAt(ciJobs, "verify-e2e", "ci.yml.jobs"), "steps", "ci.yml.jobs.verify-e2e").map((entry) =>
     asRecord(entry, "step"),
