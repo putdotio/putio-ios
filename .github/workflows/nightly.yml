@@ -65,6 +65,7 @@ jobs:
           app: put.io for iPhone, iPad and Apple TV
           base: ${{ inputs.preview_base || needs.plan.outputs.base }}
           max-length: "4000"
+          fallback: No visible changes since the last nightly. Internal updates only.
 
   distribute:
     needs: [plan, notes]

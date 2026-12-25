@@ -47,7 +47,9 @@ export function relevant(path: string) {
   if (/^(?:README|CLAUDE|AGENTS|CONTRIBUTING|DESIGN)\.md$/.test(path) || /^(?:LICENSE|renovate\.json|skills-lock\.json)$/.test(path)) return false;
   if (/^Packages\/[^/]+\/Tests\//.test(path) || /^Tools\/PutioHarness\//.test(path)) return false;
   if (/^scripts\/.*\.test\.ts$/.test(path) || /^scripts\/(?:test|test-harness-interruption|dead-code|verify|doctor|harness)\.sh$/.test(path)) return false;
-  if (/^scripts\/formal-session\.ts$/.test(path)) return false;
+  if (/^scripts\/(?:formal-session|beta-(?:delivery|journal|nightly|state)|store-images(?:-lock)?)\.ts$/.test(path)) return false;
+  if (/^scripts\/(?:store-images\/|upload-dsyms\.sh$)/.test(path)) return false;
+  if (/^Config\/Store(?:Captions|Screenshots|Images\.lock)\.json$/.test(path)) return false;
   return true;
 }
 
@@ -68,9 +70,9 @@ export function testerNotes(input: string) {
   const lines = input.trim().split(/\r?\n/);
   if (lines.length > 12 || input.length > 4000 || lines.some((line) =>
     line.length > 450 || /https?:|[\x00-\x1f@<>`]|(?:token|password|secret|credential|private key|internal\/|\/Users\/)|[A-Za-z0-9_/-]{32,}/i.test(line))) {
-    return "Bug fixes and improvements.";
+    return "Release notes unavailable.";
   }
-  return lines.join("\n") || "Bug fixes and improvements.";
+  return lines.join("\n") || "Release notes unavailable.";
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
