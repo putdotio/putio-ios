@@ -1,21 +1,5 @@
 name: Set up the Apple toolchain
-description: Select Xcode, install the pinned toolchain, restore dependency and compilation caches, and provision brand fonts.
-inputs:
-  lane:
-    description: Lane whose Xcode compilation cache to restore; omit when the job compiles nothing with Xcode.
-    required: false
-    default: ""
-  simulator-template:
-    description: Restore the cached iOS Simulator template for the harness to clone.
-    required: false
-    default: "false"
-outputs:
-  simulator-template-hit:
-    description: Whether the iOS Simulator template came from the cache.
-    value: ${{ steps.simulator-template.outputs.cache-hit }}
-  simulator-template-key:
-    description: Cache key the job saves a newly created template under.
-    value: ${{ steps.simulator-template-key.outputs.key }}
+description: Select Xcode, install the pinned toolchain, restore dependency caches, and provision brand fonts.
 runs:
   using: composite
   steps:
@@ -116,64 +100,3 @@ runs:
     - name: Use the harness binary
       shell: bash
       run: echo "PUTIO_HARNESS_BINARY=$HOME/.cache/putio-harness/putio-harness" >> "$GITHUB_ENV" # zizmor: ignore[github-env]
-
-    # Compilation cache entries are keyed by inputs and absolute paths, so they
-    # survive fresh DerivedData on the fixed runner checkout path. Pushes build
-    # on this ISO week's cache and save it; the first push of a week builds cold,
-    # so stale entries stop accumulating. Pull requests restore the latest cache
-    # and save none. The GITHUB_ENV values come from $RUNNER_TEMP and the date,
-    # not from event input, so zizmor's github-env finding is a false positive.
-    - name: Enable Xcode compilation caching
-      shell: bash
-      run: | # zizmor: ignore[github-env]
-        printf 'COMPILATION_CACHE_ENABLE_CACHING = YES\n' > "$RUNNER_TEMP/compilation-cache.xcconfig"
-        printf 'XCODE_XCCONFIG_FILE=%s\n' "$RUNNER_TEMP/compilation-cache.xcconfig" >> "$GITHUB_ENV"
-        printf 'PUTIO_CAS_WEEK=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_ENV"
-
-    - name: Restore Xcode compilation cache
-      if: inputs.lane != ''
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: build/DerivedData/CompilationCache.noindex
-        key: ${{ runner.os }}-xcode-cas-${{ inputs.lane }}-${{ env.PUTIO_CAS_WEEK }}-${{ github.sha }}
-        restore-keys: |
-          ${{ runner.os }}-xcode-cas-${{ inputs.lane }}-${{ github.event_name == 'push' && format('{0}-', env.PUTIO_CAS_WEEK) || '' }}
-
-    # A clone of an iOS Simulator that has already booted once skips first-boot
-    # data migration, which takes one to several minutes on hosted runners.
-    # Runner images change every one to three weeks, so the template is keyed on
-    # what it depends on instead: the Xcode build, the build of the iOS runtime
-    # the harness picks for the SDK, and CoreSimulator.
-    - name: Key the iOS Simulator template
-      id: simulator-template-key
-      if: inputs.simulator-template == 'true'
-      shell: bash
-      run: |
-        xcode="$(xcodebuild -version | awk '/Build version/ { print $3 }')"
-        sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-        runtime="$(xcrun simctl list runtimes -j | jq -r --arg sdk "$sdk" '
-          [.runtimes[] | select(.platform == "iOS" and .isAvailable
-            and (.version | split(".")[0:2]) == ($sdk | split(".")[0:2]))][0].buildversion // "none"')"
-        coresimulator="$(defaults read /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Resources/Info.plist CFBundleVersion)"
-        echo "key=${{ runner.os }}-simulator-template-v2-xcode-$xcode-ios-$runtime-coresimulator-$coresimulator" >> "$GITHUB_OUTPUT"
-
-    - name: Restore the iOS Simulator template
-      id: simulator-template
-      if: inputs.simulator-template == 'true'
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.cache/putio-simulator-templates
-        key: ${{ steps.simulator-template-key.outputs.key }}
-
-    - name: Install the iOS Simulator template
-      if: inputs.simulator-template == 'true'
-      shell: bash
-      run: |
-        devices="$HOME/Library/Developer/CoreSimulator/Devices"
-        if compgen -G "$HOME/.cache/putio-simulator-templates/*/" >/dev/null; then
-          mkdir -p "$devices"
-          mv "$HOME"/.cache/putio-simulator-templates/*/ "$devices/"
-          # CoreSimulator only lists devices that existed when its service started.
-          killall -9 com.apple.CoreSimulator.CoreSimulatorService 2>/dev/null || true
-          echo "PUTIO_SIMULATOR_TEMPLATES=1" >> "$GITHUB_ENV"
-        fi

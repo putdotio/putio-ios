@@ -46,8 +46,8 @@ jobs:
     # caches. Tooling runs on every pull request and push. This job also checks
     # Markdown links and scans each pushed range. A link or scan failure fails
     # this job without skipping the lanes, which use `!cancelled()`. A dispatch
-    # runs only this job unless `verify` is set; only pushes save compilation
-    # caches and Simulator templates.
+    # runs only this job unless `verify` is set; only pushes save the
+    # compilation cache.
     outputs:
       tooling: ${{ github.event_name != 'workflow_dispatch' || inputs.verify }}
       store: ${{ inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.store == 'true' }}
@@ -337,18 +337,9 @@ jobs:
 
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
-        with:
-          lane: tvos
 
       - name: Verify tvOS snapshots and features
         run: ./scripts/verify.sh tvos
-
-      - name: Save Xcode compilation cache
-        if: success() && github.event_name == 'push'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/DerivedData/CompilationCache.noindex
-          key: ${{ runner.os }}-xcode-cas-tvos-${{ env.PUTIO_CAS_WEEK }}-${{ github.sha }}
 
       - name: Upload test result bundles
         if: failure()
@@ -376,44 +367,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up the Apple toolchain
-        id: setup
         uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
-        with:
-          lane: ios
-          simulator-template: true
 
       - name: Verify iOS snapshots and features
         run: ./scripts/verify.sh ios
-
-      - name: Create a new iOS Simulator template
-        if: success() && github.event_name == 'push' && steps.setup.outputs.simulator-template-hit != 'true'
-        env:
-          PUTIO_SIMULATOR_TEMPLATES: "1"
-        run: ./scripts/harness.sh boot --platform ios
-
-      - name: Stage a new iOS Simulator template
-        if: success() && github.event_name == 'push' && steps.setup.outputs.simulator-template-hit != 'true'
-        run: |
-          mkdir -p ~/.cache/putio-simulator-templates
-          xcrun simctl list devices -j \
-            | jq -r '.devices[][] | select(.name | startswith("putio-template-")) | .udid' \
-            | while read -r udid; do
-                ditto "$HOME/Library/Developer/CoreSimulator/Devices/$udid" "$HOME/.cache/putio-simulator-templates/$udid"
-              done
-
-      - name: Save a new iOS Simulator template
-        if: success() && github.event_name == 'push' && steps.setup.outputs.simulator-template-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/putio-simulator-templates
-          key: ${{ steps.setup.outputs.simulator-template-key }}
-
-      - name: Save Xcode compilation cache
-        if: success() && github.event_name == 'push'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/DerivedData/CompilationCache.noindex
-          key: ${{ runner.os }}-xcode-cas-ios-${{ env.PUTIO_CAS_WEEK }}-${{ github.sha }}
 
       - name: Upload test result bundles
         if: failure()
@@ -463,8 +420,25 @@ jobs:
 
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
+
+      # Entries are keyed by inputs and absolute paths, so they survive fresh
+      # DerivedData on the fixed runner checkout path. Pushes build on this ISO
+      # week's cache and save it; the first push of a week builds cold, so stale
+      # entries stop accumulating. Pull requests restore the latest cache and
+      # save none.
+      - name: Enable Xcode compilation caching
+        run: |
+          printf 'COMPILATION_CACHE_ENABLE_CACHING = YES\n' > "$RUNNER_TEMP/compilation-cache.xcconfig"
+          printf 'XCODE_XCCONFIG_FILE=%s\n' "$RUNNER_TEMP/compilation-cache.xcconfig" >> "$GITHUB_ENV"
+          printf 'PUTIO_CAS_WEEK=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_ENV"
+
+      - name: Restore Xcode compilation cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          lane: build
+          path: build/DerivedData/CompilationCache.noindex
+          key: ${{ runner.os }}-xcode-cas-build-${{ env.PUTIO_CAS_WEEK }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-xcode-cas-build-${{ github.event_name == 'push' && format('{0}-', env.PUTIO_CAS_WEEK) || '' }}
 
       - name: Build the affected app shells in Release
         env:
