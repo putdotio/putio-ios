@@ -302,7 +302,7 @@ jobs:
     concurrency:
       group: main-ci-checks-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.checks == 'true' }}
-    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
+    runs-on: ${{ vars.CI_RUNNER_MACOS_SMALL || 'zci-macos-small' }}
     timeout-minutes: 30
 
     steps:
@@ -388,7 +388,7 @@ jobs:
     concurrency:
       group: main-ci-dead-code-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.dead-code == 'true' }}
-    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
+    runs-on: ${{ vars.CI_RUNNER_MACOS_SMALL || 'zci-macos-small' }}
     timeout-minutes: 45
 
     steps:
