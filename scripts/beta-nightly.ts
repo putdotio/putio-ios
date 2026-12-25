@@ -49,6 +49,7 @@ export function relevant(path: string) {
   if (/^scripts\/.*\.test\.ts$/.test(path) || /^scripts\/(?:test|test-harness-interruption|dead-code|verify|doctor|harness)\.sh$/.test(path)) return false;
   if (/^scripts\/(?:formal-session|beta-(?:delivery|journal|nightly|state)|store-images(?:-lock)?)\.ts$/.test(path)) return false;
   if (/^scripts\/(?:store-images\/|upload-dsyms\.sh$)/.test(path)) return false;
+  if (/^Config\/Store(?:Captions|Screenshots|Images\.lock)\.json$/.test(path)) return false;
   return true;
 }
 

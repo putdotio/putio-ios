@@ -57,11 +57,12 @@ test("the latest push verdict must be successful on this repository, branch and 
 test("unknown inputs ship; docs, tests and CI alone do not", () => {
   const skip = ["Tests/iOS/Files.swift", "Packages/PutioCore/Tests/A.swift", "scripts/a.test.ts", "docs/intro.md", "README.md",
     ".github/workflows/ci.yml", "scripts/verify.sh", "Tools/PutioHarness/Sources/Harness.swift",
-    "scripts/beta-journal.ts", "scripts/beta-state.ts", "scripts/store-images.ts", "scripts/store-images/template.html", "scripts/upload-dsyms.sh"];
+    "scripts/beta-journal.ts", "scripts/beta-state.ts", "scripts/store-images.ts", "scripts/store-images/template.html", "scripts/upload-dsyms.sh",
+    "Config/StoreImages.lock.json", "Config/StoreCaptions.json", "Config/StoreScreenshots.json"];
   for (const path of skip) assert.equal(relevant(path), false, path);
   for (const path of ["Apps/iOS/Sources/Localizable.xcstrings", "Packages/PutioCore/Sources/Core.swift", "Tuist/Package.resolved",
     "Project.swift", "pnpm-lock.yaml", "scripts/artwork.swift", "scripts/beta.ts", "scripts/app-store.ts", "scripts/release-metadata.ts", "scripts/beta-archive.sh",
-    "Apps/tvOS/Resources/X.png", "new/input"]) {
+    "Config/AppStore.json", "Config/Version.txt", "Apps/tvOS/Resources/X.png", "new/input"]) {
     assert.equal(eligible(initial, sha, () => [...skip, path]), true, path);
   }
   assert.equal(eligible(initial, sha, () => skip), false);
