@@ -188,7 +188,7 @@ final class ScreenshotWalkUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Amsterdam"].appears(within: 10))
         settle()
         capture(app, named: "walk-dark-routes")
-        app.navigationBars.buttons["Account"].tap()
+        app.navigationBars.buttons["BackButton"].tap()
 
         let sessionsRow = app.tables.staticTexts["Where you are logged in"]
         XCTAssertTrue(sessionsRow.appears(within: 5))
