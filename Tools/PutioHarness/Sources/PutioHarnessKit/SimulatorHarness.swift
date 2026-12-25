@@ -2451,10 +2451,10 @@ public struct SimulatorHarness {
 
   /// Clones of an iOS device that has already booted once skip first-boot data
   /// migration, which takes one to several minutes and keeps every core busy.
-  /// Local runs use templates unless `PUTIO_SIMULATOR_TEMPLATES` is off; CI opts
-  /// in only when it restores or saves one. A template is named after the
-  /// runtime build, Xcode build, and CoreSimulator version it was made with; one
-  /// made with any other is deleted, and a missing one is created here and kept.
+  /// Local runs use templates unless `PUTIO_SIMULATOR_TEMPLATES` is off; CI uses
+  /// none unless it is on. A template is named after the runtime build, Xcode
+  /// build, and CoreSimulator version it was made with; one made with any other
+  /// is deleted, and a missing one is created here and kept.
   /// One lock serializes find-or-create across runs, so a pending device seen
   /// under it belongs to a run that was killed.
   func simulatorTemplate(
