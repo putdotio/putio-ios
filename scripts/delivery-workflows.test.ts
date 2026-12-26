@@ -14,6 +14,7 @@ type Step = Readonly<{
   if?: string;
   uses?: string;
   run?: string;
+  "continue-on-error"?: boolean;
   with?: Record<string, unknown>;
   env?: Env;
 }>;
@@ -62,11 +63,52 @@ test("beta archives restore no verification caches", async () => {
   assert.equal(steps.find((step) => step.uses?.startsWith("jdx/mise-action@"))?.with?.cache, "${{ inputs.cache }}");
 });
 
+test("one dependency install gates the reservation and both archives gate the first upload", async () => {
+  assert.equal(beta.jobs.archive.strategy, undefined);
+  const commands = betaSteps.filter((step) => step.run);
+  const order = commands.flatMap((step) => step.run?.match(/pnpm install --frozen-lockfile|generate\.sh|beta-journal\.ts begin|install-signing\.sh|beta-archive\.sh (?:ios|tvos)|beta-journal\.ts deliver/g) ?? []);
+  assert.deepEqual(order, ["pnpm install --frozen-lockfile", "generate.sh", "beta-journal.ts begin", "install-signing.sh",
+    "beta-archive.sh ios", "beta-archive.sh tvos", "beta-journal.ts deliver", "beta-journal.ts deliver"]);
+  const generate = commands.find((step) => step.run?.includes("generate.sh"));
+  assert.ok(generate && !generate.if);
+  assert.ok(!generate["continue-on-error"]);
+  assert.equal(betaSteps.find((step) => step.id === "inputs")?.if, undefined);
+  assert.equal(beta.jobs.archive.outputs?.receipt, "${{ steps.ios.outputs.receipt || steps.tvos.outputs.receipt }}");
+  assert.equal(betaSteps.find((step) => step.run?.includes("install-signing.sh"))?.run, "./scripts/install-signing.sh both");
+  assert.doesNotMatch(JSON.stringify(generate), /secrets\./);
+  for (const step of commands.filter((s) => s.run?.includes("beta-archive.sh"))) {
+    assert.equal(step.env?.PUTIO_BETA_PREPARED, "1");
+    assert.ok(!step["continue-on-error"]);
+  }
+});
+
+test("failed generation stops preflight and prepared archives never fetch again", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "beta-preflight-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(join(dir, "scripts"));
+  const script = await readFile(new URL("./beta-archive.sh", import.meta.url), "utf8");
+  await writeFile(join(dir, "scripts/beta-archive.sh"), script, { mode: 0o755 });
+  for (const [name, code] of [["node", 0], ["pnpm", 0], ["scripts/generate.sh", 42], ["xcodebuild", 43]] as const) {
+    await writeFile(join(dir, name), `#!/bin/sh\nexit ${code}\n`, { mode: 0o755 });
+  }
+  const run = (step: Step, prepared?: string) => spawnSync("bash", ["-eo", "pipefail", "-c", step.run ?? ""], {
+    cwd: dir, env: { PATH: `${dir}:/usr/bin:/bin`, RUNNER_TEMP: dir, PUTIO_BETA_VERSION: "4.0.0",
+      PUTIO_BETA_BUILD_NUMBER: "123", PUTIO_BETA_PREPARED: prepared },
+  }).status;
+  const preflight = betaSteps.find((step) => step.run?.includes("generate.sh"));
+  assert.ok(preflight);
+  assert.equal(run(preflight), 42);
+  for (const step of betaSteps.filter((s) => s.run?.includes("beta-archive.sh"))) {
+    assert.equal(run(step), 42);
+    assert.equal(run(step, step.env?.PUTIO_BETA_PREPARED), 43);
+  }
+});
+
 test("beta fetches only the locked FFmpegBuild tag before signing and rejects a moved tag", async (t) => {
   const fetch = betaSteps.find((step) => step.id === "ffmpeg");
   assert.ok(fetch?.run);
   assert.ok(betaSteps.indexOf(fetch) < betaSteps.findIndex((step) => step.run?.includes("install-signing.sh")));
-  const archive = betaSteps.find((step) => step.run?.includes("beta-archive.sh"));
+  const archive = betaSteps.find((step) => step.run?.includes("generate.sh"));
   const dir = await mkdtemp(join(tmpdir(), "beta-dependencies-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const git = (...args: string[]) => execFileSync("git", args, {
@@ -163,14 +205,23 @@ test("only a new journal receipt can announce a build or public release", async 
   assert.doesNotMatch(JSON.stringify([submit, beta.jobs.tag]), /actions\/notify@/);
 });
 
-test("a beta dry run uploads nothing, and only the uploads skip", () => {
+test("a beta dry run archives both apps without minting tokens or publishing", () => {
   assert.equal(beta.on.workflow_dispatch?.inputs?.dry_run?.default, true);
   const uploads = betaSteps.filter((step) => /beta-journal.ts deliver|upload-dsyms/.test(step.run ?? ""));
-  assert.equal(uploads.length, 2);
-  const checkpoint = betaSteps.find((step) => step.id === "checkpoint");
-  assert.equal(checkpoint?.if, "${{ !inputs.dry_run }}");
-  assert.deepEqual(betaSteps.filter((step) => step !== checkpoint && /inputs\.dry_run/.test(step.if ?? "")), uploads);
-  for (const upload of uploads) assert.equal(upload.if, "${{ !inputs.dry_run }}", upload.name);
+  assert.equal(uploads.length, 4);
+  assert.equal(betaSteps.find((step) => step.id === "reserve")?.if, "${{ !inputs.dry_run }}");
+  for (const step of betaSteps.filter((s) => /install-signing|beta-archive/.test(s.run ?? ""))) {
+    assert.equal(step.if, "steps.inputs.outputs.build-number != ''");
+  }
+  for (const step of [...uploads, ...betaSteps.filter((s) => s.id?.endsWith("-token"))]) {
+    assert.equal(step.if, "${{ !inputs.dry_run && steps.inputs.outputs.build-number != '' }}");
+  }
+  for (const [id, platform] of [["ios", "IOS"], ["tvos", "TV_OS"]]) {
+    const upload = uploads.find((step) => step.id === id);
+    assert.equal(upload?.env?.ASC_PLATFORM, platform);
+    assert.equal(upload?.env?.CHECKPOINT_TOKEN, `\${{ steps.${id}-token.outputs.token }}`);
+    assert.equal(upload?.run, `node scripts/beta-journal.ts deliver "$RUNNER_TEMP/beta/${id}/${id}.ipa"`);
+  }
 });
 
 test("a listing dry run changes nothing in App Store Connect", () => {
@@ -368,7 +419,7 @@ test("the delivery ref gate admits main at its head and refuses every other ref"
   const stale = await validate("refs/heads/main", "b".repeat(40), "putio-scheduler[bot]");
   assert.equal(stale.status, 0, stale.stderr);
   assert.equal(stale.output, "");
-  assert.equal(beta.jobs.inputs.if, "needs.ref.outputs.sha != ''");
+  assert.equal(beta.jobs.archive.if, "needs.ref.outputs.sha != ''");
 
   for (const ref of refusedRefs) {
     const run = await validate(ref);
@@ -410,15 +461,15 @@ const tagObject = (commit: string, build: string, version = "4.0.1") =>
   JSON.stringify({ object: { type: "commit", sha: commit }, message: `put.io ${version}\n\nBuild-Number: ${build}\nArtwork: Charcoal\nSource: ${commit}` });
 
 test("Beta refuses a version that already has an upload, before it builds", async (t) => {
-  const job = beta.jobs.inputs;
+  const job = beta.jobs.archive;
   assert.equal(job?.needs, "ref", "the ref gate checks the version's shape first");
   assert.deepEqual(
     beta.concurrency,
     { group: "store-main", queue: "max" },
     "a second Beta of one version must queue until the first has tagged it",
   );
-  assert.ok([beta.jobs.archive?.needs].flat().includes("inputs"));
   const step = job?.steps?.find((value) => /git\/ref\/tags\/v\$VERSION/.test(value.run ?? ""));
+  assert.ok(step && betaSteps.indexOf(step) < betaSteps.findIndex((s) => s.id === "inputs"));
   assert.equal(step?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}");
   assert.equal(step?.env?.VERSION, "${{ inputs.version }}");
   const execute = await stepRunner(t, step?.run ?? "", fakeTagGh);
@@ -438,7 +489,7 @@ test("Beta refuses a version that already has an upload, before it builds", asyn
 test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", async (t) => {
   const job = beta.jobs.tag;
   assert.equal(job?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}", "only an owner candidate can consume the tag");
-  assert.deepEqual(job?.needs, ["ref", "inputs", "archive"]);
+  assert.deepEqual(job?.needs, ["ref", "archive"]);
   const mint = job?.steps?.find((step) => step.id === "token");
   assert.equal(mint?.id, "token");
   assert.equal(mint?.with?.["permission-contents"], "write");
@@ -447,10 +498,13 @@ test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", a
   assert.deepEqual(create?.env, {
     GH_TOKEN: "${{ steps.token.outputs.token }}",
     VERSION: "${{ inputs.version }}",
-    BUILD_NUMBER: "${{ needs.inputs.outputs.build-number }}",
+    BUILD_NUMBER: "${{ needs.archive.outputs.build-number }}",
     SHA: "${{ needs.ref.outputs.sha }}",
   });
-  assert.equal(beta.jobs.archive?.env?.PUTIO_BETA_BUILD_NUMBER, create?.env?.BUILD_NUMBER, "the tag names the archived build");
+  assert.equal(beta.jobs.archive.outputs?.["build-number"], "${{ steps.inputs.outputs.build-number }}");
+  for (const step of betaSteps.filter((s) => /beta-archive|beta-journal.ts deliver/.test(s.run ?? ""))) {
+    assert.equal(step.env?.PUTIO_BETA_BUILD_NUMBER, beta.jobs.archive.outputs?.["build-number"]);
+  }
   assert.equal(beta.jobs.archive?.env?.PUTIO_BETA_VERSION, create?.env?.VERSION);
 
   const execute = await stepRunner(t, create?.run ?? "", fakeTagGh);
@@ -558,7 +612,7 @@ test("only serialized delivery jobs mint scoped checkpoint tokens", async () => 
         assert.equal(workflow.concurrency?.group, "store-main");
         assert.equal(job.environment, "release");
         assert.equal(step.with?.repositories, "${{ github.event.repository.name }}");
-        if (step.id === "checkpoint") {
+        if (step.id !== "token") {
           assert.equal(step.with?.["permission-contents"], "read");
           const access = step.env?.["INPUT_PERMISSION-ACTIONS-VARIABLES"];
           if (access === "read") continue;
@@ -568,5 +622,6 @@ test("only serialized delivery jobs mint scoped checkpoint tokens", async () => 
       }
     }
   }
-  assert.deepEqual(reached, ["beta.yml inputs checkpoint", "beta.yml archive checkpoint", "beta.yml tag token", "confirm confirm checkpoint"]);
+  assert.deepEqual(reached, ["beta.yml archive reserve", "beta.yml archive ios-token", "beta.yml archive tvos-token",
+    "beta.yml tag token", "confirm confirm checkpoint"]);
 });

@@ -355,7 +355,16 @@ test("main advancing after one receipt needs explicit abandonment and a new numb
   }), /main moved/);
   assert.equal(journal.read(), partial);
   assert.deepEqual([ios.sends.length, tv.sends.length], [1, 0]);
-  const resumed = reserve(cancel(partial, intent.build), next, ["staff"], 1);
+  const checked: string[] = [];
+  const cleared = reject(partial, intent.build, (args) => {
+    assert.ok(args.includes("TV_OS") && args.includes(intent.build));
+    checked.push(args[1]);
+    return { data: [] };
+  }, "42");
+  assert.deepEqual(checked, ["uploads", "list"]);
+  assert.equal(eligible(cleared, next.sha, () => ["Apps/iOS/App.swift"]), true);
+  const resumed = reserve(cleared, next, ["staff"], 1);
+  assert.deepEqual(reserve(cancel(partial, intent.build), next, ["staff"], 1), resumed);
   assert.deepEqual(resumed.baseline, initial().baseline);
   assert.equal(resumed.floor, allocate(1, intent.build));
   assert.equal(resumed.pending?.IOS, "reserved");
