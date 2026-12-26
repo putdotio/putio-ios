@@ -134,23 +134,20 @@ jobs:
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple/toolchain # zizmor: ignore[self-repository]
 
-      - name: Fetch only the pinned FFmpegBuild release
+      - name: Verify the pinned FFmpegBuild mirror tag
         id: ffmpeg
         run: |
           pin=$(jq -ce '.pins[] | select(.identity == "ffmpegbuild")' Tuist/Package.resolved)
-          mirror="$RUNNER_TEMP/FFmpegBuild.git"
-          git clone --bare --depth 1 --branch "$(jq -er '.state.version' <<< "$pin")" \
-            "$(jq -er '.location' <<< "$pin")" "$mirror"
-          if [[ "$(git -C "$mirror" rev-parse HEAD)" != "$(jq -er '.state.revision' <<< "$pin")" ]]; then
+          mirror=$(jq -er --arg original "$(jq -er '.location' <<< "$pin")" \
+            '.object[] | select(.original == $original) | .mirror' Tuist/.swiftpm/configuration/mirrors.json)
+          tag="refs/tags/$(jq -er '.state.version' <<< "$pin")"
+          revision=$(git ls-remote --exit-code --refs "$mirror" "$tag" | cut -f1)
+          if [[ "$revision" != "$(jq -er '.state.revision' <<< "$pin")" ]]; then
             echo "::error::FFmpegBuild tag differs from Tuist/Package.resolved"
             exit 1
           fi
 
       - name: Prepare both platforms before reserving a build
-        env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: url.file://${{ runner.temp }}/FFmpegBuild.git.insteadOf
-          GIT_CONFIG_VALUE_0: https://github.com/superuser404notfound/FFmpegBuild
         run: |
           pnpm install --frozen-lockfile
           ./scripts/generate.sh

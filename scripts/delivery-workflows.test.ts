@@ -104,11 +104,10 @@ test("failed generation stops preflight and prepared archives never fetch again"
   }
 });
 
-test("beta fetches only the locked FFmpegBuild tag before signing and rejects a moved tag", async (t) => {
+test("beta checks the SwiftPM mirror before signing and rejects a moved FFmpegBuild tag", async (t) => {
   const fetch = betaSteps.find((step) => step.id === "ffmpeg");
   assert.ok(fetch?.run);
   assert.ok(betaSteps.indexOf(fetch) < betaSteps.findIndex((step) => step.run?.includes("install-signing.sh")));
-  const archive = betaSteps.find((step) => step.run?.includes("generate.sh"));
   const dir = await mkdtemp(join(tmpdir(), "beta-dependencies-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const git = (...args: string[]) => execFileSync("git", args, {
@@ -120,29 +119,27 @@ test("beta fetches only the locked FFmpegBuild tag before signing and rejects a 
   commit();
   const revision = git("rev-parse", "HEAD");
   git("tag", "1.2.3");
-  await mkdir(join(dir, "Tuist"));
+  await mkdir(join(dir, "Tuist/.swiftpm/configuration"), { recursive: true });
   const location = execFileSync("jq", ["-er", '.pins[] | select(.identity == "ffmpegbuild") | .location', "Tuist/Package.resolved"],
     { encoding: "utf8" }).trim();
+  const config = "Tuist/.swiftpm/configuration/mirrors.json";
+  const mirrors = await readFile(config, "utf8");
+  const mirror = "https://github.com/putdotio/FFmpegBuild";
+  assert.deepEqual(JSON.parse(mirrors).object, [{ original: location, mirror }]);
+  await writeFile(join(dir, config), mirrors);
   await writeFile(join(dir, "Tuist/Package.resolved"), JSON.stringify({
     pins: [{ identity: "ffmpegbuild", location, state: { version: "1.2.3", revision } }],
   }));
-  const run = (temp: string) => spawnSync("bash", ["-eo", "pipefail", "-c", fetch.run ?? ""], {
+  const run = () => spawnSync("bash", ["-eo", "pipefail", "-c", fetch.run ?? ""], {
     cwd: dir, encoding: "utf8", env: {
-      PATH: process.env.PATH, RUNNER_TEMP: temp, GIT_ALLOW_PROTOCOL: "file",
-      GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${dir}.insteadOf`, GIT_CONFIG_VALUE_0: location,
+      PATH: process.env.PATH, RUNNER_TEMP: dir, GIT_ALLOW_PROTOCOL: "file",
+      GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${dir}.insteadOf`, GIT_CONFIG_VALUE_0: mirror,
     },
   });
-  const result = run(dir);
+  const result = run();
   assert.equal(result.status, 0, result.stderr);
-  const env = archive?.env;
-  const mirror = execFileSync("git", ["ls-remote", location, "HEAD"], { encoding: "utf8", env: {
-    PATH: process.env.PATH, GIT_ALLOW_PROTOCOL: "file", GIT_CONFIG_COUNT: env?.GIT_CONFIG_COUNT,
-    GIT_CONFIG_KEY_0: env?.GIT_CONFIG_KEY_0?.replace("${{ runner.temp }}", dir), GIT_CONFIG_VALUE_0: env?.GIT_CONFIG_VALUE_0,
-  } });
-  assert.equal(mirror.trim(), `${revision}\tHEAD`);
-  assert.equal(git("-C", "FFmpegBuild.git", "rev-list", "--count", "--all"), "1");
   git("tag", "-f", "1.2.3", "HEAD^");
-  assert.equal(run(join(dir, "retry")).status, 1);
+  assert.equal(run().status, 1);
 });
 
 test("a manual nightly cannot queue a writer, mint signing credentials or notify Slack", () => {
