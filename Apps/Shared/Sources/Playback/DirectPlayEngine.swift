@@ -58,6 +58,7 @@
 
   @MainActor
   protocol PutioDirectPlayTransport: AnyObject {
+    var wait: PutioVideoWaitModel { get }
     var onEngineRestart: (@MainActor (Double) -> Void)? { get set }
     var onReload: (@MainActor (PutioVideoTrackSelection?) -> Void)? { get set }
     func engineChanged(to engine: AetherEngine)
@@ -384,6 +385,7 @@
         } else {
           engine.clearSubtitle()
         }
+        if !restart.autoplay { transport?.wait.pausedReloadCompleted() }
         _ = positionReporter?.playbackRestarted()
       }
     }
@@ -445,6 +447,7 @@
         } else {
           engine.clearSubtitle()
         }
+        if !pending.autoplay { transport?.wait.pausedReloadCompleted() }
         succeeded = switched
       }
     }

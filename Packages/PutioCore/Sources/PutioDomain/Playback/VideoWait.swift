@@ -61,6 +61,10 @@ public final class PutioVideoWaitModel {
     settle(.preparing)
   }
 
+  public func pausedReloadCompleted() {
+    if state == .stalled { settle(.clear) }
+  }
+
   public func cancel() {
     generation &+= 1
     timer?.cancel()
