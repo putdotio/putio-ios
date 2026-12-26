@@ -84,7 +84,7 @@
     private var generation: UInt64 = 0
     private var failureReported = false
     private var readyReported = false
-    private var switchingAudio = false
+    private var audioSwitch: (seconds: Double, audio: Int?, subtitle: Int?)?
     private var positionEstablished = false
     private var callbacks = PutioVideoPlayerCallbacks()
     private var source: PutioPlaybackSource?
@@ -108,7 +108,7 @@
     ) {
       generation &+= 1
       let playbackGeneration = generation
-      switchingAudio = false
+      audioSwitch = nil
       self.callbacks = callbacks
       self.source = source
       self.transport = transport
@@ -165,7 +165,7 @@
             positionReporter?.savePosition()
           case .ended:
             reportPlaybackEnded()
-          case .error where !switchingAudio:
+          case .error where audioSwitch == nil:
             reportFailure(Self.error(engine.errorInfo), generation: playbackGeneration)
           case .error:
             break
@@ -318,6 +318,10 @@
 
     private func reload() {
       guard let engine, generation > 0 else { return }
+      if let audioSwitch {
+        restart(at: audioSwitch.seconds)
+        return
+      }
       let playbackGeneration = generation
       loading?.cancel()
       loading = Task { @MainActor [weak self] in
@@ -339,8 +343,9 @@
       let playbackGeneration = generation
       var options = options
       options.autoplay = true
-      let audioTrack = engine.activeAudioTrackIndex
-      let subtitleTrack = engine.activeSubtitleTrackIndex
+      let audioTrack = audioSwitch.map(\.audio) ?? engine.activeAudioTrackIndex
+      let subtitleTrack = audioSwitch.map(\.subtitle) ?? engine.activeSubtitleTrackIndex
+      audioSwitch = nil
       loading?.cancel()
       callbacks.onPlaybackRestarted()
       loading = Task { @MainActor [weak self] in
@@ -376,9 +381,15 @@
       let startPosition = seekAfterLoad ? nil : seconds
       let subtitleTrack = engine.activeSubtitleTrackIndex
       loading?.cancel()
-      switchingAudio = true
+      audioSwitch = (seconds, previous, subtitleTrack)
       loading = Task { @MainActor [weak self] in
-        defer { if self?.generation == playbackGeneration { self?.switchingAudio = false } }
+        var succeeded = false
+        defer {
+          if self?.generation == playbackGeneration {
+            self?.audioSwitch = nil
+            finished(succeeded)
+          }
+        }
         let switched: Bool
         do {
           try await engine.load(
@@ -399,7 +410,6 @@
           } catch is CancellationError {
             return
           } catch {
-            switchingAudio = false
             reportFailure(Self.error(engine.errorInfo), generation: playbackGeneration)
             return
           }
@@ -414,7 +424,7 @@
         } else {
           engine.clearSubtitle()
         }
-        finished(switched)
+        succeeded = switched
       }
     }
 
@@ -422,7 +432,7 @@
       positionReporter?.stop()
       positionReporter = nil
       generation &+= 1
-      switchingAudio = false
+      audioSwitch = nil
       loading?.cancel()
       loading = nil
       observations.removeAll()
