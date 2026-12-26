@@ -192,7 +192,7 @@ struct PutioVideoAirPlay: Equatable {
 
 @MainActor
 @Observable
-final class PutioVideoTransport {
+final class PutioVideoTransport: PutioDirectPlayAudioSwitching {
   typealias Track = PutioVideoAudioTrack
 
   private(set) var isPlaying = false
@@ -217,9 +217,15 @@ final class PutioVideoTransport {
   let wait: PutioVideoWaitModel
   @ObservationIgnored var originalAudioStreams: [PutioOriginalAudioStream] = []
   @ObservationIgnored var onEngineRestart: (@MainActor (Double) -> Void)?
+  @ObservationIgnored var onAudioSwitch:
+    (@MainActor (Int, @escaping @MainActor (Bool) -> Void) -> Void)?
+  @ObservationIgnored private var switchingAudio = false
 
   @ObservationIgnored private var player: AVPlayer?
   @ObservationIgnored private var engine: AetherEngine?
+  #if DEBUG
+    var directPlayRoute: String? { engine?.videoRoute.rawValue }
+  #endif
   @ObservationIgnored private var engineObservations: Set<AnyCancellable> = []
   @ObservationIgnored private var engineRoute: (VideoRoute, ObjectIdentifier?)?
   @ObservationIgnored private var attachment: UInt64 = 0
@@ -395,6 +401,8 @@ final class PutioVideoTransport {
   func engineReleased(_ engine: AetherEngine) {
     guard engine === self.engine else { return }
     onEngineRestart = nil
+    onAudioSwitch = nil
+    switchingAudio = false
     onReload = nil
     detach()
     attachment &+= 1
@@ -484,7 +492,17 @@ final class PutioVideoTransport {
 
   func selectAudio(_ index: Int) {
     if let engine {
-      guard audioTracks.contains(where: { $0.id == index }) else { return }
+      guard !switchingAudio, audioTracks.contains(where: { $0.id == index }) else { return }
+      if engine.videoRoute == .loopback, engine.state == .paused, let onAudioSwitch {
+        let attachment = attachment
+        switchingAudio = true
+        onAudioSwitch(index) { [weak self] _ in
+          guard let self, self.attachment == attachment else { return }
+          switchingAudio = false
+          if speed != .normal { engine.setRate(speed.rawValue) }
+        }
+        return
+      }
       engine.selectAudioTrack(index: index)
       selectedAudio = index
       return
@@ -833,10 +851,9 @@ final class PutioVideoTransport {
     engine.setNativeSubtitleSelected(track: native)
   }
 
-  private func showCues(_ cues: [SubtitleCue], at time: Double) {
+  func showCues(_ cues: [SubtitleCue], at time: Double) {
     engineCues = (cues, time)
     let showing = PutioEngineTracks.showing(cues, at: time, delay: subtitleTiming.seconds)
-    guard showing.map(\.id) != subtitleCues.map(\.id) else { return }
     showCaption(showing.map(PutioVideoCue.init), at: time)
   }
 

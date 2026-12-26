@@ -104,7 +104,7 @@ test("failed generation stops preflight and prepared archives never fetch again"
   }
 });
 
-test("beta checks the SwiftPM mirror before signing and rejects a moved FFmpegBuild tag", async (t) => {
+test("beta checks upstream before signing and rejects a moved FFmpegBuild-SPM tag", async (t) => {
   const fetch = betaSteps.find((step) => step.id === "ffmpeg");
   assert.ok(fetch?.run);
   assert.ok(betaSteps.indexOf(fetch) < betaSteps.findIndex((step) => step.run?.includes("install-signing.sh")));
@@ -119,21 +119,17 @@ test("beta checks the SwiftPM mirror before signing and rejects a moved FFmpegBu
   commit();
   const revision = git("rev-parse", "HEAD");
   git("tag", "1.2.3");
-  await mkdir(join(dir, "Tuist/.swiftpm/configuration"), { recursive: true });
-  const location = execFileSync("jq", ["-er", '.pins[] | select(.identity == "ffmpegbuild") | .location', "Tuist/Package.resolved"],
+  await mkdir(join(dir, "Tuist"));
+  const location = execFileSync("jq", ["-er", '.pins[] | select(.identity == "ffmpegbuild-spm") | .location', "Tuist/Package.resolved"],
     { encoding: "utf8" }).trim();
-  const config = "Tuist/.swiftpm/configuration/mirrors.json";
-  const mirrors = await readFile(config, "utf8");
-  const mirror = "https://github.com/putdotio/FFmpegBuild";
-  assert.deepEqual(JSON.parse(mirrors).object, [{ original: location, mirror }]);
-  await writeFile(join(dir, config), mirrors);
+  assert.equal(location, "https://github.com/superuser404notfound/FFmpegBuild-SPM");
   await writeFile(join(dir, "Tuist/Package.resolved"), JSON.stringify({
-    pins: [{ identity: "ffmpegbuild", location, state: { version: "1.2.3", revision } }],
+    pins: [{ identity: "ffmpegbuild-spm", location, state: { version: "1.2.3", revision } }],
   }));
   const run = () => spawnSync("bash", ["-eo", "pipefail", "-c", fetch.run ?? ""], {
     cwd: dir, encoding: "utf8", env: {
       PATH: process.env.PATH, RUNNER_TEMP: dir, GIT_ALLOW_PROTOCOL: "file",
-      GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${dir}.insteadOf`, GIT_CONFIG_VALUE_0: mirror,
+      GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${dir}.insteadOf`, GIT_CONFIG_VALUE_0: location,
     },
   });
   const result = run();

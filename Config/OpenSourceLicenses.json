@@ -58,7 +58,7 @@
         "LICENSE"
       ]
     },
-    "ffmpegbuild": {
+    "ffmpegbuild-spm": {
       "name": "FFmpeg",
       "license": "LGPL-2.1-or-later; dav1d BSD-2-Clause, zimg WTFPL, libzvbi LGPL-2.0-or-later",
       "copyright": "Copyright © the FFmpeg, dav1d, zimg and libzvbi developers",

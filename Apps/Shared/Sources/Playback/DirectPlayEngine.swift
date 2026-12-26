@@ -58,6 +58,7 @@
 
   @MainActor
   protocol PutioDirectPlayTransport: AnyObject {
+    var wait: PutioVideoWaitModel { get }
     var onEngineRestart: (@MainActor (Double) -> Void)? { get set }
     var onReload: (@MainActor (PutioVideoTrackSelection?) -> Void)? { get set }
     func engineChanged(to engine: AetherEngine)
@@ -84,7 +85,19 @@
     private var generation: UInt64 = 0
     private var failureReported = false
     private var readyReported = false
-    private var switchingAudio = false
+    private var audioSwitch: Restart?
+
+    struct Restart {
+      let seconds: Double
+      let audio: Int?
+      let subtitle: Int?
+      let autoplay: Bool
+      let route: VideoRoute
+
+      var seekAfterLoad: Bool { !autoplay && route == .loopback && seconds > 0 }
+      var startPosition: Double? { seekAfterLoad ? nil : seconds }
+    }
+
     private var positionEstablished = false
     private var callbacks = PutioVideoPlayerCallbacks()
     private var source: PutioPlaybackSource?
@@ -108,7 +121,7 @@
     ) {
       generation &+= 1
       let playbackGeneration = generation
-      switchingAudio = false
+      audioSwitch = nil
       self.callbacks = callbacks
       self.source = source
       self.transport = transport
@@ -165,7 +178,7 @@
             positionReporter?.savePosition()
           case .ended:
             reportPlaybackEnded()
-          case .error where !switchingAudio:
+          case .error where audioSwitch == nil:
             reportFailure(Self.error(engine.errorInfo), generation: playbackGeneration)
           case .error:
             break
@@ -234,6 +247,7 @@
       options.autoplay = false
       options.preferredAudioLanguages = preferredAudioLanguages
       options.prepareNativeSubtitles = true
+      options.embeddedClosedCaptionPreference = .both
       let files = original?.fileSubtitles ?? []
       let labels = PutioTrackLabel.fileSubtitleTitles(
         files.map { ($0.languageCode, $0.language, $0.name) })
@@ -317,6 +331,10 @@
 
     private func reload() {
       guard let engine, generation > 0 else { return }
+      if let audioSwitch {
+        restart(at: audioSwitch.seconds)
+        return
+      }
       let playbackGeneration = generation
       loading?.cancel()
       loading = Task { @MainActor [weak self] in
@@ -337,28 +355,37 @@
       guard let engine, let source, generation > 0 else { return }
       let playbackGeneration = generation
       var options = options
-      options.autoplay = true
-      let audioTrack = engine.activeAudioTrackIndex
-      let subtitleTrack = engine.activeSubtitleTrackIndex
+      let restart =
+        audioSwitch
+        ?? Restart(
+          seconds: seconds, audio: engine.activeAudioTrackIndex,
+          subtitle: engine.activeSubtitleTrackIndex, autoplay: true, route: engine.videoRoute)
+      options.autoplay = restart.autoplay
+      audioSwitch = nil
       loading?.cancel()
       callbacks.onPlaybackRestarted()
       loading = Task { @MainActor [weak self] in
         do {
           try await engine.load(
-            url: source.url, startPosition: seconds, options: options,
-            audioSourceStreamIndex: audioTrack.map(Int32.init))
+            url: source.url, startPosition: restart.startPosition, options: options,
+            audioSourceStreamIndex: restart.audio.map(Int32.init))
         } catch is CancellationError {
           return
         } catch {
           self?.reportFailure(Self.error(engine.errorInfo), generation: playbackGeneration)
           return
         }
-        guard let self, generation == playbackGeneration else { return }
-        if let subtitleTrack {
+        guard let self, generation == playbackGeneration, !Task.isCancelled else { return }
+        if restart.seekAfterLoad {
+          await engine.seek(to: restart.seconds)
+          guard generation == playbackGeneration, !Task.isCancelled else { return }
+        }
+        if let subtitleTrack = restart.subtitle {
           engine.selectSubtitleTrack(index: subtitleTrack)
         } else {
           engine.clearSubtitle()
         }
+        if !restart.autoplay { transport?.wait.pausedReloadCompleted() }
         _ = positionReporter?.playbackRestarted()
       }
     }
@@ -372,14 +399,24 @@
       var options = options
       options.autoplay = engine.state == .playing
       let subtitleTrack = engine.activeSubtitleTrackIndex
+      let pending = Restart(
+        seconds: seconds, audio: previous, subtitle: subtitleTrack,
+        autoplay: options.autoplay, route: engine.videoRoute)
+      let startPosition = pending.startPosition
       loading?.cancel()
-      switchingAudio = true
+      audioSwitch = pending
       loading = Task { @MainActor [weak self] in
-        defer { if self?.generation == playbackGeneration { self?.switchingAudio = false } }
+        var succeeded = false
+        defer {
+          if self?.generation == playbackGeneration {
+            self?.audioSwitch = nil
+            finished(succeeded)
+          }
+        }
         let switched: Bool
         do {
           try await engine.load(
-            url: source.url, startPosition: seconds, options: options,
+            url: source.url, startPosition: startPosition, options: options,
             audioSourceStreamIndex: Int32(index))
           switched = engine.activeAudioTrackIndex == index
         } catch is CancellationError {
@@ -391,23 +428,27 @@
         if !switched {
           do {
             try await engine.load(
-              url: source.url, startPosition: seconds, options: options,
+              url: source.url, startPosition: startPosition, options: options,
               audioSourceStreamIndex: previous.map(Int32.init))
           } catch is CancellationError {
             return
           } catch {
-            switchingAudio = false
             reportFailure(Self.error(engine.errorInfo), generation: playbackGeneration)
             return
           }
           guard generation == playbackGeneration else { return }
+        }
+        if pending.seekAfterLoad {
+          await engine.seek(to: seconds)
+          guard generation == playbackGeneration, !Task.isCancelled else { return }
         }
         if let subtitleTrack {
           engine.selectSubtitleTrack(index: subtitleTrack)
         } else {
           engine.clearSubtitle()
         }
-        finished(switched)
+        if !pending.autoplay { transport?.wait.pausedReloadCompleted() }
+        succeeded = switched
       }
     }
 
@@ -415,7 +456,7 @@
       positionReporter?.stop()
       positionReporter = nil
       generation &+= 1
-      switchingAudio = false
+      audioSwitch = nil
       loading?.cancel()
       loading = nil
       observations.removeAll()

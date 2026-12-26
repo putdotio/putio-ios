@@ -285,6 +285,7 @@ struct PutioVideoPlaybackView: View {
       values.selectedAudioLanguage = selectedAudioLanguage
       values.shownSubtitleText = shownSubtitleText
       values.shownCaption = transport.shownCaption
+      values.directPlayRoute = transport.directPlayRoute
       values.selectedSubtitle = selectedSubtitle
       values.playbackPosition = observedPlaybackPosition
       values.playbackReachedEnd = playbackReachedEnd

@@ -6,6 +6,14 @@ import XCTest
 
 @MainActor
 final class PutioDirectPlaySubtitleStartTests: XCTestCase {
+  func testSwitchingCaptionServicesCanReuseACueID() {
+    let transport = PutioVideoTransport()
+    for text in ["Hello", "Merhaba"] {
+      transport.showCues([SubtitleCue(id: 0, startTime: 0, endTime: 5, body: .text(text))], at: 1)
+      XCTAssertEqual(transport.subtitleCues.first?.text, AttributedString(text))
+    }
+  }
+
   private let tracks = [
     TrackInfo(
       id: 2, name: "Turkish", codec: "subrip", language: "tur", isDefault: true, isForced: true),

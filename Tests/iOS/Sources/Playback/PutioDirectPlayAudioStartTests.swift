@@ -11,6 +11,22 @@ private final class AudioSelections {
 
 @MainActor
 final class PutioDirectPlayAudioStartTests: XCTestCase {
+  func testOnlyPausedLoopbackRestoresThePositionAfterLoading() {
+    for route in [VideoRoute.loopback, .software] {
+      for autoplay in [true, false] {
+        let restart = PutioDirectPlayCoordinator.Restart(
+          seconds: 17, audio: 1, subtitle: nil, autoplay: autoplay, route: route)
+        if route == .loopback && !autoplay {
+          XCTAssertNil(restart.startPosition)
+          XCTAssertTrue(restart.seekAfterLoad)
+        } else {
+          XCTAssertEqual(restart.startPosition, 17)
+          XCTAssertFalse(restart.seekAfterLoad)
+        }
+      }
+    }
+  }
+
   func testATurkishDeviceStartsTheTurkishTrackOverTheEnglishFileDefault() async throws {
     let started = try await startingAudio(preferring: ["tr-TR", "en-US"])
 
