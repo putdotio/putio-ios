@@ -28,22 +28,24 @@ test("every bundled package in the resolved graph gets one notice with its resol
   const sdk = JSON.parse(await readFile(join(root, "Packages/PutioCore/Package.resolved"), "utf8"));
   const sentry = await readFile(join(root, "Packages/SentrySDK/Package.swift"), "utf8");
   const tuist = JSON.parse(await readFile(join(root, "Tuist/Package.resolved"), "utf8"));
-  const pinned = (identity: string) =>
-    tuist.pins.find((pin: { identity: string }) => pin.identity === identity)?.state.version;
+  const pinned = (identity: string) => {
+    const { state } = tuist.pins.find((pin: { identity: string }) => pin.identity === identity);
+    return state.version ?? state.revision;
+  };
   assert.deepEqual(
     manifest.packages
       .filter((notice) => notice.version !== undefined)
       .map((notice) => `${notice.name} ${notice.version}`)
       .sort(),
     [
-      `AetherEngine ${/AetherEngine", exact: "([^"]+)"/.exec(await readFile(join(root, "Tuist/Package.swift"), "utf8"))?.[1]}`,
+      `AetherEngine ${/AetherEngine", (?:exact|revision): "([^"]+)"/.exec(await readFile(join(root, "Tuist/Package.swift"), "utf8"))?.[1]}`,
       `FFmpeg ${pinned("ffmpegbuild")}`,
       `Google Cast SDK ${/ios-(\d+\.\d+\.\d+)_/.exec(await readFile(join(root, "Packages/GoogleCastSDK/Package.swift"), "utf8"))?.[1]}`,
-      `Intercom ${/intercom-ios-sp", exact: "([^"]+)"/.exec(await readFile(join(root, "Tuist/Package.swift"), "utf8"))?.[1]}`,
+      `Intercom ${/intercom-ios-sp", (?:exact|revision): "([^"]+)"/.exec(await readFile(join(root, "Tuist/Package.swift"), "utf8"))?.[1]}`,
       `SMBClient ${pinned("smbclient")}`,
       `libdovi ${pinned("libdovi")}`,
       `Sentry ${/download\/([^/]+)\//.exec(sentry)?.[1]}`,
-      `putio-sdk-swift ${sdk.pins[0].state.version}`,
+      `putio-sdk-swift ${sdk.pins[0].state.version ?? sdk.pins[0].state.revision}`,
     ].sort(),
   );
 });
@@ -64,6 +66,28 @@ test("a notice for a package that is no longer resolved stops generation", async
     () => buildManifest(config(), resolved, vendored),
     /intercom-ios-sp has a notice but is not resolved/,
   );
+});
+
+test("exact revisions link to commits even when release tags use a v prefix", async () => {
+  const revision = "242fb1b527d044c71d677351d92e6531fdf310ac";
+  const pins = ["aetherengine", "putio-sdk-swift"].map((identity) => ({ identity, state: { revision } }));
+  const resolved = await resolveRepository(root);
+  for (const [identity, ref] of resolvedPins([JSON.stringify({ pins })])) resolved.set(identity, ref);
+  const { packages } = buildManifest(config(), resolved, vendored);
+  for (const name of ["AetherEngine", "putio-sdk-swift"]) {
+    const notice = packages.find((entry) => entry.name === name);
+    assert.equal(notice?.version, revision);
+    assert.ok(notice.source?.endsWith(`/tree/${revision}`));
+    assert.ok(notice.licenseText.includes(`/blob/${revision}/`));
+  }
+});
+
+test("branch pins, missing pins and malformed revisions stop generation", () => {
+  const revision = "a".repeat(40);
+  for (const state of [{ branch: "main", revision }, {}, { revision: "abc123" }, { revision: "z".repeat(40) }]) {
+    const file = JSON.stringify({ pins: [{ identity: "example", state }] });
+    assert.throws(() => resolvedPins([file]), /example is not pinned/);
+  }
 });
 
 test("one package resolved to two versions stops generation", () => {

@@ -28,11 +28,12 @@ export type LicenseManifest = {
 };
 
 type ResolvedFile = {
-  pins: { identity: string; state: { version?: string } }[];
+  pins: { identity: string; state: { version?: string; revision?: string; branch?: string } }[];
 };
 
 export const versionPlaceholder = "{version}";
 const versionPattern = /\d+\.\d+\.\d+/g;
+const commitPattern = /^[0-9a-f]{40}$/i;
 
 export const configPath = "Config/OpenSourceLicenses.json";
 export const outputPath = "Apps/iOS/Generated/OpenSourceLicenses.json";
@@ -117,7 +118,8 @@ const versionedLinks = (
   problems: string[],
 ): Notice => {
   const link = (url: string, field: string): string => {
-    const stamped = url.replaceAll(versionPlaceholder, version);
+    const template = commitPattern.test(version) ? url.replaceAll("/v{version}", "/{version}") : url;
+    const stamped = template.replaceAll(versionPlaceholder, version);
     const named = stamped.match(versionPattern) ?? [];
     if (new URL(url).hostname === "github.com" && !url.includes(versionPlaceholder)) {
       problems.push(`${identity}.${field} must name ${versionPlaceholder}`);
@@ -202,14 +204,17 @@ export const resolvedPins = (files: string[]): Map<string, string> => {
   const versions = new Map<string, string>();
   for (const file of files) {
     const resolved = JSON.parse(file) as ResolvedFile;
-    for (const pin of resolved.pins) {
-      if (pin.state.version === undefined)
-        throw new Error(`${pin.identity} is not pinned to a version`);
-      const pinned = versions.get(pin.identity);
-      if (pinned !== undefined && pinned !== pin.state.version) {
-        throw new Error(`${pin.identity} resolves to both ${pinned} and ${pin.state.version}`);
+    for (const { identity, state } of resolved.pins) {
+      const ref = state.version ?? state.revision;
+      if (state.branch !== undefined || typeof ref !== "string" || !ref.trim() ||
+          (state.version === undefined && !commitPattern.test(ref))) {
+        throw new Error(`${identity} is not pinned to a version or exact revision`);
       }
-      versions.set(pin.identity, pin.state.version);
+      const pinned = versions.get(identity);
+      if (pinned !== undefined && pinned !== ref) {
+        throw new Error(`${identity} resolves to both ${pinned} and ${ref}`);
+      }
+      versions.set(identity, ref);
     }
   }
   return versions;
