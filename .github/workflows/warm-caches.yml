@@ -56,7 +56,7 @@ jobs:
           path: |
             Tuist/.build
             !Tuist/.build/repositories
-          key: ${{ runner.os }}-tuist-build-v2-${{ hashFiles('mise.toml', 'Tuist/Package.swift', 'Tuist/Package.resolved', 'Packages/GoogleCastSDK/Package.swift', 'Packages/SentrySDK/Package.swift') }}
+          key: ${{ runner.os }}-tuist-build-v2-${{ hashFiles('mise.toml', 'Tuist/Package.swift', 'Tuist/Package.resolved', 'Tuist/.swiftpm/configuration/mirrors.json', 'Packages/GoogleCastSDK/Package.swift', 'Packages/SentrySDK/Package.swift') }}
 
       - name: Fetch dependencies
         if: steps.tuist-dependencies.outputs.cache-hit != 'true' || steps.swiftpm.outputs.cache-hit != 'true'

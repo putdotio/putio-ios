@@ -33,7 +33,7 @@ runs:
         path: |
           Tuist/.build
           !Tuist/.build/repositories
-        key: ${{ runner.os }}-tuist-build-v2-${{ hashFiles('mise.toml', 'Tuist/Package.swift', 'Tuist/Package.resolved', 'Packages/GoogleCastSDK/Package.swift', 'Packages/SentrySDK/Package.swift') }}
+        key: ${{ runner.os }}-tuist-build-v2-${{ hashFiles('mise.toml', 'Tuist/Package.swift', 'Tuist/Package.resolved', 'Tuist/.swiftpm/configuration/mirrors.json', 'Packages/GoogleCastSDK/Package.swift', 'Packages/SentrySDK/Package.swift') }}
 
     - name: Restore Tuist dependency cache
       id: tuist-dependencies-restore
@@ -43,7 +43,7 @@ runs:
         path: |
           Tuist/.build
           !Tuist/.build/repositories
-        key: ${{ runner.os }}-tuist-build-v2-${{ hashFiles('mise.toml', 'Tuist/Package.swift', 'Tuist/Package.resolved', 'Packages/GoogleCastSDK/Package.swift', 'Packages/SentrySDK/Package.swift') }}
+        key: ${{ runner.os }}-tuist-build-v2-${{ hashFiles('mise.toml', 'Tuist/Package.swift', 'Tuist/Package.resolved', 'Tuist/.swiftpm/configuration/mirrors.json', 'Packages/GoogleCastSDK/Package.swift', 'Packages/SentrySDK/Package.swift') }}
 
     # An exact hit is what tuist install would produce, so generation skips it.
     - name: Skip tuist install on an exact cache hit
