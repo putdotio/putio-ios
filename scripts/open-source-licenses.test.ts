@@ -38,7 +38,7 @@ test("every bundled package in the resolved graph gets one notice with its resol
       .map((notice) => `${notice.name} ${notice.version}`)
       .sort(),
     [
-      `AetherEngine ${/AetherEngine", (?:exact|revision): "([^"]+)"/.exec(await readFile(join(root, "Tuist/Package.swift"), "utf8"))?.[1]}`,
+      `AetherEngine ${/AetherEngine",\s*(?:exact|revision): "([^"]+)"/.exec(await readFile(join(root, "Tuist/Package.swift"), "utf8"))?.[1]}`,
       `FFmpeg ${pinned("ffmpegbuild-spm")}`,
       `Google Cast SDK ${/ios-(\d+\.\d+\.\d+)_/.exec(await readFile(join(root, "Packages/GoogleCastSDK/Package.swift"), "utf8"))?.[1]}`,
       `Intercom ${/intercom-ios-sp", (?:exact|revision): "([^"]+)"/.exec(await readFile(join(root, "Tuist/Package.swift"), "utf8"))?.[1]}`,

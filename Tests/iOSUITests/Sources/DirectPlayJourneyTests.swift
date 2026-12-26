@@ -58,14 +58,14 @@ final class DirectPlayJourneyTests: XCTestCase {
     waitForOriginal()
     let audio = element("video.audio-language")
     let subtitle = element("video.subtitle")
-    XCTAssertTrue(waitForValue(audio, "en"), "audio: \(audio.value ?? "")")
-    XCTAssertTrue(keepsValue(subtitle, "en"), "subtitle: \(subtitle.value ?? "")")
     let position = element("video.current-position")
     XCTAssertTrue(
       waitFor(NSPredicate(format: "value.intValue >= 2"), position, timeout: 15),
       "the original is not playing: \(position.value ?? "")")
     let playPause = element("video.play-pause")
     app.setVideoPlaying(false, with: playPause)
+    XCTAssertTrue(waitForValue(audio, "en"), "audio: \(audio.value ?? "")")
+    XCTAssertTrue(keepsValue(subtitle, "en"), "subtitle: \(subtitle.value ?? "")")
     let audioChip = element("video.chip.audio")
     XCTAssertTrue(waitForLabel(audioChip, "Audio: English"), audioChip.label)
     XCTAssertTrue(app.videoClose.exists)
@@ -98,8 +98,8 @@ final class DirectPlayJourneyTests: XCTestCase {
     let subtitlesChip = element("video.chip.subtitles")
     pickSubtitle(app.buttons["video.subtitles.off"], showing: subtitlesChip)
     XCTAssertTrue(waitForValue(subtitle, "off"), "subtitle: \(subtitle.value ?? "")")
-    let saved = Int(position.value as? String ?? "") ?? 0
-    XCTAssertGreaterThan(saved, 0)
+    let saved = try XCTUnwrap((position.value as? String).flatMap(Int.init))
+    XCTAssertGreaterThanOrEqual(saved, before + 9, "audio switch lost the seek on \(route)")
     app.closeVideo()
 
     openVideo(startingOver: false)

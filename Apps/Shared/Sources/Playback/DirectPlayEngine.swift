@@ -372,6 +372,8 @@
       let seconds = engine.currentTime
       var options = options
       options.autoplay = engine.state == .playing
+      let seekAfterLoad = !options.autoplay && engine.videoRoute == .loopback && seconds > 0
+      let startPosition = seekAfterLoad ? nil : seconds
       let subtitleTrack = engine.activeSubtitleTrackIndex
       loading?.cancel()
       switchingAudio = true
@@ -380,7 +382,7 @@
         let switched: Bool
         do {
           try await engine.load(
-            url: source.url, startPosition: seconds, options: options,
+            url: source.url, startPosition: startPosition, options: options,
             audioSourceStreamIndex: Int32(index))
           switched = engine.activeAudioTrackIndex == index
         } catch is CancellationError {
@@ -392,7 +394,7 @@
         if !switched {
           do {
             try await engine.load(
-              url: source.url, startPosition: seconds, options: options,
+              url: source.url, startPosition: startPosition, options: options,
               audioSourceStreamIndex: previous.map(Int32.init))
           } catch is CancellationError {
             return
@@ -402,6 +404,10 @@
             return
           }
           guard generation == playbackGeneration else { return }
+        }
+        if seekAfterLoad {
+          await engine.seek(to: seconds)
+          guard generation == playbackGeneration, !Task.isCancelled else { return }
         }
         if let subtitleTrack {
           engine.selectSubtitleTrack(index: subtitleTrack)
