@@ -20,8 +20,10 @@ while IFS= read -r argument; do
 done <<<"$settings"
 node scripts/beta.ts check-fonts
 
-pnpm install --frozen-lockfile
-./scripts/generate.sh
+if [[ "${PUTIO_BETA_PREPARED:-}" != 1 ]]; then
+  pnpm install --frozen-lockfile
+  ./scripts/generate.sh
+fi
 
 rm -rf "$output"
 mkdir -p "$output"

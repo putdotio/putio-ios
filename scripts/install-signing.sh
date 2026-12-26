@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
-  echo "usage: scripts/install-signing.sh <ios|tvos>" >&2
+  echo "usage: scripts/install-signing.sh <ios|tvos|both>" >&2
   exit 64
 fi
 platform="$1"
@@ -15,7 +15,11 @@ fail() {
 }
 
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-profiles="$(node "$scripts/beta.ts" profiles "$platform")"
+if [[ "$platform" == both ]]; then
+  profiles="$(node "$scripts/beta.ts" profiles ios && node "$scripts/beta.ts" profiles tvos)"
+else
+  profiles="$(node "$scripts/beta.ts" profiles "$platform")"
+fi
 
 umask 077
 work="$(mktemp -d "$RUNNER_TEMP/signing.XXXXXX")"

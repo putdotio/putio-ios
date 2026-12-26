@@ -95,29 +95,28 @@ jobs:
       expected_sha: ${{ inputs.expected_sha }}
       version: ${{ inputs.version }}
 
-  inputs:
-    name: Pick the build number
+  archive:
+    name: iOS and tvOS beta
     needs: ref
     if: needs.ref.outputs.sha != ''
     environment: release
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
+    timeout-minutes: 180
     permissions:
       actions: read
       contents: read
     outputs:
       build-number: ${{ steps.inputs.outputs.build-number }}
+      receipt: ${{ steps.ios.outputs.receipt || steps.tvos.outputs.receipt }}
+    env:
+      PUTIO_BETA_VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.ref.outputs.sha }}
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
-        with:
-          version: "2026.12.17"
-          cache_save: false
-          install_args: node
       - name: Require a version with no upload yet
         if: ${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}
         env:
@@ -131,68 +130,6 @@ jobs:
             echo "could not look up v$VERSION" >&2
             exit 1
           fi
-
-      - &checkpoint
-        id: checkpoint
-        if: ${{ !inputs.dry_run }}
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        env:
-          INPUT_PERMISSION-ACTIONS-VARIABLES: write
-        with: &app
-          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: ${{ github.event.repository.name }}
-          permission-contents: read
-      - name: Pick the build number
-        id: inputs
-        env:
-          CHECKPOINT_TOKEN: ${{ steps.checkpoint.outputs.token }}
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ needs.ref.outputs.sha }}
-          PUTIO_BETA_VERSION: ${{ inputs.version }}
-          BETA_GROUPS: ${{ inputs.groups }}
-          REPLACE_BUILD: ${{ inputs.replace_build }}
-          DRY_RUN: ${{ inputs.dry_run }}
-          NOTES_BASE: ${{ inputs.base }}
-        run: node scripts/beta-journal.ts begin >> "$GITHUB_OUTPUT"
-
-  archive:
-    outputs:
-      receipt: ${{ steps.delivery.outputs.receipt }}
-    name: ${{ matrix.name }} beta
-    needs: [ref, inputs]
-    if: needs.inputs.outputs.build-number != ''
-    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
-    environment: release
-    timeout-minutes: 90
-    permissions:
-      actions: read
-      contents: read
-    strategy:
-      max-parallel: 1
-      fail-fast: false
-      matrix:
-        include:
-          - platform: ios
-            name: iOS
-            asc-platform: IOS
-            dsyms: Putio
-          - platform: tvos
-            name: tvOS
-            asc-platform: TV_OS
-            dsyms: PutioTV
-    env:
-      PUTIO_BETA_PLATFORM: ${{ matrix.platform }}
-      PUTIO_BETA_VERSION: ${{ inputs.version }}
-      PUTIO_BETA_BUILD_NUMBER: ${{ needs.inputs.outputs.build-number }}
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.ref.outputs.sha }}
-          persist-credentials: false
 
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple/toolchain # zizmor: ignore[self-repository]
@@ -209,7 +146,41 @@ jobs:
             exit 1
           fi
 
+      - name: Prepare both platforms before reserving a build
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: url.file://${{ runner.temp }}/FFmpegBuild.git.insteadOf
+          GIT_CONFIG_VALUE_0: https://github.com/superuser404notfound/FFmpegBuild
+        run: |
+          pnpm install --frozen-lockfile
+          ./scripts/generate.sh
+          node scripts/beta.ts check-fonts
+
+      - id: reserve
+        if: ${{ !inputs.dry_run }}
+        uses: &mint actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        env: &write
+          INPUT_PERMISSION-ACTIONS-VARIABLES: write
+        with: &app
+          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
+      - name: Pick the build number
+        id: inputs
+        env:
+          CHECKPOINT_TOKEN: ${{ steps.reserve.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.ref.outputs.sha }}
+          BETA_GROUPS: ${{ inputs.groups }}
+          REPLACE_BUILD: ${{ inputs.replace_build }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          NOTES_BASE: ${{ inputs.base }}
+        run: node scripts/beta-journal.ts begin >> "$GITHUB_OUTPUT"
+
       - name: Install the App Store distribution identity
+        if: &building steps.inputs.outputs.build-number != ''
         env:
           APPLE_DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
           APPLE_DISTRIBUTION_P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
@@ -218,57 +189,109 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
           ASC_BYPASS_KEYCHAIN: "1"
-        run: ./scripts/install-signing.sh "$PUTIO_BETA_PLATFORM"
+        run: ./scripts/install-signing.sh both
 
-      - name: Archive, validate, and export
+      - name: Archive, validate, and export iOS
+        if: *building
         env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: url.file://${{ runner.temp }}/FFmpegBuild.git.insteadOf
-          GIT_CONFIG_VALUE_0: https://github.com/superuser404notfound/FFmpegBuild
+          PUTIO_BETA_PREPARED: "1"
+          PUTIO_BETA_BUILD_NUMBER: ${{ steps.inputs.outputs.build-number }}
           PUTIO_DEVELOPMENT_TEAM: ${{ secrets.PUTIO_DEVELOPMENT_TEAM }}
           PUTIO_SENTRY_DSN: ${{ secrets.PUTIO_SENTRY_DSN }}
-          PUTIO_INTERCOM_API_KEY: ${{ matrix.platform == 'ios' && secrets.PUTIO_INTERCOM_API_KEY || '' }}
-          PUTIO_INTERCOM_APP_ID: ${{ matrix.platform == 'ios' && secrets.PUTIO_INTERCOM_APP_ID || '' }}
-          PUTIO_CHROMECAST_RECEIVER_APP_ID: ${{ matrix.platform == 'ios' && secrets.PUTIO_CHROMECAST_RECEIVER_APP_ID || '' }}
+          PUTIO_INTERCOM_API_KEY: ${{ secrets.PUTIO_INTERCOM_API_KEY }}
+          PUTIO_INTERCOM_APP_ID: ${{ secrets.PUTIO_INTERCOM_APP_ID }}
+          PUTIO_CHROMECAST_RECEIVER_APP_ID: ${{ secrets.PUTIO_CHROMECAST_RECEIVER_APP_ID }}
         run: |
-          ./scripts/beta-archive.sh "$PUTIO_BETA_PLATFORM" "$PUTIO_BETA_VERSION" "$PUTIO_BETA_BUILD_NUMBER" "$RUNNER_TEMP/beta"
+          ./scripts/beta-archive.sh ios "$PUTIO_BETA_VERSION" "$PUTIO_BETA_BUILD_NUMBER" "$RUNNER_TEMP/beta/ios"
+          rm -rf "$RUNNER_TEMP/beta/ios/DerivedData"
 
-      - name: Keep the dSYMs
+      - name: Keep the iOS dSYMs
+        if: *building
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dsyms-${{ matrix.platform }}-${{ inputs.version }}-${{ needs.inputs.outputs.build-number }}
-          path: ${{ runner.temp }}/beta/dSYMs
+          name: dsyms-ios-${{ inputs.version }}-${{ steps.inputs.outputs.build-number }}
+          path: ${{ runner.temp }}/beta/ios/dSYMs
           if-no-files-found: error
           retention-days: 90
 
-      - name: Upload dSYMs to Sentry
-        if: ${{ !inputs.dry_run }}
+      - name: Upload iOS dSYMs to Sentry
+        if: &publish ${{ !inputs.dry_run && steps.inputs.outputs.build-number != '' }}
         continue-on-error: true
         timeout-minutes: 15
-        env:
+        env: &sentry
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          DSYMS: ${{ matrix.dsyms }}
-        run: |
-          read -ra apps <<< "$DSYMS"
-          mise run upload-dsyms "$RUNNER_TEMP/beta/dSYMs" "${apps[@]}"
+        run: mise run upload-dsyms "$RUNNER_TEMP/beta/ios/dSYMs" Putio
 
-      - *checkpoint
-      - name: Upload to TestFlight
-        id: delivery
-        if: ${{ !inputs.dry_run }}
+      - name: Archive, validate, and export tvOS
+        if: *building
         env:
-          CHECKPOINT_TOKEN: ${{ steps.checkpoint.outputs.token }}
+          PUTIO_BETA_PREPARED: "1"
+          PUTIO_BETA_BUILD_NUMBER: ${{ steps.inputs.outputs.build-number }}
+          PUTIO_DEVELOPMENT_TEAM: ${{ secrets.PUTIO_DEVELOPMENT_TEAM }}
+          PUTIO_SENTRY_DSN: ${{ secrets.PUTIO_SENTRY_DSN }}
+        run: ./scripts/beta-archive.sh tvos "$PUTIO_BETA_VERSION" "$PUTIO_BETA_BUILD_NUMBER" "$RUNNER_TEMP/beta/tvos"
+
+      - name: Keep the tvOS dSYMs
+        if: *building
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dsyms-tvos-${{ inputs.version }}-${{ steps.inputs.outputs.build-number }}
+          path: ${{ runner.temp }}/beta/tvos/dSYMs
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload tvOS dSYMs to Sentry
+        if: *publish
+        continue-on-error: true
+        timeout-minutes: 15
+        env: *sentry
+        run: mise run upload-dsyms "$RUNNER_TEMP/beta/tvos/dSYMs" PutioTV
+
+      - id: ios-token
+        if: *publish
+        uses: *mint
+        env: *write
+        with: *app
+      - name: Upload iOS to TestFlight
+        id: ios
+        if: *publish
+        env:
+          CHECKPOINT_TOKEN: ${{ steps.ios-token.outputs.token }}
+          PUTIO_BETA_BUILD_NUMBER: ${{ steps.inputs.outputs.build-number }}
           ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
           ASC_BYPASS_KEYCHAIN: "1"
-          ASC_PLATFORM: ${{ matrix.asc-platform }}
+          ASC_PLATFORM: IOS
           TEST_NOTES: ${{ inputs.notes }}
           BETA_GROUPS: ${{ inputs.groups }}
           SHA: ${{ needs.ref.outputs.sha }}
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/beta-journal.ts deliver "$RUNNER_TEMP/beta/$PUTIO_BETA_PLATFORM.ipa"
+        run: node scripts/beta-journal.ts deliver "$RUNNER_TEMP/beta/ios/ios.ipa"
+
+      - id: tvos-token
+        if: *publish
+        uses: *mint
+        env: *write
+        with: *app
+      - name: Upload tvOS to TestFlight
+        id: tvos
+        if: *publish
+        env:
+          CHECKPOINT_TOKEN: ${{ steps.tvos-token.outputs.token }}
+          PUTIO_BETA_BUILD_NUMBER: ${{ steps.inputs.outputs.build-number }}
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+          ASC_BYPASS_KEYCHAIN: "1"
+          ASC_PLATFORM: TV_OS
+          TEST_NOTES: ${{ inputs.notes }}
+          BETA_GROUPS: ${{ inputs.groups }}
+          SHA: ${{ needs.ref.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/beta-journal.ts deliver "$RUNNER_TEMP/beta/tvos/tvos.ipa"
 
       - name: Delete the signing keychain
         if: always() && env.PUTIO_SIGNING_KEYCHAIN != ''
@@ -295,7 +318,7 @@ jobs:
   tag:
     name: Tag the uploaded commit
     if: ${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}
-    needs: [ref, inputs, archive]
+    needs: [ref, archive]
     runs-on: ubuntu-26.04
     environment: release
     timeout-minutes: 5
@@ -322,7 +345,7 @@ jobs:
           CHECKPOINT_TOKEN: ${{ steps.checkpoint.outputs.token }}
           SHA: ${{ needs.ref.outputs.sha }}
           PUTIO_BETA_VERSION: ${{ inputs.version }}
-          PUTIO_BETA_BUILD_NUMBER: ${{ needs.inputs.outputs.build-number }}
+          PUTIO_BETA_BUILD_NUMBER: ${{ needs.archive.outputs.build-number }}
         run: node scripts/beta-journal.ts candidate
       - name: Mint a putio-ci token for tagging
         id: token
@@ -338,7 +361,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           VERSION: ${{ inputs.version }}
-          BUILD_NUMBER: ${{ needs.inputs.outputs.build-number }}
+          BUILD_NUMBER: ${{ needs.archive.outputs.build-number }}
           SHA: ${{ needs.ref.outputs.sha }}
         run: |
           tag="v$VERSION"
