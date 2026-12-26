@@ -38,6 +38,14 @@ private final class ReportedPositions {
 /// fixtures over loopback HTTP.
 @MainActor
 final class TVPlaybackTests: XCTestCase {
+  func testSwitchingCaptionServicesCanReuseACueID() {
+    let transport = TVDirectTransport()
+    for text in ["Hello", "Merhaba"] {
+      transport.showCues([SubtitleCue(id: 0, startTime: 0, endTime: 5, body: .text(text))], at: 1)
+      XCTAssertEqual(transport.subtitleCues.first?.text, AttributedString(text))
+    }
+  }
+
   private let viewport = CGSize(width: 1920, height: 1080)
 
   /// The system player titles its transport bar and Info panel from the

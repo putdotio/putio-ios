@@ -833,10 +833,9 @@ final class PutioVideoTransport {
     engine.setNativeSubtitleSelected(track: native)
   }
 
-  private func showCues(_ cues: [SubtitleCue], at time: Double) {
+  func showCues(_ cues: [SubtitleCue], at time: Double) {
     engineCues = (cues, time)
     let showing = PutioEngineTracks.showing(cues, at: time, delay: subtitleTiming.seconds)
-    guard showing.map(\.id) != subtitleCues.map(\.id) else { return }
     showCaption(showing.map(PutioVideoCue.init), at: time)
   }
 
