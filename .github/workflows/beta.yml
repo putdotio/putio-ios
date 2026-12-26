@@ -134,16 +134,15 @@ jobs:
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple/toolchain # zizmor: ignore[self-repository]
 
-      - name: Verify the pinned FFmpegBuild mirror tag
+      - name: Verify the pinned FFmpegBuild-SPM tag
         id: ffmpeg
         run: |
-          pin=$(jq -ce '.pins[] | select(.identity == "ffmpegbuild")' Tuist/Package.resolved)
-          mirror=$(jq -er --arg original "$(jq -er '.location' <<< "$pin")" \
-            '.object[] | select(.original == $original) | .mirror' Tuist/.swiftpm/configuration/mirrors.json)
+          pin=$(jq -ce '.pins[] | select(.identity == "ffmpegbuild-spm")' Tuist/Package.resolved)
+          upstream=$(jq -er '.location' <<< "$pin")
           tag="refs/tags/$(jq -er '.state.version' <<< "$pin")"
-          revision=$(git ls-remote --exit-code --refs "$mirror" "$tag" | cut -f1)
+          revision=$(git ls-remote --exit-code --refs "$upstream" "$tag" | cut -f1)
           if [[ "$revision" != "$(jq -er '.state.revision' <<< "$pin")" ]]; then
-            echo "::error::FFmpegBuild tag differs from Tuist/Package.resolved"
+            echo "::error::FFmpegBuild-SPM tag differs from Tuist/Package.resolved"
             exit 1
           fi
 
