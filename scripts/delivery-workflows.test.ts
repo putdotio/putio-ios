@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -60,6 +60,47 @@ test("beta archives restore no verification caches", async () => {
   const steps = [...(archive.steps ?? []), ...action.runs.steps];
   assert.deepEqual(steps.filter((step) => step.uses?.startsWith("actions/cache")), []);
   assert.equal(steps.find((step) => step.uses?.startsWith("jdx/mise-action@"))?.with?.cache, "${{ inputs.cache }}");
+});
+
+test("beta fetches only the locked FFmpegBuild tag before signing and rejects a moved tag", async (t) => {
+  const fetch = betaSteps.find((step) => step.id === "ffmpeg");
+  assert.ok(fetch?.run);
+  assert.ok(betaSteps.indexOf(fetch) < betaSteps.findIndex((step) => step.run?.includes("install-signing.sh")));
+  const archive = betaSteps.find((step) => step.run?.includes("beta-archive.sh"));
+  const dir = await mkdtemp(join(tmpdir(), "beta-dependencies-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync("git", args, {
+    cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null" },
+  }).trim();
+  git("init", "-q");
+  const commit = () => git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "--allow-empty", "-qm", "fixture");
+  commit();
+  commit();
+  const revision = git("rev-parse", "HEAD");
+  git("tag", "1.2.3");
+  await mkdir(join(dir, "Tuist"));
+  const location = execFileSync("jq", ["-er", '.pins[] | select(.identity == "ffmpegbuild") | .location', "Tuist/Package.resolved"],
+    { encoding: "utf8" }).trim();
+  await writeFile(join(dir, "Tuist/Package.resolved"), JSON.stringify({
+    pins: [{ identity: "ffmpegbuild", location, state: { version: "1.2.3", revision } }],
+  }));
+  const run = (temp: string) => spawnSync("bash", ["-eo", "pipefail", "-c", fetch.run ?? ""], {
+    cwd: dir, encoding: "utf8", env: {
+      PATH: process.env.PATH, RUNNER_TEMP: temp, GIT_ALLOW_PROTOCOL: "file",
+      GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${dir}.insteadOf`, GIT_CONFIG_VALUE_0: location,
+    },
+  });
+  const result = run(dir);
+  assert.equal(result.status, 0, result.stderr);
+  const env = archive?.env;
+  const mirror = execFileSync("git", ["ls-remote", location, "HEAD"], { encoding: "utf8", env: {
+    PATH: process.env.PATH, GIT_ALLOW_PROTOCOL: "file", GIT_CONFIG_COUNT: env?.GIT_CONFIG_COUNT,
+    GIT_CONFIG_KEY_0: env?.GIT_CONFIG_KEY_0?.replace("${{ runner.temp }}", dir), GIT_CONFIG_VALUE_0: env?.GIT_CONFIG_VALUE_0,
+  } });
+  assert.equal(mirror.trim(), `${revision}\tHEAD`);
+  assert.equal(git("-C", "FFmpegBuild.git", "rev-list", "--count", "--all"), "1");
+  git("tag", "-f", "1.2.3", "HEAD^");
+  assert.equal(run(join(dir, "retry")).status, 1);
 });
 
 test("a manual nightly cannot queue a writer, mint signing credentials or notify Slack", () => {
