@@ -69,8 +69,9 @@ final class DirectPlayJourneyTests: XCTestCase {
     let audioChip = element("video.chip.audio")
     XCTAssertTrue(waitForLabel(audioChip, "Audio: English"), audioChip.label)
     XCTAssertTrue(app.videoClose.exists)
-    XCTAssertFalse(
-      element("video.airplay").exists, "AirPlay shows on the engine's software route")
+    let route = try XCTUnwrap(element("video.direct-route").value as? String)
+    XCTAssertTrue(["software", "loopback"].contains(route), "unexpected route: \(route)")
+    XCTAssertEqual(element("video.airplay").exists, route == "loopback", "route: \(route)")
     screenshot("runtime-direct-play-controls")
 
     let before = Int(position.value as? String ?? "") ?? 0

@@ -220,6 +220,9 @@ final class PutioVideoTransport {
 
   @ObservationIgnored private var player: AVPlayer?
   @ObservationIgnored private var engine: AetherEngine?
+  #if DEBUG
+    var directPlayRoute: String? { engine?.videoRoute.rawValue }
+  #endif
   @ObservationIgnored private var engineObservations: Set<AnyCancellable> = []
   @ObservationIgnored private var engineRoute: (VideoRoute, ObjectIdentifier?)?
   @ObservationIgnored private var attachment: UInt64 = 0

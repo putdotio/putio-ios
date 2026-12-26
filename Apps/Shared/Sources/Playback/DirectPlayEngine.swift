@@ -234,6 +234,7 @@
       options.autoplay = false
       options.preferredAudioLanguages = preferredAudioLanguages
       options.prepareNativeSubtitles = true
+      options.embeddedClosedCaptionPreference = .both
       let files = original?.fileSubtitles ?? []
       let labels = PutioTrackLabel.fileSubtitleTitles(
         files.map { ($0.languageCode, $0.language, $0.name) })
