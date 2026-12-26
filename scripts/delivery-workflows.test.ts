@@ -205,6 +205,16 @@ test("only a new journal receipt can announce a build or public release", async 
   assert.doesNotMatch(JSON.stringify([submit, beta.jobs.tag]), /actions\/notify@/);
 });
 
+test("each archive retains its own symbols even if the next archive fails", () => {
+  for (const platform of ["ios", "tvos"]) {
+    const start = betaSteps.findIndex((step) => step.run?.includes(`beta-archive.sh ${platform}`));
+    const end = betaSteps.findIndex((step, index) => index > start && /beta-archive.sh|beta-journal.ts deliver/.test(step.run ?? ""));
+    const steps = betaSteps.slice(start + 1, end);
+    assert.ok(steps.some((step) => step.with?.path === `\${{ runner.temp }}/beta/${platform}/dSYMs`));
+    assert.ok(steps.some((step) => step.run?.includes(`upload-dsyms "$RUNNER_TEMP/beta/${platform}/dSYMs"`)));
+  }
+});
+
 test("a beta dry run archives both apps without minting tokens or publishing", () => {
   assert.equal(beta.on.workflow_dispatch?.inputs?.dry_run?.default, true);
   const uploads = betaSteps.filter((step) => /beta-journal.ts deliver|upload-dsyms/.test(step.run ?? ""));

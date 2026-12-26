@@ -205,22 +205,13 @@ jobs:
           ./scripts/beta-archive.sh ios "$PUTIO_BETA_VERSION" "$PUTIO_BETA_BUILD_NUMBER" "$RUNNER_TEMP/beta/ios"
           rm -rf "$RUNNER_TEMP/beta/ios/DerivedData"
 
-      - name: Archive, validate, and export tvOS
-        if: *building
-        env:
-          PUTIO_BETA_PREPARED: "1"
-          PUTIO_BETA_BUILD_NUMBER: ${{ steps.inputs.outputs.build-number }}
-          PUTIO_DEVELOPMENT_TEAM: ${{ secrets.PUTIO_DEVELOPMENT_TEAM }}
-          PUTIO_SENTRY_DSN: ${{ secrets.PUTIO_SENTRY_DSN }}
-        run: ./scripts/beta-archive.sh tvos "$PUTIO_BETA_VERSION" "$PUTIO_BETA_BUILD_NUMBER" "$RUNNER_TEMP/beta/tvos"
-
-      - name: Keep the dSYMs
+      - name: Keep the iOS dSYMs
         if: *building
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dsyms-${{ inputs.version }}-${{ steps.inputs.outputs.build-number }}
-          path: ${{ runner.temp }}/beta/*/dSYMs
+          name: dsyms-ios-${{ inputs.version }}-${{ steps.inputs.outputs.build-number }}
+          path: ${{ runner.temp }}/beta/ios/dSYMs
           if-no-files-found: error
           retention-days: 90
 
@@ -231,6 +222,25 @@ jobs:
         env: &sentry
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: mise run upload-dsyms "$RUNNER_TEMP/beta/ios/dSYMs" Putio
+
+      - name: Archive, validate, and export tvOS
+        if: *building
+        env:
+          PUTIO_BETA_PREPARED: "1"
+          PUTIO_BETA_BUILD_NUMBER: ${{ steps.inputs.outputs.build-number }}
+          PUTIO_DEVELOPMENT_TEAM: ${{ secrets.PUTIO_DEVELOPMENT_TEAM }}
+          PUTIO_SENTRY_DSN: ${{ secrets.PUTIO_SENTRY_DSN }}
+        run: ./scripts/beta-archive.sh tvos "$PUTIO_BETA_VERSION" "$PUTIO_BETA_BUILD_NUMBER" "$RUNNER_TEMP/beta/tvos"
+
+      - name: Keep the tvOS dSYMs
+        if: *building
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dsyms-tvos-${{ inputs.version }}-${{ steps.inputs.outputs.build-number }}
+          path: ${{ runner.temp }}/beta/tvos/dSYMs
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Upload tvOS dSYMs to Sentry
         if: *publish
