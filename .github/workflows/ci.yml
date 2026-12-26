@@ -310,6 +310,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Only the test lanes compare snapshots, which are most of the download.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !__Snapshots__/
 
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
@@ -365,6 +370,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/Tests/tvOS/Sources/__Snapshots__/
 
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
@@ -396,6 +405,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !__Snapshots__/
 
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
@@ -417,6 +430,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !__Snapshots__/
 
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
