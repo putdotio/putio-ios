@@ -84,7 +84,19 @@
     private var generation: UInt64 = 0
     private var failureReported = false
     private var readyReported = false
-    private var audioSwitch: (seconds: Double, audio: Int?, subtitle: Int?)?
+    private var audioSwitch: Restart?
+
+    struct Restart {
+      let seconds: Double
+      let audio: Int?
+      let subtitle: Int?
+      let autoplay: Bool
+      let route: VideoRoute
+
+      var seekAfterLoad: Bool { !autoplay && route == .loopback && seconds > 0 }
+      var startPosition: Double? { seekAfterLoad ? nil : seconds }
+    }
+
     private var positionEstablished = false
     private var callbacks = PutioVideoPlayerCallbacks()
     private var source: PutioPlaybackSource?
@@ -342,25 +354,32 @@
       guard let engine, let source, generation > 0 else { return }
       let playbackGeneration = generation
       var options = options
-      options.autoplay = true
-      let audioTrack = audioSwitch.map(\.audio) ?? engine.activeAudioTrackIndex
-      let subtitleTrack = audioSwitch.map(\.subtitle) ?? engine.activeSubtitleTrackIndex
+      let restart =
+        audioSwitch
+        ?? Restart(
+          seconds: seconds, audio: engine.activeAudioTrackIndex,
+          subtitle: engine.activeSubtitleTrackIndex, autoplay: true, route: engine.videoRoute)
+      options.autoplay = restart.autoplay
       audioSwitch = nil
       loading?.cancel()
       callbacks.onPlaybackRestarted()
       loading = Task { @MainActor [weak self] in
         do {
           try await engine.load(
-            url: source.url, startPosition: seconds, options: options,
-            audioSourceStreamIndex: audioTrack.map(Int32.init))
+            url: source.url, startPosition: restart.startPosition, options: options,
+            audioSourceStreamIndex: restart.audio.map(Int32.init))
         } catch is CancellationError {
           return
         } catch {
           self?.reportFailure(Self.error(engine.errorInfo), generation: playbackGeneration)
           return
         }
-        guard let self, generation == playbackGeneration else { return }
-        if let subtitleTrack {
+        guard let self, generation == playbackGeneration, !Task.isCancelled else { return }
+        if restart.seekAfterLoad {
+          await engine.seek(to: restart.seconds)
+          guard generation == playbackGeneration, !Task.isCancelled else { return }
+        }
+        if let subtitleTrack = restart.subtitle {
           engine.selectSubtitleTrack(index: subtitleTrack)
         } else {
           engine.clearSubtitle()
@@ -377,11 +396,13 @@
       let seconds = engine.currentTime
       var options = options
       options.autoplay = engine.state == .playing
-      let seekAfterLoad = !options.autoplay && engine.videoRoute == .loopback && seconds > 0
-      let startPosition = seekAfterLoad ? nil : seconds
       let subtitleTrack = engine.activeSubtitleTrackIndex
+      let pending = Restart(
+        seconds: seconds, audio: previous, subtitle: subtitleTrack,
+        autoplay: options.autoplay, route: engine.videoRoute)
+      let startPosition = pending.startPosition
       loading?.cancel()
-      audioSwitch = (seconds, previous, subtitleTrack)
+      audioSwitch = pending
       loading = Task { @MainActor [weak self] in
         var succeeded = false
         defer {
@@ -415,7 +436,7 @@
           }
           guard generation == playbackGeneration else { return }
         }
-        if seekAfterLoad {
+        if pending.seekAfterLoad {
           await engine.seek(to: seconds)
           guard generation == playbackGeneration, !Task.isCancelled else { return }
         }
