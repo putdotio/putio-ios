@@ -8,14 +8,8 @@ final class FilesBrowserJourneyTests: XCTestCase {
     try super.setUpWithError()
     continueAfterFailure = false
     app = XCUIApplication()
-    if name.contains("testLocalFiles") {
-      app.launchArguments = try LocalFiles().arguments
-      return
-    }
-    app.launchArguments = [
-      "--putio-harness-scenario",
-      "files-browser",
-    ]
+    guard !name.contains("testLocalFiles") else { return }
+    app.launchArguments = ["--putio-harness-scenario", "files-browser"]
     app.launchEnvironment["PUTIO_HARNESS_MEDIA_BASE_URL"] = try XCTUnwrap(
       ProcessInfo.processInfo.environment["PUTIO_HARNESS_MEDIA_BASE_URL"]
     )
@@ -24,6 +18,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
   @MainActor
   func testLocalFiles() async throws {
     let world = try LocalFiles()
+    app.launchArguments = world.arguments
     let file = element(identifier: "files.item.11")
     let folder = element(identifier: "files.item.10")
     let trash = element(identifier: "trash.item.11").firstMatch
