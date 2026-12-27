@@ -604,6 +604,12 @@ final class FilesBrowserJourneyTests: XCTestCase {
     back?.tap()
   }
 
+  private func tapSeededSignIn(_ signIn: XCUIElement) {
+    XCTAssertTrue(signIn.appears(within: 10), "sign-in screen never appeared")
+    XCTAssertTrue(signIn.becomesTappable(within: 10), "sign-in action never became tappable")
+    signIn.tap()
+  }
+
   private func openSeasonFolder() {
     let signIn = element(identifier: "auth.sign-in")
     let harness = element(identifier: "files.item.410")
@@ -613,7 +619,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     while !signIn.exists, !harness.exists, !seasonRow.exists, !season.exists, Date.now < deadline {
       _ = season.appears(within: 0.5)
     }
-    if signIn.exists { signIn.tap() }
+    if signIn.exists { tapSeededSignIn(signIn) }
     if !season.exists {
       if !seasonRow.exists {
         XCTAssertTrue(waitUntilHittable(harness, timeout: 10), "seeded folder never appeared")
@@ -2013,8 +2019,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
   func testRenamingAndDeletingOpenFolderReconcilesOtherTabs() {
     app.launch()
     let signIn = element(identifier: "auth.sign-in")
-    XCTAssertTrue(signIn.appears(within: 10))
-    signIn.tap()
+    tapSeededSignIn(signIn)
     XCTAssertTrue(element(identifier: "files.screen.0").appears(within: 10))
     app.buttons["Search"].tap()
     let search = app.searchFields.firstMatch
