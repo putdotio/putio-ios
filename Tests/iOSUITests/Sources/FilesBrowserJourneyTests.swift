@@ -2082,14 +2082,13 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Nothing matches"].appears(within: 10))
     XCTAssertFalse(folderResult.exists, "search kept the deleted folder")
     XCTAssertFalse(element(identifier: "files.search-item.411").exists)
-    app.buttons["Files"].tap()
+    let close = app.buttons["Close"]
+    if close.exists { close.tap() }
+    let files = app.buttons["Files"]
+    XCTAssertTrue(files.becomesTappable(within: 5))
+    files.tap()
     XCTAssertTrue(element(identifier: "files.screen.0").appears(within: 5))
-    app.buttons["Account"].tap()
-    let signOut = app.revealed("auth.sign-out")
-    XCTAssertTrue(signOut.appears(within: 5))
-    signOut.tap()
-    app.confirmSignOut()
-    XCTAssertTrue(signIn.appears(within: 10))
+    signOutFromAccount()
   }
 
   func testSearchFiltersGroupsAndResultMenu() {
