@@ -2,6 +2,23 @@ import Testing
 
 @testable import PutioHarnessKit
 
+@Test(arguments: [true, false])
+func localFilesReportsJourneyAndLogFailures(unreadable: Bool) {
+  let journey = Result<Void, Error>.failure(HarnessFailure("restore failed"))
+  do {
+    try finishLocalFilesJourney(journey) {
+      if unreadable { throw HarnessFailure("log unavailable") }
+      return ProcessOutput(status: 0, stdout: "invalid json", stderr: "")
+    }
+    Issue.record("the failed journey passed")
+  } catch {
+    let message = String(describing: error)
+    #expect(message.contains("restore failed"))
+    #expect(message.contains("putemu log:"))
+    if unreadable { #expect(message.contains("log unavailable")) }
+  }
+}
+
 @Test(arguments: [HarnessPlatform.ios, .tvos])
 func localFilesUsesOneSimulator(_ platform: HarnessPlatform) throws {
   let arguments = ["journey", "--platform", platform.rawValue, "--scenario", "local-files"]

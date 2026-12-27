@@ -33,17 +33,26 @@ func withLocalFilesServer<T>(
   output.readabilityHandler = { handle in
     if handle.availableData.isEmpty { handle.readabilityHandler = nil }
   }
-  let result = Result { try run(localPort) }
-  let log = try runner.checked(
-    "putemu", ["log", "--port", String(localPort), "--json"], context: "read local files traffic")
-  let requests = try log.stdout.split(separator: "\n").map {
-    try JSONDecoder().decode(LocalFilesRequest.self, from: Data($0.utf8))
+  return try finishLocalFilesJourney(Result { try run(localPort) }) {
+    try runner.checked(
+      "putemu", ["log", "--port", String(localPort), "--json"], context: "read local files traffic")
   }
+}
+
+func finishLocalFilesJourney<T>(
+  _ result: Result<T, Error>, readLog: () throws -> ProcessOutput
+) throws -> T {
   do {
+    let log = try readLog()
     guard log.stderr.isEmpty else { throw HarnessFailure("incomplete putemu log") }
+    let requests = try log.stdout.split(separator: "\n").map {
+      try JSONDecoder().decode(LocalFilesRequest.self, from: Data($0.utf8))
+    }
     try LocalFilesRequest.check(requests)
   } catch {
-    if case .failure(let failure) = result { throw HarnessFailure("\(error)\n\(failure)") }
+    if case .failure(let failure) = result {
+      throw HarnessFailure("\(failure)\nputemu log: \(error)")
+    }
     throw error
   }
   return try result.get()
