@@ -418,7 +418,7 @@ let project = Project(
       bundleId: "io.put.dev.ios.uitests",
       deploymentTargets: .iOS("26.0"),
       infoPlist: .default,
-      buildableFolders: ["Tests/iOSUITests/Sources"],
+      buildableFolders: ["Tests/iOSUITests/Sources", "Tests/Shared/LocalFiles"],
       dependencies: [
         .target(name: "Putio")
       ]
@@ -540,7 +540,7 @@ let project = Project(
       bundleId: "io.put.dev.tvos.uitests",
       deploymentTargets: .tvOS("26.0"),
       infoPlist: .default,
-      buildableFolders: ["Tests/tvOSUITests/Sources"],
+      buildableFolders: ["Tests/tvOSUITests/Sources", "Tests/Shared/LocalFiles"],
       dependencies: [
         .target(name: "PutioTV")
       ]

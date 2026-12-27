@@ -16,8 +16,10 @@
 
     static let current: LocalServer? = {
       do {
-        return try open(
+        let server = try open(
           HarnessLaunch.arguments, install: .standard, name: Bundle.main.bundleIdentifier!)
+        if server != nil { URLProtocol.registerClass(LocalNetworkGuard.self) }
+        return server
       } catch {
         fatalError("\(error)")
       }
@@ -64,10 +66,38 @@
         origin: "http://\(host):\(port)", token: value(of: tokenArgument, in: arguments))
     }
 
+    func allows(_ url: URL) -> Bool {
+      url.scheme == "http" && url.user == nil && url.password == nil
+        && url.host == URL(string: origin)?.host && url.port == URL(string: origin)?.port
+    }
+
+    func session() -> URLSession {
+      let configuration = URLSessionConfiguration.ephemeral
+      configuration.protocolClasses = [LocalNetworkGuard.self]
+      return URLSession(configuration: configuration)
+    }
+
     private static func value(of name: String, in arguments: [String]) -> String? {
       guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1)
       else { return nil }
       return arguments[index + 1]
     }
+  }
+
+  private final class LocalNetworkGuard: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool {
+      guard let server = LocalServer.current, let url = request.url,
+        let scheme = url.scheme, ["http", "https", "ws", "wss"].contains(scheme.lowercased())
+      else { return false }
+      return !server.allows(url)
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+      fatalError("Local server blocked a request outside the selected origin")
+    }
+
+    override func stopLoading() {}
   }
 #endif

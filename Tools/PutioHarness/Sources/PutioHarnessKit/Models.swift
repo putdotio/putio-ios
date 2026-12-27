@@ -121,6 +121,7 @@ public enum CaptureScenario: String, CaseIterable, Equatable, Sendable {
 }
 
 public enum JourneyScenario: String, CaseIterable, Equatable, Sendable {
+  case localFiles = "local-files"
   case filesBrowser = "files-browser"
   case deviceSignIn = "device-sign-in"
   case liveFilesBrowser = "live-files-browser"
@@ -129,6 +130,7 @@ public enum JourneyScenario: String, CaseIterable, Equatable, Sendable {
 
   var fixtureSet: String {
     switch self {
+    case .localFiles: "putemu-0.10.1-local-files-v1"
     case .filesBrowser: "seeded-runtime-loop-v5"
     case .deviceSignIn: "seeded-device-sign-in-v4"
     case .liveFilesBrowser: "live-devs-auto-fixture-folder-v1"
@@ -137,10 +139,11 @@ public enum JourneyScenario: String, CaseIterable, Equatable, Sendable {
     }
   }
 
-  public var platform: HarnessPlatform {
+  public var platforms: [HarnessPlatform] {
     switch self {
-    case .filesBrowser, .liveFilesBrowser, .liveDownloads: .ios
-    case .deviceSignIn, .liveDeviceSignIn: .tvos
+    case .localFiles: [.ios, .tvos]
+    case .filesBrowser, .liveFilesBrowser, .liveDownloads: [.ios]
+    case .deviceSignIn, .liveDeviceSignIn: [.tvos]
     }
   }
 

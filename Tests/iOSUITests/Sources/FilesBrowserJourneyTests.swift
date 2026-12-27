@@ -8,6 +8,10 @@ final class FilesBrowserJourneyTests: XCTestCase {
     try super.setUpWithError()
     continueAfterFailure = false
     app = XCUIApplication()
+    if ProcessInfo.processInfo.environment["PUTIO_LOCAL_PORT"] != nil {
+      app.launchArguments = try LocalFiles().arguments
+      return
+    }
     app.launchArguments = [
       "--putio-harness-scenario",
       "files-browser",
@@ -15,6 +19,60 @@ final class FilesBrowserJourneyTests: XCTestCase {
     app.launchEnvironment["PUTIO_HARNESS_MEDIA_BASE_URL"] = try XCTUnwrap(
       ProcessInfo.processInfo.environment["PUTIO_HARNESS_MEDIA_BASE_URL"]
     )
+  }
+
+  @MainActor
+  func testLocalFiles() async throws {
+    let world = try LocalFiles()
+    let file = element(identifier: "files.item.11")
+    let folder = element(identifier: "files.item.10")
+    let trash = element(identifier: "trash.item.11").firstMatch
+    app.launch()
+    XCTAssertTrue(file.appears(within: 20))
+    openContextMenu(for: file, actionLabel: "Move").tap()
+    let destination = element(identifier: "files.move-folder.10")
+    XCTAssertTrue(destination.becomesTappable(within: 10))
+    destination.tap()
+    let move = app.buttons["Move to Films"]
+    XCTAssertTrue(move.becomesTappable(within: 10))
+    move.tap()
+    XCTAssertTrue(file.disappears(within: 10))
+    XCTAssertTrue(folder.becomesTappable(within: 10))
+    folder.tap()
+    XCTAssertTrue(file.appears(within: 10))
+    try await world.check(inTrash: false)
+    openContextMenu(for: file, actionLabel: "Move to trash").tap()
+    XCTAssertTrue(app.staticTexts["Moved to trash"].appears(within: 10))
+    XCTAssertTrue(file.disappears(within: 10))
+    app.openTab("Account")
+    app.revealed("account.trash").tap()
+
+    func restore() {
+      XCTAssertTrue(trash.becomesHittable(within: 10))
+      openLeadingSwipe(on: trash)
+      let button = app.buttons["trash.restore.11"]
+      XCTAssertTrue(button.becomesTappable(within: 5))
+      button.tap()
+    }
+    restore()
+    XCTAssertTrue(app.staticTexts["Restore couldn’t start"].appears(within: 10))
+    XCTAssertTrue(trash.appears(within: 10))
+    addScreenshot(named: "local-refused")
+    try await world.check(inTrash: true)
+    restore()
+    XCTAssertTrue(app.staticTexts["Restore started"].appears(within: 10))
+    XCTAssertTrue(app.staticTexts["Your trash is empty"].appears(within: 10))
+    app.terminate()
+    app.launch()
+    let films = element(identifier: "files.screen.10")
+    if folder.appears(before: [films], within: 20) {
+      XCTAssertFalse(file.exists)
+      folder.tap()
+    }
+    XCTAssertTrue(films.appears(within: 10))
+    try await world.verifyRestored(in: app)
+    addScreenshot(named: "local-restored")
+    app.terminate()
   }
 
   func testRunnableAlphaLoop() {
