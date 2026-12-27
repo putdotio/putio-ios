@@ -901,21 +901,8 @@ public struct SimulatorHarness {
     if scenario == .deviceSignIn {
       return try deviceSignInJourney(runID: runID, sourceRevision: sourceRevision, only: only)
     }
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try regenerateWorkspace()
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try requireGeneratedWorkspace()
-    try fileManager.createDirectory(at: context.derivedData, withIntermediateDirectories: true)
-
-    let platformDirectory = context.proofRoot.appending(path: runID).appending(
-      path: platform.rawValue)
-    guard !fileManager.fileExists(atPath: platformDirectory.path) else {
-      throw HarnessFailure(
-        "proof path already exists: \(platformDirectory.path); choose a new --run-id")
-    }
-    try fileManager.createDirectory(at: platformDirectory, withIntermediateDirectories: true)
+    let platformDirectory = try prepareJourneyDirectory(
+      platform: platform, runID: runID, sourceRevision: sourceRevision)
 
     if scenario == .localFiles {
       return try withSession(platform: platform, runID: runID) { session in
@@ -1187,21 +1174,8 @@ public struct SimulatorHarness {
     runID: String, sourceRevision: String, only: [String]
   ) throws -> SurfaceRun {
     let platform = HarnessPlatform.tvos
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try regenerateWorkspace()
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try requireGeneratedWorkspace()
-    try fileManager.createDirectory(at: context.derivedData, withIntermediateDirectories: true)
-
-    let platformDirectory = context.proofRoot.appending(path: runID).appending(
-      path: platform.rawValue)
-    guard !fileManager.fileExists(atPath: platformDirectory.path) else {
-      throw HarnessFailure(
-        "proof path already exists: \(platformDirectory.path); choose a new --run-id")
-    }
-    try fileManager.createDirectory(at: platformDirectory, withIntermediateDirectories: true)
+    let platformDirectory = try prepareJourneyDirectory(
+      platform: platform, runID: runID, sourceRevision: sourceRevision)
 
     do {
       return try withSession(platform: platform, runID: runID) { session in
@@ -1327,21 +1301,8 @@ public struct SimulatorHarness {
       attachmentNames = LiveFilesJourneyContract.attachmentNames
     }
 
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try regenerateWorkspace()
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try requireGeneratedWorkspace()
-    try fileManager.createDirectory(at: context.derivedData, withIntermediateDirectories: true)
-
-    let platformDirectory = context.proofRoot.appending(path: runID).appending(
-      path: platform.rawValue)
-    guard !fileManager.fileExists(atPath: platformDirectory.path) else {
-      throw HarnessFailure(
-        "proof path already exists: \(platformDirectory.path); choose a new --run-id")
-    }
-    try fileManager.createDirectory(at: platformDirectory, withIntermediateDirectories: true)
+    let platformDirectory = try prepareJourneyDirectory(
+      platform: platform, runID: runID, sourceRevision: sourceRevision)
 
     do {
       return try withSession(platform: platform, runID: runID) { session in
@@ -1864,7 +1825,7 @@ public struct SimulatorHarness {
     sourceRevision: String
   ) throws -> SurfaceRun {
     let platform = HarnessPlatform.ios
-    let platformDirectory = try prepareBoardDirectory(
+    let platformDirectory = try prepareJourneyDirectory(
       platform: platform, runID: runID, sourceRevision: sourceRevision)
 
     var captured: [BoardArtifact] = []
@@ -1924,7 +1885,7 @@ public struct SimulatorHarness {
     _ tests: [TVBoardCaptureTest], command: String, runID: String, sourceRevision: String
   ) throws -> SurfaceRun {
     let platform = HarnessPlatform.tvos
-    let platformDirectory = try prepareBoardDirectory(
+    let platformDirectory = try prepareJourneyDirectory(
       platform: platform, runID: runID, sourceRevision: sourceRevision)
 
     var captured: [BoardArtifact] = []
@@ -1988,7 +1949,7 @@ public struct SimulatorHarness {
     return artifacts
   }
 
-  private func prepareBoardDirectory(
+  private func prepareJourneyDirectory(
     platform: HarnessPlatform, runID: String, sourceRevision: String
   ) throws -> URL {
     try requireCleanSource()

@@ -163,13 +163,6 @@ import Foundation
       }
     }
 
-    private static func listing(parent: String, rows: [String]) -> (Int, String) {
-      (
-        200,
-        #"{"parent":\#(parent),"files":[\#(rows.joined(separator: ","))],"total":\#(rows.count)}"#
-      )
-    }
-
     private static func sharedFolderObject(
       id: Int, name: String, parentID: Int, type: String, size: Int
     ) -> String {

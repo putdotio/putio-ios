@@ -18,17 +18,21 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
     super.tearDown()
   }
 
-  func testSeededUnsupportedDeepLinkReturnsPDFMetadataThroughTheSDK() async throws {
+  private func seededRuntime() async -> PutioRuntime {
     let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
     await runtime.session.restore()
+    return runtime
+  }
+
+  func testSeededUnsupportedDeepLinkReturnsPDFMetadataThroughTheSDK() async throws {
+    let runtime = await seededRuntime()
     let file = try await runtime.getFile(fileID: PutioFileID(rawValue: 413))
     XCTAssertEqual(file.kind, .pdf)
     XCTAssertEqual(file.parentID, .root)
   }
 
   func testSeededHistoryOpensAuthoritativeFolderAndVideoMetadata() async throws {
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
+    let runtime = await seededRuntime()
     let events = try await runtime.listHistory()
     let folderEvent = try XCTUnwrap(events.items.first { $0.id == 810 })
     let videoEvent = try XCTUnwrap(events.items.first { $0.id == 809 })
@@ -48,8 +52,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
   }
 
   func testSeededTrashSupportsListRestoreDeleteAndEmpty() async throws {
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
+    let runtime = await seededRuntime()
 
     let initialPage = try await runtime.listTrash()
     XCTAssertEqual(initialPage.items.map(\.id.rawValue), [419, 420])
@@ -91,8 +94,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
   }
 
   func testRootFolderAndNestedFileFlow() async throws {
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
+    let runtime = await seededRuntime()
 
     guard case .signedIn = runtime.session.state else {
       return XCTFail("expected seeded session to restore")
@@ -137,8 +139,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
   }
 
   func testSeededSearchRemovesDeletedFolderAndItsContinuation() async throws {
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
+    let runtime = await seededRuntime()
     let initial = try await runtime.searchFiles(query: "orchard")
     XCTAssertEqual(initial.items.map(\.id.rawValue), [410])
     let cursor = try XCTUnwrap(initial.nextCursor)
@@ -156,8 +157,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
   }
 
   func testSeededRootContinuesOncePerCursorAndPersistsSort() async throws {
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
+    let runtime = await seededRuntime()
 
     let root = try await runtime.listFiles(parentID: .root)
     let cursor = try XCTUnwrap(root.nextCursor)
@@ -180,8 +180,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
   }
 
   func testSeededConversionTransitionsNestedVideoToPlayback() async throws {
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
+    let runtime = await seededRuntime()
 
     let root = try await runtime.listFiles(parentID: .root)
     let nested = try await runtime.listFiles(parentID: PutioFileID(rawValue: 410))
@@ -223,8 +222,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
   }
 
   func testSeededPlaybackPositionRoundTripsThroughPlaybackAndFolderFixtures() async throws {
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
+    let runtime = await seededRuntime()
     for rawFileID in [411, 412] {
       let fileID = PutioFileID(rawValue: rawFileID)
       if rawFileID == 411 {
@@ -259,8 +257,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
   }
 
   func testSeededNextVideoPreservesSuccessorIdentityAndResumePosition() async throws {
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
+    let runtime = await seededRuntime()
 
     let loadedNextVideo = try await runtime.findNextVideo(after: PutioFileID(rawValue: 412))
     let nextVideo = try XCTUnwrap(loadedNextVideo)
@@ -281,8 +278,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
   }
 
   func testSeededAudioResolvesStreamAndFolderNeighboursThroughTheSDK() async throws {
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
+    let runtime = await seededRuntime()
     let track = PutioFileID(rawValue: HarnessSeededAPI.audioTrackFileID)
 
     let source = try await runtime.resolveAudioPlaybackSource(fileID: track)
@@ -308,8 +304,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
   }
 
   func testSeededFileActionsCreateRenameRetryAndDelete() async throws {
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
+    let runtime = await seededRuntime()
 
     let created = try await runtime.createFolder(name: "Watch Later", parentID: .root)
     XCTAssertEqual(created.id, PutioFileID(rawValue: 415))
@@ -350,8 +345,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
   }
 
   func testSeededFileActionsMoveMultipleCreatedFoldersThroughPerItemRequests() async throws {
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
+    let runtime = await seededRuntime()
 
     var created = [PutioFileItem]()
     for name in ["First", "Second", "Third"] {
@@ -374,8 +368,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
   }
 
   func testSeededFileActionsDeleteMultipleCreatedFoldersAndRetryOneFailure() async throws {
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
+    let runtime = await seededRuntime()
 
     let first = try await runtime.createFolder(name: "First", parentID: .root)
     let retry = try await runtime.createFolder(name: "Retry", parentID: .root)
@@ -404,8 +397,7 @@ final class FilesBrowserSeededAPIIntegrationTests: XCTestCase {
 
   func testCancellingSeededRenameDoesNotWaitForDelayedFixture() async throws {
     HarnessSeededAPI.delaysResponses = true
-    let runtime = PutioRuntimeFactory.make(scenario: .signedIn)
-    await runtime.session.restore()
+    let runtime = await seededRuntime()
     let created = try await runtime.createFolder(name: "Watch Later", parentID: .root)
     let clock = ContinuousClock()
     let startedAt = clock.now

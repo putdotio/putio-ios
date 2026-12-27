@@ -1652,8 +1652,9 @@ import Foundation
         let payload = requestPayload(request),
         let rawFileIDs = payload["file_ids"] as? String
       else { return nil }
-      let fileIDs = rawFileIDs.split(separator: ",").compactMap { Int($0) }
-      guard !fileIDs.isEmpty, fileIDs.count == rawFileIDs.split(separator: ",").count else {
+      let parts = rawFileIDs.split(separator: ",")
+      let fileIDs = parts.compactMap { Int($0) }
+      guard !fileIDs.isEmpty, fileIDs.count == parts.count else {
         return nil
       }
       return fileIDs
@@ -2866,17 +2867,20 @@ import Foundation
       return childFolderRowsLocked(of: parentID) + subtitleRows
     }
 
+    static func listing(parent: String, rows: [String]) -> (Int, String) {
+      (
+        200,
+        #"{"parent":\#(parent),"files":[\#(rows.joined(separator: ","))],"total":\#(rows.count)}"#
+      )
+    }
+
     private static func actionFolderListing(_ folderID: Int) -> (Int, String)? {
       fileActionsLock.withLock {
         guard let folder = actionFolders[folderID] else { return nil }
         let rows = addedRowsLocked(in: folderID)
-        return (
-          200,
-          """
-          {"parent":\(folderObject(id: folderID, name: folder.name, parentID: folder.parentID)),
-          "files":[\(rows.joined(separator: ","))],"total":\(rows.count)}
-          """
-        )
+        return listing(
+          parent: folderObject(id: folderID, name: folder.name, parentID: folder.parentID),
+          rows: rows)
       }
     }
 
@@ -3146,13 +3150,6 @@ import Foundation
               message: "The folder or its ancestor was deleted")
           )
         }
-        let child = fileActionsLock.withLock { actionFolders[parentID] }
-        if let child, child.name == "Deleted Ancestor Child" {
-          return (
-            200,
-            "{\"parent\":\(folderObject(id: parentID, name: child.name, parentID: child.parentID)),\"files\":[],\"total\":0}"
-          )
-        }
       }
       switch parentID {
       case 0:
@@ -3168,13 +3165,9 @@ import Foundation
         return (200, albumListing)
       case tvEmptyFolderID where usesTVBrowse || usesFolderStates:
         let rows = fileActionsLock.withLock { childFolderRowsLocked(of: tvEmptyFolderID) }
-        return (
-          200,
-          """
-          {"parent":\(folderObject(id: tvEmptyFolderID, name: emptyFolderName, parentID: 0)),
-          "files":[\(rows.joined(separator: ","))],"total":\(rows.count)}
-          """
-        )
+        return listing(
+          parent: folderObject(id: tvEmptyFolderID, name: emptyFolderName, parentID: 0),
+          rows: rows)
       case pagingFolderID where usesFolderStates:
         let perPage =
           URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
@@ -3195,13 +3188,9 @@ import Foundation
         }
         let moved = fileActionsLock.withLock { tvMovedFileParents[425] != nil }
         let rows = moved ? [] : [flakyEpisodeObject(parentID: tvFlakyFolderID)]
-        return (
-          200,
-          """
-          {"parent":\(folderObject(id: tvFlakyFolderID, name: "Location Scouting", parentID: 0)),
-          "files":[\(rows.joined(separator: ","))],"total":\(rows.count)}
-          """
-        )
+        return listing(
+          parent: folderObject(id: tvFlakyFolderID, name: "Location Scouting", parentID: 0),
+          rows: rows)
       case tvDocumentariesFolderID where usesTVMove:
         let fail = fileActionsLock.withLock {
           defer { tvDocumentariesFailed = true }
@@ -3221,20 +3210,16 @@ import Foundation
           folderObject(
             id: tvTrueCrimeFolderID, name: "True crime", parentID: tvDocumentariesFolderID),
         ]
-        return (
-          200,
-          """
-          {"parent":\(folderObject(id: tvDocumentariesFolderID, name: "Documentaries", parentID: 0)),
-          "files":[\(rows.joined(separator: ","))],"total":\(rows.count)}
-          """
-        )
+        return listing(
+          parent: folderObject(id: tvDocumentariesFolderID, name: "Documentaries", parentID: 0),
+          rows: rows)
       case tvNatureFolderID where usesTVMove, tvSpaceFolderID where usesTVMove,
         tvTrueCrimeFolderID where usesTVMove:
         let names = [tvNatureFolderID: "Nature", tvSpaceFolderID: "Space"]
         let folder = folderObject(
           id: parentID ?? 0, name: names[parentID ?? 0] ?? "True crime",
           parentID: tvDocumentariesFolderID)
-        return (200, "{\"parent\":\(folder),\"files\":[],\"total\":0}")
+        return listing(parent: folder, rows: [])
       case .none:
         return (
           400,
@@ -3481,7 +3466,7 @@ import Foundation
           )
         )
       }
-      guard fileIDs.count == 1 else { return deleteActionFolders(fileIDs) }
+      guard fileIDs.count == 1 else { return deleteBatch(fileIDs) }
       let fileID = fileIDs[0]
 
       if usesTVBrowse, fileID == rootContinuationFileID {
@@ -3500,8 +3485,8 @@ import Foundation
         return (200, #"{"status":"OK"}"#)
       }
       fileActionsLock.lock()
+      defer { fileActionsLock.unlock() }
       if fileID == 412 {
-        defer { fileActionsLock.unlock() }
         if usesTVBrowse, !tvRootVideoDeleteFailureDelivered {
           tvRootVideoDeleteFailureDelivered = true
           return (
@@ -3515,7 +3500,6 @@ import Foundation
         return (200, #"{"status":"OK"}"#)
       }
       if fileID == 410, trashHitsChildrenLimit, !requestSkipsTrash(request) {
-        fileActionsLock.unlock()
         return (
           400,
           fixtureError(
@@ -3524,7 +3508,6 @@ import Foundation
         )
       }
       if seasonFileSize(fileID) != nil, movedSubtitleParents[fileID] == nil {
-        defer { fileActionsLock.unlock() }
         if fileID == seasonDeleteFailureFileID, !seasonDeleteFailureDelivered {
           seasonDeleteFailureDelivered = true
           return (
@@ -3540,7 +3523,6 @@ import Foundation
       }
       if fileID == 410 {
         if trashDisabledAtLaunch, harnessFolderDeleted {
-          fileActionsLock.unlock()
           return (
             404,
             fixtureError(
@@ -3551,43 +3533,12 @@ import Foundation
         if trashEnabled, !requestSkipsTrash(request) {
           trashFolders[410] = ActionFolder(name: harnessFolderName, parentID: 0)
         }
-        fileActionsLock.unlock()
         return (200, #"{"status":"OK"}"#)
       }
-      guard actionFolders[fileID] != nil else {
-        fileActionsLock.unlock()
-        return (
-          404,
-          fixtureError(
-            statusCode: 404,
-            type: "HARNESS_FILE_NOT_FOUND",
-            message: "The delete fixture only changes harness-created folders"
-          )
-        )
-      }
-      if fileID == bulkDeleteFailureFolderID, !bulkDeleteFailureDelivered {
-        bulkDeleteFailureDelivered = true
-        fileActionsLock.unlock()
-        return (
-          503,
-          fixtureError(
-            statusCode: 503,
-            type: "HARNESS_TRANSIENT_DELETE_FAILURE",
-            message: "The first delete of the second created folder fails for retry proof"
-          )
-        )
-      }
-      if trashEnabled, let folder = actionFolders.removeValue(forKey: fileID) {
-        trashFolders[fileID] = folder
-      } else {
-        actionFolders.removeValue(forKey: fileID)
-      }
-      fileActionsLock.unlock()
-      return (200, #"{"status":"OK"}"#)
+      return deleteCreatedFoldersLocked(fileIDs)
     }
 
-    /// A batch applies to every item or, like the server, to none.
-    private static func deleteActionFolders(_ fileIDs: [Int]) -> (Int, String) {
+    private static func deleteBatch(_ fileIDs: [Int]) -> (Int, String) {
       fileActionsLock.lock()
       defer { fileActionsLock.unlock() }
       if fileIDs.allSatisfy({ seasonFileSize($0) != nil && movedSubtitleParents[$0] == nil }) {
@@ -3605,6 +3556,10 @@ import Foundation
         }
         return (200, #"{"status":"OK"}"#)
       }
+      return deleteCreatedFoldersLocked(fileIDs)
+    }
+
+    private static func deleteCreatedFoldersLocked(_ fileIDs: [Int]) -> (Int, String) {
       guard fileIDs.allSatisfy({ actionFolders[$0] != nil }) else {
         return (
           404,
@@ -3650,22 +3605,9 @@ import Foundation
         )
       }
       let folders = trashFolders.sorted { $0.key < $1.key }
-      let rows = folders.prefix(2).map { id, folder in
-        trashFolderObject(id: id, folder: folder)
-      }
-      let cursor = folders.count > 2 ? "trash-after-\(folders[1].key)" : ""
       fileActionsLock.unlock()
-      return (
-        200,
-        """
-        {
-          "cursor": "\(cursor)",
-          "total": \(folders.count),
-          "trash_size": \(Int64(folders.count) * trashFolderBytes),
-          "files": [\(rows.joined(separator: ","))]
-        }
-        """
-      )
+      let cursor = folders.count > 2 ? "trash-after-\(folders[1].key)" : ""
+      return trashPage(folders.prefix(2), total: folders.count, cursor: cursor)
     }
 
     private static func continueTrash(request: URLRequest) -> (Int, String) {
@@ -3685,19 +3627,21 @@ import Foundation
           )
         )
       }
-      fileActionsLock.lock()
-      let folders = trashFolders.sorted { $0.key < $1.key }
-      let rows = folders.filter { $0.key > boundary }.map { id, folder in
-        trashFolderObject(id: id, folder: folder)
-      }
-      fileActionsLock.unlock()
+      let folders = fileActionsLock.withLock { trashFolders.sorted { $0.key < $1.key } }
+      return trashPage(folders.drop { $0.key <= boundary }, total: folders.count, cursor: "")
+    }
+
+    private static func trashPage(
+      _ folders: ArraySlice<(key: Int, value: ActionFolder)>, total: Int, cursor: String
+    ) -> (Int, String) {
+      let rows = folders.map { id, folder in trashFolderObject(id: id, folder: folder) }
       return (
         200,
         """
         {
-          "cursor": "",
-          "total": \(folders.count),
-          "trash_size": \(Int64(folders.count) * trashFolderBytes),
+          "cursor": "\(cursor)",
+          "total": \(total),
+          "trash_size": \(Int64(total) * trashFolderBytes),
           "files": [\(rows.joined(separator: ","))]
         }
         """
