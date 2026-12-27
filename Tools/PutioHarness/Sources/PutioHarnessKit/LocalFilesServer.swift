@@ -59,14 +59,19 @@ struct LocalFilesRequest: Decodable {
   let status: Int?
   let fault: Fault?
   let unknown: Bool
-  let unknown_options: [String]
+  let unknownOptions: [String]
+
+  enum CodingKeys: String, CodingKey {
+    case operation, status, fault, unknown
+    case unknownOptions = "unknown_options"
+  }
 
   static func check(_ requests: [Self]) throws {
     let unexpected = requests.filter {
-      $0.unknown || !$0.unknown_options.isEmpty || $0.operation == nil
+      $0.unknown || !$0.unknownOptions.isEmpty || $0.operation == nil
     }
     guard unexpected.isEmpty else {
-      let names = unexpected.map { "\($0.operation ?? "unknown operation") \($0.unknown_options)" }
+      let names = unexpected.map { "\($0.operation ?? "unknown operation") \($0.unknownOptions)" }
       throw HarnessFailure("unknown putemu traffic: \(names)")
     }
     let moves = requests.filter { $0.operation == "files.move" }
