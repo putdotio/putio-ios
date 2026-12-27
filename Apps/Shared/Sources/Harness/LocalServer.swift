@@ -74,13 +74,31 @@
     func session() -> URLSession {
       let configuration = URLSessionConfiguration.ephemeral
       configuration.protocolClasses = [LocalNetworkGuard.self]
-      return URLSession(configuration: configuration)
+      return URLSession(
+        configuration: configuration, delegate: LocalRedirectGuard(server: self), delegateQueue: nil
+      )
     }
 
     private static func value(of name: String, in arguments: [String]) -> String? {
       guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1)
       else { return nil }
       return arguments[index + 1]
+    }
+  }
+
+  private final class LocalRedirectGuard: NSObject, URLSessionTaskDelegate {
+    let server: LocalServer
+
+    init(server: LocalServer) { self.server = server }
+
+    func urlSession(
+      _ session: URLSession, task: URLSessionTask,
+      willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
+    ) async -> URLRequest? {
+      guard let url = request.url, server.allows(url) else {
+        fatalError("Local server blocked a redirect outside the selected origin")
+      }
+      return request
     }
   }
 

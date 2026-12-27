@@ -8,7 +8,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     try super.setUpWithError()
     continueAfterFailure = false
     app = XCUIApplication()
-    if ProcessInfo.processInfo.environment["PUTIO_LOCAL_PORT"] != nil {
+    if name.contains("testLocalFiles") {
       app.launchArguments = try LocalFiles().arguments
       return
     }

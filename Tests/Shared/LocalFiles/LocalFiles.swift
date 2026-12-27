@@ -5,7 +5,9 @@ struct LocalFiles {
   private let token = "putemu-token"
 
   init() throws {
-    let value = try XCTUnwrap(ProcessInfo.processInfo.environment["PUTIO_LOCAL_PORT"])
+    guard let value = ProcessInfo.processInfo.environment["PUTIO_LOCAL_PORT"] else {
+      throw XCTSkip("local-files runs only from the harness")
+    }
     let port = try XCTUnwrap(UInt16(value))
     XCTAssertGreaterThan(port, 0)
     origin = "http://127.0.0.1:\(port)"
@@ -40,7 +42,7 @@ struct LocalFiles {
     var request = URLRequest(
       url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
     request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-    let (data, response) = try await URLSession.shared.data(for: request)
+    let (data, response) = try await URLSession.shared.data(for: request, delegate: NoRedirects())
     XCTAssertEqual(response.url, url)
     XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
     let page = try JSONDecoder().decode(Page.self, from: data)
@@ -57,4 +59,11 @@ struct LocalFiles {
     XCTAssertEqual(films, inTrash ? [] : [file], line: line)
     XCTAssertEqual(trash, inTrash ? [file] : [], line: line)
   }
+}
+
+private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+  func urlSession(
+    _ session: URLSession, task: URLSessionTask,
+    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
+  ) async -> URLRequest? { nil }
 }

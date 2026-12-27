@@ -4,10 +4,6 @@ import Foundation
 func withLocalFilesServer<T>(
   runner: ProcessRunner, root: URL, run: (UInt16) throws -> T
 ) throws -> T {
-  let version = try runner.checked("putemu", ["--version"], context: "check putemu 0.10.1")
-  guard version.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "putemu 0.10.1" else {
-    throw HarnessFailure("local-files requires putemu 0.10.1 on PATH")
-  }
   let server = Process()
   server.executableURL = URL(filePath: "/usr/bin/env")
   server.arguments = [
@@ -28,9 +24,12 @@ func withLocalFilesServer<T>(
   // Only the port crosses into XCTest. The startup line also contains the control secret.
   var descriptor = pollfd(fd: output.fileDescriptor, events: Int16(POLLIN), revents: 0)
   guard poll(&descriptor, 1, 10_000) > 0,
-    let port = try JSONDecoder().decode(Startup.self, from: output.availableData).url.port,
+    let startup = try? JSONDecoder().decode(Startup.self, from: output.availableData),
+    let port = startup.url.port,
     let localPort = UInt16(exactly: port), localPort > 0
-  else { throw HarnessFailure("putemu did not announce a port") }
+  else {
+    throw HarnessFailure("putemu did not announce a port; check putemu 0.10.1 or later is on PATH")
+  }
   output.readabilityHandler = { handle in
     if handle.availableData.isEmpty { handle.readabilityHandler = nil }
   }
