@@ -5,6 +5,17 @@ import XCTest
 @testable import Putio
 
 final class LocalServerTests: XCTestCase {
+  func testLocalRequestsStayOnTheSelectedOrigin() throws {
+    let server = LocalServer(origin: "http://127.0.0.1:7888", token: nil)
+    XCTAssertTrue(server.allows(try XCTUnwrap(URL(string: "\(server.apiURL)/files/list"))))
+    for address in [
+      "http://127.0.0.1:7889", "https://127.0.0.1:7888", "http://localhost:7888",
+      "http://127.0.0.1:7888@example.org:7888", "https://example.org",
+    ] {
+      XCTAssertFalse(server.allows(try XCTUnwrap(URL(string: address))), address)
+    }
+  }
+
   func testAcceptsOnlyThisMachine() throws {
     func parse(_ address: String?) throws -> LocalServer? {
       try LocalServer.parse(["Putio", LocalServer.addressArgument] + (address.map { [$0] } ?? []))

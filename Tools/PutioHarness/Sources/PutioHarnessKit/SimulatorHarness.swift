@@ -890,12 +890,13 @@ public struct SimulatorHarness {
     only: [String] = [],
     simulators: Int = 1
   ) throws -> SurfaceRun {
-    guard scenario.platform == platform else {
+    guard scenario.platforms.contains(platform) else {
       throw HarnessFailure(
-        "journey \(scenario.rawValue) supports only \(scenario.platform.rawValue)")
+        "journey \(scenario.rawValue) does not support \(platform.rawValue)")
     }
     if scenario.isLive {
-      return try liveJourney(scenario, runID: runID, sourceRevision: sourceRevision)
+      return try liveJourney(
+        scenario, platform: platform, runID: runID, sourceRevision: sourceRevision)
     }
     if scenario == .deviceSignIn {
       return try deviceSignInJourney(runID: runID, sourceRevision: sourceRevision, only: only)
@@ -915,6 +916,38 @@ public struct SimulatorHarness {
         "proof path already exists: \(platformDirectory.path); choose a new --run-id")
     }
     try fileManager.createDirectory(at: platformDirectory, withIntermediateDirectories: true)
+
+    if scenario == .localFiles {
+      return try withSession(platform: platform, runID: runID) { session in
+        try buildJourneyTests(platform: platform, session: session)
+        let test =
+          platform == .ios
+          ? "PutioUITests/FilesBrowserJourneyTests" : "PutioTVUITests/FilesSearchJourneyTests"
+        let bundle = platformDirectory.appending(path: ".local-files.xcresult")
+        let screenshots = try withLocalFilesServer(runner: runner, root: context.root) { port in
+          try runJourneyPreflightTest(
+            identifier: "\(test)/testLocalFiles", platform: platform, session: session,
+            environment: ["TEST_RUNNER_PUTIO_LOCAL_PORT": String(port)], resultBundle: bundle,
+            attachmentNames: ["local-refused", "local-restored"],
+            artifactDirectory: platformDirectory,
+            defaultExecutionTimeAllowance: 180, maximumExecutionTimeAllowance: 240)
+        }
+        for screenshot in screenshots {
+          _ = try requireMeaningfulScreenshot(screenshot, context: "local files")
+        }
+        try requireCleanSource()
+        try requireRevision(sourceRevision)
+        try fileManager.removeItem(at: bundle)
+        let manifest = try writeManifest(
+          platform: platform, command: "journey --scenario local-files", runID: runID,
+          commit: sourceRevision, session: session, artifactURLs: screenshots,
+          directory: platformDirectory, fixtureSet: scenario.fixtureSet)
+        return SurfaceRun(
+          platform: platform, artifacts: screenshots + [manifest],
+          message:
+            "local files restored after refusal in \(context.relativePath(for: platformDirectory))")
+      }
+    }
 
     // Every selected preflight runs, so one journey reports every failing test.
     let preflights = BrowserJourneyContract.preflights.filter {
@@ -1260,9 +1293,8 @@ public struct SimulatorHarness {
   /// credential crosses the simulator boundary. Whenever approval was
   /// attempted, a cleanup launch revokes any session the test left behind.
   private func liveJourney(
-    _ scenario: JourneyScenario, runID: String, sourceRevision: String
+    _ scenario: JourneyScenario, platform: HarnessPlatform, runID: String, sourceRevision: String
   ) throws -> SurfaceRun {
-    let platform = scenario.platform
     let live = LiveAdapters(context: context, runner: runner)
     // The account and fixtures are checked before anything is built.
     var testEnvironment = [LiveSessionContract.testEnvironment: "1"]

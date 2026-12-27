@@ -111,6 +111,19 @@ first start decides. The app stops at launch when you start it the other way:
 delete it or use a fresh simulator. Release builds do not contain the setting;
 `mise run build` checks each app for it.
 
+For an offline Files journey, put `putemu` version `0.10.1` or later
+on `PATH`. Run either command from a clean, committed checkout:
+
+```bash
+mise run harness -- journey --platform ios --scenario local-files
+mise run harness -- journey --platform tvos --scenario local-files
+```
+
+Each run starts its own simulator and emulator on a free port. The app moves a
+file into Films, trashes it, retries a refused restore and relaunches. The test
+reads both folders and Trash independently. The harness checks the request log
+and saves the refusal and recovery screens under `build/proof/`.
+
 ### Brand fonts
 
 Run `mise run bootstrap` in each new worktree. Both bootstrap and `mise run generate`

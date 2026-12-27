@@ -163,7 +163,7 @@ enum PutioRuntimeFactory {
         clientName: clientName,
         tokenStore: PutioInMemoryTokenStore(token: server.token),
         signOutIntentStore: PutioInMemorySignOutIntentStore(),
-        urlSession: URLSession(configuration: .ephemeral),
+        urlSession: server.session(),
         supportIdentityPlatform: supportIdentityPlatform,
         apiURL: server.apiURL
       )
