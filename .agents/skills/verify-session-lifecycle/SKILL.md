@@ -6,7 +6,7 @@ description: Model-check put.io sign-in, restore, sign-out, and expiry in PutioS
 # Verify the session lifecycle
 
 [PutioSession.tla](../../../Tests/Formal/Session/PutioSession.tla) models
-`PutioSessionStore` as the shipped iOS and tvOS screens drive it. TLC checks
+`PutioSessionStore` as the shipped iOS and tvOS screens drive it. Everystate checks
 every order of user actions, server answers, put.io revocations, app
 relaunches, and reinstalls within the bounds below.
 
@@ -38,15 +38,23 @@ an unfinished sign-out kept for revocation.
 ## Run
 
 ```bash
+pnpm install --frozen-lockfile
 mise run formal-session
 ```
 
-The task downloads TLC 1.7.4 into `build/formal/`, checks its SHA-256, and runs
-each property in about 5 seconds. It exits nonzero on a violation, on drift, or
-when a model action never fires. An action that never fires means the model
+The task runs each broken variant first. Everystate must exit 12 with the
+[expected invariant](../../../scripts/formal-session.ts) and a trace.
+The shipped model then runs once per property with `TypeOK`. Each run must
+exit 0 with `status: ok` and an empty queue.
+It exits nonzero on a violation, on drift, or when a model action has missing
+or zero coverage. An action that never fires means the model
 skips the code it names, so fix the action before you trust a pass.
 
 Every property must hold. Report any other result.
+
+For a negative control, run `mise run formal-session -- --variant purgeBeforeIntent`.
+Expect a nonzero exit and a `RemovalOwnsGrant` counterexample. A checker error
+does not count as a counterexample.
 
 ## Read a violation
 

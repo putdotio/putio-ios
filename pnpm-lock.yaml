@@ -194,6 +194,9 @@ importers:
       '@types/picomatch':
         specifier: 4.0.3
         version: 4.0.3
+      everystate:
+        specifier: 0.4.14
+        version: 0.4.14
       oxfmt:
         specifier: 0.84.0
         version: 0.84.0
@@ -470,6 +473,11 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  everystate@0.4.14:
+    resolution: {integrity: sha512-07sRsvgqiZ4KF5SpLXKbVFQG8BtcVTozHFx+lrtWSlVcgeKFBwHvaCiAEKNI2zkCDWHgoaVosLytC+WtxQ5nkQ==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   oxfmt@0.84.0:
     resolution: {integrity: sha512-KqySqB7PaApbMHyfqV2b1k44MkNYgRB6SxHdA/kTFvZoe5a+5rMEy9ctAi6F9xPeNfMd8ZYqNwBj8LloSn1eww==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -646,6 +654,8 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
+
+  everystate@0.4.14: {}
 
   oxfmt@0.84.0:
     dependencies:
