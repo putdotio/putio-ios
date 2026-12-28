@@ -115,11 +115,16 @@ const check = async (variant: string, property: string): Promise<Outcome> => {
     if (missing.size) throw new Error(`${property}: missing action coverage: ${[...missing].join(", ")}`);
     return { report: `${property}: holds (${result.distinct} distinct states)` };
   }
-  assert.equal(result.status, "invariant");
   // TypeOK runs alongside each property and can fail first in a broken variant.
   assert(result.name === property || result.name === "TypeOK");
-  assert(Array.isArray(result.trace) && result.trace.length > 1);
   const violation = result.name === property ? property : `TypeOK (checking ${property})`;
+  // Every control breaks a transition. A broken initial state cannot prove it fired.
+  if (result.status === "invariant-init") {
+    assert(Array.isArray(result.trace) && result.trace.length === 1);
+    throw new Error(`${variant}: ${violation}: VIOLATED in initial state: ${JSON.stringify(result.trace[0].state)}`);
+  }
+  assert.equal(result.status, "invariant");
+  assert(Array.isArray(result.trace) && result.trace.length > 1);
   return { violation: result.name, report: `${violation}: VIOLATED\n${counterexample(result.trace)}` };
 };
 
