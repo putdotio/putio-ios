@@ -1701,13 +1701,6 @@ final class PutioSessionStoreTests: XCTestCase {
     XCTAssertNil(try tokenStore.read())
   }
 
-  func testCancelSignInReturnsToSignedOutWithoutError() async throws {
-    let (store, _) = makeStore(token: nil)
-    _ = try store.beginSignIn()
-    store.cancelSignIn()
-    XCTAssertEqual(store.state, .signedOut(nil))
-  }
-
   func testStrayCallbackWhileSignedInIsIgnored() async throws {
     stubSignedInRoutes()
     let (store, tokenStore) = makeStore(token: "stored-token")
@@ -1731,6 +1724,7 @@ final class PutioSessionStoreTests: XCTestCase {
     let (store, _) = makeStore(token: nil)
     _ = try store.beginSignIn()
     store.cancelSignIn()
+    XCTAssertEqual(store.state, .signedOut(nil))
 
     let callback = try XCTUnwrap(
       URL(string: "putio://auth#access_token=stray-token&state=stray-state")

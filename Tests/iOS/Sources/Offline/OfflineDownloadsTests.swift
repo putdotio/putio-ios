@@ -2130,16 +2130,6 @@ final class OfflineDownloadsTests: XCTestCase {
     XCTAssertEqual(queue.item(for: PutioFileID(rawValue: 2))?.stage, .waitingForStorage)
   }
 
-  func testPlaybackMatchKeepsTheAssetDefaultWhenNothingMatches() {
-    let stored = [
-      PutioOfflineTrack(languageCode: "en", displayName: "English"),
-      PutioOfflineTrack(languageCode: "tr", displayName: "Turkish"),
-    ]
-    XCTAssertEqual(
-      PutioOfflineLanguage.match(from: stored, preferredLanguages: ["tr-TR"])?.languageCode, "tr")
-    XCTAssertNil(PutioOfflineLanguage.match(from: stored, preferredLanguages: ["de-DE"]))
-  }
-
   func testRestoreFinishesAPlayablePackageLeftPausedByAPreviousLaunch() async throws {
     let store = PutioOfflineStore(directory: directory)
     let location = directory.appending(path: "done2.movpkg")
@@ -3258,6 +3248,8 @@ final class OfflineDownloadsTests: XCTestCase {
       PutioOfflineTrack(languageCode: "en", displayName: "English"),
       PutioOfflineTrack(languageCode: "tr", displayName: "Turkish"),
     ]
+    XCTAssertEqual(
+      PutioOfflineLanguage.match(from: stored, preferredLanguages: ["tr-TR"])?.languageCode, "tr")
     XCTAssertEqual(
       PutioOfflineLanguage.match(from: stored, preferredLanguages: ["tr-TR", "en-US"])?
         .languageCode, "tr")

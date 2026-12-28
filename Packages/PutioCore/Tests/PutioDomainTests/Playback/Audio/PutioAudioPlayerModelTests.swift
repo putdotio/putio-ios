@@ -125,22 +125,23 @@ private final class ReportClock {
   }
 }
 
+/// Yields until the condition holds or a short deadline passes, so a
+/// regression fails the test instead of hanging it.
+@MainActor
+func waitUntil(
+  _ condition: @MainActor () -> Bool, file: StaticString = #filePath, line: UInt = #line
+) async {
+  let deadline = ContinuousClock.now + .seconds(2)
+  while !condition() {
+    if ContinuousClock.now > deadline {
+      return XCTFail("condition not met before the deadline", file: file, line: line)
+    }
+    await Task.yield()
+  }
+}
+
 @MainActor
 final class PutioAudioPlayerModelTests: XCTestCase {
-  /// Yields until the condition holds or a short deadline passes, so a
-  /// regression fails the test instead of hanging it.
-  private func waitUntil(
-    _ condition: @MainActor () -> Bool, file: StaticString = #filePath, line: UInt = #line
-  ) async {
-    let deadline = ContinuousClock.now + .seconds(2)
-    while !condition() {
-      if ContinuousClock.now > deadline {
-        return XCTFail("condition not met before the deadline", file: file, line: line)
-      }
-      await Task.yield()
-    }
-  }
-
   private let track = PutioAudioTrack(
     id: PutioFileID(rawValue: 430), parentID: .root, title: "Track.m4a")
   private let successor = PutioQueuedAudio(
