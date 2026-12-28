@@ -1048,8 +1048,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     app.launch()
 
     let signIn = element(identifier: "auth.sign-in")
-    XCTAssertTrue(signIn.appears(within: 10))
-    signIn.tap()
+    tapSeededSignIn(signIn)
     XCTAssertTrue(element(identifier: "files.screen.0").appears(within: 10))
 
     app.buttons["Account"].tap()
