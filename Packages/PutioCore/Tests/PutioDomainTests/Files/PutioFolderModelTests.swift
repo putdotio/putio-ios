@@ -294,6 +294,26 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertNil(contents.itemCount)
   }
 
+  func testContinuationRejectsItsOwnCursorWithoutAppendingRows() async {
+    let initial = BrowserTestFixtures.contents(
+      items: [BrowserTestFixtures.item(id: 1)], hasMore: true)
+    let model = PutioFolderModel(
+      folderID: .root,
+      load: { _ in initial },
+      continueLoad: { cursor in
+        PutioFolderContents(
+          folder: nil, items: [BrowserTestFixtures.item(id: 2)], nextCursor: cursor)
+      },
+      initialContents: initial
+    )
+
+    let appended = await model.loadMore()
+
+    XCTAssertFalse(appended)
+    XCTAssertEqual(model.loadMoreFailure?.kind, .invalidResponse)
+    XCTAssertEqual(model.state, .loaded(initial))
+  }
+
   func testContinuationStopsWhenTheServerHandsBackAConsumedCursor() async {
     func page(_ id: Int, cursor: String?) -> PutioFolderContents {
       let base = BrowserTestFixtures.contents(items: [BrowserTestFixtures.item(id: id)])
@@ -308,7 +328,7 @@ final class PutioFolderModelTests: XCTestCase {
       load: { _ in page(1, cursor: "A") },
       continueLoad: { cursor in
         requested.append(cursor)
-        return pages[cursor]!
+        return try XCTUnwrap(pages[cursor])
       }
     )
 
@@ -319,9 +339,10 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertTrue(first)
     XCTAssertFalse(cycled)
     XCTAssertEqual(requested, ["A", "B"])
-    XCTAssertNotNil(model.loadMoreFailure)
+    XCTAssertEqual(model.loadMoreFailure?.kind, .invalidResponse)
     guard case .loaded(let contents) = model.state else { return XCTFail("Expected contents") }
     XCTAssertEqual(contents.items.map(\.id.rawValue), [1, 2])
+    XCTAssertEqual(contents.nextCursor, "B")
 
     // A fresh listing may page through the same cursors again.
     _ = await model.refresh()
@@ -3367,9 +3388,12 @@ final class PutioFolderModelTests: XCTestCase {
   // MARK: Sort
 
   func testSetSortPersistsThenReloadsAndReportsTheAction() async throws {
-    let item = BrowserTestFixtures.item(id: 1)
-    let original = BrowserTestFixtures.contents(items: [item], sort: .nameAscending)
-    let sorted = BrowserTestFixtures.contents(items: [item], sort: .sizeDescending)
+    let small = BrowserTestFixtures.item(id: 1, sizeBytes: 100)
+    let large = BrowserTestFixtures.item(id: 2, sizeBytes: 300)
+    let medium = BrowserTestFixtures.item(id: 3, sizeBytes: 200)
+    let original = BrowserTestFixtures.contents(
+      items: [small, large, medium], sort: .nameAscending)
+    let sorted = BrowserTestFixtures.contents(items: [large, medium, small], sort: .sizeDescending)
     let loader = ControlledFolderLoader()
     addTeardownBlock { await loader.cancelPending() }
     let sortRequests = ControlledBulkMutation()
