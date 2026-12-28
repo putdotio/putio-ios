@@ -3,6 +3,11 @@ description: Select Xcode, install the pinned toolchain, restore dependency cach
 runs:
   using: composite
   steps:
+    - name: Prepare verified mise from the local download cache
+      if: runner.os == 'macOS' && runner.arch == 'ARM64'
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/seed-mise.sh"
+
     - uses: ./.github/actions/setup-apple/toolchain # zizmor: ignore[self-repository]
       with:
         cache: "true"

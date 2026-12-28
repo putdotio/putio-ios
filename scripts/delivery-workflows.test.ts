@@ -4,6 +4,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { parse } from "yaml";
 
@@ -60,7 +61,37 @@ test("beta archives restore no verification caches", async () => {
   assert.equal(setup.with?.cache ?? action.inputs.cache.default, "false");
   const steps = [...(archive.steps ?? []), ...action.runs.steps];
   assert.deepEqual(steps.filter((step) => step.uses?.startsWith("actions/cache")), []);
+  assert.ok(steps.every((step) => !step.run?.includes("seed-mise.sh")));
   assert.equal(steps.find((step) => step.uses?.startsWith("jdx/mise-action@"))?.with?.cache, "${{ inputs.cache }}");
+});
+
+test("Apple checks seed only the pinned mise and reject a corrupt mirror response", async (t) => {
+  const root = new URL("../.github/actions/setup-apple/", import.meta.url);
+  const steps = async (file: string) =>
+    (parse(await readFile(new URL(file, root), "utf8")) as { runs: { steps: Step[] } }).runs.steps;
+  const setup = await steps("action.yml");
+  const seed = setup.findIndex((step) => step.run?.includes("seed-mise.sh"));
+  assert.ok(seed >= 0 && setup[seed + 1]?.uses === "./.github/actions/setup-apple/toolchain");
+  const installer = (await steps("toolchain/action.yml")).find((step) => step.uses?.startsWith("jdx/mise-action@"));
+  const script = new URL("seed-mise.sh", root);
+  assert.ok((await readFile(script, "utf8")).includes(`version=${installer?.with?.version}\n`));
+
+  const dir = await mkdtemp(join(tmpdir(), "mise-seed-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const run = (registry: string) => spawnSync("bash", [fileURLToPath(script)], {
+    encoding: "utf8",
+    env: { PATH: `${dir}:/usr/bin:/bin`, HOME: dir, RUNNER_TEMP: dir, NPM_CONFIG_REGISTRY: registry },
+  });
+  const registry = "http://zci-cache:47401/npm/";
+  await writeFile(join(dir, "curl"), "#!/bin/sh\nexit 28\n", { mode: 0o755 });
+  assert.equal(run(registry).status, 0);
+  await writeFile(join(dir, "curl"), "#!/bin/sh\nprintf corrupt\n");
+  assert.equal(run("").status, 0);
+  assert.equal(run("http://other/npm/").status, 0);
+  const bad = run(registry);
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stdout + bad.stderr, /FAILED/);
+  await assert.rejects(readFile(join(dir, ".local/share/mise/bin/mise")), { code: "ENOENT" });
 });
 
 test("one dependency install gates the reservation and both archives gate the first upload", async () => {
