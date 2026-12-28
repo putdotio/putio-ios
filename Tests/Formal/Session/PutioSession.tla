@@ -90,14 +90,14 @@ EndSession ==
 \* storeSignInToken(token, generation), entered with the flow set `rest`.
 \* A saved token replaces the credential an unfinished sign-out kept for
 \* revocation, and ends that sign-out's cleanup.
-StoreToken(t, g, rest) ==
+StoreToken(t, g, rest, nextCheck) ==
   /\ sdkTok' = t
   /\ snapshot' = IF Variant = "accountSnapshotOutlivesItsCredential" THEN snapshot ELSE None
   /\ \/ /\ removal = None
         /\ keychain' = t
         /\ intent' = FALSE
         /\ mark' = FALSE
-        /\ flows' = rest \cup {Flow("bootstrap", g, t)}
+        /\ flows' = rest \cup {Flow(nextCheck, g, t)}
         /\ excused' = excused \cup (IF intent \/ mark THEN {keychain} \ {None, t} ELSE {})
      \/ /\ UNCHANGED <<keychain, intent, mark>>
         \* Best effort: `_ = try? await sdk.logout()`.
@@ -105,15 +105,14 @@ StoreToken(t, g, rest) ==
         /\ excused' = excused \cup {t}
 
 -----------------------------------------------------------------------------
-(* holdUnconfirmedSession(after:): a transient failure keeps the saved      *)
-(* token. With a saved account the shell opens unconfirmed, or stays so;   *)
-(* without one, restore recovery offers a retry.                           *)
+(* endOrHold(after:): only network failures allow cached offline access.   *)
+(* Server and decoding failures always offer retry with the saved token.  *)
 HoldUnconfirmed ==
-  IF state = "signedInUnconfirmed"
-  THEN UNCHANGED <<state, sdkTok>>
-  ELSE IF snapshot # None
-       THEN state' = "signedInUnconfirmed" /\ UNCHANGED sdkTok
-       ELSE state' = "restoreCheck" /\ sdkTok' = None
+  \/ /\ snapshot # None
+     /\ state' = "signedInUnconfirmed"
+     /\ UNCHANGED sdkTok
+  \/ /\ state' = "restoreCheck"
+     /\ sdkTok' = None
 
 (* restore(): at launch (state .unknown), from the restore-failed screen's *)
 (* "Try again", and from retryUnreadableRestore() after a keychain failure *)
@@ -184,7 +183,8 @@ ValidateAnswer(f) ==
              /\ UNCHANGED <<intent, live, issued, excused, launched>>
           \/ /\ flows' = rest                    \* transient failure keeps the token
              /\ HoldUnconfirmed
-             /\ UNCHANGED <<gen, keychain, intent, mark, snapshot, oauthGen, device,
+             /\ device' = "none"
+             /\ UNCHANGED <<gen, keychain, intent, mark, snapshot, oauthGen,
                             live, issued, excused, launched>>
 
 (* bootstrap(failure:generation:) *)
@@ -220,6 +220,8 @@ BootstrapAnswer(f) ==
 Revalidate ==
   /\ UNCHANGED removal
   /\ state = "signedInUnconfirmed"
+  /\ \/ Variant = "overlappingRevalidation"
+     \/ ~\E f \in flows : f.g = gen /\ f.k \in {"validate", "bootstrap"}
   /\ flows' = flows \cup {Flow("validate", gen, sdkTok)}
   /\ UNCHANGED <<state, gen, keychain, sdkTok, intent, mark, snapshot, oauthGen, device,
                  live, issued, excused, launched>>
@@ -286,7 +288,7 @@ CompleteSignIn ==
         /\ LET t == NewGrant IN
            /\ issued' = issued \cup {t}
            /\ live' = live \cup {t}
-           /\ StoreToken(t, gen, flows)
+           /\ StoreToken(t, gen, flows, "bootstrap")
            /\ UNCHANGED state
   /\ UNCHANGED <<gen, device, launched>>
 
@@ -356,7 +358,7 @@ ApprovalAnswer(f) ==
              /\ LET t == NewGrant IN
                 /\ issued' = issued \cup {t}
                 /\ live' = live \cup {t}
-                /\ StoreToken(t, f.g, rest)
+                /\ StoreToken(t, f.g, rest, "validate")
              /\ UNCHANGED state
   /\ UNCHANGED <<gen, oauthGen, launched>>
 

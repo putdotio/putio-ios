@@ -22,9 +22,8 @@ public enum PutioSessionState: Equatable, Sendable {
   case signedOut(PutioSignedOutReason?)
   case authenticating
   case signedIn(PutioAccountSnapshot)
-  /// Restore kept the saved credential without put.io confirming it, and
-  /// opened the account as this device last saw it. `revalidate()` leaves
-  /// this state: to `signedIn` once put.io answers, or to expiry on a rejection.
+  /// A network failure left the saved account available for offline downloads.
+  /// Revalidation confirms it, expires a rejected grant, or opens recovery.
   case signedInUnconfirmed(PutioAccountSnapshot)
   case signingOut
 
@@ -274,18 +273,16 @@ public final class PutioSessionStore {
       expireSession(after: error)
       return nil
     }
-    holdUnconfirmedSession(after: error)
-    return error
-  }
-
-  private func holdUnconfirmedSession(after error: Error) {
-    if case .signedInUnconfirmed = state { return }
-    if let account = accountSnapshotStore?.read() {
-      state = .signedInUnconfirmed(account)
-      return
+    if let failure = error as? PutioSDKError, failure.isNetworkFailure {
+      if case .signedInUnconfirmed = state { return error }
+      if let account = accountSnapshotStore?.read() {
+        state = .signedInUnconfirmed(account)
+        return error
+      }
     }
     sdk.clearToken()
     failRestore(.sessionCheck, after: error)
+    return error
   }
 
   /// Removes a saved credential that could not be restored so a fresh sign-in
@@ -449,7 +446,7 @@ public final class PutioSessionStore {
         approved.isOffline = false
         deviceCodeSignIn = .signingIn(approved)
         if await storeSignInToken(token, generation: generation) {
-          _ = await bootstrap(generation: generation)
+          _ = await checkSavedSession(token: token, generation: generation)
         }
         if generation == authenticationGeneration { deviceCodeSignIn = nil }
       }

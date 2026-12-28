@@ -36,6 +36,7 @@ const controls = {
   restoreIgnoresKeychainIntent: "PendingSignOutNeverSignedIn",
   removeBeforeRevoking: "NoOrphanGrant",
   accountSnapshotOutlivesItsCredential: "UnconfirmedAccountIsItsCredentials",
+  overlappingRevalidation: "SignedInIsSaved",
 } satisfies Record<string, (typeof properties)[number]>;
 
 // Model actions in the code's words, for counterexamples.

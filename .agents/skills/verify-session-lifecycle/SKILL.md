@@ -20,6 +20,7 @@ relaunches, and reinstalls within the bounds below.
   session the app can no longer revoke stays under "Where you're signed in".
 - **`SignedInIsSaved`:** while signed in, the SDK token is the saved token.
   Harm: a relaunch restores a different session, or none.
+  `overlappingRevalidation` lets a second check clear the SDK token while the first loads the account.
 - **`PendingSignOutNeverSignedIn`:** while the sign-out intent is set, in
   defaults or on the saved credential, the account is never signed in. Harm: a
   sign-out that did not finish brings the account back on reopen or after a
@@ -99,7 +100,7 @@ below, and prints the new digest.
 
 ## Coverage
 
-Sync digest: `65e3b2dfc854b4666b24413a1956193d6812e1144d6af8d5ecb5818679673d59`
+Sync digest: `38a13770f54b195e9c25440057a09136760591a44be43dbd03e23cd37e6a958c`
 
 - `Packages/PutioCore/Sources/PutioDomain/Session/PutioSessionStore.swift` (all session transitions)
 - `Packages/PutioCore/Sources/PutioDomain/Session/PutioSignOutIntentStore.swift` (persisted sign-out intent)
