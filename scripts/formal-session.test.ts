@@ -8,13 +8,14 @@ import test from "node:test";
 test("a control that fails before its first action reports the initial state", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "session-init-"));
   t.after(() => rm(root, { recursive: true, force: true }));
+  const repo = resolve(import.meta.dirname, "..");
   const model = "Tests/Formal/Session/PutioSession.tla";
   const runner = "scripts/formal-session.ts";
   await mkdir(join(root, "Tests/Formal/Session"), { recursive: true });
   await mkdir(join(root, "scripts"));
-  await symlink(resolve("node_modules"), join(root, "node_modules"));
-  await copyFile(runner, join(root, runner));
-  const source = await readFile(model, "utf8");
+  await symlink(join(repo, "node_modules"), join(root, "node_modules"));
+  await copyFile(join(repo, runner), join(root, runner));
+  const source = await readFile(join(repo, model), "utf8");
   const broken = source.replace("RemovalOwnsGrant ==\n  removal # None =>", "RemovalOwnsGrant ==\n  TRUE =>");
   assert.notEqual(broken, source);
   await writeFile(join(root, model), broken);
