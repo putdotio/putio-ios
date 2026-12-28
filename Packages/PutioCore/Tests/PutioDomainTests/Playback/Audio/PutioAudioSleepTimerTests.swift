@@ -4,18 +4,6 @@ import XCTest
 
 @MainActor
 final class PutioAudioSleepTimerTests: XCTestCase {
-  private func waitUntil(
-    _ condition: @MainActor () -> Bool, file: StaticString = #filePath, line: UInt = #line
-  ) async {
-    let deadline = ContinuousClock.now + .seconds(2)
-    while !condition() {
-      if ContinuousClock.now > deadline {
-        return XCTFail("condition not met before the deadline", file: file, line: line)
-      }
-      await Task.yield()
-    }
-  }
-
   func testChoicesMatchTheMenu() async {
     XCTAssertEqual(
       PutioSleepTimerChoice.allCases.map(\.title),
