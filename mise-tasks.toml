@@ -45,8 +45,7 @@ depends = ["generate"]
 run = "./scripts/dead-code.sh"
 
 [formal-session]
-description = "Model-check the session lifecycle with a pinned TLC"
-tools = { java = "temurin-21" }
+description = "Check session lifecycle controls and invariants with everystate"
 run = "node scripts/formal-session.ts"
 
 [verify]
