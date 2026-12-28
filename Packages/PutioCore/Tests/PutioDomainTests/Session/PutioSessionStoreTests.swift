@@ -709,6 +709,32 @@ final class PutioSessionStoreTests: XCTestCase {
     }
   }
 
+  func testServerFailureBlocksCachedAccountOnRestoreAndRevalidationUntilRetry() async throws {
+    for route in ["GET /v2/oauth2/validate", "GET /v2/account/info"] {
+      let launch = await relaunchUnconfirmed()
+      fixtures.networkFailureRoutes = []
+      fixtures.fixtures[route] = (
+        500, #"{"status":"ERROR","status_code":500,"error_type":"SERVER"}"#
+      )
+      await launch.store.revalidate()
+      let (restored, sdk) = makeStore(
+        tokenStore: launch.tokens, accountSnapshotStore: launch.accounts)
+      await restored.restore()
+
+      for (store, client) in [(launch.store, launch.sdk), (restored, sdk)] {
+        guard case .signedOut(.restoreFailed(.sessionCheck, _)) = store.state else {
+          return XCTFail("expected recovery after \(route)")
+        }
+        XCTAssertTrue(client.config.token.isEmpty)
+        XCTAssertThrowsError(try store.beginSignIn())
+      }
+      XCTAssertEqual(try launch.tokens.read(), "stored-token")
+      stubSignedInRoutes()
+      await restored.restore()
+      guard case .signedIn = restored.state else { return XCTFail("expected retry to sign in") }
+    }
+  }
+
   func testOfflineRestoreWithNoSavedAccountStillFailsTheSessionCheck() async {
     stubSignedInRoutes()
     fixtures.networkFailureRoutes = ["GET /v2/oauth2/validate"]
@@ -1828,6 +1854,41 @@ final class PutioSessionStoreTests: XCTestCase {
     XCTAssertEqual(accountRequest.value(forHTTPHeaderField: "Authorization"), "token device-token")
   }
 
+  func testRejectedDeviceGrantNeverLoadsTheAccount() async throws {
+    stubSignedInRoutes()
+    stubDeviceCodeIssue(["DENY1"])
+    fixtures.fixtures["GET /v2/oauth2/oob/code/DENY1"] = (200, Self.approvedCode)
+    fixtures.fixtures["GET /v2/oauth2/validate"] = (200, Self.rejectedValidation)
+    let (store, tokens) = makeStore(token: nil)
+
+    await store.signInWithDeviceCode()
+
+    XCTAssertEqual(store.state, .signedOut(.sessionExpired))
+    XCTAssertNil(store.deviceCodeSignIn)
+    XCTAssertNil(try tokens.read())
+    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/account/info"), 0)
+  }
+
+  func testOfflineDeviceValidationRetriesTheSavedGrantWithoutAnotherCode() async throws {
+    stubSignedInRoutes()
+    stubDeviceCodeIssue(["KEEP1"])
+    fixtures.fixtures["GET /v2/oauth2/oob/code/KEEP1"] = (200, Self.approvedCode)
+    fixtures.networkFailureRoutes = ["GET /v2/oauth2/validate"]
+    let (store, tokens) = makeStore(token: nil)
+
+    await store.signInWithDeviceCode()
+
+    XCTAssertEqual(store.state, Self.sessionCheckFailed)
+    XCTAssertNil(store.deviceCodeSignIn)
+    XCTAssertEqual(try tokens.read(), "device-token")
+    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/account/info"), 0)
+    fixtures.networkFailureRoutes = []
+    await store.restore()
+    guard case .signedIn = store.state else { return XCTFail("expected saved grant to work") }
+    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/oauth2/oob/code"), 1)
+    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/oauth2/validate"), 2)
+  }
+
   func testAnApprovedCodeStaysOnScreenWhileTheAccountLoads() async throws {
     stubSignedInRoutes()
     stubDeviceCodeIssue(["SIGN1"])
@@ -1835,10 +1896,12 @@ final class PutioSessionStoreTests: XCTestCase {
     let account = "GET /v2/account/info"
     fixtures.gate(account)
     defer { fixtures.release(account) }
-    let (store, _) = makeStore(token: nil)
+    let (store, tokens) = makeStore(token: nil)
     let signIn = Task { await store.signInWithDeviceCode() }
 
     try await waitUntil { self.fixtures.requestCount(route: account) == 1 }
+    XCTAssertEqual(try tokens.read(), "device-token")
+    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/oauth2/validate"), 1)
     XCTAssertEqual(store.state, .authenticating)
     XCTAssertEqual(store.deviceCodeSignIn, .signingIn(PutioDeviceCode(code: "SIGN1")))
     await store.signInWithDeviceCode()

@@ -52,6 +52,7 @@ stateDiagram-v2
   authenticating --> signedOut: cancelSignIn() / failSignIn() / restoreFailed(sessionCheck)
 
   signedInUnconfirmed --> signedIn: revalidate() confirmed
+  signedInUnconfirmed --> signedOut: server or decoding error (retry session check)
   signedInUnconfirmed --> signedOut: expireSession() (401 or invalid_grant/invalid_token)
   signedInUnconfirmed --> signingOut: signOut()
 
@@ -62,6 +63,8 @@ stateDiagram-v2
 ```
 
 - `PutioRuntime` checks `authenticationGeneration` across every suspension so a late response cannot mutate a newer session.
+- tvOS saves the approved grant in Keychain before validation so an interrupted sign-in can resume without another code. It validates the token and loads the account before showing signed-in content. A rejected grant expires the session; a failed check offers retry.
+- iOS keeps downloads available when a network failure interrupts restore and a saved account exists. Authenticated requests wait for revalidation. Server and decoding errors show recovery instead.
 - Leaving a signed-in session disconnects Chromecast on iOS and clears the cached `UserDefaults` account snapshot.
 
 ## Deep-link routing (iOS)

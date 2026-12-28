@@ -41,6 +41,7 @@ const variants = [
   "restoreIgnoresKeychainIntent",
   "removeBeforeRevoking",
   "accountSnapshotOutlivesItsCredential",
+  "overlappingRevalidation",
 ] as const;
 
 // Model actions in the code's words, for counterexamples.
