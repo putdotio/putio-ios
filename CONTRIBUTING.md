@@ -172,8 +172,8 @@ For runtime changes, exercise the affected shell through the
 [headless harness](.agents/skills/verify-putio-apple/SKILL.md); the
 table below maps change types to the
 required journey or snapshot command. Proof and journey commands require a clean
-committed worktree. Publishing artifacts is a separate action; the pull request
-template names the upload route, and media never goes in the branch.
+committed worktree. Publish reviewed captures separately using the upload
+command below. Keep media out of the branch.
 
 For code changes, run the affected lanes and the matching checks below.
 For wording alone, follow the [copy workflow](#copy) and check affected
