@@ -95,7 +95,7 @@ in the issue before changing the app.
 ## Verification
 
 Component and theming changes follow the
-[proof table](AGENTS.md#verification-and-completion): intentional visual changes
+[proof table](CONTRIBUTING.md#verification): intentional visual changes
 need inspected, re-recorded baselines through the [harness](.agents/skills/verify-putio-apple/references/snapshots.md).
 Off-screen snapshots cannot prove Liquid Glass; inspect materials and Dynamic
 Type in the simulator.

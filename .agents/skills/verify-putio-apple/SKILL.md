@@ -8,7 +8,7 @@ description: Drives the put.io iOS, tvOS, and watchOS apps through the headless 
 `mise run harness -- <command>` runs the [typed harness](../../../Tools/PutioHarness/Sources/PutioHarnessKit/HarnessService.swift).
 It builds the apps, owns its simulators, drives XCUITests, and writes evidence.
 `mise run harness -- help` lists commands and options. The
-[proof table](../../../AGENTS.md#verification-and-completion) picks the command for a change;
+[proof table](../../../CONTRIBUTING.md#verification) picks the command for a change;
 this skill explains how each one behaves.
 
 ## Launch

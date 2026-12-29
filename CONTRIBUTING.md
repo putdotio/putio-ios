@@ -170,10 +170,54 @@ unused; mark it `// periphery:ignore`.
 
 For runtime changes, exercise the affected shell through the
 [headless harness](.agents/skills/verify-putio-apple/SKILL.md); the
-[proof table](AGENTS.md#verification-and-completion) maps change types to the
+table below maps change types to the
 required journey or snapshot command. Proof and journey commands require a clean
-committed worktree. Publishing artifacts is a separate action; the pull request
-template names the upload route, and media never goes in the branch.
+committed worktree. Publish reviewed captures separately using the upload
+command below. Keep media out of the branch.
+
+For code changes, run the affected lanes and the matching checks below.
+For wording alone, follow the [copy workflow](#copy) and check affected
+strings and snapshots. No device, live journey or redesign capture is needed
+for copy alone. Report skipped or unavailable checks. Proof and journey
+commands write under ignored `build/proof/`.
+
+| Change                              | Focused proof                                                                                                          |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Docs only                           | `pnpm run markdown:check`; check web links and commands                                                                |
+| Shared logic                        | `swift test --package-path Packages/PutioCore`                                                                         |
+| Session lifecycle                   | `mise run formal-session`; see [verify-session-lifecycle][session-model]                                               |
+| Tooling scripts, tokens, or fonts   | `pnpm run verify`                                                                                                      |
+| App Store tool or asc pin           | `pnpm run verify`, then `PUTIO_REQUIRE_ASC=1 node --test scripts/app-store.test.ts` with the pinned asc on `PATH`      |
+| Manifest or dependency graph        | `mise run build`                                                                                                       |
+| Shell logic, components, or theming | `mise run harness -- test --platform <ios\|tvos>`; intentional visual changes require inspected, re-recorded baselines |
+| iOS Files browser                   | `mise run harness -- journey --platform ios --scenario files-browser`                                                  |
+| tvOS shell or sign-in               | `mise run harness -- journey --platform tvos --scenario device-sign-in`                                                |
+| tvOS design boards                  | `mise run harness -- journey --platform tvos --boards <ids>`                                                           |
+| Recorded platform proof             | `mise run harness -- proof --platform <ios\|watchos\|tvos\|all>`                                                       |
+| Physical tvOS launch and rendering  | `mise run harness -- proof --platform tvos --device <udid>` on a [paired Apple TV][apple-tv]                           |
+| iOS redesign                        | [Redesign proof](#redesign-proof)                                                                                      |
+
+Upload reviewed screenshots or recordings with
+`gh pr comment <n> --attach ./file.png`; never commit them.
+
+### Redesign proof
+
+- Pass the affected lanes and the journey that exercises the behaviour.
+- Capture every board the issue names on iPhone and iPad with
+  `mise run harness -- journey --platform ios --boards <ids> --xxl`, plus Duo
+  folded and open when it names Duo boards. The xxL capture covers each screen
+  it adds or restyles.
+- The pull request carries one table: board id, device, capture, differences.
+  "None" is a valid difference; an empty cell is not.
+- A screen that only rearranges designed content, such as an iPad or Duo
+  layout, ships with a capture and names the boards it rearranges. A new layout
+  waits for a board.
+- Board wording is approved iOS copy. A board string with no Android key is
+  `ios-only` with its reason; a string on no board stops the change.
+- Changes target `main`. No TestFlight build or release is part of the proof.
+
+[apple-tv]: .agents/skills/verify-putio-apple/references/apple-tv-device.md
+[session-model]: .agents/skills/verify-session-lifecycle/SKILL.md
 
 ## Pull requests
 
