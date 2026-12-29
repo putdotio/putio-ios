@@ -17,15 +17,15 @@
     "verify": "pnpm typecheck && pnpm test && pnpm tokens:check && pnpm fonts:check && pnpm strings:check && pnpm formal:digest && pnpm licenses:generate && pnpm markdown:check"
   },
   "devDependencies": {
-    "@putdotio/design": "5.6.0",
+    "@putdotio/design": "5.6.2",
     "@types/node": "26.6.12",
     "@types/picomatch": "4.0.3",
     "everystate": "0.4.14",
-    "oxfmt": "0.84.0",
+    "oxfmt": "0.85.0",
     "picomatch": "4.0.7",
     "playwright": "1.66.1",
     "typescript": "7.1.2",
     "yaml": "2.9.1"
   },
-  "packageManager": "pnpm@12.30.1"
+  "packageManager": "pnpm@12.31.0"
 }
