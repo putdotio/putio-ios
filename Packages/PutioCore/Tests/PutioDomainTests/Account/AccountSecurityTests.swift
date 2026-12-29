@@ -215,7 +215,7 @@ final class AccountSecurityTests: XCTestCase {
     XCTAssertEqual(model.code, "ZZZZZZ", "a rejected code was cleared instead of kept for editing")
     XCTAssertEqual(
       model.failure,
-      "That device code was not found. Check the code on the device and try again.")
+      "That device code wasn’t found. Check the code on the device and try again.")
     model.code = "ZZZZZ"
     model.codeEdited()
     XCTAssertNil(model.failure, "the failure stayed after the code was edited")
@@ -339,7 +339,7 @@ final class AccountSecurityTests: XCTestCase {
     XCTAssertNil(PutioAccountSecurityPresentation.message(for: CancellationError()))
     XCTAssertEqual(
       PutioAccountSecurityPresentation.message(for: PutioAccountSecurityError.invalidDeviceCode),
-      "That device code was not found. Check the code on the device and try again.")
+      "That device code wasn’t found. Check the code on the device and try again.")
     XCTAssertEqual(
       PutioAccountSecurityPresentation.message(for: PutioRuntimeError.transient),
       "Check your connection and try again.")

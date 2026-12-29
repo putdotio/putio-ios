@@ -42,6 +42,78 @@ struct PutioOfflineStore: Sendable {
     }
   }
 
+  @MainActor static func removeForSignOut(accountID: Int, scenario: HarnessScenario) async throws {
+    PutioFilesNavigationRestoration().clear(accountID: accountID)
+    let engine = PutioSystemOfflineDownloadEngine(accountID: accountID)
+    try await engine.cancelForSignOut()
+    var directory: URL?
+    #if DEBUG
+      if scenario == .filesBrowser {
+        let seeded = HarnessDownloadsFixture.parse(HarnessLaunch.arguments) != nil
+        directory = FileManager.default.temporaryDirectory.appending(
+          path: seeded ? "harness-offline-fixture" : "harness-offline")
+      }
+    #endif
+    let store = PutioOfflineStore(directory: directory, accountID: accountID)
+    try await store.removePackagesForSignOut()
+    try await removeOriginals(accountID: accountID)
+    #if DEBUG
+      if scenario == .filesBrowser,
+        HarnessLaunch.arguments.contains("--putio-harness-hold-removal")
+      {
+        CFNotificationCenterPostNotification(
+          CFNotificationCenterGetDarwinNotifyCenter(),
+          CFNotificationName("io.put.harness.removing-downloads" as CFString), nil, nil, true)
+        try await Task.sleep(for: .seconds(90))
+      }
+    #endif
+    try await store.removeQueueForSignOut()
+  }
+
+  @concurrent
+  private static func removeOriginals(accountID: Int) async throws {
+    let originals = defaultRoot.appending(path: "originals")
+    let entries: [URL]
+    do {
+      entries = try FileManager.default.contentsOfDirectory(
+        at: originals, includingPropertiesForKeys: nil)
+    } catch CocoaError.fileReadNoSuchFile { return }
+    let prefix = "\(accountID)-"
+    for url in entries where url.lastPathComponent.hasPrefix(prefix) {
+      guard Int(url.lastPathComponent.dropFirst(prefix.count)) != nil else { continue }
+      try removeIfPresent(url)
+    }
+  }
+
+  @concurrent
+  func removePackagesForSignOut() async throws {
+    var paths = Set<String>()
+    do {
+      let data = try Data(contentsOf: packagesURL)
+      paths.formUnion(try JSONDecoder().decode([String].self, from: data))
+    } catch CocoaError.fileReadNoSuchFile {}
+    do {
+      let data = try Data(contentsOf: fileURL)
+      if let document = try? JSONDecoder().decode(Document.self, from: data) {
+        paths.formUnion(document.items.compactMap(\.localPath))
+      }
+    } catch CocoaError.fileReadNoSuchFile {}
+    for path in paths {
+      try Task.checkCancellation()
+      let url = await PutioOfflineQueue.localURL(for: path)
+      try Self.removeIfPresent(url)
+    }
+  }
+
+  @concurrent
+  func removeQueueForSignOut() async throws {
+    try Self.removeIfPresent(directory)
+  }
+
+  static func removeIfPresent(_ url: URL) throws {
+    do { try FileManager.default.removeItem(at: url) } catch CocoaError.fileNoSuchFile {}
+  }
+
   func excludeFromBackup(fileManager: FileManager = .default) throws {
     try fileManager.createDirectory(at: backupExclusionRoot, withIntermediateDirectories: true)
     var values = URLResourceValues()

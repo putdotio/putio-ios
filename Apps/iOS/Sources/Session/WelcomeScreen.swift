@@ -6,6 +6,7 @@ struct WelcomeScreen: View {
   enum Mode: Equatable {
     case fresh
     case sessionExpired
+    case removalFailed
     case signInFailed
     case restoreFailed(PutioRestoreFailureCause)
   }
@@ -98,7 +99,7 @@ struct WelcomeScreen: View {
   private var notice: WelcomeNotice? {
     let kind: PutioSignedOutNotice.Kind
     switch mode {
-    case .fresh, .sessionExpired: return nil
+    case .fresh, .sessionExpired, .removalFailed: return nil
     case .signInFailed: kind = .signInFailed
     case .restoreFailed(let cause): kind = .restoreFailed(cause)
     }
@@ -113,10 +114,15 @@ struct WelcomeScreen: View {
         WelcomeButton(
           primaryTitle,
           prominent: true,
-          busyTitle: isCheckingSession ? String(localized: "Checking your session") : nil,
+          busyTitle: isCheckingSession ? String(localized: "Checking your session…") : nil,
           action: signIn
         )
         .accessibilityIdentifier("auth.sign-in")
+      case .removalFailed:
+        WelcomeButton(
+          String(localized: "Try again", bundle: .putioCore), prominent: true, action: retryRestore
+        )
+        .accessibilityIdentifier("auth.retry")
       case .restoreFailed(let cause):
         if let actions = PutioSignedOutNotice(kind: .restoreFailed(cause), device: deviceNoun)
           .restoreActions
@@ -137,19 +143,20 @@ struct WelcomeScreen: View {
   }
 
   private var primaryTitle: String {
-    mode == .signInFailed ? String(localized: "Try again") : String(localized: "Sign in")
+    mode == .signInFailed
+      ? String(localized: "Try again", bundle: .putioCore) : String(localized: "Sign in")
   }
 
   private var frames: [WelcomeFrame] {
     switch mode {
     case .fresh, .sessionExpired: WelcomeFrame.sequence
-    case .signInFailed, .restoreFailed: [WelcomeFrame.failed]
+    case .signInFailed, .removalFailed, .restoreFailed: [WelcomeFrame.failed]
     }
   }
 
   private var title: String {
     switch mode {
-    case .fresh, .signInFailed, .restoreFailed: String(localized: "Welcome!")
+    case .fresh, .signInFailed, .removalFailed, .restoreFailed: String(localized: "Welcome!")
     case .sessionExpired: String(localized: "Welcome back!")
     }
   }
@@ -158,7 +165,7 @@ struct WelcomeScreen: View {
     switch mode {
     case .sessionExpired:
       String(localized: "Your session expired. Sign in again to continue.")
-    case .fresh, .signInFailed, .restoreFailed:
+    case .fresh, .signInFailed, .removalFailed, .restoreFailed:
       switch deviceNoun {
       case .iPhone, .appleTV:
         String(localized: "Your put.io files, streaming and offline on this iPhone.")
@@ -193,7 +200,9 @@ struct SignInView: View {
 
   var body: some View {
     if isRetryingRestore {
-      SessionProgressScreen(title: String(localized: "Restoring your session"))
+      SessionProgressScreen(
+        title: session.needsRemovalRetry
+          ? String(localized: "Signing out…") : String(localized: "Restoring your session…"))
     } else {
       welcome
     }
@@ -216,6 +225,7 @@ struct SignInView: View {
   }
 
   private var mode: WelcomeScreen.Mode {
+    if session.needsRemovalRetry { return .removalFailed }
     if case .signedOut(let reason) = session.state { return WelcomeScreen.Mode(reason: reason) }
     return lastMode
   }

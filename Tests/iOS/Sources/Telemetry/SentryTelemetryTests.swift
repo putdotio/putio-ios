@@ -1,6 +1,7 @@
 import PutioCore
 import Sentry
 import XCTest
+import os
 
 @testable import Putio
 
@@ -78,7 +79,8 @@ final class SentryTelemetryTests: XCTestCase {
     event.setValue([breadcrumb.serialize()], forKey: "serializedBreadcrumbs")
 
     allowCapture(true)
-    let options = SentryTelemetry.options(try XCTUnwrap(configuration))
+    let options = SentryTelemetry.options(
+      try XCTUnwrap(configuration), limit: SentryReportLimit())
     let sent = try XCTUnwrap(options.beforeSend?(event))
     let json = String(
       decoding: try JSONSerialization.data(withJSONObject: sent.serialize()), as: UTF8.self)
@@ -98,7 +100,8 @@ final class SentryTelemetryTests: XCTestCase {
   }
 
   func testAppRequestsCarryNoTraceHeaders() throws {
-    let options = SentryTelemetry.options(try XCTUnwrap(configuration))
+    let options = SentryTelemetry.options(
+      try XCTUnwrap(configuration), limit: SentryReportLimit())
     XCTAssertTrue(options.tracePropagationTargets.isEmpty)
   }
 
@@ -117,7 +120,8 @@ final class SentryTelemetryTests: XCTestCase {
     event.user = Sentry.User(userId: "synthetic-installation")
 
     allowCapture(true)
-    let options = SentryTelemetry.options(try XCTUnwrap(configuration))
+    let options = SentryTelemetry.options(
+      try XCTUnwrap(configuration), limit: SentryReportLimit())
     let sent = try XCTUnwrap(options.beforeSend?(event))
 
     XCTAssertEqual(sent.level, .error)
@@ -183,7 +187,8 @@ final class SentryTelemetryTests: XCTestCase {
       ),
     ]
     allowCapture(true)
-    let options = SentryTelemetry.options(try XCTUnwrap(configuration))
+    let options = SentryTelemetry.options(
+      try XCTUnwrap(configuration), limit: SentryReportLimit())
 
     for (report, expected) in reports {
       let event = SentryTelemetry.event(for: report)
@@ -208,7 +213,8 @@ final class SentryTelemetryTests: XCTestCase {
   }
 
   func testMetricKitSendsNoRawPayloadAndOnlyFullyBlockingHangsReport() throws {
-    let options = SentryTelemetry.options(try XCTUnwrap(configuration))
+    let options = SentryTelemetry.options(
+      try XCTUnwrap(configuration), limit: SentryReportLimit())
     XCTAssertTrue(options.enableMetricKit)
     XCTAssertFalse(options.enableMetricKitRawPayload)
     XCTAssertTrue(options.enableAppHangTracking)
@@ -245,7 +251,8 @@ final class SentryTelemetryTests: XCTestCase {
       playbackStarted: false, outcome: .rescued(reason: "decoder_error", to: .converted))
 
     allowCapture(true)
-    let options = SentryTelemetry.options(try XCTUnwrap(configuration))
+    let options = SentryTelemetry.options(
+      try XCTUnwrap(configuration), limit: SentryReportLimit())
     let sent = try XCTUnwrap(options.beforeSend?(SentryTelemetry.event(for: report)))
 
     XCTAssertEqual(sent.level, .warning)
@@ -256,7 +263,7 @@ final class SentryTelemetryTests: XCTestCase {
 
   func testSwitchingOffSendsNothingRecordedBefore() throws {
     let configuration = try XCTUnwrap(self.configuration)
-    let options = SentryTelemetry.options(configuration)
+    let options = SentryTelemetry.options(configuration, limit: SentryReportLimit())
     XCTAssertEqual(options.cacheDirectoryPath, SentryTelemetry.cacheDirectory.path)
     let pending = SentryTelemetry.cacheDirectory.appending(path: "envelopes/pending")
     try FileManager.default.createDirectory(
@@ -281,6 +288,144 @@ final class SentryTelemetryTests: XCTestCase {
     XCTAssertNil(options.beforeSend?(Event(level: .error)))
     XCTAssertNotEqual(upload().state, .suspended, "an upload left while diagnostics were off")
     XCTAssertFalse(FileManager.default.fileExists(atPath: SentryTelemetry.cacheDirectory.path))
+  }
+
+  func testTwoErrorsTakingTurnsSendThreeReportsEach() throws {
+    allowCapture(true)
+    let send = try beforeSend()
+
+    let sent = (0..<200).compactMap { send(error($0.isMultiple(of: 2) ? "First" : "Second")) }
+
+    XCTAssertEqual(sent.count, 6)
+  }
+
+  func testALaunchSendsAtMostTwentyReports() throws {
+    allowCapture(true)
+    let send = try beforeSend()
+
+    XCTAssertEqual((0..<200).compactMap { send(error("Error\($0)")) }.count, 20)
+  }
+
+  func testTheSamePlaybackFailureIsLimitedPerFile() throws {
+    allowCapture(true)
+    let send = try beforeSend()
+
+    let first = try (0..<5).compactMap { _ in
+      send(SentryTelemetry.event(for: try playbackFailure(fileID: 42)))
+    }
+
+    XCTAssertEqual(first.count, 3)
+    XCTAssertEqual(Set(first.compactMap { $0.tags?["error_reference"] }).count, 3)
+    XCTAssertNotNil(send(SentryTelemetry.event(for: try playbackFailure(fileID: 43))))
+  }
+
+  func testTheSameDiagnosticReportIsLimited() throws {
+    allowCapture(true)
+    let send = try beforeSend()
+    func report(_ code: Int) -> Event {
+      SentryTelemetry.event(for: .supportLogin(NSError(domain: "io.put.synthetic", code: code)))
+    }
+
+    XCTAssertEqual((0..<5).compactMap { _ in send(report(401)) }.count, 3)
+    XCTAssertNotNil(send(report(500)))
+  }
+
+  func testCrashesAreNeverLimitedOrCounted() throws {
+    allowCapture(true)
+    let send = try beforeSend()
+    func crash(_ level: SentryLevel, handled: NSNumber?) -> Event {
+      let event = error("SIGABRT", level: level)
+      event.exceptions?.first?.mechanism?.handled = handled
+      return event
+    }
+
+    for _ in 0..<30 {
+      XCTAssertNotNil(send(crash(.fatal, handled: false)))
+      XCTAssertNotNil(send(crash(.fatal, handled: nil)))
+      XCTAssertNotNil(send(crash(.error, handled: false)), "a MetricKit crash")
+    }
+    XCTAssertEqual((0..<50).compactMap { send(error("Error\($0)")) }.count, 20)
+    XCTAssertNotNil(send(crash(.fatal, handled: false)))
+  }
+
+  func testReportsDroppedWhileDiagnosticsAreOffDoNotCount() throws {
+    let send = try beforeSend()
+    allowCapture(false)
+    for _ in 0..<50 { XCTAssertNil(send(error("Synthetic"))) }
+
+    allowCapture(true)
+    XCTAssertEqual((0..<5).compactMap { _ in send(error("Synthetic")) }.count, 3)
+  }
+
+  func testSwitchingDiagnosticsOffAndOnKeepsTheLaunchLimit() throws {
+    allowCapture(true)
+    let limit = SentryReportLimit()
+    let before = try beforeSend(limit)
+    XCTAssertEqual((0..<5).compactMap { _ in before(error("Synthetic")) }.count, 3)
+
+    XCTAssertNil(try beforeSend(limit)(error("Synthetic")))
+  }
+
+  func testConcurrentReportsStayWithinTheLimit() throws {
+    let limit = SentryReportLimit()
+    let allowed = OSAllocatedUnfairLock(initialState: 0)
+
+    DispatchQueue.concurrentPerform(iterations: 2_000) { index in
+      let event = Event(level: .error)
+      event.exceptions = [Exception(value: nil, type: "Error\(index % 50)")]
+      if limit.allows(event) { allowed.withLock { $0 += 1 } }
+    }
+
+    XCTAssertEqual(allowed.withLock { $0 }, 20)
+  }
+
+  func testAPlaybackFailureOverTheLimitIsNotReportedAsSent() throws {
+    allowCapture(true)
+    let options = SentryTelemetry.options(
+      try XCTUnwrap(configuration), limit: SentryReportLimit())
+    options.dsn = "https://synthetickey@relay.example.invalid/1"
+    options.enableCrashHandler = false
+    options.enableAutoSessionTracking = false
+    options.enableAppHangTracking = false
+    options.enableWatchdogTerminationTracking = false
+    options.enableMetricKit = false
+    options.enableSwizzling = false
+    SentrySDK.start(options: options)
+    addTeardownBlock {
+      SentrySDK.close()
+      try? FileManager.default.removeItem(at: SentryTelemetry.cacheDirectory)
+    }
+
+    let sent = try (0..<4).map { _ in SentryTelemetry.report(try playbackFailure(fileID: 42)) }
+
+    XCTAssertEqual(sent, [true, true, true, false])
+  }
+
+  private func beforeSend(_ limit: SentryReportLimit = SentryReportLimit()) throws
+    -> (Event) -> Event?
+  {
+    try XCTUnwrap(
+      SentryTelemetry.options(try XCTUnwrap(configuration), limit: limit).beforeSend)
+  }
+
+  private func error(_ type: String, level: SentryLevel = .error) -> Event {
+    let event = Event(level: level)
+    let exception = Exception(value: nil, type: type)
+    exception.mechanism = Mechanism(type: "synthetic")
+    event.exceptions = [exception]
+    return event
+  }
+
+  private func playbackFailure(fileID: Int) throws -> PutioPlaybackFailureReport {
+    PutioPlaybackFailureReport(
+      platform: .tvos, fileID: PutioFileID(rawValue: fileID),
+      source: PutioPlaybackSource(
+        url: try XCTUnwrap(URL(string: "https://media.example.invalid/stream")),
+        startFromSeconds: 0,
+        facts: PutioPlaybackFacts(method: .standard, sourceKind: .hls, deviceCheck: .skipped)),
+      error: PutioPlayerError(
+        avPlayerError: NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)),
+      playbackStarted: true, outcome: .failed)
   }
 
   private func allowCapture(_ enabled: Bool) {

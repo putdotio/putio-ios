@@ -33,12 +33,15 @@ extension PutioRuntime {
   public func resolveOfflineOriginal(fileID: PutioFileID) async throws -> PutioOfflineOriginal {
     let file = try await resolveFileDownloadSource(fileID: fileID)
     guard file.kind == .video else { throw PutioRuntimeError.invalidResponse }
-    let token = try requireDownloadToken(session.downloadToken)
-    let details = try await performAuthenticatedOperation {
-      try await sdk.getFile(
-        fileID: fileID.rawValue,
-        query: PutioFileDetailsQuery(mediaInfo: true, videoMetadata: true))
+    let (details, downloadToken) = try await performAuthenticatedOperation {
+      (
+        try await sdk.getFile(
+          fileID: fileID.rawValue,
+          query: PutioFileDetailsQuery(mediaInfo: true, videoMetadata: true)),
+        try await fetchDownloadToken()
+      )
     }
+    guard let token = downloadToken else { throw PutioDownloadTokenUnavailable() }
     let enginePlays =
       details.mediaInfo.map {
         if case .playable = PutioDirectPlayDecoders.support(of: $0) { return true }

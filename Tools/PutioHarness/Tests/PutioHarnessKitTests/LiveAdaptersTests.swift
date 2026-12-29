@@ -42,8 +42,13 @@ private struct FakePutio {
       "files upload")
         [ "$dry" = 0 ] && : > "$state/file"
         echo '{}' ;;
+      "files delete")
+        [ "$dry" = 0 ] && rm -f "$state/copy"
+        echo '{}' ;;
       "files list")
-        if [ "$parent" = 0 ]; then
+        if [ "$parent" = 0 ] && [ -f "$state/copy" ]; then
+          echo '{"files":[{"id":90,"name":"putio-typescript-sdk-shared-friend-fixture.txt","file_type":"TEXT","parent_id":0,"size":26},{"id":91,"name":"putio-typescript-sdk-shared-friend-fixture.txt","file_type":"TEXT","parent_id":0,"size":26},{"id":92,"name":"other.txt","file_type":"TEXT","parent_id":0,"size":26}]}'
+        elif [ "$parent" = 0 ]; then
           if [ -f "$state/folder" ]; then
             echo '{"files":[{"id":5,"name":"other","file_type":"FOLDER","parent_id":0},{"id":77,"name":"putio-ios-harness","file_type":"FOLDER","parent_id":0}]}'
           else
@@ -98,6 +103,22 @@ private struct FakePutio {
 }
 
 struct LiveAdaptersTests {
+  @Test func removesOnlyTheRunsSharedFileCopiesAfterADryRun() throws {
+    let putio = try FakePutio(folderExists: true, fileExists: true)
+    defer { putio.remove() }
+    try Data().write(to: putio.root.appending(path: "copy"))
+
+    #expect(try putio.adapters.sharedFileCopies() == [90, 91])
+    let removed = try putio.adapters.removeSharedFileCopies(notIn: [90])
+
+    #expect(removed == [91])
+    let deletes = try putio.calls().filter { $0.dropFirst().first == "delete" }
+    #expect(
+      deletes.map { [$0[3], $0.contains("--dry-run") ? "dry" : "write"] } == [
+        ["91", "dry"], ["91", "write"],
+      ])
+  }
+
   @Test func reusesExistingFixtureFolderAndFileWithoutWriting() throws {
     let putio = try FakePutio(folderExists: true, fileExists: true)
     defer { putio.remove() }

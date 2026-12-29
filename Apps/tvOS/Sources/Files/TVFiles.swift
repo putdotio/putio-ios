@@ -53,7 +53,6 @@ struct TVFolderView: View {
 
   let route: PutioFolderRoute
   let account: PutioAccountSnapshot
-  let refreshRequests: PutioFolderRefreshRequests
   let open: (PutioFileItem) -> Void
   let play: ((PutioFileItem, PutioVideoResumePrompt.Choice) -> Void)?
 
@@ -112,7 +111,6 @@ struct TVFolderView: View {
   ) {
     self.route = route
     self.account = account
-    self.refreshRequests = refreshRequests
     self.open = open
     self.play = play
     self.locale = locale
@@ -580,7 +578,7 @@ struct TVFolderView: View {
 
 enum TVFolderCopy {
   static var yourFiles: String { String(localized: "Your files", bundle: .putioCore) }
-  static var loading: String { String(localized: "Loading files", bundle: .putioCore) }
+  static var loading: String { String(localized: "Loading files…", bundle: .putioCore) }
   static var loadingMore: String { String(localized: "Loading more files", bundle: .putioCore) }
   static var loadFailed: String {
     String(localized: "Couldn’t load your files.", bundle: .putioCore)

@@ -1166,7 +1166,10 @@ import Foundation
 
     private static var failingOriginalStart: Int { failingOriginal == nil ? 0 : 120 }
 
-    private static var failingOriginalFields: String {
+    private static var episodePlaybackFields: String {
+      if downloadsFixture == "corrupt-original" {
+        return #","is_mp4_available":false,"media_info":\#(directPlayMediaInfo)"#
+      }
       guard let failingOriginal else { return "" }
       let converted = failingOriginal == .converted
       return #","is_mp4_available":\#(converted),"media_info":\#(directPlayMediaInfo)"#
@@ -1502,7 +1505,8 @@ import Foundation
     private static func holdsAccountSettingsLoad(
       _ url: URL, deliver: @escaping @Sendable () -> Void
     ) -> Bool {
-      guard holdsAccountSettingsLoads, url.path == "/v2/account/info" else { return false }
+      guard holdsAccountSettingsLoads, url.path == "/v2/account/info", !asksForDownloadToken(url)
+      else { return false }
       observeAccountSettingsRelease()
       return fileActionsLock.withLock {
         guard accountInfoRequests > 1, !accountSettingsReleased else { return false }
@@ -1648,8 +1652,9 @@ import Foundation
         let payload = requestPayload(request),
         let rawFileIDs = payload["file_ids"] as? String
       else { return nil }
-      let fileIDs = rawFileIDs.split(separator: ",").compactMap { Int($0) }
-      guard !fileIDs.isEmpty, fileIDs.count == rawFileIDs.split(separator: ",").count else {
+      let parts = rawFileIDs.split(separator: ",")
+      let fileIDs = parts.compactMap { Int($0) }
+      guard !fileIDs.isEmpty, fileIDs.count == parts.count else {
         return nil
       }
       return fileIDs
@@ -1898,6 +1903,12 @@ import Foundation
       if query == "tide", seasonFolderSeeded {
         return (200, tideSearch(types: type.map { Set($0.split(separator: ",").map(String.init)) }))
       }
+      if query == "videos", type == nil || type == "FOLDER" { return deepSearchPage(1) }
+      if query == "movies" {
+        guard type == nil || type == "FOLDER" else { return (200, #"{"total":0,"files":[]}"#) }
+        let folder = folderObject(id: 498, name: "Movies", parentID: 0)
+        return (200, "{\"total\":1,\"files\":[\(folder)]}")
+      }
       if query == "no-matching-file" {
         let shouldFail = fileActionsLock.withLock {
           emptySearchLoads += 1
@@ -1962,6 +1973,27 @@ import Foundation
       )
     }
 
+    private static func deepSearchPage(_ page: Int) -> (Int, String) {
+      let child = fileActionsLock.withLock { actionFolders[415]?.name }
+      var rows = (0..<60).map { index in
+        if index == 50 { return folderObject(id: 410, name: "Videos", parentID: 0) }
+        let suffix = index == 49 && child != nil ? " updated" : ""
+        return folderObject(
+          id: 7000 + index, name: "Videos Archive \(index + 1)\(suffix)", parentID: 0)
+      }
+      if let child, child.localizedCaseInsensitiveContains("videos") {
+        rows.insert(folderObject(id: 415, name: child, parentID: 410), at: 0)
+      }
+      let cursor = page < 3 ? jsonString("deep-search-\(page + 1)") : "null"
+      let slice = rows.dropFirst(20 * (page - 1)).prefix(page == 3 ? 21 : 20)
+      return (
+        200,
+        """
+        {"files":[\(slice.joined(separator: ","))],"total":\(rows.count),"cursor":\(cursor)}
+        """
+      )
+    }
+
     private static func tideSearch(types: Set<String>?) -> String {
       let episodes = seasonEpisodes.prefix(2).map { episode in
         """
@@ -1996,6 +2028,8 @@ import Foundation
 
     private static func continueSearch(request: URLRequest) -> (Int, String) {
       let cursor = requestPayload(request)?["cursor"] as? String
+      if cursor == "deep-search-2" { return deepSearchPage(2) }
+      if cursor == "deep-search-3" { return deepSearchPage(3) }
       if cursor == "search-tide-page-2" {
         return (
           503,
@@ -2082,6 +2116,11 @@ import Foundation
       guard path.hasPrefix(prefix) else { return false }
       let id = path.dropFirst(prefix.count)
       return !id.isEmpty && id.allSatisfy(\.isNumber)
+    }
+
+    private static func asksForDownloadToken(_ url: URL) -> Bool {
+      URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+        .contains { $0.name == "download_token" && $0.value == "1" } ?? false
     }
 
     private static func requestsConversionStatus(_ url: URL) -> Bool {
@@ -2171,6 +2210,9 @@ import Foundation
           #"{"result": true, "token_id": 1, "token_scope": "default", "user_id": 1001}"#
         )
       case "GET /v2/account/info":
+        if asksForDownloadToken(url) {
+          return fileActionsLock.withLock { (200, accountInfoLocked(downloadToken: true)) }
+        }
         return fileActionsLock.withLock {
           accountInfoRequests += 1
           if accountSettingsMode == .failLoad && accountInfoRequests == 2
@@ -2212,7 +2254,7 @@ import Foundation
                 message: "The account refresh after emptying fails once for retry proof")
             )
           }
-          return (200, accountInfoLocked)
+          return (200, accountInfoLocked(downloadToken: false))
         }
       case "GET /v2/config":
         let (answered, rotates) = configLock.withLock {
@@ -2425,7 +2467,7 @@ import Foundation
           "created_at":"2026-10-07T10:00:00Z","updated_at":"2026-10-07T10:00:00Z",
           "need_convert":\(episodeNeedsConversion),"start_from":\(failingOriginalStart),
           "screenshot":"https://put.io/harness/screenshots/441.jpg",
-          "video_metadata":\(seasonEpisodeMetadata)\(failingOriginalFields)}}
+          "video_metadata":\(seasonEpisodeMetadata)\(episodePlaybackFields)}}
           """
         )
       case "POST /v2/files/\(episodeConversionFileID)/mp4" where episodeConversion != nil:
@@ -2825,17 +2867,20 @@ import Foundation
       return childFolderRowsLocked(of: parentID) + subtitleRows
     }
 
+    static func listing(parent: String, rows: [String]) -> (Int, String) {
+      (
+        200,
+        #"{"parent":\#(parent),"files":[\#(rows.joined(separator: ","))],"total":\#(rows.count)}"#
+      )
+    }
+
     private static func actionFolderListing(_ folderID: Int) -> (Int, String)? {
       fileActionsLock.withLock {
         guard let folder = actionFolders[folderID] else { return nil }
         let rows = addedRowsLocked(in: folderID)
-        return (
-          200,
-          """
-          {"parent":\(folderObject(id: folderID, name: folder.name, parentID: folder.parentID)),
-          "files":[\(rows.joined(separator: ","))],"total":\(rows.count)}
-          """
-        )
+        return listing(
+          parent: folderObject(id: folderID, name: folder.name, parentID: folder.parentID),
+          rows: rows)
       }
     }
 
@@ -3105,13 +3150,6 @@ import Foundation
               message: "The folder or its ancestor was deleted")
           )
         }
-        let child = fileActionsLock.withLock { actionFolders[parentID] }
-        if let child, child.name == "Deleted Ancestor Child" {
-          return (
-            200,
-            "{\"parent\":\(folderObject(id: parentID, name: child.name, parentID: child.parentID)),\"files\":[],\"total\":0}"
-          )
-        }
       }
       switch parentID {
       case 0:
@@ -3127,13 +3165,9 @@ import Foundation
         return (200, albumListing)
       case tvEmptyFolderID where usesTVBrowse || usesFolderStates:
         let rows = fileActionsLock.withLock { childFolderRowsLocked(of: tvEmptyFolderID) }
-        return (
-          200,
-          """
-          {"parent":\(folderObject(id: tvEmptyFolderID, name: emptyFolderName, parentID: 0)),
-          "files":[\(rows.joined(separator: ","))],"total":\(rows.count)}
-          """
-        )
+        return listing(
+          parent: folderObject(id: tvEmptyFolderID, name: emptyFolderName, parentID: 0),
+          rows: rows)
       case pagingFolderID where usesFolderStates:
         let perPage =
           URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
@@ -3154,13 +3188,9 @@ import Foundation
         }
         let moved = fileActionsLock.withLock { tvMovedFileParents[425] != nil }
         let rows = moved ? [] : [flakyEpisodeObject(parentID: tvFlakyFolderID)]
-        return (
-          200,
-          """
-          {"parent":\(folderObject(id: tvFlakyFolderID, name: "Location Scouting", parentID: 0)),
-          "files":[\(rows.joined(separator: ","))],"total":\(rows.count)}
-          """
-        )
+        return listing(
+          parent: folderObject(id: tvFlakyFolderID, name: "Location Scouting", parentID: 0),
+          rows: rows)
       case tvDocumentariesFolderID where usesTVMove:
         let fail = fileActionsLock.withLock {
           defer { tvDocumentariesFailed = true }
@@ -3180,20 +3210,16 @@ import Foundation
           folderObject(
             id: tvTrueCrimeFolderID, name: "True crime", parentID: tvDocumentariesFolderID),
         ]
-        return (
-          200,
-          """
-          {"parent":\(folderObject(id: tvDocumentariesFolderID, name: "Documentaries", parentID: 0)),
-          "files":[\(rows.joined(separator: ","))],"total":\(rows.count)}
-          """
-        )
+        return listing(
+          parent: folderObject(id: tvDocumentariesFolderID, name: "Documentaries", parentID: 0),
+          rows: rows)
       case tvNatureFolderID where usesTVMove, tvSpaceFolderID where usesTVMove,
         tvTrueCrimeFolderID where usesTVMove:
         let names = [tvNatureFolderID: "Nature", tvSpaceFolderID: "Space"]
         let folder = folderObject(
           id: parentID ?? 0, name: names[parentID ?? 0] ?? "True crime",
           parentID: tvDocumentariesFolderID)
-        return (200, "{\"parent\":\(folder),\"files\":[],\"total\":0}")
+        return listing(parent: folder, rows: [])
       case .none:
         return (
           400,
@@ -3440,7 +3466,7 @@ import Foundation
           )
         )
       }
-      guard fileIDs.count == 1 else { return deleteActionFolders(fileIDs) }
+      guard fileIDs.count == 1 else { return deleteBatch(fileIDs) }
       let fileID = fileIDs[0]
 
       if usesTVBrowse, fileID == rootContinuationFileID {
@@ -3459,8 +3485,8 @@ import Foundation
         return (200, #"{"status":"OK"}"#)
       }
       fileActionsLock.lock()
+      defer { fileActionsLock.unlock() }
       if fileID == 412 {
-        defer { fileActionsLock.unlock() }
         if usesTVBrowse, !tvRootVideoDeleteFailureDelivered {
           tvRootVideoDeleteFailureDelivered = true
           return (
@@ -3474,7 +3500,6 @@ import Foundation
         return (200, #"{"status":"OK"}"#)
       }
       if fileID == 410, trashHitsChildrenLimit, !requestSkipsTrash(request) {
-        fileActionsLock.unlock()
         return (
           400,
           fixtureError(
@@ -3483,7 +3508,6 @@ import Foundation
         )
       }
       if seasonFileSize(fileID) != nil, movedSubtitleParents[fileID] == nil {
-        defer { fileActionsLock.unlock() }
         if fileID == seasonDeleteFailureFileID, !seasonDeleteFailureDelivered {
           seasonDeleteFailureDelivered = true
           return (
@@ -3499,7 +3523,6 @@ import Foundation
       }
       if fileID == 410 {
         if trashDisabledAtLaunch, harnessFolderDeleted {
-          fileActionsLock.unlock()
           return (
             404,
             fixtureError(
@@ -3510,43 +3533,12 @@ import Foundation
         if trashEnabled, !requestSkipsTrash(request) {
           trashFolders[410] = ActionFolder(name: harnessFolderName, parentID: 0)
         }
-        fileActionsLock.unlock()
         return (200, #"{"status":"OK"}"#)
       }
-      guard actionFolders[fileID] != nil else {
-        fileActionsLock.unlock()
-        return (
-          404,
-          fixtureError(
-            statusCode: 404,
-            type: "HARNESS_FILE_NOT_FOUND",
-            message: "The delete fixture only changes harness-created folders"
-          )
-        )
-      }
-      if fileID == bulkDeleteFailureFolderID, !bulkDeleteFailureDelivered {
-        bulkDeleteFailureDelivered = true
-        fileActionsLock.unlock()
-        return (
-          503,
-          fixtureError(
-            statusCode: 503,
-            type: "HARNESS_TRANSIENT_DELETE_FAILURE",
-            message: "The first delete of the second created folder fails for retry proof"
-          )
-        )
-      }
-      if trashEnabled, let folder = actionFolders.removeValue(forKey: fileID) {
-        trashFolders[fileID] = folder
-      } else {
-        actionFolders.removeValue(forKey: fileID)
-      }
-      fileActionsLock.unlock()
-      return (200, #"{"status":"OK"}"#)
+      return deleteCreatedFoldersLocked(fileIDs)
     }
 
-    /// A batch applies to every item or, like the server, to none.
-    private static func deleteActionFolders(_ fileIDs: [Int]) -> (Int, String) {
+    private static func deleteBatch(_ fileIDs: [Int]) -> (Int, String) {
       fileActionsLock.lock()
       defer { fileActionsLock.unlock() }
       if fileIDs.allSatisfy({ seasonFileSize($0) != nil && movedSubtitleParents[$0] == nil }) {
@@ -3564,6 +3556,10 @@ import Foundation
         }
         return (200, #"{"status":"OK"}"#)
       }
+      return deleteCreatedFoldersLocked(fileIDs)
+    }
+
+    private static func deleteCreatedFoldersLocked(_ fileIDs: [Int]) -> (Int, String) {
       guard fileIDs.allSatisfy({ actionFolders[$0] != nil }) else {
         return (
           404,
@@ -3609,22 +3605,9 @@ import Foundation
         )
       }
       let folders = trashFolders.sorted { $0.key < $1.key }
-      let rows = folders.prefix(2).map { id, folder in
-        trashFolderObject(id: id, folder: folder)
-      }
-      let cursor = folders.count > 2 ? "trash-after-\(folders[1].key)" : ""
       fileActionsLock.unlock()
-      return (
-        200,
-        """
-        {
-          "cursor": "\(cursor)",
-          "total": \(folders.count),
-          "trash_size": \(Int64(folders.count) * trashFolderBytes),
-          "files": [\(rows.joined(separator: ","))]
-        }
-        """
-      )
+      let cursor = folders.count > 2 ? "trash-after-\(folders[1].key)" : ""
+      return trashPage(folders.prefix(2), total: folders.count, cursor: cursor)
     }
 
     private static func continueTrash(request: URLRequest) -> (Int, String) {
@@ -3644,19 +3627,21 @@ import Foundation
           )
         )
       }
-      fileActionsLock.lock()
-      let folders = trashFolders.sorted { $0.key < $1.key }
-      let rows = folders.filter { $0.key > boundary }.map { id, folder in
-        trashFolderObject(id: id, folder: folder)
-      }
-      fileActionsLock.unlock()
+      let folders = fileActionsLock.withLock { trashFolders.sorted { $0.key < $1.key } }
+      return trashPage(folders.drop { $0.key <= boundary }, total: folders.count, cursor: "")
+    }
+
+    private static func trashPage(
+      _ folders: ArraySlice<(key: Int, value: ActionFolder)>, total: Int, cursor: String
+    ) -> (Int, String) {
+      let rows = folders.map { id, folder in trashFolderObject(id: id, folder: folder) }
       return (
         200,
         """
         {
-          "cursor": "",
-          "total": \(folders.count),
-          "trash_size": \(Int64(folders.count) * trashFolderBytes),
+          "cursor": "\(cursor)",
+          "total": \(total),
+          "trash_size": \(Int64(total) * trashFolderBytes),
           "files": [\(rows.joined(separator: ","))]
         }
         """
@@ -3909,7 +3894,7 @@ import Foundation
     }
 
     // Caller holds fileActionsLock.
-    private static var accountInfoLocked: String {
+    private static func accountInfoLocked(downloadToken: Bool) -> String {
       prepareFilePreferencesLocked()
       let historyEnabled =
         usesFilePreferences
@@ -3933,7 +3918,7 @@ import Foundation
             "avatar_url": "https://static.put.io/e2e-avatar.png",
             "user_hash": "harness-hash",
             "features": {},
-            \(downloadTokenField)
+            \(downloadToken ? downloadTokenField : "")
             "trash_size": \(trashSizeBytes),
             \(accountStatusFieldsLocked)
             "password_last_changed_at": "",

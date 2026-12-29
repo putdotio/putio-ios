@@ -41,8 +41,8 @@ struct PutioOfflineRemovalCopy: Equatable {
 
   func failureTitle(count: Int) -> String {
     count == 1
-      ? String(localized: "Could not remove download")
-      : String(localized: "Could not remove downloads")
+      ? String(localized: "Couldn’t remove download")
+      : String(localized: "Couldn’t remove downloads")
   }
 
   func failureMessage(count: Int) -> String {
@@ -50,22 +50,22 @@ struct PutioOfflineRemovalCopy: Equatable {
     case (true, true):
       String(
         localized:
-          "Nothing was removed because this iPad could not save the change. Remove the download again."
+          "Nothing was removed because this iPad couldn’t save the change. Remove the download again."
       )
     case (true, false):
       String(
         localized:
-          "Nothing was removed because this iPhone could not save the change. Remove the download again."
+          "Nothing was removed because this iPhone couldn’t save the change. Remove the download again."
       )
     case (false, true):
       String(
         localized:
-          "Nothing was removed because this iPad could not save the change. Remove the downloads again."
+          "Nothing was removed because this iPad couldn’t save the change. Remove the downloads again."
       )
     case (false, false):
       String(
         localized:
-          "Nothing was removed because this iPhone could not save the change. Remove the downloads again."
+          "Nothing was removed because this iPhone couldn’t save the change. Remove the downloads again."
       )
     }
   }
@@ -98,7 +98,9 @@ private struct PutioOfflineRemovalAlert: ViewModifier {
   private var removalActions: [PutioAlertAction] {
     guard let fileIDs = pending?.map(\.id) else { return [] }
     return [
-      PutioAlertAction(String(localized: "Cancel"), tier: .cancel, id: "downloads.remove-cancel"),
+      PutioAlertAction(
+        String(localized: "Cancel", bundle: .putioCore), tier: .cancel,
+        id: "downloads.remove-cancel"),
       PutioAlertAction(
         String(localized: "Remove"), tier: .destructive, id: "downloads.remove-confirm"
       ) {
@@ -110,9 +112,12 @@ private struct PutioOfflineRemovalAlert: ViewModifier {
   private var failureActions: [PutioAlertAction] {
     guard let fileIDs = failed else { return [] }
     return [
-      PutioAlertAction(String(localized: "OK"), tier: .cancel, id: "downloads.remove-failed-ok"),
       PutioAlertAction(
-        String(localized: "Try again"), tier: .primary, id: "downloads.remove-failed-retry"
+        String(localized: "OK", bundle: .putioCore), tier: .cancel, id: "downloads.remove-failed-ok"
+      ),
+      PutioAlertAction(
+        String(localized: "Try again", bundle: .putioCore), tier: .primary,
+        id: "downloads.remove-failed-retry"
       ) {
         remove(fileIDs)
       },

@@ -207,11 +207,11 @@ final class TVDirectTransport: PutioDirectPlayTransport, PutioDirectPlayAudioSwi
     showCues(engineCues.cues, at: engineCues.time)
   }
 
-  private func showCues(_ cues: [SubtitleCue], at time: Double) {
+  func showCues(_ cues: [SubtitleCue], at time: Double) {
     engineCues = (cues, time)
     let showing = PutioEngineTracks.showing(cues, at: time, delay: subtitleTiming.seconds)
-    guard showing.map(\.id) != subtitleCues.map(\.id) else { return }
-    subtitleCues = showing.map(PutioVideoCue.init)
+    let captions = showing.map(PutioVideoCue.init)
+    if captions != subtitleCues { subtitleCues = captions }
   }
 
   private func detach() {
@@ -718,12 +718,6 @@ struct TVDirectControls<Menu: View, Chips: View>: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
       .tvOverscanPadding()
     }
-  }
-}
-
-extension TVDirectControls where Menu == EmptyView, Chips == EmptyView {
-  init(title: String, timeline: PutioVideoTimeline) {
-    self.init(title: title, timeline: timeline, menu: { EmptyView() }, chips: { EmptyView() })
   }
 }
 

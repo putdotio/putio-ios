@@ -34,19 +34,19 @@ public struct PutioFileActionFailure: Equatable, Sendable {
     }
     switch action {
     case .createFolder:
-      title = String(localized: "Couldn’t create folder.", bundle: .module)
+      title = String(localized: "Couldn’t create folder", bundle: .module)
     case .rename:
-      title = String(localized: "Could not rename item", bundle: .module)
+      title = String(localized: "Couldn’t rename item", bundle: .module)
     case .delete:
-      title = String(localized: "Could not remove item", bundle: .module)
+      title = String(localized: "Couldn’t remove item", bundle: .module)
     case .move:
-      title = String(localized: "Could not move item", bundle: .module)
+      title = String(localized: "Couldn’t move item", bundle: .module)
     case .sort:
-      title = String(localized: "Couldn’t change sorting.", bundle: .module)
+      title = String(localized: "Couldn’t change sorting", bundle: .module)
     case .setWatched:
-      title = String(localized: "Could not update watch status", bundle: .module)
+      title = String(localized: "Couldn’t update played status", bundle: .module)
     case .restore:
-      title = String(localized: "Could not restore item", bundle: .module)
+      title = String(localized: "Couldn’t restore item", bundle: .module)
     }
     message = browserFailure.message
     isNameTaken = error is PutioMoveNameTaken
@@ -110,7 +110,7 @@ public enum PutioFileActionCopy {
 }
 
 public enum PutioBulkFileAction: Equatable, Sendable {
-  case delete
+  case delete(PutioDeletionIntent)
   case move(destination: PutioFolderRoute)
   case setWatched(Bool)
 }
@@ -137,12 +137,10 @@ public struct PutioBulkFileOutcome: Equatable, Sendable {
     succeeded.count + failures.count
   }
 
-  public func retryableItems(
-    in currentItems: [PutioFileItem], listingIsComplete: Bool = true
-  ) -> [PutioFileItem] {
+  public func retryableItems(in currentItems: [PutioFileItem]) -> [PutioFileItem] {
     let currentItemsByID = Dictionary(uniqueKeysWithValues: currentItems.map { ($0.id, $0) })
     return failures.compactMap {
-      currentItemsByID[$0.item.id] ?? (listingIsComplete ? nil : $0.item)
+      currentItemsByID[$0.item.id]
     }
   }
 }

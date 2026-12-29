@@ -280,6 +280,10 @@ final class PutioCastModel {
       controller as? PutioHarnessCastController
     }
   #endif
+  var googleController: PutioGoogleCastController? {
+    controller as? PutioGoogleCastController
+  }
+
   var showsCastButton: Bool { connection != .unavailable }
 
   var castingRoute: PutioVideoRoute? {
@@ -400,7 +404,8 @@ final class PutioCastModel {
       } else if latest {
         if let track { subtitleMemory?.forget(track) }
         toast = PutioToast(
-          String(localized: "Couldn’t load subtitles"), icon: .warning, width: .fit)
+          String(localized: "Couldn’t load subtitles", bundle: .putioCore), icon: .warning,
+          width: .fit)
       }
     }
   }
@@ -413,7 +418,8 @@ final class PutioCastModel {
     return switchTracks(to: ids) { [weak self] succeeded, latest in
       guard !succeeded, latest else { return }
       self?.toast = PutioToast(
-        String(localized: "Couldn’t switch audio track"), icon: .warning, width: .fit)
+        String(localized: "Couldn’t switch audio track", bundle: .putioCore), icon: .warning,
+        width: .fit)
     }
   }
 
@@ -495,6 +501,12 @@ final class PutioCastModel {
   func stopCastingFromPicker() {
     presentsPicker = false
     disconnect()
+  }
+
+  func leaveAccount() {
+    googleController?.leaveAccount()
+    disconnect()
+    PutioCastReceiver.remember(usesPutioReceiver: false)
   }
 
   func disconnect() {
@@ -663,8 +675,9 @@ final class PutioCastModel {
       activity = .loading(route.id)
       self.media = media
       startsSubtitle = true
+      let savedStart = saves?.remembersPosition == true ? media.startFromSeconds : 0
       try await controller.load(
-        media, startSeconds: startSeconds ?? media.startFromSeconds, autoplay: true,
+        media, startSeconds: startSeconds ?? savedStart, autoplay: true,
         activeTrackIDs: [])
       guard request == generation else { return }
       requestedStart = nil

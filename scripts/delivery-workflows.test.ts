@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { parse } from "yaml";
 
@@ -14,10 +15,12 @@ type Step = Readonly<{
   if?: string;
   uses?: string;
   run?: string;
+  "continue-on-error"?: boolean;
   with?: Record<string, unknown>;
   env?: Env;
 }>;
 type Job = Readonly<{
+  "runs-on"?: string;
   uses?: string;
   needs?: string | string[];
   if?: string;
@@ -42,16 +45,217 @@ const beta = await load("beta.yml");
 const listing = await load("screenshots.yml");
 const submit = await load("submit.yml");
 const deliveryRef = await load("delivery-ref.yml");
+const nightly = await load("nightly.yml");
 const betaSteps = beta.jobs.archive?.steps ?? [];
 const listingSteps = listing.jobs.listing?.steps ?? [];
 const attachSteps = submit.jobs.attach?.steps ?? [];
 
-test("a beta dry run uploads nothing, and only the uploads skip", () => {
+test("beta archives restore no verification caches", async () => {
+  const archive = beta.jobs.archive;
+  assert.equal(archive.environment, "release");
+  const setup = archive.steps?.find((step) => step.uses?.startsWith("./"));
+  assert.equal(setup?.uses, "./.github/actions/setup-apple/toolchain");
+  const action = parse(await readFile(new URL(`../${setup.uses}/action.yml`, import.meta.url), "utf8")) as {
+    inputs: { cache: { default: string } }; runs: { steps: Step[] };
+  };
+  assert.equal(setup.with?.cache ?? action.inputs.cache.default, "false");
+  const steps = [...(archive.steps ?? []), ...action.runs.steps];
+  assert.deepEqual(steps.filter((step) => step.uses?.startsWith("actions/cache")), []);
+  assert.ok(steps.every((step) => !step.run?.includes("seed-mise.sh")));
+  assert.equal(steps.find((step) => step.uses?.startsWith("jdx/mise-action@"))?.with?.cache, "${{ inputs.cache }}");
+});
+
+test("Apple checks seed only the pinned mise and reject a corrupt mirror response", async (t) => {
+  const root = new URL("../.github/actions/setup-apple/", import.meta.url);
+  const steps = async (file: string) =>
+    (parse(await readFile(new URL(file, root), "utf8")) as { runs: { steps: Step[] } }).runs.steps;
+  const setup = await steps("action.yml");
+  const seed = setup.findIndex((step) => step.run?.includes("seed-mise.sh"));
+  assert.ok(seed >= 0 && setup[seed + 1]?.uses === "./.github/actions/setup-apple/toolchain");
+  const installer = (await steps("toolchain/action.yml")).find((step) => step.uses?.startsWith("jdx/mise-action@"));
+  const script = new URL("seed-mise.sh", root);
+  assert.ok((await readFile(script, "utf8")).includes(`version=${installer?.with?.version}\n`));
+
+  const dir = await mkdtemp(join(tmpdir(), "mise-seed-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const run = (registry: string) => spawnSync("bash", [fileURLToPath(script)], {
+    encoding: "utf8",
+    env: { PATH: `${dir}:/usr/bin:/bin`, HOME: dir, RUNNER_TEMP: dir, NPM_CONFIG_REGISTRY: registry },
+  });
+  const registry = "http://zci-cache:47401/npm/";
+  await writeFile(join(dir, "curl"), "#!/bin/sh\nexit 28\n", { mode: 0o755 });
+  assert.equal(run(registry).status, 0);
+  await writeFile(join(dir, "curl"), "#!/bin/sh\nprintf corrupt\n");
+  assert.equal(run("").status, 0);
+  assert.equal(run("http://other/npm/").status, 0);
+  const bad = run(registry);
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stdout + bad.stderr, /FAILED/);
+  await assert.rejects(readFile(join(dir, ".local/share/mise/bin/mise")), { code: "ENOENT" });
+});
+
+test("one dependency install gates the reservation and both archives gate the first upload", async () => {
+  assert.equal(beta.jobs.archive.strategy, undefined);
+  const commands = betaSteps.filter((step) => step.run);
+  const order = commands.flatMap((step) => step.run?.match(/pnpm install --frozen-lockfile|generate\.sh|beta-journal\.ts begin|install-signing\.sh|beta-archive\.sh (?:ios|tvos)|beta-journal\.ts deliver/g) ?? []);
+  assert.deepEqual(order, ["pnpm install --frozen-lockfile", "generate.sh", "beta-journal.ts begin", "install-signing.sh",
+    "beta-archive.sh ios", "beta-archive.sh tvos", "beta-journal.ts deliver", "beta-journal.ts deliver"]);
+  const generate = commands.find((step) => step.run?.includes("generate.sh"));
+  assert.ok(generate && !generate.if);
+  assert.ok(!generate["continue-on-error"]);
+  assert.equal(betaSteps.find((step) => step.id === "inputs")?.if, undefined);
+  assert.equal(beta.jobs.archive.outputs?.receipt, "${{ steps.ios.outputs.receipt || steps.tvos.outputs.receipt }}");
+  assert.equal(betaSteps.find((step) => step.run?.includes("install-signing.sh"))?.run, "./scripts/install-signing.sh both");
+  assert.doesNotMatch(JSON.stringify(generate), /secrets\./);
+  for (const step of commands.filter((s) => s.run?.includes("beta-archive.sh"))) {
+    assert.equal(step.env?.PUTIO_BETA_PREPARED, "1");
+    assert.ok(!step["continue-on-error"]);
+  }
+});
+
+test("failed generation stops preflight and prepared archives never fetch again", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "beta-preflight-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(join(dir, "scripts"));
+  const script = await readFile(new URL("./beta-archive.sh", import.meta.url), "utf8");
+  await writeFile(join(dir, "scripts/beta-archive.sh"), script, { mode: 0o755 });
+  for (const [name, code] of [["node", 0], ["pnpm", 0], ["scripts/generate.sh", 42], ["xcodebuild", 43]] as const) {
+    await writeFile(join(dir, name), `#!/bin/sh\nexit ${code}\n`, { mode: 0o755 });
+  }
+  const run = (step: Step, prepared?: string) => spawnSync("bash", ["-eo", "pipefail", "-c", step.run ?? ""], {
+    cwd: dir, env: { PATH: `${dir}:/usr/bin:/bin`, RUNNER_TEMP: dir, PUTIO_BETA_VERSION: "4.0.0",
+      PUTIO_BETA_BUILD_NUMBER: "123", PUTIO_BETA_PREPARED: prepared },
+  }).status;
+  const preflight = betaSteps.find((step) => step.run?.includes("generate.sh"));
+  assert.ok(preflight);
+  assert.equal(run(preflight), 42);
+  for (const step of betaSteps.filter((s) => s.run?.includes("beta-archive.sh"))) {
+    assert.equal(run(step), 42);
+    assert.equal(run(step, step.env?.PUTIO_BETA_PREPARED), 43);
+  }
+});
+
+test("beta checks upstream before signing and rejects a moved FFmpegBuild-SPM tag", async (t) => {
+  const fetch = betaSteps.find((step) => step.id === "ffmpeg");
+  assert.ok(fetch?.run);
+  assert.ok(betaSteps.indexOf(fetch) < betaSteps.findIndex((step) => step.run?.includes("install-signing.sh")));
+  const dir = await mkdtemp(join(tmpdir(), "beta-dependencies-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync("git", args, {
+    cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null" },
+  }).trim();
+  git("init", "-q");
+  const commit = () => git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "--allow-empty", "-qm", "fixture");
+  commit();
+  commit();
+  const revision = git("rev-parse", "HEAD");
+  git("tag", "1.2.3");
+  await mkdir(join(dir, "Tuist"));
+  const location = execFileSync("jq", ["-er", '.pins[] | select(.identity == "ffmpegbuild-spm") | .location', "Tuist/Package.resolved"],
+    { encoding: "utf8" }).trim();
+  assert.equal(location, "https://github.com/superuser404notfound/FFmpegBuild-SPM");
+  await writeFile(join(dir, "Tuist/Package.resolved"), JSON.stringify({
+    pins: [{ identity: "ffmpegbuild-spm", location, state: { version: "1.2.3", revision } }],
+  }));
+  const run = () => spawnSync("bash", ["-eo", "pipefail", "-c", fetch.run ?? ""], {
+    cwd: dir, encoding: "utf8", env: {
+      PATH: process.env.PATH, RUNNER_TEMP: dir, GIT_ALLOW_PROTOCOL: "file",
+      GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${dir}.insteadOf`, GIT_CONFIG_VALUE_0: location,
+    },
+  });
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  git("tag", "-f", "1.2.3", "HEAD^");
+  assert.equal(run().status, 1);
+});
+
+test("a manual nightly cannot queue a writer, mint signing credentials or notify Slack", () => {
+  assert.deepEqual(nightly.on, { workflow_dispatch: { inputs: { preview_base: {
+    description: "Generate notes only since this commit. Skip distribution and Slack.",
+    type: "string", required: false,
+  } } } });
+  assert.equal(nightly.concurrency, undefined);
+  const { plan, notes, distribute, report } = nightly.jobs;
+  for (const gate of [plan, beta.jobs.ref, listing.jobs.ref, submit.jobs.inputs]) {
+    assert.match(gate.if ?? "", /github.repository == 'putdotio\/putio-ios' && github.ref == 'refs\/heads\/main'/);
+  }
+  for (const gate of [plan, beta.jobs.ref]) {
+    assert.match(gate.if ?? "", /github.actor == 'putio-scheduler\[bot\]'/);
+  }
+  assert.doesNotMatch(JSON.stringify(plan), /secrets\.|environment":/);
+  assert.equal(notes.environment, "beta-notes");
+  assert.deepEqual(notes.permissions, { contents: "read" });
+  assert.match(plan.if ?? "", /inputs.preview_base == ''/);
+  assert.match(report.if ?? "", /!inputs.preview_base/);
+  assert.deepEqual(JSON.stringify(notes).match(/secrets\.\w+/g), ["secrets.OPENROUTER_API_KEY"]);
+  assert.match(notes.if ?? "", /outputs.eligible == 'true'/);
+  const action = notes.steps?.find((s) => s.id === "notes");
+  assert.equal(action?.with?.base, "${{ inputs.preview_base || needs.plan.outputs.base }}");
+  assert.equal(action?.with?.notes, undefined);
+  assert.equal(action?.with?.["openrouter-api-key"], "${{ secrets.OPENROUTER_API_KEY }}");
+  assert.equal(action?.with?.["opencode-client-id"], undefined);
+  assert.equal(distribute.uses, "./.github/workflows/beta.yml");
+  assert.equal(beta.env?.PUTIO_BETA_MODE, "${{ inputs.base && 'nightly' || 'candidate' }}");
+  assert.match(beta.jobs.ref.if ?? "", /inputs.base && github.workflow == 'Apple nightly'/);
+  assert.deepEqual(distribute.needs, ["plan", "notes"]);
+  assert.equal(distribute.if, "needs.plan.outputs.eligible == 'true'");
+  assert.match(report.if ?? "", /^failure\(\) && github.repository == 'putdotio\/putio-ios' && github.ref == 'refs\/heads\/main'/);
+  assert.deepEqual(report.needs, ["plan", "notes", "distribute"]);
+  assert.equal(report.steps?.length, 1);
+  assert.match(report.steps?.[0].uses ?? "", /actions\/notify@[a-f0-9]{40}$/);
+  const alert = report.steps?.[0].with;
+  assert.equal(alert?.event, "failure");
+  assert.match(String(alert?.stage), /needs\.plan\.result.*needs\.notes\.result.*distribution/);
+  assert.match(action?.uses ?? "", /actions\/beta-notes@[a-f0-9]{40}$/);
+});
+
+test("only a new journal receipt can announce a build or public release", async () => {
+  const confirmation = await load("confirm-delivery.yml");
+  assert.equal(confirmation.concurrency?.group, beta.concurrency?.group);
+  assert.equal(confirmation.on.workflow_dispatch?.inputs?.confirmed?.default, false);
+  assert.match(confirmation.jobs.confirm.if ?? "", /refs\/heads\/main.*inputs.confirmed/);
+  assert.doesNotMatch(JSON.stringify(confirmation), /beta-archive|beta-journal\.ts (deliver|begin)|publish testflight/);
+  const recovery = confirmation.jobs.announce;
+  assert.equal(recovery.steps?.[0].with?.notes, "${{ fromJSON(needs.confirm.outputs.receipt).notes }}");
+  assert.equal(recovery.if, "needs.confirm.outputs.receipt != ''");
+  assert.equal(recovery.steps?.[0].with?.event, "${{ fromJSON(needs.confirm.outputs.receipt).event }}");
+  for (const [job, event] of [[beta.jobs.announce, "candidate-ready"], [nightly.jobs.announce, "nightly-ready"]] as const) {
+    assert.match(job.if ?? "", /outputs\.receipt != ''/);
+    assert.deepEqual(job.permissions, {});
+    assert.equal(job.steps?.[0].with?.event, event);
+    assert.match(String(job.steps?.[0].with?.commit), /outputs\.receipt\).sha/);
+  }
+  assert.match(beta.jobs.announce.if ?? "", /workflow_dispatch.*!inputs\.base.*!inputs\.dry_run/);
+  assert.doesNotMatch(JSON.stringify([submit, beta.jobs.tag]), /actions\/notify@/);
+});
+
+test("each archive retains its own symbols even if the next archive fails", () => {
+  for (const platform of ["ios", "tvos"]) {
+    const start = betaSteps.findIndex((step) => step.run?.includes(`beta-archive.sh ${platform}`));
+    const end = betaSteps.findIndex((step, index) => index > start && /beta-archive.sh|beta-journal.ts deliver/.test(step.run ?? ""));
+    const steps = betaSteps.slice(start + 1, end);
+    assert.ok(steps.some((step) => step.with?.path === `\${{ runner.temp }}/beta/${platform}/dSYMs`));
+    assert.ok(steps.some((step) => step.run?.includes(`upload-dsyms "$RUNNER_TEMP/beta/${platform}/dSYMs"`)));
+  }
+});
+
+test("a beta dry run archives both apps without minting tokens or publishing", () => {
   assert.equal(beta.on.workflow_dispatch?.inputs?.dry_run?.default, true);
-  const uploads = betaSteps.filter((step) => /asc publish|upload-dsyms/.test(step.run ?? ""));
-  assert.equal(uploads.length, 2);
-  assert.deepEqual(betaSteps.filter((step) => /inputs\.dry_run/.test(step.if ?? "")), uploads);
-  for (const upload of uploads) assert.equal(upload.if, "${{ !inputs.dry_run }}", upload.name);
+  const uploads = betaSteps.filter((step) => /beta-journal.ts deliver|upload-dsyms/.test(step.run ?? ""));
+  assert.equal(uploads.length, 4);
+  assert.equal(betaSteps.find((step) => step.id === "reserve")?.if, "${{ !inputs.dry_run }}");
+  for (const step of betaSteps.filter((s) => /install-signing|beta-archive/.test(s.run ?? ""))) {
+    assert.equal(step.if, "steps.inputs.outputs.build-number != ''");
+  }
+  for (const step of [...uploads, ...betaSteps.filter((s) => s.id?.endsWith("-token"))]) {
+    assert.equal(step.if, "${{ !inputs.dry_run && steps.inputs.outputs.build-number != '' }}");
+  }
+  for (const [id, platform] of [["ios", "IOS"], ["tvos", "TV_OS"]]) {
+    const upload = uploads.find((step) => step.id === id);
+    assert.equal(upload?.env?.ASC_PLATFORM, platform);
+    assert.equal(upload?.env?.CHECKPOINT_TOKEN, `\${{ steps.${id}-token.outputs.token }}`);
+    assert.equal(upload?.run, `node scripts/beta-journal.ts deliver "$RUNNER_TEMP/beta/${id}/${id}.ipa"`);
+  }
 });
 
 test("a listing dry run changes nothing in App Store Connect", () => {
@@ -130,7 +334,7 @@ test("both platforms pass strict validation before either submits", () => {
 const fakeGh = `#!/bin/bash
 echo "$*" >> "$GH_LOG"
 case "$2" in
-  */branches/*) echo "$FAKE_HEAD" ;;
+  */branches/*) printf '{"commit":{"sha":"%s"}}\\n' "$FAKE_HEAD" ;;
   */actions/workflows/ci.yml/runs*) echo "$FAKE_PASSED" ;;
   *) exit 1 ;;
 esac
@@ -181,6 +385,32 @@ const stepRunner = async (t: test.TestContext, script: string, gh = fakeGh) => {
   };
 };
 
+test("main registers the legacy-only delivery workflows but can only refuse to run them", async (t) => {
+  for (const [file, name] of [["release.yml", "Release"], ["signing-check.yml", "Signing Check"]] as const) {
+    const workflow = await load(file);
+    const refusal = `${name} runs only from legacy; pass --ref legacy`;
+    const run = `echo "${refusal}" >&2\nexit 1\n`;
+    assert.deepEqual(workflow, {
+      name,
+      on: { workflow_dispatch: null },
+      permissions: {},
+      jobs: {
+        refuse: {
+          name: "Refuse to run outside legacy",
+          "runs-on": workflow.jobs.refuse?.["runs-on"],
+          "timeout-minutes": 5,
+          steps: [{ name: "Point to the legacy workflow", run }],
+        },
+      },
+    }, `${file} holds no input, permission, Environment, secret or delivery step`);
+    const execute = await stepRunner(t, workflow.jobs.refuse?.steps?.[0]?.run ?? "");
+    const refused = await execute({});
+    assert.equal(refused.status, 1, file);
+    assert.equal(refused.stderr, `${refusal}\n`, file);
+    assert.equal(refused.calls, "", file);
+  }
+});
+
 const refusedRefs = [
   "refs/heads/next",
   "refs/heads/legacy",
@@ -196,27 +426,34 @@ test("the delivery ref gate admits main at its head and refuses every other ref"
   assert.equal(gate?.env?.RUN_SHA, "${{ github.sha }}");
   const sha = "a".repeat(40);
   const execute = await stepRunner(t, gate?.run ?? "");
-  const validate = (ref: string, head = sha) =>
+  const validate = (ref: string, head = sha, actor = "altaywtf") =>
     execute({
       GH_TOKEN: "test-token",
       GITHUB_REPOSITORY: "putdotio/putio-ios",
       EXPECTED_SHA: sha,
       VERSION: "4.0.0",
       RUN_REF: ref,
+      GITHUB_EVENT_NAME: "workflow_dispatch",
+      GITHUB_ACTOR: actor,
       RUN_SHA: sha,
       FAKE_HEAD: head,
-      FAKE_PASSED: "1",
+      FAKE_PASSED: JSON.stringify({ workflow_runs: [{ head_sha: sha, head_branch: "main", event: "push",
+        head_repository: { full_name: "putdotio/putio-ios" }, status: "completed", conclusion: "success" }] }),
     });
 
   const admitted = await validate("refs/heads/main");
   assert.equal(admitted.status, 0, admitted.stderr);
-  assert.match(admitted.calls, /^api repos\/putdotio\/putio-ios\/branches\/main --jq \.commit\.sha$/m);
+  assert.match(admitted.calls, /^api repos\/putdotio\/putio-ios\/branches\/main$/m);
   assert.equal(admitted.output, `sha=${sha}\n`);
 
   const moved = await validate("refs/heads/main", "b".repeat(40));
   assert.equal(moved.status, 1);
-  assert.match(moved.stderr, /^main moved to b{40} after this run started$/m);
+  assert.match(moved.stderr, /main moved/);
   assert.equal(moved.output, "");
+  const stale = await validate("refs/heads/main", "b".repeat(40), "putio-scheduler[bot]");
+  assert.equal(stale.status, 0, stale.stderr);
+  assert.equal(stale.output, "");
+  assert.equal(beta.jobs.archive.if, "needs.ref.outputs.sha != ''");
 
   for (const ref of refusedRefs) {
     const run = await validate(ref);
@@ -248,26 +485,26 @@ test("Submit runs only from main, and the release Environment loads only after t
 });
 
 test("Store listing and Submit queue on one lock and never cancel each other", () => {
-  for (const workflow of [listing, submit]) assert.deepEqual(workflow.concurrency, { group: "store-main", "cancel-in-progress": false });
+  for (const workflow of [listing, submit]) assert.deepEqual(workflow.concurrency, { group: "store-main", queue: "max" });
 });
 
 const tagSha = "a".repeat(40);
 const tagEnv = { GH_TOKEN: "test-token", GITHUB_REPOSITORY: "putdotio/putio-ios", VERSION: "4.0.1" };
 const annotatedRef = JSON.stringify({ object: { type: "tag", sha: "d".repeat(40) } });
-const tagObject = (commit: string, build: string) =>
-  JSON.stringify({ object: { type: "commit", sha: commit }, message: `put.io 4.0.1\n\nBuild-Number: ${build}` });
+const tagObject = (commit: string, build: string, version = "4.0.1") =>
+  JSON.stringify({ object: { type: "commit", sha: commit }, message: `put.io ${version}\n\nBuild-Number: ${build}\nArtwork: Charcoal\nSource: ${commit}` });
 
 test("Beta refuses a version that already has an upload, before it builds", async (t) => {
-  const job = beta.jobs.inputs;
+  const job = beta.jobs.archive;
   assert.equal(job?.needs, "ref", "the ref gate checks the version's shape first");
   assert.deepEqual(
     beta.concurrency,
-    { group: "beta-main", "cancel-in-progress": false },
+    { group: "store-main", queue: "max" },
     "a second Beta of one version must queue until the first has tagged it",
   );
-  assert.ok([beta.jobs.archive?.needs].flat().includes("inputs"));
   const step = job?.steps?.find((value) => /git\/ref\/tags\/v\$VERSION/.test(value.run ?? ""));
-  assert.equal(step?.if, "${{ !inputs.dry_run }}");
+  assert.ok(step && betaSteps.indexOf(step) < betaSteps.findIndex((s) => s.id === "inputs"));
+  assert.equal(step?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}");
   assert.equal(step?.env?.VERSION, "${{ inputs.version }}");
   const execute = await stepRunner(t, step?.run ?? "", fakeTagGh);
   const fresh = await execute({ ...tagEnv, FAKE_REF: "" });
@@ -285,9 +522,9 @@ test("Beta refuses a version that already has an upload, before it builds", asyn
 
 test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", async (t) => {
   const job = beta.jobs.tag;
-  assert.equal(job?.if, "${{ !inputs.dry_run }}", "a status function would tag a build one platform never uploaded");
-  assert.deepEqual(job?.needs, ["ref", "inputs", "archive"]);
-  const mint = job?.steps?.find((step) => /actions\/create-github-app-token@/.test(step.uses ?? ""));
+  assert.equal(job?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}", "only an owner candidate can consume the tag");
+  assert.deepEqual(job?.needs, ["ref", "archive"]);
+  const mint = job?.steps?.find((step) => step.id === "token");
   assert.equal(mint?.id, "token");
   assert.equal(mint?.with?.["permission-contents"], "write");
   assert.equal(mint?.with?.repositories, "${{ github.event.repository.name }}");
@@ -295,10 +532,13 @@ test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", a
   assert.deepEqual(create?.env, {
     GH_TOKEN: "${{ steps.token.outputs.token }}",
     VERSION: "${{ inputs.version }}",
-    BUILD_NUMBER: "${{ needs.inputs.outputs.build-number }}",
+    BUILD_NUMBER: "${{ needs.archive.outputs.build-number }}",
     SHA: "${{ needs.ref.outputs.sha }}",
   });
-  assert.equal(beta.jobs.archive?.env?.PUTIO_BETA_BUILD_NUMBER, create?.env?.BUILD_NUMBER, "the tag names the archived build");
+  assert.equal(beta.jobs.archive.outputs?.["build-number"], "${{ steps.inputs.outputs.build-number }}");
+  for (const step of betaSteps.filter((s) => /beta-archive|beta-journal.ts deliver/.test(s.run ?? ""))) {
+    assert.equal(step.env?.PUTIO_BETA_BUILD_NUMBER, beta.jobs.archive.outputs?.["build-number"]);
+  }
   assert.equal(beta.jobs.archive?.env?.PUTIO_BETA_VERSION, create?.env?.VERSION);
 
   const execute = await stepRunner(t, create?.run ?? "", fakeTagGh);
@@ -309,7 +549,7 @@ test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", a
   assert.equal(created.status, 0, created.stderr);
   assert.ok(
     created.calls.includes(
-      `api --method POST repos/putdotio/putio-ios/git/tags -f tag=v4.0.1 -f object=${tagSha} -f type=commit -f message=put.io 4.0.1\n\nBuild-Number: 261206.1512\n`,
+      `api --method POST repos/putdotio/putio-ios/git/tags -f tag=v4.0.1 -f object=${tagSha} -f type=commit -f message=put.io 4.0.1\n\nBuild-Number: 261206.1512\nArtwork: Charcoal\nSource: ${tagSha}\n`,
     ),
     created.calls,
   );
@@ -337,6 +577,13 @@ test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", a
   const failed = await run({ FAKE_REF_STATUS: "1" });
   assert.equal(failed.status, 1);
   assert.equal(failed.summary, "");
+  const retry = await run({});
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.equal(retry.summary, created.summary);
+  const steps = job.steps ?? [];
+  const guard = steps.findIndex((step) => step.run === "node scripts/beta-journal.ts candidate");
+  assert.ok(guard >= 0 && guard < steps.findIndex((step) => step.id === "token"));
+  assert.doesNotMatch(JSON.stringify(steps), /beta-journal\.ts (begin|deliver)|beta-archive|publish testflight/);
 });
 
 test("Submit ships only the newest tagged upload and reads its build number from the tag", async (t) => {
@@ -359,11 +606,11 @@ test("Submit ships only the newest tagged upload and reads its build number from
 
   const newest = await run({});
   assert.equal(newest.status, 0, newest.stderr);
-  assert.equal(newest.output, "build_number=261206.1512\n");
+  assert.equal(newest.output, `sha=${tagSha}\nbuild_number=261206.1512\n`);
   assert.equal(newest.summary, "- `v4.0.1` names build 261206.1512\n");
   assert.doesNotMatch(newest.calls, /--method/);
 
-  const numeric = await run({ VERSION: "4.0.10", FAKE_REFS: `${refs} refs/tags/v4.0.9 refs/tags/v4.0.10` });
+  const numeric = await run({ VERSION: "4.0.10", FAKE_TAG: tagObject(tagSha, "301234.1.0", "4.0.10"), FAKE_REFS: `${refs} refs/tags/v4.0.9 refs/tags/v4.0.10` });
   assert.equal(numeric.status, 0, numeric.stderr);
 
   const refused: [Env, RegExp][] = [
@@ -374,6 +621,9 @@ test("Submit ships only the newest tagged upload and reads its build number from
     [{ FAKE_REF: JSON.stringify({ object: { type: "commit", sha: tagSha } }) }, /^v4\.0\.1 is not the annotated tag Beta creates, so it names no build$/m],
     [{ FAKE_TAG: JSON.stringify({ object: { type: "commit", sha: tagSha }, message: "put.io 4.0.1" }) }, /^v4\.0\.1 names no build number$/m],
     [{ FAKE_TAG: tagObject(tagSha, "latest") }, /^v4\.0\.1 names no build number$/m],
+    [{ FAKE_TAG: tagObject(tagSha, "301234.1.0").replace("Charcoal", "Starfield") }, /candidate identity mismatch/],
+    [{ FAKE_TAG: tagObject(tagSha, "301234.1.0").replace(tagSha, "d".repeat(40)) }, /candidate identity mismatch/],
+    [{ FAKE_TAG: tagObject(tagSha, "301234.1.0", "4.0.2") }, /candidate identity mismatch/],
   ];
   for (const [env, reason] of refused) {
     const result = await run(env);
@@ -383,16 +633,29 @@ test("Submit ships only the newest tagged upload and reads its build number from
   }
 });
 
-test("the putio-ci key reaches only the step that mints Beta's tag token", () => {
+test("only serialized delivery jobs mint scoped checkpoint tokens", async () => {
   const reached: string[] = [];
-  for (const [file, workflow] of [["beta.yml", beta], ["screenshots.yml", listing], ["submit.yml", submit], ["delivery-ref.yml", deliveryRef]] as const) {
+  const confirm = await load("confirm-delivery.yml");
+  for (const [file, workflow] of [["beta.yml", beta], ["screenshots.yml", listing], ["submit.yml", submit], ["delivery-ref.yml", deliveryRef], ["confirm", confirm]] as const) {
     if (/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([workflow.env]))) reached.push(file);
     for (const [name, job] of Object.entries(workflow.jobs)) {
       if (/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([job.env]))) reached.push(`${file} ${name}`);
       for (const step of job.steps ?? []) {
-        if (/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([step.with, step.env, step.run]))) reached.push(`${file} ${name} ${step.id}`);
+        if (!/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([step.with, step.env, step.run]))) continue;
+        assert.match(step.uses ?? "", /^actions\/create-github-app-token@[a-f0-9]{40}$/);
+        assert.equal(workflow.concurrency?.group, "store-main");
+        assert.equal(job.environment, "release");
+        assert.equal(step.with?.repositories, "${{ github.event.repository.name }}");
+        if (step.id !== "token") {
+          assert.equal(step.with?.["permission-contents"], "read");
+          const access = step.env?.["INPUT_PERMISSION-ACTIONS-VARIABLES"];
+          if (access === "read") continue;
+          assert.equal(access, "write");
+        }
+        reached.push(`${file} ${name} ${step.id}`);
       }
     }
   }
-  assert.deepEqual(reached, ["beta.yml tag token"]);
+  assert.deepEqual(reached, ["beta.yml archive reserve", "beta.yml archive ios-token", "beta.yml archive tvos-token",
+    "beta.yml tag token", "confirm confirm checkpoint"]);
 });

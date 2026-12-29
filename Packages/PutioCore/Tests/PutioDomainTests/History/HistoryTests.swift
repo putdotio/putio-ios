@@ -144,7 +144,7 @@ final class HistoryTests: XCTestCase {
     XCTAssertEqual(model.deletingEventIDs, [])
   }
 
-  func testClearFailureRetainsPageAndRetriesTheClear() async {
+  func testClearFailureRetainsPageUntilAClearSucceeds() async {
     var failClear = true
     let model = model(
       list: { _ in Self.page([30, 20], next: 10) },
@@ -154,7 +154,8 @@ final class HistoryTests: XCTestCase {
     XCTAssertEqual(model.failedMutation, .clear)
     XCTAssertEqual(model.page, Self.page([30, 20], next: 10))
     failClear = false
-    await model.retryMutation()
+    await model.clear()
+    XCTAssertNil(model.failedMutation)
     XCTAssertEqual(model.page, Self.page([]))
   }
 
@@ -303,7 +304,6 @@ final class HistoryTests: XCTestCase {
     await model.refresh()
     XCTAssertNil(model.failedMutation)
     XCTAssertNil(model.mutationFailure)
-    await model.retryMutation()
     XCTAssertEqual(clears, 1)
   }
 

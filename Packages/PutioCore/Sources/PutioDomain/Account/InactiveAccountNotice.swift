@@ -71,9 +71,10 @@ public enum PutioInactiveAccountNotice: Equatable, Sendable {
 
 extension PutioVideoPlaybackFailure {
   public func inactiveAccountNotice(
-    for account: PutioAccountSnapshot?
+    for account: PutioAccountSnapshot?, sourceIsStored: Bool
   ) -> PutioInactiveAccountNotice? {
-    switch kind {
+    guard !sourceIsStored else { return nil }
+    return switch kind {
     case .playback, .accessExpired, .invalidResponse, .unknown, .conversion:
       account.flatMap(PutioInactiveAccountNotice.init(account:))
     case .notFound, .rateLimited, .transient, .connectionLost, .conversionStatus,

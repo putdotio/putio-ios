@@ -26,8 +26,6 @@ public final class PutioShowHomePreference {
     defaults.removeObject(forKey: key(accountID: accountID))
   }
 
-  public static var title: String { String(localized: "Show Home", bundle: .module) }
-
   public static var offDescription: String {
     String(localized: "Off: the Home tab hides and the app opens on Files.", bundle: .module)
   }

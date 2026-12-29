@@ -3,13 +3,66 @@ import XCTest
 /// Drives Your Files and Search against the seeded API with the Siri Remote,
 /// recording the browser and its panel, the sort menu, system search, the
 /// search long-press menu, and the empty, error, and recovery states.
-final class FilesSearchJourneyTests: XCTestCase {
-  private var app: XCUIApplication!
+final class FilesSearchJourneyTests: XCTestCase, TVFocusDriving {
+  var app: XCUIApplication!
   private let remote = XCUIRemote.shared
 
   override func setUp() {
     continueAfterFailure = false
     app = XCUIApplication()
+  }
+
+  @MainActor
+  func testLocalFiles() async throws {
+    let world = try LocalFiles()
+    app.launchArguments = world.arguments
+    let file = element("files.item.11")
+    let trash = element("trash.item.11")
+    let tabs = TVTabBar(app)
+    app.launch()
+    XCTAssertTrue(tabs.open("Files"))
+    remote.press(.down)
+    XCTAssertTrue(file.waitForExistence(timeout: 10))
+    XCTAssertTrue(panelAction("files.panel.move", on: "files.item.11"))
+    XCTAssertTrue(focus("files.move-folder.10"))
+    remote.press(.select)
+    XCTAssertTrue(waitUntil(timeout: 10) { self.hasFocus("files.move-here") })
+    remote.press(.select)
+    XCTAssertTrue(label(containing: "Moved to Films").waitForExistence(timeout: 10))
+    XCTAssertTrue(file.waitForNonExistence(timeout: 10))
+    XCTAssertTrue(focus("files.item.10"))
+    remote.press(.select)
+    XCTAssertTrue(file.waitForExistence(timeout: 10))
+    try await world.check(inTrash: false)
+    XCTAssertTrue(panelAction("files.panel.trash", on: "files.item.11"))
+    XCTAssertTrue(element("files.empty").waitForExistence(timeout: 10))
+    remote.press(.menu)
+    XCTAssertTrue(tabs.open("Account"))
+    remote.press(.down)
+    XCTAssertTrue(focus("account.manage-trash"))
+    remote.press(.select)
+    XCTAssertTrue(trash.waitForExistence(timeout: 10))
+    XCTAssertTrue(focus("trash.item.11"))
+    remote.press(.select)
+    XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("trash.panel.restore") })
+    remote.press(.select)
+    XCTAssertTrue(label(containing: "Restore couldn’t start").waitForExistence(timeout: 10))
+    XCTAssertTrue(trash.exists)
+    attach("local-refused")
+    try await world.check(inTrash: true)
+    XCTAssertTrue(waitUntil(timeout: 5) { self.hasFocus("trash.panel.restore") })
+    remote.press(.select)
+    XCTAssertTrue(element("trash.empty-state").waitForExistence(timeout: 10))
+    app.terminate()
+    app.launch()
+    XCTAssertTrue(tabs.open("Files"))
+    remote.press(.down)
+    XCTAssertTrue(focus("files.item.10"))
+    XCTAssertFalse(file.exists)
+    remote.press(.select)
+    try await world.verifyRestored(in: app)
+    attach("local-restored")
+    app.terminate()
   }
 
   /// The root pages through a failed continuation, sorts on the server, and
@@ -101,7 +154,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     // The fixture's first Trash move fails and keeps the row; the second
     // removes it and focus stays on a visible row.
     XCTAssertTrue(panelAction("files.panel.trash", on: "files.item.412"))
-    XCTAssertTrue(label(containing: "Could not move item to Trash").waitForExistence(timeout: 10))
+    XCTAssertTrue(label(containing: "Couldn’t move item to Trash").waitForExistence(timeout: 10))
     XCTAssertTrue(waitUntil(timeout: 10) { movie.exists })
     attach("runtime-tv-files-action-failure")
     XCTAssertTrue(panelAction("files.panel.trash", on: "files.item.412"))
@@ -334,7 +387,7 @@ final class FilesSearchJourneyTests: XCTestCase {
     showSearchKeyboard()
     XCTAssertTrue(element("search.recent.northbound").waitForExistence(timeout: 10))
     field.typeText("northbound")
-    XCTAssertTrue(label(containing: "Can't connect to put.io").waitForExistence(timeout: 10))
+    XCTAssertTrue(label(containing: "Can’t connect to put.io").waitForExistence(timeout: 10))
     XCTAssertTrue(element("search.retry").exists)
     attach("runtime-tv-search-offline")
   }
@@ -377,12 +430,6 @@ final class FilesSearchJourneyTests: XCTestCase {
   private func panelHasFocus() -> Bool {
     app.descendants(matching: .any)
       .matching(NSPredicate(format: "identifier CONTAINS '.panel.' AND hasFocus == true"))
-      .firstMatch.exists
-  }
-
-  private func hasFocus(_ identifier: String) -> Bool {
-    app.descendants(matching: .any)
-      .matching(NSPredicate(format: "identifier == %@ AND hasFocus == true", identifier))
       .firstMatch.exists
   }
 
@@ -497,19 +544,6 @@ final class FilesSearchJourneyTests: XCTestCase {
       pause(0.5)
     }
     return false
-  }
-
-  private func pause(_ seconds: TimeInterval) {
-    RunLoop.current.run(until: Date().addingTimeInterval(seconds))
-  }
-
-  private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if condition() { return true }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-    }
-    return condition()
   }
 
   private func attach(_ name: String) {

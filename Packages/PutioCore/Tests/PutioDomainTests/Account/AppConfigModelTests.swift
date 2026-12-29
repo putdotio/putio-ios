@@ -53,7 +53,7 @@ final class AppConfigModelTests: XCTestCase {
 
     await model.setAutoplayNextVideo(true)
     XCTAssertFalse(model.autoplayNextVideo)
-    XCTAssertEqual(model.failure, "Could not save playback settings. Try again.")
+    XCTAssertEqual(model.failure, "Couldn’t save playback settings. Try again.")
     XCTAssertEqual(model.failedWrite, .autoplayNextVideo(true))
 
     await model.retry()

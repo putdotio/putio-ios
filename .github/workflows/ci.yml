@@ -3,7 +3,7 @@ run-name: CI for ${{ github.event_name }} on ${{ github.ref_name }}
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened]
     branches:
       - main
   push:
@@ -17,8 +17,8 @@ on:
         default: false
         type: boolean
 
-# Pull requests share a group per number so a new push cancels the stale run,
-# and closing the pull request cancels it too; the push verifies a merged commit.
+# Pull requests share a group per number so a new push cancels the stale run.
+# Closing a pull request starts no run, so a merge keeps its head's result.
 # Each push and each dispatch gets its own group, so every merged commit keeps
 # its own result.
 concurrency:
@@ -31,7 +31,6 @@ permissions:
 jobs:
   changes:
     name: Select affected lanes
-    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -47,8 +46,8 @@ jobs:
     # caches. Tooling runs on every pull request and push. This job also checks
     # Markdown links and scans each pushed range. A link or scan failure fails
     # this job without skipping the lanes, which use `!cancelled()`. A dispatch
-    # runs only this job unless `verify` is set; only pushes save compilation
-    # caches and Simulator templates.
+    # runs only this job unless `verify` is set; only pushes save the
+    # compilation cache.
     outputs:
       tooling: ${{ github.event_name != 'workflow_dispatch' || inputs.verify }}
       store: ${{ inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.store == 'true' }}
@@ -57,8 +56,8 @@ jobs:
       build: ${{ inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.build == 'true' }}
       ios: ${{ steps.passed.outputs.ios != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.ios == 'true') }}
       tvos: ${{ steps.passed.outputs.tvos != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.tvos == 'true') }}
+      dead-code: ${{ steps.passed.outputs.dead-code != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.dead-code == 'true' || steps.filter.outputs.dead-code-config == 'true') }}
       release-schemes: ${{ steps.release-schemes.outputs.schemes }}
-      macos-runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !startsWith(github.head_ref || github.ref_name, 'dependabot/') && !startsWith(github.head_ref || github.ref_name, 'renovate/') && !endsWith(github.actor, '[bot]') && vars.CI_RUNNER_MACOS || 'xcode-27' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,6 +105,7 @@ jobs:
                   Checks) echo "checks=true" ;;
                   "iOS tests") echo "ios=true" ;;
                   "tvOS tests") echo "tvos=true" ;;
+                  "Dead code") echo "dead-code=true" ;;
                 esac
               done >> "$GITHUB_OUTPUT" || true
 
@@ -121,11 +121,11 @@ jobs:
               - '**'
               - '!**/*.md'
               - '!{docs,.agents,.claude,.github/ISSUE_TEMPLATE,Tests/Formal}/**'
-              - '!{LICENSE,skills-lock.json,renovate.json,.github/dependabot.yml,.worktreeinclude,.periphery.yml,.oxfmtrc.json,tsconfig.json,mise-tasks.toml}'
+              - '!{LICENSE,skills-lock.json,renovate.json,.github/dependabot.yml,.periphery.yml,.oxfmtrc.json,tsconfig.json,mise-tasks.toml}'
               - '!{.gitignore,.github/actionlint.yaml,.github/zizmor.yml,package.json,pnpm-lock.yaml,pnpm-workspace.yaml}'
               - '!.github/workflows/!(ci.yml)'
-              - '!scripts/{dead-code,xcode-skills,beta-archive,install-signing,upload-dsyms}.sh'
-              - '!scripts/{app-store,string-catalog,generate-design-tokens,formal-session,beta,prune-actions-caches}*.ts'
+              - '!scripts/{dead-code,beta-archive,install-signing,upload-dsyms}.sh'
+              - '!scripts/{app-store,string-catalog,generate-design-tokens,formal-session,beta}*.ts'
               - '!scripts/design-token-coverage.json'
               - '!scripts/!(check-signing-profile).test.ts'
               - '!Config/{AndroidStrings,AppStore,AppStore.tvOS,StoreCaptions,StoreScreenshots,StoreImages.lock}.json'
@@ -156,6 +156,14 @@ jobs:
               - '!Apps/{iOS,watchOS}/**'
               - '!Tests/{iOS,iOSUITests}/**'
               - '!**/__Snapshots__/**/*.ios.png'
+            dead-code:
+              - *apple
+              - '!scripts/{doctor,test,test-harness-interruption,build}.sh'
+              - '!scripts/{check-signing-profile*,release-metadata}.ts'
+              - '!Tests/HarnessMedia/**'
+              - '!**/__Snapshots__/**'
+            dead-code-config:
+              - '{.periphery.yml,scripts/dead-code.sh}'
             # One pattern: predicate-quantifier every would require a file to
             # match every entry in a list.
             store:
@@ -167,7 +175,7 @@ jobs:
             # PutioNightly compiles Putio's sources with Putio's flags; only its
             # manifest, resources, and toolchain can break it alone.
             nightly:
-              - '{Project.swift,Tuist.swift,Tuist/**,Apps/iOS/Resources/**,Config/**,Packages/GoogleCastSDK/**,Packages/SentrySDK/**,mise.toml,mise.lock,.xcode-version,scripts/build.sh,scripts/generate.sh,.github/workflows/ci.yml,.github/actions/setup-apple/**}'
+              - '{Project.swift,Tuist.swift,Tuist/**,Apps/iOS/Resources/**,Config/**,Packages/GoogleCastSDK/**,Packages/SentrySDK/**,mise.toml,mise.lock,.xcode-version,scripts/build.sh,scripts/generate.sh,scripts/artwork.swift,.github/workflows/ci.yml,.github/actions/setup-apple/**}'
 
       # The Release build compiles only the shells whose test lane runs. A change
       # to a script every shell's build runs, such as scripts/build.sh, builds all four.
@@ -189,11 +197,11 @@ jobs:
           echo "schemes=${schemes[*]}" >> "$GITHUB_OUTPUT"
 
       - name: Check Markdown links
-        uses: putdotio/.github/.github/actions/links@5f34c3a75a452ff6e72662483d657b50c3f8bc3a # v2.3.5
+        uses: putdotio/.github/.github/actions/links@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
 
       - name: Scan secrets and workflows
         if: ${{ !cancelled() }}
-        uses: putdotio/.github/.github/actions/scan@5f34c3a75a452ff6e72662483d657b50c3f8bc3a # v2.3.5
+        uses: putdotio/.github/.github/actions/scan@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
 
   tooling:
     name: Tooling
@@ -209,9 +217,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js and pnpm
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          version: "2026.12.3"
+          version: "2026.12.18"
           cache_save: ${{ github.event_name == 'push' }}
           install_args: node pnpm
 
@@ -225,7 +233,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     container:
-      image: swift:6.3.3-bookworm@sha256:b9e0e29363c4463ea1726ccc9d9b6a0b37ade2c8794dcec6e2c8fdcf1eef7a99
+      image: swift:6.3.3-bookworm@sha256:c9f794576de5de709a83bae11b5cc184e817a6fcbd326534520d0583b947f5cd
 
     steps:
       - name: Check out repository
@@ -255,9 +263,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js, pnpm, and asc
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          version: "2026.12.3"
+          version: "2026.12.18"
           cache_save: ${{ github.event_name == 'push' }}
           install_args: node pnpm github:rorkai/App-Store-Connect-CLI
 
@@ -284,7 +292,7 @@ jobs:
             exit 1
           fi
 
-  # macOS jobs share the organization's concurrent macOS limit, so a run that
+  # macOS jobs share the organization's few macOS runners, so a run that
   # overlaps another, a `verify` dispatch included, queues until slots free up.
   # On pushes each macOS job queues behind the same job of the running push, and
   # a newer push replaces a waiting one.
@@ -294,7 +302,7 @@ jobs:
     concurrency:
       group: main-ci-checks-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.checks == 'true' }}
-    runs-on: ${{ needs.changes.outputs.macos-runner || 'xcode-27' }}
+    runs-on: ${{ vars.CI_RUNNER_MACOS_SMALL || 'zci-macos-small' }}
     timeout-minutes: 30
 
     steps:
@@ -302,6 +310,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Only the test lanes compare snapshots, which are most of the download.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !__Snapshots__/
 
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
@@ -318,7 +331,7 @@ jobs:
     concurrency:
       group: main-ci-tvos-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.tvos == 'true' }}
-    runs-on: ${{ needs.changes.outputs.macos-runner || 'xcode-27' }}
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     timeout-minutes: 30
 
     steps:
@@ -329,18 +342,9 @@ jobs:
 
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
-        with:
-          lane: tvos
 
       - name: Verify tvOS snapshots and features
         run: ./scripts/verify.sh tvos
-
-      - name: Save Xcode compilation cache
-        if: success() && github.event_name == 'push'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/DerivedData/CompilationCache.noindex
-          key: ${{ runner.os }}-xcode-cas-tvos-${{ env.PUTIO_CAS_WEEK }}-${{ github.sha }}
 
       - name: Upload test result bundles
         if: failure()
@@ -358,7 +362,7 @@ jobs:
     concurrency:
       group: main-ci-ios-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.ios == 'true' }}
-    runs-on: ${{ needs.changes.outputs.macos-runner || 'xcode-27' }}
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     timeout-minutes: 30
 
     steps:
@@ -366,46 +370,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/Tests/tvOS/Sources/__Snapshots__/
 
       - name: Set up the Apple toolchain
-        id: setup
         uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
-        with:
-          lane: ios
-          simulator-template: true
 
       - name: Verify iOS snapshots and features
         run: ./scripts/verify.sh ios
-
-      - name: Create a new iOS Simulator template
-        if: success() && github.event_name == 'push' && steps.setup.outputs.simulator-template-hit != 'true'
-        env:
-          PUTIO_SIMULATOR_TEMPLATES: "1"
-        run: ./scripts/harness.sh boot --platform ios
-
-      - name: Stage a new iOS Simulator template
-        if: success() && github.event_name == 'push' && steps.setup.outputs.simulator-template-hit != 'true'
-        run: |
-          mkdir -p ~/.cache/putio-simulator-templates
-          xcrun simctl list devices -j \
-            | jq -r '.devices[][] | select(.name | startswith("putio-template-")) | .udid' \
-            | while read -r udid; do
-                ditto "$HOME/Library/Developer/CoreSimulator/Devices/$udid" "$HOME/.cache/putio-simulator-templates/$udid"
-              done
-
-      - name: Save a new iOS Simulator template
-        if: success() && github.event_name == 'push' && steps.setup.outputs.simulator-template-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/putio-simulator-templates
-          key: ${{ steps.setup.outputs.simulator-template-key }}
-
-      - name: Save Xcode compilation cache
-        if: success() && github.event_name == 'push'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/DerivedData/CompilationCache.noindex
-          key: ${{ runner.os }}-xcode-cas-ios-${{ env.PUTIO_CAS_WEEK }}-${{ github.sha }}
 
       - name: Upload test result bundles
         if: failure()
@@ -417,13 +391,38 @@ jobs:
           if-no-files-found: ignore
           retention-days: 5
 
+  dead-code:
+    name: Dead code
+    needs: changes
+    concurrency:
+      group: main-ci-dead-code-${{ github.event_name == 'push' && 'main' || github.run_id }}
+    if: ${{ !cancelled() && needs.changes.outputs.dead-code == 'true' }}
+    runs-on: ${{ vars.CI_RUNNER_MACOS_SMALL || 'zci-macos-small' }}
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !__Snapshots__/
+
+      - name: Set up the Apple toolchain
+        uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
+
+      - name: Scan for unused code
+        run: ./scripts/verify.sh dead-code
+
   build:
     name: Builds
     needs: changes
     concurrency:
       group: main-ci-build-${{ github.event_name == 'push' && 'main' || github.run_id }}
     if: ${{ !cancelled() && needs.changes.outputs.build == 'true' }}
-    runs-on: ${{ needs.changes.outputs.macos-runner || 'xcode-27' }}
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     timeout-minutes: 30
 
     steps:
@@ -431,11 +430,32 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !__Snapshots__/
 
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
+
+      # Entries are keyed by inputs and absolute paths, so they survive fresh
+      # DerivedData on the fixed runner checkout path. Pushes build on this ISO
+      # week's cache and save it; the first push of a week builds cold, so stale
+      # entries stop accumulating. Pull requests restore the latest cache and
+      # save none.
+      - name: Enable Xcode compilation caching
+        run: |
+          printf 'COMPILATION_CACHE_ENABLE_CACHING = YES\n' > "$RUNNER_TEMP/compilation-cache.xcconfig"
+          printf 'XCODE_XCCONFIG_FILE=%s\n' "$RUNNER_TEMP/compilation-cache.xcconfig" >> "$GITHUB_ENV"
+          printf 'PUTIO_CAS_WEEK=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_ENV"
+
+      - name: Restore Xcode compilation cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          lane: build
+          path: build/DerivedData/CompilationCache.noindex
+          key: ${{ runner.os }}-xcode-cas-build-${{ env.PUTIO_CAS_WEEK }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-xcode-cas-build-${{ github.event_name == 'push' && format('{0}-', env.PUTIO_CAS_WEEK) || '' }}
 
       - name: Build the affected app shells in Release
         env:
@@ -449,35 +469,21 @@ jobs:
           path: build/DerivedData/CompilationCache.noindex
           key: ${{ runner.os }}-xcode-cas-build-${{ env.PUTIO_CAS_WEEK }}-${{ github.sha }}
 
-  # Each push saves new compilation caches under its own commit, and a changed
-  # lockfile saves a new dependency cache. Only the newest entry of each key
-  # family is ever restored, so the rest go before they evict the Simulator
-  # template from the repository's 10 GB budget.
-  prune-caches:
-    name: Prune superseded caches
-    needs: [changes, checks, tvos, ios, build]
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.changes.outputs.macos-runner == 'xcode-27' }}
+  result:
+    name: CI result
+    needs: [changes, tooling, linux, app-store, checks, tvos, ios, dead-code, build]
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      actions: write
-      contents: read
 
     steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Node.js
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        with:
-          version: "2026.12.3"
-          cache_save: false
-          install_args: node
-
-      - name: Delete superseded cache entries on the pushed branch
+      - name: Require every lane to pass or skip
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-          PRUNE_REF: ${{ github.ref }}
-        run: node scripts/prune-actions-caches.ts
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          blocked="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped")
+            | "\(.key): \(.value.result)"' <<< "$NEEDS")"
+          if [[ -n "$blocked" ]]; then
+            while read -r lane; do echo "::error::$lane"; done <<< "$blocked"
+            exit 1
+          fi

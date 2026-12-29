@@ -1,0 +1,129 @@
+name: Apple nightly
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview_base:
+        description: Generate notes only since this commit. Skip distribution and Slack.
+        type: string
+        required: false
+
+permissions: {}
+
+jobs:
+  plan:
+    if: >- # zizmor: ignore[bot-conditions]
+      inputs.preview_base == '' &&
+      github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' &&
+      github.actor == 'putio-scheduler[bot]'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      eligible: ${{ steps.plan.outputs.eligible }}
+      base: ${{ steps.plan.outputs.base }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: "2026.12.18"
+          cache_save: false
+          install_args: node
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DELIVERY_STATE: ${{ vars.DELIVERY_STATE }}
+        run: node scripts/beta-journal.ts plan >> "$GITHUB_OUTPUT"
+
+  notes:
+    needs: plan
+    environment: beta-notes
+    if: >-
+      github.repository == 'putdotio/putio-ios' && !cancelled() && github.ref == 'refs/heads/main' &&
+      (inputs.preview_base != '' || needs.plan.outputs.eligible == 'true')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      text: ${{ steps.notes.outputs.notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: notes
+        uses: putdotio/.github/.github/actions/beta-notes@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+        with:
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+          app: put.io for iPhone, iPad and Apple TV
+          base: ${{ inputs.preview_base || needs.plan.outputs.base }}
+          max-length: "4000"
+          fallback: No visible changes since the last nightly. Internal updates only.
+
+  distribute:
+    needs: [plan, notes]
+    if: needs.plan.outputs.eligible == 'true'
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/beta.yml # zizmor: ignore[self-repository]
+    secrets:
+      PUTIO_CI_APP_PRIVATE_KEY: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
+      APPLE_DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
+      APPLE_DISTRIBUTION_P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
+      PUTIO_DEVELOPMENT_TEAM: ${{ secrets.PUTIO_DEVELOPMENT_TEAM }}
+      APPSTORE_CONNECT_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+      APPSTORE_CONNECT_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+      APPSTORE_CONNECT_KEY_CONTENT: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+      PUTIO_SENTRY_DSN: ${{ secrets.PUTIO_SENTRY_DSN }}
+      PUTIO_INTERCOM_API_KEY: ${{ secrets.PUTIO_INTERCOM_API_KEY }}
+      PUTIO_INTERCOM_APP_ID: ${{ secrets.PUTIO_INTERCOM_APP_ID }}
+      PUTIO_CHROMECAST_RECEIVER_APP_ID: ${{ secrets.PUTIO_CHROMECAST_RECEIVER_APP_ID }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+    with:
+      expected_sha: ${{ github.sha }}
+      version: ${{ needs.plan.outputs.version }}
+      groups: ${{ vars.APPLE_INTERNAL_GROUP_IDS }}
+      base: ${{ needs.plan.outputs.base }}
+      notes: ${{ needs.notes.outputs.text }}
+
+  announce:
+    needs: distribute
+    if: needs.distribute.outputs.receipt != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - uses: putdotio/.github/.github/actions/notify@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+        with:
+          bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
+          channel-id: ${{ vars.SLACK_RELEASES_CHANNEL_ID }}
+          platform: Apple
+          event: nightly-ready
+          version: ${{ fromJSON(needs.distribute.outputs.receipt).version }}
+          build: ${{ fromJSON(needs.distribute.outputs.receipt).build }}
+          commit: ${{ fromJSON(needs.distribute.outputs.receipt).sha }}
+          notes: ${{ fromJSON(needs.distribute.outputs.receipt).notes }}
+
+  report:
+    needs: [plan, notes, distribute]
+    if: failure() && github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' && !inputs.preview_base
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - uses: putdotio/.github/.github/actions/notify@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+        with:
+          bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
+          channel-id: ${{ vars.SLACK_ALERTS_CHANNEL_ID }}
+          platform: Apple
+          event: failure
+          stage: ${{ needs.plan.result == 'failure' && 'eligibility' || needs.notes.result == 'failure' && 'notes' || 'distribution' }}
+          version: ${{ needs.plan.outputs.version }}

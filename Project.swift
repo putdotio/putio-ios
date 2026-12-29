@@ -117,15 +117,43 @@ private let supportLocationUsage: Plist.Value =
   "Share your location in a support conversation when you choose to."
 private let photoLibraryAddUsage: Plist.Value =
   "Save photos and videos from put.io to your library."
+private func appVersion() -> String {
+  let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appending(path: "Config/Version.txt")
+  do {
+    let version = try String(contentsOf: url, encoding: .utf8)
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    guard version.wholeMatch(of: #/[0-9]+\.[0-9]+\.[0-9]+/#) != nil else {
+      fatalError("Config/Version.txt must contain a three-part version")
+    }
+    return version
+  } catch {
+    fatalError("Cannot read Config/Version.txt: \(error)")
+  }
+}
+
 private let versionBuildSettings: SettingsDictionary = [
-  "MARKETING_VERSION": "1.0.0",
+  "MARKETING_VERSION": .string(appVersion()),
   "CURRENT_PROJECT_VERSION": "1",
 ]
 private let appIconBuildSettings: SettingsDictionary = [
   "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon"
 ]
+private func artwork(_ platform: String) -> ResourceFileElement {
+  .glob(pattern: .relativeToManifest("build/Artwork/\(platform)/*.xcassets"))
+}
+private let artworkSettings: SettingsDictionary = [
+  "PUTIO_ARTWORK": "$(PUTIO_ARTWORK_$(CONFIGURATION))",
+  "PUTIO_ARTWORK_Debug": "Blueprint",
+  "PUTIO_ARTWORK_Release": "Charcoal",
+  "PUTIO_EXCLUDE_Blueprint": "Charcoal.xcassets Starfield.xcassets",
+  "PUTIO_EXCLUDE_Charcoal": "Blueprint.xcassets Starfield.xcassets",
+  "PUTIO_EXCLUDE_Starfield": "Blueprint.xcassets Charcoal.xcassets",
+  "EXCLUDED_SOURCE_FILE_NAMES": "$(PUTIO_EXCLUDE_$(PUTIO_ARTWORK))",
+]
 private let identityBuildSettings: SettingsDictionary = [
   "PUTIO_IOS_BUNDLE_ID": "io.put.dev.ios",
+  "PUTIO_IOS_URL_SCHEME": "putio-dev",
   "PUTIO_TVOS_BUNDLE_ID": "io.put.dev.tvos",
   "PUTIO_IOS_PROVISIONING_PROFILE": "",
   "PUTIO_WATCH_PROVISIONING_PROFILE": "",
@@ -167,7 +195,9 @@ let project = Project(
   packages: [
     .local(path: "Packages/PutioCore")
   ],
-  settings: .settings(base: versionBuildSettings.merging(identityBuildSettings) { $1 }),
+  settings: .settings(
+    base: versionBuildSettings.merging(identityBuildSettings) { $1 }
+      .merging(artworkSettings) { $1 }),
   targets: [
     .target(
       name: "Putio",
@@ -188,11 +218,13 @@ let project = Project(
         "PUTIO_APP_STORE_ID": appStoreInfoPlist,
         "CFBundleURLTypes": [
           [
-            "CFBundleURLName": "putio", "CFBundleURLSchemes": ["putio"],
+            "CFBundleURLName": "putio",
+            "CFBundleURLSchemes": ["$(PUTIO_IOS_URL_SCHEME)", "$(PRODUCT_BUNDLE_IDENTIFIER).vlc"],
             "CFBundleTypeRole": "Viewer",
           ]
         ],
-        "UILaunchScreen": [:],
+        "UILaunchScreen": ["UIColorName": "MoonriseBackground"],
+        "PutioArtwork": "$(PUTIO_ARTWORK)",
         "UIUserInterfaceStyle": "Dark",
         "PUTIO_SENTRY_DSN": "$(PUTIO_SENTRY_DSN)",
         "PUTIO_SENTRY_ENABLED": "$(PUTIO_SENTRY_ENABLED)",
@@ -213,7 +245,7 @@ let project = Project(
           openSourceLicenses,
           licenseTexts,
           privacyManifest("iOS"),
-          .glob(pattern: .relativeToManifest("Apps/iOS/Resources/Assets.xcassets")),
+          artwork("iOS"),
         ]
       ),
       buildableFolders: ["Apps/iOS/Sources", "Apps/Shared/Sources", "Apps/Shared/Telemetry"],
@@ -286,7 +318,8 @@ let project = Project(
         "PUTIO_CAST_RECEIVER_APP_ID": "$(PUTIO_CAST_RECEIVER_APP_ID)",
         "PUTIO_OAUTH_CLIENT_ID": oauthInfoPlist,
         "PUTIO_APP_STORE_ID": appStoreInfoPlist,
-        "UILaunchScreen": [:],
+        "UILaunchScreen": ["UIColorName": "MoonriseBackground"],
+        "PutioArtwork": "$(PUTIO_ARTWORK)",
         "UIUserInterfaceStyle": "Dark",
         "PUTIO_SENTRY_DSN": "$(PUTIO_SENTRY_DSN)",
         "PUTIO_SENTRY_ENABLED": "$(PUTIO_SENTRY_ENABLED)",
@@ -307,7 +340,7 @@ let project = Project(
           openSourceLicenses,
           licenseTexts,
           privacyManifest("iOS"),
-          .glob(pattern: .relativeToManifest("Apps/iOS/Resources/Nightly.xcassets")),
+          artwork("iOS"),
         ]
       ),
       buildableFolders: ["Apps/iOS/Sources", "Apps/Shared/Sources", "Apps/Shared/Telemetry"],
@@ -341,12 +374,16 @@ let project = Project(
         "WKWatchOnly": false,
       ]),
       resources: .resources(
-        brandFontResourceElements(for: "watchos") + [privacyManifest("watchOS")]),
+        brandFontResourceElements(for: "watchos") + [
+          privacyManifest("watchOS"), artwork("watchOS"),
+        ]),
       buildableFolders: ["Apps/watchOS/Sources", "Apps/Shared/Sources"],
       dependencies: [
         .package(product: "PutioCore")
       ],
-      settings: .settings(base: provisioningProfile("PUTIO_WATCH_PROVISIONING_PROFILE"))
+      settings: .settings(
+        base: provisioningProfile("PUTIO_WATCH_PROVISIONING_PROFILE")
+          .merging(appIconBuildSettings) { $1 })
     ),
     .target(
       name: "PutioSnapshotTests",
@@ -395,7 +432,7 @@ let project = Project(
       bundleId: "io.put.dev.ios.uitests",
       deploymentTargets: .iOS("26.0"),
       infoPlist: .default,
-      buildableFolders: ["Tests/iOSUITests/Sources"],
+      buildableFolders: ["Tests/iOSUITests/Sources", "Tests/Shared/LocalFiles"],
       dependencies: [
         .target(name: "Putio")
       ]
@@ -431,7 +468,8 @@ let project = Project(
         "CFBundleDisplayName": "put.io",
         "UIAppFonts": brandFontInfoPlist(for: "tvos"),
         "PUTIO_OAUTH_CLIENT_ID": oauthInfoPlist,
-        "UILaunchScreen": [:],
+        "UILaunchStoryboardName": "LaunchScreen",
+        "PutioArtwork": "$(PUTIO_ARTWORK)",
         "UIUserInterfaceStyle": "Dark",
         "UIBackgroundModes": ["audio"],
         "LSApplicationQueriesSchemes": ["vlc-x-callback"],
@@ -444,7 +482,8 @@ let project = Project(
           openSourceLicenses,
           licenseTexts,
           privacyManifest("tvOS"),
-          .glob(pattern: .relativeToManifest("Apps/tvOS/Resources/Assets.xcassets")),
+          .glob(pattern: .relativeToManifest("Apps/tvOS/Resources/LaunchScreen.storyboard")),
+          artwork("tvOS"),
         ]
       ),
       buildableFolders: ["Apps/tvOS/Sources", "Apps/Shared/Sources", "Apps/Shared/Telemetry"],
@@ -515,7 +554,7 @@ let project = Project(
       bundleId: "io.put.dev.tvos.uitests",
       deploymentTargets: .tvOS("26.0"),
       infoPlist: .default,
-      buildableFolders: ["Tests/tvOSUITests/Sources"],
+      buildableFolders: ["Tests/tvOSUITests/Sources", "Tests/Shared/LocalFiles"],
       dependencies: [
         .target(name: "PutioTV")
       ]

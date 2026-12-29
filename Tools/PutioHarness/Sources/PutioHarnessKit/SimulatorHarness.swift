@@ -890,31 +890,51 @@ public struct SimulatorHarness {
     only: [String] = [],
     simulators: Int = 1
   ) throws -> SurfaceRun {
-    guard scenario.platform == platform else {
+    guard scenario.platforms.contains(platform) else {
       throw HarnessFailure(
-        "journey \(scenario.rawValue) supports only \(scenario.platform.rawValue)")
+        "journey \(scenario.rawValue) does not support \(platform.rawValue)")
     }
     if scenario.isLive {
-      return try liveJourney(scenario, runID: runID, sourceRevision: sourceRevision)
+      return try liveJourney(
+        scenario, platform: platform, runID: runID, sourceRevision: sourceRevision)
     }
     if scenario == .deviceSignIn {
       return try deviceSignInJourney(runID: runID, sourceRevision: sourceRevision, only: only)
     }
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try regenerateWorkspace()
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try requireGeneratedWorkspace()
-    try fileManager.createDirectory(at: context.derivedData, withIntermediateDirectories: true)
+    let platformDirectory = try prepareJourneyDirectory(
+      platform: platform, runID: runID, sourceRevision: sourceRevision)
 
-    let platformDirectory = context.proofRoot.appending(path: runID).appending(
-      path: platform.rawValue)
-    guard !fileManager.fileExists(atPath: platformDirectory.path) else {
-      throw HarnessFailure(
-        "proof path already exists: \(platformDirectory.path); choose a new --run-id")
+    if scenario == .localFiles {
+      return try withSession(platform: platform, runID: runID) { session in
+        try buildJourneyTests(platform: platform, session: session)
+        let test =
+          platform == .ios
+          ? "PutioUITests/FilesBrowserJourneyTests" : "PutioTVUITests/FilesSearchJourneyTests"
+        let bundle = platformDirectory.appending(path: ".local-files.xcresult")
+        let screenshots = try withLocalFilesServer(runner: runner, root: context.root) { port in
+          try runJourneyPreflightTest(
+            identifier: "\(test)/testLocalFiles", platform: platform, session: session,
+            environment: ["TEST_RUNNER_PUTIO_LOCAL_PORT": String(port)], resultBundle: bundle,
+            attachmentNames: ["local-refused", "local-restored"],
+            artifactDirectory: platformDirectory,
+            defaultExecutionTimeAllowance: 180, maximumExecutionTimeAllowance: 240)
+        }
+        for screenshot in screenshots {
+          _ = try requireMeaningfulScreenshot(screenshot, context: "local files")
+        }
+        try requireCleanSource()
+        try requireRevision(sourceRevision)
+        try fileManager.removeItem(at: bundle)
+        let manifest = try writeManifest(
+          platform: platform, command: "journey --scenario local-files", runID: runID,
+          commit: sourceRevision, session: session, artifactURLs: screenshots,
+          directory: platformDirectory, fixtureSet: scenario.fixtureSet)
+        return SurfaceRun(
+          platform: platform, artifacts: screenshots + [manifest],
+          message:
+            "local files restored after refusal in \(context.relativePath(for: platformDirectory))")
+      }
     }
-    try fileManager.createDirectory(at: platformDirectory, withIntermediateDirectories: true)
 
     // Every selected preflight runs, so one journey reports every failing test.
     let preflights = BrowserJourneyContract.preflights.filter {
@@ -1154,21 +1174,8 @@ public struct SimulatorHarness {
     runID: String, sourceRevision: String, only: [String]
   ) throws -> SurfaceRun {
     let platform = HarnessPlatform.tvos
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try regenerateWorkspace()
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try requireGeneratedWorkspace()
-    try fileManager.createDirectory(at: context.derivedData, withIntermediateDirectories: true)
-
-    let platformDirectory = context.proofRoot.appending(path: runID).appending(
-      path: platform.rawValue)
-    guard !fileManager.fileExists(atPath: platformDirectory.path) else {
-      throw HarnessFailure(
-        "proof path already exists: \(platformDirectory.path); choose a new --run-id")
-    }
-    try fileManager.createDirectory(at: platformDirectory, withIntermediateDirectories: true)
+    let platformDirectory = try prepareJourneyDirectory(
+      platform: platform, runID: runID, sourceRevision: sourceRevision)
 
     do {
       return try withSession(platform: platform, runID: runID) { session in
@@ -1260,42 +1267,42 @@ public struct SimulatorHarness {
   /// credential crosses the simulator boundary. Whenever approval was
   /// attempted, a cleanup launch revokes any session the test left behind.
   private func liveJourney(
-    _ scenario: JourneyScenario, runID: String, sourceRevision: String
+    _ scenario: JourneyScenario, platform: HarnessPlatform, runID: String, sourceRevision: String
   ) throws -> SurfaceRun {
-    let platform = scenario.platform
     let live = LiveAdapters(context: context, runner: runner)
     // The account and fixtures are checked before anything is built.
     var testEnvironment = [LiveSessionContract.testEnvironment: "1"]
     let fixture = scenario == .liveFilesBrowser ? try live.provisionLiveFixture() : nil
+    let downloads = scenario == .liveDownloads ? try live.resolveDownloadsFixture() : nil
+    let knownCopies = downloads == nil ? [] : try live.sharedFileCopies()
     if let fixture {
       testEnvironment[LiveSessionContract.folderEnvironment] = String(fixture.folderID)
       testEnvironment[LiveSessionContract.fileEnvironment] = String(fixture.fileID)
+    } else if let downloads {
+      testEnvironment.merge(downloads.environment) { _, new in new }
     } else {
       _ = try live.authStatus()
     }
-    let (testIdentifier, attachmentNames) =
-      scenario == .liveFilesBrowser
-      ? (LiveFilesJourneyContract.testIdentifier, LiveFilesJourneyContract.attachmentNames)
-      : (
-        LiveDeviceSignInJourneyContract.testIdentifier,
-        LiveDeviceSignInJourneyContract.attachmentNames
-      )
-
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try regenerateWorkspace()
-    try requireCleanSource()
-    try requireRevision(sourceRevision)
-    try requireGeneratedWorkspace()
-    try fileManager.createDirectory(at: context.derivedData, withIntermediateDirectories: true)
-
-    let platformDirectory = context.proofRoot.appending(path: runID).appending(
-      path: platform.rawValue)
-    guard !fileManager.fileExists(atPath: platformDirectory.path) else {
-      throw HarnessFailure(
-        "proof path already exists: \(platformDirectory.path); choose a new --run-id")
+    let testIdentifier: String
+    let attachmentNames: [String]
+    var dataAttachmentNames: [String] = []
+    var timeAllowance = (default: 300, maximum: 360)
+    switch scenario {
+    case .liveDownloads:
+      testIdentifier = LiveDownloadsJourneyContract.testIdentifier
+      attachmentNames = LiveDownloadsJourneyContract.attachmentNames
+      dataAttachmentNames = [LiveDownloadsJourneyContract.resultsAttachmentName]
+      timeAllowance = (default: 2_400, maximum: 2_700)
+    case .liveDeviceSignIn:
+      testIdentifier = LiveDeviceSignInJourneyContract.testIdentifier
+      attachmentNames = LiveDeviceSignInJourneyContract.attachmentNames
+    default:
+      testIdentifier = LiveFilesJourneyContract.testIdentifier
+      attachmentNames = LiveFilesJourneyContract.attachmentNames
     }
-    try fileManager.createDirectory(at: platformDirectory, withIntermediateDirectories: true)
+
+    let platformDirectory = try prepareJourneyDirectory(
+      platform: platform, runID: runID, sourceRevision: sourceRevision)
 
     do {
       return try withSession(platform: platform, runID: runID) { session in
@@ -1316,9 +1323,10 @@ public struct SimulatorHarness {
             environment: testEnvironment,
             resultBundle: resultBundle,
             attachmentNames: attachmentNames,
+            dataAttachmentNames: dataAttachmentNames,
             artifactDirectory: platformDirectory,
-            defaultExecutionTimeAllowance: 300,
-            maximumExecutionTimeAllowance: 360
+            defaultExecutionTimeAllowance: timeAllowance.default,
+            maximumExecutionTimeAllowance: timeAllowance.maximum
           ) { process in
             try approveDisplayedDeviceCode(
               platform: platform, session: session, process: process, live: live, grant: grant)
@@ -1334,14 +1342,32 @@ public struct SimulatorHarness {
         case .failure(let error):
           cleanupSummary = "cleanup launch failed: \(error); \(LiveCleanup.possiblyLive)"
         }
-        let screenshots: [URL]
+        var copySummary = ""
+        var copyFailure: String?
+        if downloads != nil {
+          switch Result(catching: { try live.removeSharedFileCopies(notIn: knownCopies) }) {
+          case .success(let removed) where removed.isEmpty:
+            copySummary = "; no copy of the shared file reached the account"
+            copyFailure = "the shared file copy never reached the account"
+          case .success(let removed):
+            copySummary =
+              "; removed shared file copies \(removed.map(String.init).joined(separator: ", "))"
+          case .failure(let error):
+            copySummary = "; shared file copies were not removed: \(error)"
+            copyFailure = "shared file copies were not removed: \(error)"
+          }
+        }
+        let artifacts: [URL]
         switch journey {
-        case .success(let urls): screenshots = urls
-        case .failure(let error): throw HarnessFailure("\(error)\nlive session: \(cleanupSummary)")
+        case .success(let urls): artifacts = urls
+        case .failure(let error):
+          throw HarnessFailure("\(error)\nlive session: \(cleanupSummary)\(copySummary)")
         }
         guard case .success(let result?) = cleanup, result.isRevoked else {
-          throw HarnessFailure("live session: \(cleanupSummary)")
+          throw HarnessFailure("live session: \(cleanupSummary)\(copySummary)")
         }
+        if let copyFailure { throw HarnessFailure(copyFailure) }
+        let screenshots = Array(artifacts.prefix(attachmentNames.count))
 
         let pixels = try zip(attachmentNames, screenshots).map {
           try requireMeaningfulScreenshot($1, context: "\($0) attachment")
@@ -1360,16 +1386,17 @@ public struct SimulatorHarness {
           runID: runID,
           commit: sourceRevision,
           session: session,
-          artifactURLs: screenshots,
+          artifactURLs: artifacts,
           directory: platformDirectory,
           fixtureSet: scenario.fixtureSet
         )
         return SurfaceRun(
           platform: platform,
-          artifacts: screenshots + [manifest],
+          artifacts: artifacts + [manifest],
           message:
             "\(scenario.rawValue) journey passed 1/1 tests against \(LiveFixtureContract.profile)"
-            + "\(fixture.map { " (\($0.summary))" } ?? ""); \(cleanupSummary) in "
+            + "\((fixture?.summary ?? downloads?.summary).map { " (\($0))" } ?? ""); "
+            + "\(cleanupSummary)\(copySummary) in "
             + context.relativePath(for: platformDirectory)
         )
       }
@@ -1798,7 +1825,7 @@ public struct SimulatorHarness {
     sourceRevision: String
   ) throws -> SurfaceRun {
     let platform = HarnessPlatform.ios
-    let platformDirectory = try prepareBoardDirectory(
+    let platformDirectory = try prepareJourneyDirectory(
       platform: platform, runID: runID, sourceRevision: sourceRevision)
 
     var captured: [BoardArtifact] = []
@@ -1858,7 +1885,7 @@ public struct SimulatorHarness {
     _ tests: [TVBoardCaptureTest], command: String, runID: String, sourceRevision: String
   ) throws -> SurfaceRun {
     let platform = HarnessPlatform.tvos
-    let platformDirectory = try prepareBoardDirectory(
+    let platformDirectory = try prepareJourneyDirectory(
       platform: platform, runID: runID, sourceRevision: sourceRevision)
 
     var captured: [BoardArtifact] = []
@@ -1922,7 +1949,7 @@ public struct SimulatorHarness {
     return artifacts
   }
 
-  private func prepareBoardDirectory(
+  private func prepareJourneyDirectory(
     platform: HarnessPlatform, runID: String, sourceRevision: String
   ) throws -> URL {
     try requireCleanSource()
@@ -2417,10 +2444,10 @@ public struct SimulatorHarness {
 
   /// Clones of an iOS device that has already booted once skip first-boot data
   /// migration, which takes one to several minutes and keeps every core busy.
-  /// Local runs use templates unless `PUTIO_SIMULATOR_TEMPLATES` is off; CI opts
-  /// in only when it restores or saves one. A template is named after the
-  /// runtime build, Xcode build, and CoreSimulator version it was made with; one
-  /// made with any other is deleted, and a missing one is created here and kept.
+  /// Local runs use templates unless `PUTIO_SIMULATOR_TEMPLATES` is off; CI uses
+  /// none unless it is on. A template is named after the runtime build, Xcode
+  /// build, and CoreSimulator version it was made with; one made with any other
+  /// is deleted, and a missing one is created here and kept.
   /// One lock serializes find-or-create across runs, so a pending device seen
   /// under it belongs to a run that was killed.
   func simulatorTemplate(

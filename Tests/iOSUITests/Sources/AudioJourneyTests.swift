@@ -419,9 +419,9 @@ final class AudioJourneyTests: XCTestCase {
     let back = app.navigationBars.buttons["BackButton"].firstMatch
     XCTAssertTrue(back.appears(within: 5))
     back.tap()
-    app.revealed("files.item.3105").tap()
-    app.revealed("files.item.3106").tap()
-    app.revealed("files.item.3107").tap()
+    tapRow("files.item.3105")
+    tapRow("files.item.3106")
+    tapRow("files.item.3107")
     XCTAssertTrue(waitForValue(state, "id=3107;state=playing", timeout: 10))
     XCTAssertTrue(waitForLabel(element("audio.folder"), "Music"))
     XCTAssertFalse(app.buttons["audio.previous"].isEnabled, "a one-file folder has no previous")
@@ -433,6 +433,13 @@ final class AudioJourneyTests: XCTestCase {
     add(single)
     app.buttons["audio.collapse"].tap()
     signOut()
+  }
+
+  private func tapRow(_ identifier: String) {
+    let row = app.revealed(identifier)
+    app.bringClear(row, of: app.buttons["audio.mini.open"])
+    XCTAssertTrue(row.appears(within: 5), "\(identifier) never settled")
+    row.tap()
   }
 
   private func element(_ identifier: String) -> XCUIElement {

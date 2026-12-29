@@ -22,7 +22,7 @@ extension PutioRuntime {
   {
     let resolution = try await performAuthenticatedOperation {
       () -> PutioVideoPlaybackResolution? in
-      guard let token = try? requireDownloadToken(session.downloadToken) else { return nil }
+      guard let token = try await fetchDownloadToken() else { return nil }
       return try await sdk.resolveVideoPlaybackSource(fileID: fileID.rawValue, downloadToken: token)
     }
     guard let resolution else { throw PutioRuntimeError.invalidResponse }
@@ -68,7 +68,7 @@ extension PutioRuntime {
     guard method == .directPlay else { return try await resolveVideoPlaybackSource(fileID: fileID) }
     let resolved = try await performAuthenticatedOperation {
       () -> (plan: PutioPlaybackPlan, token: String)? in
-      guard let token = try? requireDownloadToken(session.downloadToken) else { return nil }
+      guard let token = try await fetchDownloadToken() else { return nil }
       let plan = try await sdk.resolvePlayback(
         fileID: fileID.rawValue, downloadToken: token, method: .directPlay,
         canPlayOriginal: {
@@ -108,7 +108,7 @@ extension PutioRuntime {
 
   public func resolveAudioPlaybackSource(fileID: PutioFileID) async throws -> PutioPlaybackSource {
     let source = try await performAuthenticatedOperation { () -> PutioAudioPlaybackSource? in
-      guard let token = try? requireDownloadToken(session.downloadToken) else { return nil }
+      guard let token = try await fetchDownloadToken() else { return nil }
       return try await sdk.resolveAudioPlaybackSource(fileID: fileID.rawValue, downloadToken: token)
     }
     guard let source else { throw PutioRuntimeError.invalidResponse }
@@ -229,13 +229,13 @@ extension PutioRuntime {
         try await sdk.getFile(
           fileID: fileID.rawValue,
           query: PutioFileDetailsQuery(mp4Status: true, videoMetadata: true)),
-        session.downloadToken
+        try await fetchDownloadToken()
       )
     }
     guard file.id == fileID.rawValue, file.type == .video else {
       throw PutioRuntimeError.invalidResponse
     }
-    let token = try requireDownloadToken(downloadToken)
+    guard let token = downloadToken else { throw PutioRuntimeError.invalidResponse }
     guard !file.needConvert || file.hasMp4 else { return .conversionRequired }
     let duration = file.metaData?.duration ?? 0
     let stream = try hlsURL(file.getHlsStreamURL(downloadToken: token))
@@ -269,13 +269,13 @@ extension PutioRuntime {
     let (file, downloadToken) = try await performAuthenticatedOperation {
       (
         try await sdk.getFile(fileID: fileID.rawValue, query: Self.fileMetadataQuery),
-        session.downloadToken
+        try await fetchDownloadToken()
       )
     }
     guard file.id == fileID.rawValue, file.type == .audio else {
       throw PutioRuntimeError.invalidResponse
     }
-    let token = try requireDownloadToken(downloadToken)
+    guard let token = downloadToken else { throw PutioRuntimeError.invalidResponse }
     let duration = file.metaData?.duration ?? 0
     return PutioCastMedia(
       id: fileID, parentID: PutioFileID(rawValue: file.parentID), title: file.name,

@@ -8,7 +8,7 @@ description: Drives the put.io iOS, tvOS, and watchOS apps through the headless 
 `mise run harness -- <command>` runs the [typed harness](../../../Tools/PutioHarness/Sources/PutioHarnessKit/HarnessService.swift).
 It builds the apps, owns its simulators, drives XCUITests, and writes evidence.
 `mise run harness -- help` lists commands and options. The
-[proof table](../../../AGENTS.md#verification-and-completion) picks the command for a change;
+[proof table](../../../CONTRIBUTING.md#verification) picks the command for a change;
 this skill explains how each one behaves.
 
 ## Launch
@@ -46,7 +46,7 @@ Swift cannot compile the harness.
 | One screen                                   | `screenshot` or `record --platform <p> --scenario signed-out\|gallery\|signed-in` | below                                      |
 | Components and theming                       | `test --platform <ios\|tvos> [--snapshots record]`                                | [snapshots](references/snapshots.md)       |
 | tvOS on hardware                             | `build`, `launch`, or `proof --platform tvos --device <udid>`                     | [Apple TV](references/apple-tv-device.md)  |
-| Real put.io account                          | `journey --scenario live-files-browser\|live-device-sign-in`                      | [live account](references/live-account.md) |
+| Real put.io account                          | `journey --scenario live-files-browser\|live-downloads\|live-device-sign-in`      | [live account](references/live-account.md) |
 
 The [feature map](features/README.md) names the preflight that proves each
 user-facing feature. `journey --only` runs just those checks, `walk` included, in

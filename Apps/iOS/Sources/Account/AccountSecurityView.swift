@@ -41,7 +41,10 @@ struct LinkDeviceView: View {
       message: model.linkedApp.map { app in
         String(localized: "\(app.name) is now signed in with your account.")
       },
-      actions: [PutioAlertAction(String(localized: "OK"), tier: .neutral, id: "security.link-done")]
+      actions: [
+        PutioAlertAction(
+          String(localized: "OK", bundle: .putioCore), tier: .neutral, id: "security.link-done")
+      ]
     )
   }
 
@@ -137,7 +140,8 @@ struct ClearDataView: View {
         .disabled(model.isBusy)
         Section {
           PutioDestructiveRow(
-            String(localized: "Clear"), alignment: .center, isBusy: model.isClearing,
+            String(localized: "Clear", bundle: .putioCore), alignment: .center,
+            isBusy: model.isClearing,
             action: confirm
           )
           .disabled(!model.canClear)
@@ -147,7 +151,7 @@ struct ClearDataView: View {
         }
         if model.refreshWarning != nil {
           Section {
-            Button(String(localized: "Refresh account")) {
+            Button(String(localized: "Refresh account", bundle: .putioCore)) {
               Task { await model.refreshAccount() }
             }
             .disabled(model.isBusy)
@@ -190,7 +194,7 @@ struct ClearDataView: View {
       message: String(
         localized:
           "This permanently deletes \(categories) from your put.io account. It can’t be undone."),
-      confirmTitle: String(localized: "Clear")
+      confirmTitle: String(localized: "Clear", bundle: .putioCore)
     ) {
       Task { await model.clear() }
     }

@@ -111,7 +111,7 @@ extension PutioRuntimeTests {
     fixtures.setFixture(#"{"status":"OK"}"#, for: Self.trashEmptyRoute)
     let fileID = PutioFileID(rawValue: 91)
 
-    let restoredItem = try await runtime.restoreTrashItem(fileID: fileID)
+    let restoredItem = try await Self.restoreTrashItem(runtime, fileID: fileID)
     fixtures.setFixture(
       Self.accountInfo.replacingOccurrences(of: "\"used\": 20", with: "\"used\": 10"),
       for: "GET /v2/account/info"
@@ -161,7 +161,7 @@ extension PutioRuntimeTests {
     let fileID = PutioFileID(rawValue: 91)
 
     do {
-      _ = try await runtime.restoreTrashItem(fileID: fileID)
+      _ = try await Self.restoreTrashItem(runtime, fileID: fileID)
       XCTFail("a refused restore read as restored")
     } catch {
       XCTAssertTrue(error is PutioTrashStillMoving, "unexpected error \(error)")
@@ -183,7 +183,7 @@ extension PutioRuntimeTests {
       #"{"status":"ERROR","status_code":400,"error_type":"TRASH_RESTORE_REJECTED"}"#,
       statusCode: 400, for: Self.trashRestoreRoute)
     do {
-      _ = try await runtime.restoreTrashItem(fileID: fileID)
+      _ = try await Self.restoreTrashItem(runtime, fileID: fileID)
       XCTFail("a refused restore read as restored")
     } catch {
       XCTAssertFalse(error is PutioTrashStillMoving, "another refusal read as still moving")
@@ -273,7 +273,9 @@ extension PutioRuntimeTests {
     fixtures.setFixture(#"{"status":"OK"}"#, for: Self.trashRestoreRoute)
     fixtures.gateFixture(#"{"status":"OK"}"#, for: Self.restoredTrashFileRoute)
 
-    let restore = Task { try await runtime.restoreTrashItem(fileID: PutioFileID(rawValue: 91)) }
+    let restore = Task {
+      try await Self.restoreTrashItem(runtime, fileID: PutioFileID(rawValue: 91))
+    }
     guard await waitForRequest(Self.restoredTrashFileRoute) else {
       restore.cancel()
       fixtures.releaseFixture(for: Self.restoredTrashFileRoute)
@@ -290,7 +292,9 @@ extension PutioRuntimeTests {
     let (runtime, _) = await makeSignedInRuntime()
     fixtures.gateFixture(#"{"status":"OK"}"#, for: Self.trashRestoreRoute)
 
-    let restore = Task { try await runtime.restoreTrashItem(fileID: PutioFileID(rawValue: 91)) }
+    let restore = Task {
+      try await Self.restoreTrashItem(runtime, fileID: PutioFileID(rawValue: 91))
+    }
     guard await waitForRequest(Self.trashRestoreRoute) else {
       restore.cancel()
       fixtures.releaseFixture(for: Self.trashRestoreRoute)
@@ -319,7 +323,7 @@ extension PutioRuntimeTests {
       for: Self.restoredTrashFileRoute
     )
 
-    let result = try await runtime.restoreTrashItem(fileID: PutioFileID(rawValue: 91))
+    let result = try await Self.restoreTrashItem(runtime, fileID: PutioFileID(rawValue: 91))
 
     XCTAssertEqual(result, .restoredDestinationUnknown)
     XCTAssertEqual(
@@ -524,7 +528,7 @@ extension PutioRuntimeTests {
     fixtures.setFixture(#"{"status":"ERROR"}"#, for: Self.trashEmptyRoute)
 
     await assertRuntimeError(.invalidResponse) {
-      _ = try await runtime.restoreTrashItem(fileID: PutioFileID(rawValue: 91))
+      _ = try await Self.restoreTrashItem(runtime, fileID: PutioFileID(rawValue: 91))
     }
     await assertRuntimeError(.invalidResponse) {
       _ = try await runtime.permanentlyDeleteTrashItem(fileID: PutioFileID(rawValue: 91))
@@ -532,5 +536,12 @@ extension PutioRuntimeTests {
     await assertRuntimeError(.invalidResponse) {
       _ = try await runtime.emptyTrash()
     }
+  }
+
+  private static func restoreTrashItem(
+    _ runtime: PutioRuntime, fileID: PutioFileID
+  ) async throws -> PutioTrashRestoreResult {
+    let locate = try await PutioTrashActions(runtime: runtime).restore(fileID)
+    return await locate()
   }
 }

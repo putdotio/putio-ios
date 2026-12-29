@@ -54,7 +54,7 @@ import SwiftUI
 
   private struct PutioItemActionLabel: View {
     let action: PutioItemAction
-    @PutioScaledMetric(PutioMetricRole(value: 22, relativeTo: .body)) private var iconSide: CGFloat
+    @PutioScaledMetric(PutioMenuIcon.side) private var iconSide: CGFloat
 
     var body: some View {
       if let subtitle = action.subtitle {
@@ -71,18 +71,48 @@ import SwiftUI
     }
 
     private var icon: Image {
-      guard let source = UIImage(named: action.icon.rawValue, in: .module, with: nil) else {
-        return Image(putioIcon: action.icon)
-      }
-      let bounds = CGRect(x: 0, y: 0, width: iconSide.rounded(), height: iconSide.rounded())
-      let image = UIGraphicsImageRenderer(bounds: bounds).image { _ in source.draw(in: bounds) }
-      guard action.role == .destructive, action.isDisabled else {
-        return Image(uiImage: image.withRenderingMode(.alwaysTemplate))
-      }
-      return Image(uiImage: image.fixed(Self.dimmedDestructive))
+      PutioMenuIcon.image(
+        action.icon, side: iconSide,
+        dimmedDestructive: action.role == .destructive && action.isDisabled)
+    }
+  }
+
+  /// A menu or button label with a Phosphor icon drawn at the menu icon size.
+  public struct PutioMenuLabel: View {
+    private let title: String
+    private let icon: PutioIcon
+    @PutioScaledMetric(PutioMenuIcon.side) private var iconSide: CGFloat
+
+    public init(_ title: String, icon: PutioIcon) {
+      self.title = title
+      self.icon = icon
     }
 
-    private static let dimmedDestructive = PutioTheme.Colors.destructive
+    public var body: some View {
+      Label {
+        Text(verbatim: title)
+      } icon: {
+        PutioMenuIcon.image(icon, side: iconSide)
+      }
+    }
+  }
+
+  enum PutioMenuIcon {
+    static let side = PutioMetricRole(value: 22, relativeTo: .body)
+
+    static func image(_ icon: PutioIcon, side: CGFloat, dimmedDestructive: Bool = false) -> Image {
+      guard let source = UIImage(named: icon.rawValue, in: .module, with: nil) else {
+        return Image(putioIcon: icon)
+      }
+      let bounds = CGRect(x: 0, y: 0, width: side.rounded(), height: side.rounded())
+      let image = UIGraphicsImageRenderer(bounds: bounds).image { _ in source.draw(in: bounds) }
+      guard dimmedDestructive else {
+        return Image(uiImage: image.withRenderingMode(.alwaysTemplate))
+      }
+      return Image(uiImage: image.fixed(dimmedDestructiveColor))
+    }
+
+    private static let dimmedDestructiveColor = PutioTheme.Colors.destructive
       .opacity(PutioDisabledRole.opacity)
   }
 

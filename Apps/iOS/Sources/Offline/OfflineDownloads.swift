@@ -10,6 +10,7 @@ typealias PutioOfflineConversionStatus =
   @MainActor @Sendable (PutioFileID) async throws -> PutioVideoConversionStatus
 typealias PutioOfflinePositionReport = @MainActor @Sendable (PutioFileID, Int) async throws -> Void
 typealias PutioOfflinePackageDeletion = @Sendable ([URL]) async -> Void
+typealias PutioOfflinePackageMeasure = @Sendable (URL) async -> Int64
 typealias PutioOfflineWatchedStatus = @MainActor @Sendable (PutioFileID) async throws -> Bool
 
 @MainActor
@@ -63,6 +64,7 @@ final class PutioOfflineQueue {
   @ObservationIgnored private let isSessionConfirmed: @MainActor () -> Bool
   @ObservationIgnored private let playbackURL: @MainActor (String) -> URL
   @ObservationIgnored private let deletePackages: PutioOfflinePackageDeletion?
+  @ObservationIgnored private let measurePackage: PutioOfflinePackageMeasure?
   @ObservationIgnored private let watchedStatus: PutioOfflineWatchedStatus?
   @ObservationIgnored private var watchedEpochs: [PutioFileID: Int] = [:]
   @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
@@ -70,7 +72,7 @@ final class PutioOfflineQueue {
   @ObservationIgnored private var watchedChecks: [PutioFileID: UInt64] = [:]
   @ObservationIgnored private var watchedCheckSequence: UInt64 = 0
   @ObservationIgnored private var removalGeneration = 0
-  @ObservationIgnored private(set) var isOnline = true
+  private(set) var isOnline = true
   @ObservationIgnored private var networkMonitor: PutioOfflineNetworkMonitor?
   /// A worker is identified by its token so a cancelled worker's cleanup
   /// never clears a successor that pause-then-resume already started.
@@ -142,6 +144,7 @@ final class PutioOfflineQueue {
     isSessionConfirmed: @escaping @MainActor () -> Bool = { true },
     playbackURL: @escaping @MainActor (String) -> URL = PutioOfflineQueue.localURL(for:),
     deletePackages: PutioOfflinePackageDeletion? = nil,
+    measurePackage: PutioOfflinePackageMeasure? = nil,
     watchedChanges: AsyncStream<PutioWatchedChange>? = nil,
     watchedStatus: PutioOfflineWatchedStatus? = nil,
     now: @escaping @MainActor () -> ContinuousClock.Instant = { .now }
@@ -174,6 +177,7 @@ final class PutioOfflineQueue {
     self.isSessionConfirmed = isSessionConfirmed
     self.playbackURL = playbackURL
     self.deletePackages = deletePackages
+    self.measurePackage = measurePackage
     self.watchedStatus = watchedStatus
     self.now = now
     try? store.excludeFromBackup(fileManager: fileManager)
@@ -217,6 +221,14 @@ final class PutioOfflineQueue {
   }
 
   // MARK: Lifecycle
+
+  func stopForRemoval() {
+    for worker in workers.values { worker.task.cancel() }
+    workers.removeAll()
+    syncTask?.cancel()
+    stop()
+    for path in unrecordedPackages { removePackage(at: path) }
+  }
 
   /// Called when the shell leaves the account, on sign-out or account switch.
   /// The system keeps the transfers, so the next shell for this account
@@ -274,6 +286,15 @@ final class PutioOfflineQueue {
     guard isLive() else { return }
     var lostWaiters: [(PutioFileID, String)] = []
     for index in items.indices {
+      if downloadsAudioAsAnAsset(items[index], alive: alive) {
+        let fileID = items[index].id
+        let held = !isWaitingForSlot(fileID) && isPaused(items[index].stage)
+        resumeWhenFree.removeAll { $0 == fileID }
+        items[index].stage = held ? .paused(progress: 0) : .queued
+        engine.cancel(fileID: fileID)
+        deleteLocalAsset(for: fileID)
+        continue
+      }
       switch items[index].stage {
       case .downloading(let progress) where !alive.contains(items[index].id),
         .waitingForNetwork(let progress) where !alive.contains(items[index].id):
@@ -307,6 +328,11 @@ final class PutioOfflineQueue {
       case .completed where !(items[index].localPath.map { packageExists($0) } ?? false):
         deleteLocalAsset(for: items[index].id)
         items[index].stage = .missing
+      case .completed
+      where items[index].kind == .audio
+        && items[index].localPath.map { $0.hasSuffix(".movpkg") } == true:
+        deleteLocalAsset(for: items[index].id)
+        items[index].stage = .missing
       default:
         break
       }
@@ -329,9 +355,23 @@ final class PutioOfflineQueue {
     schedule()
   }
 
+  private func downloadsAudioAsAnAsset(_ item: PutioOfflineItem, alive: Set<PutioFileID>) -> Bool {
+    guard item.kind == .audio else { return false }
+    switch item.stage {
+    case .downloading:
+      guard let localPath = item.localPath else { return true }
+      return localPath != Self.relativePath(for: engine.originalDirectory(for: item.id))
+    case .waitingForNetwork, .paused:
+      guard let localPath = item.localPath else { return alive.contains(item.id) }
+      return localPath != Self.relativePath(for: engine.originalDirectory(for: item.id))
+    default:
+      return false
+    }
+  }
+
   private func packageIsFinished(fileID: PutioFileID, localPath: String) async -> Bool {
     let url = Self.localURL(for: localPath)
-    guard let item = item(for: fileID), item.isOriginal else { return await isPlayable(url) }
+    guard let item = item(for: fileID), item.storesPlainFile else { return await isPlayable(url) }
     return PutioOfflineOriginalPackage.finish(
       directory: url, name: item.name, fileManager: fileManager)
   }
@@ -354,16 +394,26 @@ final class PutioOfflineQueue {
     let url = Self.localURL(for: localPath)
     let readTracks = readTracks
     let readOriginalTracks = readOriginalTracks
-    let original = item(for: fileID).flatMap { $0.isOriginal ? $0.name : nil }
+    let stored = item(for: fileID)
+    let original = stored.flatMap { $0.isOriginal ? $0.name : nil }
+    let plainAudio = stored?.kind == .audio
     let fileManager = fileManager
+    let measure = measurePackage
     Task { @MainActor [weak self] in
       let tracks: (audio: [PutioOfflineTrack], subtitles: [PutioOfflineTrack])
       if let original {
         tracks = await readOriginalTracks(url, original)
+      } else if plainAudio {
+        tracks = ([], [])
       } else {
         tracks = await readTracks(url)
       }
-      let storedBytes = await Self.measuredSize(url, fileManager: fileManager)
+      let storedBytes =
+        if let measure {
+          await measure(url)
+        } else {
+          await Self.measuredSize(url, fileManager: fileManager)
+        }
       guard let self else { return }
       completing.remove(fileID)
       // Resume, retry, or remove may have run during the read; only a row
@@ -767,6 +817,12 @@ final class PutioOfflineQueue {
     }
     let resume = item.pendingPositionSeconds ?? item.resumePositionSeconds
     let url = playbackURL(localPath)
+    if item.kind == .audio {
+      let isPackage = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+      return PutioPlaybackSource(
+        url: isPackage ? PutioOfflineOriginalPackage.mediaURL(in: url, name: item.name) : url,
+        startFromSeconds: resume, facts: .download(method: nil))
+    }
     guard item.isOriginal else {
       return PutioPlaybackSource(
         url: url, startFromSeconds: resume, facts: .download(method: item.playbackMethod))
@@ -902,7 +958,7 @@ final class PutioOfflineQueue {
     streamEstimated.remove(fileID)
     do {
       try checkActiveWork()
-      if item.isOriginal {
+      if item.storesPlainFile {
         try await downloadOriginal(item)
         return
       }
@@ -975,14 +1031,26 @@ final class PutioOfflineQueue {
         PutioOfflineFailure.resolving(error)
           ?? PutioOfflineFailure(
             kind: .unexpected,
-            message: String(localized: "put.io could not prepare this file. Try again.")),
+            message: String(localized: "put.io couldn’t prepare this file. Try again.")),
         after: error)
     }
   }
 
   private func downloadOriginal(_ item: PutioOfflineItem) async throws {
     let fileID = item.id
-    let original = try await resolveOriginal(fileID)
+    let original: PutioOfflineOriginal
+    if item.isOriginal {
+      original = try await resolveOriginal(fileID)
+    } else {
+      guard case .ready(let source) = try await resolve(fileID, item.kind) else {
+        try checkActiveWork()
+        fail(fileID, .conversion)
+        return
+      }
+      original = PutioOfflineOriginal(
+        file: PutioFileDownloadSource(id: fileID, kind: .audio, name: item.name, url: source.url),
+        subtitles: [], startFromSeconds: source.startFromSeconds)
+    }
     try checkActiveWork()
     var subtitles: [(subtitle: PutioCastSubtitle, data: Data)] = []
     for subtitle in original.subtitles {
@@ -1021,8 +1089,10 @@ final class PutioOfflineQueue {
       $0.localPath = relativePath
       $0.stage = .downloading(progress: 0)
       $0.resumePositionSeconds = original.startFromSeconds
-      $0.enginePlaysOriginal = original.enginePlays
-      $0.durationSeconds = original.durationSeconds
+      if item.isOriginal {
+        $0.enginePlaysOriginal = original.enginePlays
+        $0.durationSeconds = original.durationSeconds
+      }
     }
     try await engine.startOriginal(fileID: fileID, url: original.file.url)
     guard isLive() else { return }
@@ -1176,7 +1246,7 @@ final class PutioOfflineQueue {
     case .downloading, .waitingForNetwork, .paused: break
     default: return
     }
-    if items[index].isOriginal,
+    if items[index].storesPlainFile,
       !PutioOfflineOriginalPackage.finish(
         directory: Self.localURL(for: localPath), name: items[index].name,
         fileManager: fileManager)

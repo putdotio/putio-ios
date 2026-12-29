@@ -95,7 +95,7 @@ Preconditions:
   appends without a tap; `Z to A` puts `Document.pdf` first. Screenshot:
   `runtime-sorted-root`.
 - **Sort menu.** Run `--only sort-menu`. Low Tide walks every field and both
-  orders, `Unwatched first` and `Watched first`, a failed first `Type, Z to A`,
+  orders, `Unplayed first` and `Played first`, a failed first `Type, Z to A`,
   then a relaunch keeps the folder's order while Videos keeps the
   account default.
 - **Folder states.** Run `--only folder-states,folder-paging`.

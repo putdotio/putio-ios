@@ -475,7 +475,7 @@ struct PutioFolderScreen: View {
             ProgressView()
               .controlSize(.small)
               .tint(PutioTheme.Colors.textSecondary)
-            Text("Updating file order")
+            Text("Updating file order…")
               .putioFont(PutioTheme.Typography.body)
           }
           .foregroundStyle(PutioTheme.Colors.textSecondary)
@@ -496,7 +496,7 @@ struct PutioFolderScreen: View {
     if hasHeader(contents), let folder = contents.folder {
       HStack(alignment: .firstTextBaseline) {
         if let itemCount = contents.itemCount {
-          Text("\(itemCount) items")
+          Text("\(itemCount) items", bundle: .putioCore)
             .putioFont(PutioTheme.Typography.numeric)
         }
         Spacer(minLength: PutioTheme.Spacing.space2)
@@ -511,7 +511,7 @@ struct PutioFolderScreen: View {
 
   private func selectionSummary(_ contents: PutioFolderContents) -> some View {
     HStack(alignment: .firstTextBaseline) {
-      Text("\(contents.itemCount ?? contents.items.count) items")
+      Text("\(contents.itemCount ?? contents.items.count) items", bundle: .putioCore)
         .putioFont(PutioTheme.Typography.numeric)
       Spacer(minLength: PutioTheme.Spacing.space2)
       if !selectedItems.isEmpty {
@@ -758,7 +758,9 @@ struct PutioFolderScreen: View {
       case .retryable:
         toast = PutioToast(
           PutioScreenErrorKind.failed.title,
-          action: PutioToast.Action(String(localized: "Try again")) { startShare(item) })
+          action: PutioToast.Action(String(localized: "Try again", bundle: .putioCore)) {
+            startShare(item)
+          })
       case .final:
         toast = PutioToast(PutioScreenErrorKind.failed.title)
       }
@@ -766,7 +768,7 @@ struct PutioFolderScreen: View {
     guard fetching else { return }
     let preparing = PutioToast(
       String(localized: "Preparing…"),
-      action: PutioToast.Action(String(localized: "Cancel")) { share.cancel() },
+      action: PutioToast.Action(String(localized: "Cancel", bundle: .putioCore)) { share.cancel() },
       staysUntilDismissed: true)
     toast = preparing
     preparingToast = preparing.id
@@ -788,23 +790,23 @@ struct PutioFolderScreen: View {
     guard model.canDelete, actionRequest == nil else { return }
     if trashEnabled {
       trashingIDs.insert(item.id)
-      actionRequest = .delete(item, permanently: false)
+      actionRequest = .delete(item, .trash)
     } else {
       confirmAlert = PutioFileDeletionPresentation.permanentDeleteAlert(itemCount: 1) {
-        startDeletion(.delete(item, permanently: true))
+        startDeletion(.delete(item, .permanent))
       }
     }
   }
 
   private func refreshFailureRow(_ failure: PutioBrowserErrorPresentation) -> some View {
     VStack(alignment: .leading, spacing: PutioTheme.Spacing.space2) {
-      Text("Could not refresh")
+      Text("Couldn’t refresh")
         .putioFont(PutioTheme.Typography.subheading)
         .foregroundStyle(PutioTheme.Colors.textPrimary)
       Text(failure.isOffline ? PutioScreenErrorKind.failed.message : failure.message)
         .putioFont(PutioTheme.Typography.body)
         .foregroundStyle(PutioTheme.Colors.textSecondary)
-      Button("Try again") {
+      Button(String(localized: "Try again", bundle: .putioCore)) {
         requestRetry(.refresh)
       }
       .buttonStyle(.borderless)
@@ -827,12 +829,13 @@ struct PutioFolderScreen: View {
     switch action {
     case .move:
       return PutioSelectionAction(
-        id: "move", title: String(localized: "Move"), icon: .folderSimpleDashed,
+        id: "move", title: String(localized: "Move", bundle: .putioCore), icon: .folderSimpleDashed,
         isDisabled: editingBlocked
       ) { pendingMove = MoveSelection(items: items, isBulk: true) }
     case .download:
       return PutioSelectionAction(
-        id: "download", title: String(localized: "Download"), icon: .arrowCircleDown
+        id: "download", title: String(localized: "Download", bundle: .putioCore),
+        icon: .arrowCircleDown
       ) {
         selection.end()
         onBulkDownload?(items.map(PutioFileRoute.init(item:)))
@@ -841,14 +844,17 @@ struct PutioFolderScreen: View {
       let watched = action == .markWatched
       return PutioSelectionAction(
         id: watched ? "watched" : "unwatched",
-        title: watched ? String(localized: "Played") : String(localized: "Unplayed"),
+        title: watched
+          ? String(localized: "Played", bundle: .putioCore) : String(localized: "Unplayed"),
         icon: watched ? .eye : .eyeSlash,
         isDisabled: editingBlocked
       ) { actionRequest = .bulkWatched(items, watched) }
     case .trash:
       return PutioSelectionAction(
         id: "trash",
-        title: trashEnabled ? String(localized: "Trash") : String(localized: "Delete"),
+        title: trashEnabled
+          ? String(localized: "Trash", bundle: .putioCore)
+          : String(localized: "Delete", bundle: .putioCore),
         icon: .trash, isDestructive: true,
         isDisabled: !model.canDelete || actionRequest != nil
       ) { requestBulkDeletion(of: items) }
@@ -858,10 +864,10 @@ struct PutioFolderScreen: View {
   private func requestBulkDeletion(of items: [PutioFileItem]) {
     guard !items.isEmpty, model.canDelete, actionRequest == nil else { return }
     if trashEnabled {
-      actionRequest = .bulkDelete(items)
+      actionRequest = .bulkDelete(items, .trash)
     } else {
       confirmAlert = PutioFileDeletionPresentation.permanentDeleteAlert(itemCount: items.count) {
-        startDeletion(.bulkDelete(items))
+        startDeletion(.bulkDelete(items, .permanent))
       }
     }
   }
@@ -884,7 +890,7 @@ struct PutioFolderScreen: View {
           [
             PutioItemAction(
               id: "select",
-              title: String(localized: "Select"),
+              title: String(localized: "Select", bundle: .putioCore),
               icon: .checkCircle,
               isDisabled: fileActionPending || currentItems.isEmpty
             ) {
@@ -902,7 +908,7 @@ struct PutioFolderScreen: View {
         ])
       )
     } label: {
-      Label("More", systemImage: "ellipsis")
+      Label(String(localized: "More", bundle: .putioCore), systemImage: "ellipsis")
     }
     .accessibilityIdentifier("files.menu")
   }
@@ -916,7 +922,7 @@ struct PutioFolderScreen: View {
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier("files.more-error.\(route.id.rawValue)")
     } else {
-      PutioNextPageLoadingFooter(accessibilityLabel: String(localized: "Loading more files"))
+      PutioNextPageLoadingFooter(accessibilityLabel: String(localized: "Loading more files…"))
         .accessibilityIdentifier("files.more.\(route.id.rawValue)")
         .task(id: model.continuationKey) {
           await model.loadMore()
@@ -929,7 +935,7 @@ struct PutioFolderScreen: View {
     case .video, .audio:
       guard route.item.isWatched else { return String(localized: "Not played") }
       let resume = PutioPlayedRule.resumeSeconds(startFrom: route.item.resumePositionSeconds)
-      guard resume > 0 else { return String(localized: "Played") }
+      guard resume > 0 else { return String(localized: "Played", bundle: .putioCore) }
       return String(localized: "Played, resume at \(Self.resumePositionText(seconds: resume))")
     case .preview(let preview):
       return preview.kind == .image ? String(localized: "Image") : String(localized: "Document")
@@ -953,11 +959,10 @@ struct PutioFolderScreen: View {
     PutioErrorStateView(
       title: failure.title,
       message: failure.message,
-      retryTitle: String(localized: "Try again"),
-      retryIdentifier: "files.retry.\(route.id.rawValue)"
-    ) {
-      requestRetry(.load)
-    }
+      retryTitle: failure.canRetry ? String(localized: "Try again", bundle: .putioCore) : nil,
+      retryIdentifier: "files.retry.\(route.id.rawValue)",
+      retry: failure.canRetry ? { requestRetry(.load) } : nil
+    )
   }
 
   private func offlineContent(_ failure: PutioBrowserErrorPresentation) -> some View {
@@ -971,9 +976,10 @@ struct PutioFolderScreen: View {
             ForEach(items) { item in
               offlineRow(item, open: offlineFiles.open)
             }
+          } else {
+            failureState(failure)
+              .frame(maxHeight: .infinity, alignment: .top)
           }
-          failureState(failure)
-            .frame(maxHeight: .infinity, alignment: .top)
         }
         .padding(.horizontal, PutioTheme.Spacing.space3)
         .frame(minHeight: geometry.size.height, alignment: .top)
@@ -1040,14 +1046,6 @@ struct PutioFolderScreen: View {
     retryRequest = nil
   }
 
-  private var deleteActionTitle: String {
-    PutioFileDeletionPresentation(trashEnabled: trashEnabled).actionTitle
-  }
-
-  private var deletionPresentation: PutioFileDeletionPresentation {
-    PutioFileDeletionPresentation(trashEnabled: trashEnabled)
-  }
-
   private var currentItems: [PutioFileItem] {
     guard case .loaded(let contents) = model.state else { return [] }
     return contents.items
@@ -1087,10 +1085,10 @@ struct PutioFolderScreen: View {
   private func renameAlert(for item: PutioFileItem) -> PutioTextAlert {
     let model = model
     return PutioTextAlert(
-      title: String(localized: "Rename"),
+      title: String(localized: "Rename", bundle: .putioCore),
       initialText: item.name,
-      submitTitle: String(localized: "Rename"),
-      failureText: String(localized: "Couldn’t rename.")
+      submitTitle: String(localized: "Rename", bundle: .putioCore),
+      failureText: String(localized: "Couldn’t rename")
     ) { name in
       await model.rename(item, to: name)
       try model.settleRename(of: item, to: name)
@@ -1104,7 +1102,7 @@ struct PutioFolderScreen: View {
       message: String(localized: "In \(folderTitle)"),
       initialText: "",
       submitTitle: String(localized: "Create"),
-      failureText: String(localized: "Couldn’t create folder.")
+      failureText: String(localized: "Couldn’t create folder", bundle: .putioCore)
     ) { name in
       await model.createFolder(name: name)
       try model.settleNameAction { action in
@@ -1141,14 +1139,14 @@ struct PutioFolderScreen: View {
       switch request {
       case .sort(let sort):
         await model.setSort(sort)
-      case .delete(let item, let permanently):
-        await model.delete(item, permanently: permanently)
+      case .delete(let item, let intent):
+        await model.delete(item, intent: intent)
       case .restore(let items):
         await model.restore(items)
       case .setWatched(let item, let watched):
         await model.setWatched(item, watched)
-      case .bulkDelete(let items):
-        await model.delete(items)
+      case .bulkDelete(let items, let intent):
+        await model.delete(items, intent: intent)
       case .bulkWatched(let items, let watched):
         await model.setWatched(items, watched)
       case .bulkMove(let items, let destination):
@@ -1160,8 +1158,8 @@ struct PutioFolderScreen: View {
             selection.end()
           } else {
             switch outcome.action {
-            case .delete:
-              await model.delete(items)
+            case .delete(let intent):
+              await model.delete(items, intent: intent)
             case .move(let destination):
               await model.move(items, to: destination)
             case .setWatched(let watched):
@@ -1195,7 +1193,7 @@ struct PutioFolderScreen: View {
   private func presentActionOutcome(deleting item: PutioFileItem? = nil) {
     guard let outcome = model.actionOutcome else { return }
     switch outcome {
-    case .succeeded(.delete(_, _, let permanently)) where trashEnabled && !permanently:
+    case .succeeded(.delete(_, _, let permanently)) where !permanently:
       toast = PutioToast(
         PutioFileDeletionPresentation.trashed,
         action: item.map { item in
@@ -1204,13 +1202,13 @@ struct PutioFolderScreen: View {
     case .succeeded:
       toast = outcome.toastTitle(trashEnabled: false).map { PutioToast($0) }
     case .failed(.delete(_, _, let permanently), let failure):
-      if failure.isTrashLimit, let item {
+      if failure.isTrashLimit, !permanently, let item {
         confirmAlert = PutioFileDeletionPresentation.trashLimitAlert {
-          startDeletion(.delete(item, permanently: true))
+          startDeletion(.delete(item, .permanentAfterTrashLimit))
         }
       } else {
         toast = PutioToast(
-          PutioFileDeletionPresentation(trashEnabled: trashEnabled && !permanently)
+          PutioFileDeletionPresentation(trashEnabled: !permanently)
             .singleFailureTitle)
       }
     case .failed:
@@ -1246,7 +1244,7 @@ struct PutioFolderScreen: View {
         isActive: true, selectedIDs: Set(outcome.retryableItems(in: currentItems).map(\.id)))
       toast = PutioToast(
         bulkFailureMessage(outcome),
-        action: PutioToast.Action(String(localized: "Try again")) {
+        action: PutioToast.Action(String(localized: "Try again", bundle: .putioCore)) {
           retryBulk(outcome)
         })
     }
@@ -1260,13 +1258,15 @@ struct PutioFolderScreen: View {
   private func bulkSuccessToast(_ outcome: PutioBulkFileOutcome) -> PutioToast {
     let count = outcome.succeeded.count
     switch outcome.action {
-    case .delete where trashEnabled:
+    case .delete(.trash):
       let trashed = outcome.succeeded
       return PutioToast(
-        String(localized: "Moved \(count) items to trash"),
+        String(localized: "Moved \(count) items to trash", bundle: .putioCore),
         action: PutioToast.Action(PutioFileDeletionPresentation.undo) { undoTrash(of: trashed) })
     case .delete:
-      return PutioToast(deletionPresentation.outcomeMessage(succeeded: count, failed: 0))
+      return PutioToast(
+        PutioFileDeletionPresentation(trashEnabled: false).outcomeMessage(
+          succeeded: count, failed: 0))
     case .move:
       return PutioToast(PutioMoveCopy.moved(count))
     case .setWatched(let watched):
@@ -1281,16 +1281,16 @@ struct PutioFolderScreen: View {
       return String(localized: "\(failed) items are still in Files.")
     case .setWatched(let watched):
       return watched
-        ? String(localized: "Couldn’t mark \(failed) items as played.")
-        : String(localized: "Couldn’t mark \(failed) items as unplayed.")
+        ? String(localized: "Couldn’t mark \(failed) items as played")
+        : String(localized: "Couldn’t mark \(failed) items as unplayed")
     }
   }
 
   private func bulkProgressTitle(_ progress: PutioBulkFileProgress) -> String {
     let currentCount = min(progress.completedCount + 1, progress.totalCount)
     switch progress.action {
-    case .delete:
-      return deletionPresentation.progressTitle(
+    case .delete(let intent):
+      return PutioFileDeletionPresentation(trashEnabled: !intent.permanently).progressTitle(
         currentItem: currentCount,
         totalItems: progress.totalCount
       )
@@ -1314,10 +1314,10 @@ struct PutioFolderScreen: View {
 
   private enum FileActionRequest: Equatable {
     case sort(PutioFolderSort)
-    case delete(PutioFileItem, permanently: Bool)
+    case delete(PutioFileItem, PutioDeletionIntent)
     case restore([PutioFileItem])
     case setWatched(PutioFileItem, Bool)
-    case bulkDelete([PutioFileItem])
+    case bulkDelete([PutioFileItem], PutioDeletionIntent)
     case bulkWatched([PutioFileItem], Bool)
     case bulkMove([PutioFileItem], PutioFolderRoute)
     case bulkRetry(PutioBulkFileOutcome)

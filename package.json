@@ -5,6 +5,8 @@
   "scripts": {
     "fonts:setup": "node scripts/sync-brand-fonts.ts",
     "fonts:check": "node scripts/sync-brand-fonts.ts --check",
+    "formal:digest": "node scripts/formal-session.ts --digest",
+    "licenses:generate": "node scripts/open-source-licenses.ts",
     "markdown:check": "oxfmt --check \"**/*.md\"",
     "strings:android": "node scripts/string-catalog.ts android",
     "strings:check": "node scripts/string-catalog.ts --check",
@@ -12,17 +14,18 @@
     "tokens:check": "node scripts/generate-design-tokens.ts --check",
     "test": "node --test \"scripts/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "verify": "pnpm typecheck && pnpm test && pnpm tokens:check && pnpm fonts:check && pnpm strings:check && pnpm markdown:check"
+    "verify": "pnpm typecheck && pnpm test && pnpm tokens:check && pnpm fonts:check && pnpm strings:check && pnpm formal:digest && pnpm licenses:generate && pnpm markdown:check"
   },
   "devDependencies": {
-    "@putdotio/design": "5.4.2",
-    "@types/node": "26.6.11",
+    "@putdotio/design": "5.6.0",
+    "@types/node": "26.6.12",
     "@types/picomatch": "4.0.3",
-    "oxfmt": "0.81.0",
+    "everystate": "0.4.14",
+    "oxfmt": "0.84.0",
     "picomatch": "4.0.7",
-    "playwright": "1.65.2",
-    "typescript": "7.0.2",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2",
     "yaml": "2.9.1"
   },
-  "packageManager": "pnpm@12.26.0"
+  "packageManager": "pnpm@12.30.1"
 }

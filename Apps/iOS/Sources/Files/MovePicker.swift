@@ -18,8 +18,8 @@ enum PutioSharedFileCopyMessage {
     let name = result.name
     let folder = result.destination.title
     return switch result.outcome {
-    case .copied: String(localized: "Copied “\(name)” to \(folder).")
-    case .failed: String(localized: "Couldn’t copy “\(name)” to \(folder).")
+    case .copied: String(localized: "Copied “\(name)” to \(folder)")
+    case .failed: String(localized: "Couldn’t copy “\(name)” to \(folder)")
     case .unconfirmed:
       String(
         localized: "Couldn’t confirm the copy of “\(name)”. It may still show up in \(folder).")
@@ -145,7 +145,8 @@ struct PutioMovePicker: View {
       guard let takenName else { return nil }
       return String(
         localized:
-          "A file or folder named “\(takenName)” already exists there. Choose another folder."
+          "A file or folder named “\(takenName)” already exists there. Choose another folder.",
+        bundle: .putioCore
       )
     }
   }
@@ -260,7 +261,7 @@ private struct PutioMoveLevel: View {
       PutioErrorStateView(
         title: failure.title,
         message: failure.message,
-        retryTitle: String(localized: "Try again")
+        retryTitle: String(localized: "Try again", bundle: .putioCore)
       ) {
         Task { await model.retry() }
       }
@@ -268,12 +269,12 @@ private struct PutioMoveLevel: View {
       VStack(spacing: PutioTheme.Spacing.space3) {
         if let failure = model.refreshFailure {
           VStack(spacing: PutioTheme.Spacing.space2) {
-            Text("Could not refresh")
+            Text("Couldn’t refresh")
               .putioFont(PutioTheme.Typography.subheading)
             Text(failure.message)
               .putioFont(PutioTheme.Typography.caption)
               .foregroundStyle(PutioTheme.Colors.textSecondary)
-            Button("Try again") {
+            Button(String(localized: "Try again", bundle: .putioCore)) {
               Task { await model.refresh() }
             }
           }
@@ -288,7 +289,7 @@ private struct PutioMoveLevel: View {
   private func folderList(_ contents: PutioFolderContents) -> some View {
     let folders = PutioMovePickerPolicy.folders(in: contents)
     if folders.isEmpty, !contents.hasMore {
-      Text("No folders here.")
+      Text("No folders here.", bundle: .putioCore)
         .putioFont(PutioTheme.Typography.body)
         .foregroundStyle(PutioTheme.Colors.textSecondary)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -334,13 +335,13 @@ private struct PutioMoveLevel: View {
   private var loadMoreRow: some View {
     if let failure = model.loadMoreFailure {
       VStack(alignment: .leading, spacing: PutioTheme.Spacing.space2) {
-        Text("Could not load more folders")
+        Text("Couldn’t load more folders")
           .putioFont(PutioTheme.Typography.subheading)
           .foregroundStyle(PutioTheme.Colors.textPrimary)
         Text(failure.message)
           .putioFont(PutioTheme.Typography.body)
           .foregroundStyle(PutioTheme.Colors.textSecondary)
-        Button("Try again") {
+        Button(String(localized: "Try again", bundle: .putioCore)) {
           Task { await model.loadMore() }
         }
         .buttonStyle(.borderless)
@@ -352,7 +353,7 @@ private struct PutioMoveLevel: View {
         if model.isLoadingMore {
           ProgressView()
         } else {
-          Text("Loading more folders")
+          Text("Loading more folders…")
             .putioFont(PutioTheme.Typography.caption)
             .foregroundStyle(PutioTheme.Colors.textSecondary)
         }
@@ -374,7 +375,7 @@ private struct PutioMoveLevel: View {
       message: String(localized: "In \(route.title)"),
       initialText: "",
       submitTitle: String(localized: "Create"),
-      failureText: String(localized: "Couldn’t create folder.")
+      failureText: String(localized: "Couldn’t create folder", bundle: .putioCore)
     ) { name in
       await model.createFolder(name: name)
       if case .failed = model.state { return }

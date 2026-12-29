@@ -63,7 +63,8 @@ struct PutioVideoCastingView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(
-          model.isPlaying ? String(localized: "Pause") : String(localized: "Play")
+          model.isPlaying
+            ? String(localized: "Pause") : String(localized: "Play", bundle: .putioCore)
         )
         .accessibilityIdentifier("cast.toggle")
         PutioVideoSkipButton(seconds: PutioVideoTimeline.skipInterval, circled: false) {
@@ -136,7 +137,7 @@ private struct PutioVideoCastingStatus: View {
   @ViewBuilder private var actions: some View {
     if case .failed(canRetry: true) = phase {
       Button(action: onRetry) {
-        PutioVideoPillLabel(title: String(localized: "Try again"))
+        PutioVideoPillLabel(title: String(localized: "Try again", bundle: .putioCore))
       }
       .buttonStyle(.plain)
       .accessibilityIdentifier("cast.retry")
@@ -150,7 +151,7 @@ private struct PutioVideoCastingStatus: View {
 
   private var line: String {
     switch phase {
-    case .loading: String(localized: "Loading on \(deviceName)")
+    case .loading: String(localized: "Loading on \(deviceName)…")
     case .playing: String(localized: "Playing on \(deviceName)")
     case .failed: String(localized: "Can’t play this on \(deviceName).")
     }

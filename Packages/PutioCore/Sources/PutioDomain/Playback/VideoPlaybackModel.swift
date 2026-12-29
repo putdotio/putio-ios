@@ -55,15 +55,6 @@ public enum PutioVideoPlaybackState: Equatable {
   case failed(PutioVideoPlaybackFailure)
 }
 
-extension PutioVideoPlaybackState {
-  /// app.put.io's explanation of why a video waits for its conversion.
-  public static let conversionExplanation =
-    String(
-      localized:
-        "This video is not in a format that can be played in this app yet. But since you're here, we'll start transcoding.",
-      bundle: .module)
-}
-
 public struct PutioVideoPlaybackFailure: Equatable, Sendable {
   public enum Kind: Equatable, Sendable {
     case notFound
@@ -98,43 +89,43 @@ public struct PutioVideoPlaybackFailure: Equatable, Sendable {
     case .rateLimited:
       return PutioVideoPlaybackFailure(
         kind: .rateLimited,
-        title: String(localized: "Could not open video", bundle: .module),
+        title: String(localized: "Couldn’t open video", bundle: .module),
         message: String(
           localized: "put.io is receiving too many requests. Try again shortly.", bundle: .module)
       )
     case .transient:
       return PutioVideoPlaybackFailure(
         kind: .transient,
-        title: String(localized: "Could not open video", bundle: .module),
+        title: String(localized: "Couldn’t open video", bundle: .module),
         message: String(localized: "Check your connection and try again.", bundle: .module)
       )
     case .invalidResponse:
       return PutioVideoPlaybackFailure(
         kind: .invalidResponse,
-        title: String(localized: "Could not open video", bundle: .module),
+        title: String(localized: "Couldn’t open video", bundle: .module),
         message: String(
           localized: "put.io returned an invalid response. Try again.", bundle: .module)
       )
     case .unknown, nil:
       return PutioVideoPlaybackFailure(
         kind: .unknown,
-        title: String(localized: "Could not open video", bundle: .module),
+        title: String(localized: "Couldn’t open video", bundle: .module),
         message: String(
-          localized: "put.io could not prepare this video. Try again.", bundle: .module)
+          localized: "put.io couldn’t prepare this video. Try again.", bundle: .module)
       )
     }
   }
 
   public static let playback = PutioVideoPlaybackFailure(
     kind: .playback,
-    title: String(localized: "Could not play video", bundle: .module),
-    message: String(localized: "The video could not be played. Try again.", bundle: .module)
+    title: String(localized: "Couldn’t play video", bundle: .module),
+    message: String(localized: "The video couldn’t be played. Try again.", bundle: .module)
   )
 
   public static let accessExpired = PutioVideoPlaybackFailure(
     kind: .accessExpired,
     title: String(localized: "Couldn’t play this video", bundle: .module),
-    message: String(localized: "Playback access expired. Retry to refresh it.", bundle: .module)
+    message: String(localized: "Playback access expired. Try again to refresh it.", bundle: .module)
   )
 
   public static let connectionLost = PutioVideoPlaybackFailure(
@@ -168,7 +159,7 @@ public struct PutioVideoPlaybackFailure: Equatable, Sendable {
   public static let conversionUnavailable = PutioVideoPlaybackFailure(
     kind: .conversionUnavailable,
     title: String(localized: "Can’t play this file", bundle: .module),
-    message: String(localized: "This video cannot be converted.", bundle: .module)
+    message: String(localized: "This video can’t be converted.", bundle: .module)
   )
 
   static func checkingConversion(_ error: Error) -> PutioVideoPlaybackFailure? {
@@ -186,7 +177,7 @@ public struct PutioVideoPlaybackFailure: Equatable, Sendable {
     guard failure.kind != .notFound else { return failure }
     return PutioVideoPlaybackFailure(
       kind: failure.kind,
-      title: String(localized: "Could not convert video", bundle: .module),
+      title: String(localized: "Couldn’t convert video", bundle: .module),
       message: failure.message
     )
   }
@@ -211,6 +202,7 @@ public final class PutioVideoPlaybackModel {
   public private(set) var state: PutioVideoPlaybackState = .loading
   public private(set) var playerAttempt: UInt64 = 0
   public private(set) var playsConvertedFallback = false
+  public private(set) var failedSourceIsStored = false
   public private(set) var cancelsConversion = false
   @ObservationIgnored private var hasLeft = false
 
@@ -231,7 +223,7 @@ public final class PutioVideoPlaybackModel {
   @ObservationIgnored private var playingStartOverride: Int?
   @ObservationIgnored private var awaitsFirstPlay = false
   @ObservationIgnored private var initialResolution: PutioPlaybackResolution?
-  @ObservationIgnored private let storedResolution: PutioPlaybackResolution?
+  @ObservationIgnored private var storedSource: PutioPlaybackSource?
   @ObservationIgnored private var generation: UInt64 = 0
   @ObservationIgnored private var attemptedLoad = false
   @ObservationIgnored private var recovery: Recovery = .resolve
@@ -260,11 +252,6 @@ public final class PutioVideoPlaybackModel {
   ) {
     self.fileID = fileID
     self.initialResolution = initialResolution
-    if case .ready(let source) = initialResolution, source.isStoredOriginal {
-      storedResolution = initialResolution
-    } else {
-      storedResolution = nil
-    }
     self.conversionPollInterval = conversionPollInterval
     self.startConversion = startConversion
     self.loadConversionStatus = loadConversionStatus
@@ -281,6 +268,12 @@ public final class PutioVideoPlaybackModel {
     guard !attemptedLoad else { return }
     attemptedLoad = true
     await recover()
+  }
+
+  public func playOnline() async {
+    guard failedSourceIsStored, !hasLeft else { return }
+    storedSource = nil
+    await retry()
   }
 
   public func retry() async {
@@ -319,6 +312,7 @@ public final class PutioVideoPlaybackModel {
   }
 
   private func recover() async {
+    failedSourceIsStored = false
     switch recovery {
     case .resolve:
       await resolveSource()
@@ -353,9 +347,14 @@ public final class PutioVideoPlaybackModel {
   }
 
   public func playerFailed(_ fault: PutioVideoPlayerFault = .playback) {
-    guard case .ready = state else { return }
+    guard case .ready(let source) = state else { return }
     generation &+= 1
-    state = .failed(.player(fault))
+    fail(.player(fault), playing: source)
+  }
+
+  private func fail(_ failure: PutioVideoPlaybackFailure, playing source: PutioPlaybackSource) {
+    failedSourceIsStored = source.isStored
+    state = .failed(failure)
   }
 
   public func fallsBack(after fault: PutioVideoPlayerFault, beforeFirstFrame: Bool) -> Bool {
@@ -369,6 +368,8 @@ public final class PutioVideoPlaybackModel {
 
   /// The report for a player failure, before `playerFailed` acts on it: a
   /// rescue when the converted copy takes over, otherwise a terminal failure.
+  /// A source the server refused is a failure even when the converted copy
+  /// takes over.
   /// A failure a silent access refresh retries is `nil` here, and
   /// `playerFailed` returns it if that refresh ends the playback.
   public func failureReport(
@@ -377,7 +378,9 @@ public final class PutioVideoPlaybackModel {
   ) -> PutioPlaybackFailureReport? {
     guard case .ready(let source) = state else { return nil }
     let outcome: PutioPlaybackFailureReport.Outcome
-    if fallsBack(after: error.fault, beforeFirstFrame: beforeFirstFrame) {
+    if fallsBack(after: error.fault, beforeFirstFrame: beforeFirstFrame),
+      error.requestStatus == nil
+    {
       outcome = .rescued(reason: PutioPlaybackReason.decoderError.rawValue, to: .converted)
     } else {
       outcome = .failed
@@ -397,7 +400,7 @@ public final class PutioVideoPlaybackModel {
   private func refreshesAccess(after fault: PutioVideoPlayerFault, beforeFirstFrame: Bool) -> Bool {
     let refresh: AccessRefresh =
       accessRefresh == .usedThenReady ? (beforeFirstFrame ? .used : .unused) : accessRefresh
-    return fault == .accessExpired && refresh == .unused && storedResolution == nil
+    return fault == .accessExpired && refresh == .unused && storedSource == nil
   }
 
   @discardableResult
@@ -406,7 +409,7 @@ public final class PutioVideoPlaybackModel {
   ) async -> PutioPlaybackFailureReport? {
     let refreshReport = refreshFailureReport
     refreshFailureReport = nil
-    guard case .ready = state else { return nil }
+    guard case .ready(let source) = state else { return nil }
     if accessRefresh == .usedThenReady {
       accessRefresh = beforeFirstFrame ? .used : .unused
     }
@@ -420,7 +423,7 @@ public final class PutioVideoPlaybackModel {
     }
     guard refreshesAccess(after: fault, beforeFirstFrame: beforeFirstFrame) else {
       generation &+= 1
-      state = .failed(.player(fault))
+      fail(.player(fault), playing: source)
       return nil
     }
     accessRefresh = .used
@@ -433,6 +436,7 @@ public final class PutioVideoPlaybackModel {
     generation &+= 1
     let requestGeneration = generation
     recovery = .resolve
+    failedSourceIsStored = false
     if showsLoading { state = .loading }
 
     do {
@@ -441,8 +445,8 @@ public final class PutioVideoPlaybackModel {
       if let initialResolution {
         self.initialResolution = nil
         resolution = initialResolution
-      } else if let storedResolution {
-        resolution = storedResolution
+      } else if let storedSource {
+        resolution = .ready(storedSource)
       } else {
         resolution = try await resolveCurrent()
       }
@@ -451,6 +455,7 @@ public final class PutioVideoPlaybackModel {
 
       switch resolution {
       case .ready(let source):
+        if source.isStored { storedSource = source }
         let start = await startSource(source, afterConversion: false)
         try Task.checkCancellation()
         guard requestGeneration == generation else { return }

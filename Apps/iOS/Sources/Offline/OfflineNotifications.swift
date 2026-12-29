@@ -4,19 +4,182 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-enum PutioOfflineNotifications {
-  static let deniedArgument = "--putio-harness-notifications-denied"
-  static let identifierPrefix = "offline-"
+@MainActor
+protocol PutioDownloadNotificationCenter {
+  func add(_ request: UNNotificationRequest) async throws
+  func pendingIDs() async -> [String]
+  func deliveredIDs() async -> [String]
+  func removePendingNotificationRequests(withIdentifiers identifiers: [String])
+  func removeDeliveredNotifications(withIdentifiers identifiers: [String])
+}
 
-  static func presentationOptions(identifier: String) -> UNNotificationPresentationOptions {
-    identifier.hasPrefix(identifierPrefix) ? [.banner, .list] : []
+extension UNUserNotificationCenter: PutioDownloadNotificationCenter {
+  func pendingIDs() async -> [String] {
+    await pendingNotificationRequests().map(\.identifier)
   }
 
-  static func link(identifier: String) -> URL? {
-    guard identifier.hasPrefix(identifierPrefix),
-      let id = Int(identifier.dropFirst(identifierPrefix.count)), id >= 0
+  func deliveredIDs() async -> [String] {
+    await deliveredNotifications().map(\.request.identifier)
+  }
+}
+
+@MainActor
+final class PutioOfflineNotifications {
+  static let shared = PutioOfflineNotifications(center: UNUserNotificationCenter.current())
+  static let deniedArgument = "--putio-harness-notifications-denied"
+
+  enum Session: Equatable {
+    case restoring
+    case inactive
+    case active(accountID: Int, generation: UInt64)
+
+    init(_ state: PutioSessionState, generation: UInt64, cleanupPending: Bool = false) {
+      switch state {
+      case .unknown, .signedOut(.restoreFailed):
+        self = cleanupPending ? .inactive : .restoring
+      case .signedIn(let account), .signedInUnconfirmed(let account):
+        self = .active(accountID: account.id, generation: generation)
+      case .signedOut, .authenticating, .signingOut:
+        self = .inactive
+      }
+    }
+  }
+
+  private struct Download {
+    let scope: UUID?
+    let fileID: Int
+
+    init?(_ identifier: String) {
+      let prefix = "offline-"
+      guard identifier.hasPrefix(prefix) else { return nil }
+      let parts = identifier.dropFirst(prefix.count).split(
+        separator: ".", omittingEmptySubsequences: false)
+      guard let last = parts.last, let fileID = Int(last), fileID >= 0, String(fileID) == last
+      else { return nil }
+      self.fileID = fileID
+      if parts.count == 1 {
+        scope = nil
+      } else {
+        guard parts.count == 2, let scope = UUID(uuidString: String(parts[0])) else { return nil }
+        self.scope = scope
+      }
+    }
+  }
+
+  private let center: any PutioDownloadNotificationCenter
+  private let defaults: UserDefaults
+  private let scopeKey = "offline.notificationScope"
+  private var session: Session?
+  private var currentSession: @MainActor () -> Session = { .restoring }
+  private var scope: UUID?
+  private var pending: Download?
+  private var savedOwner: (accountID: Int, scope: UUID)? {
+    guard let saved = defaults.string(forKey: scopeKey) else { return nil }
+    let parts = saved.split(separator: ".", omittingEmptySubsequences: false)
+    guard parts.count == 2, let accountID = Int(parts[0]),
+      let scope = UUID(uuidString: String(parts[1]))
     else { return nil }
-    return URL(string: "putio:///downloads/\(id)")
+    return (accountID, scope)
+  }
+  private weak var deepLinks: PutioDeepLinkModel?
+
+  init(center: any PutioDownloadNotificationCenter, defaults: UserDefaults = .standard) {
+    self.center = center
+    self.defaults = defaults
+  }
+
+  @discardableResult
+  func updateSession(
+    deepLinks: PutioDeepLinkModel, current: @escaping @MainActor () -> Session
+  ) -> Task<Void, Never>? {
+    self.deepLinks = deepLinks
+    currentSession = current
+    let next = current()
+    guard next != session else { return nil }
+    let previous = session
+    session = next
+    switch next {
+    case .restoring:
+      break
+    case .inactive:
+      scope = nil
+      pending = nil
+      defaults.removeObject(forKey: scopeKey)
+    case .active(let accountID, _):
+      if previous == nil || previous == .restoring,
+        let savedOwner, savedOwner.accountID == accountID
+      {
+        scope = savedOwner.scope
+      } else {
+        let fresh = UUID()
+        defaults.set("\(accountID).\(fresh.uuidString)", forKey: scopeKey)
+        scope = fresh
+      }
+      if let pending {
+        self.pending = nil
+        open(pending)
+      }
+    }
+    return Task { await clearStale() }
+  }
+
+  private func isStale(_ identifier: String) -> Bool {
+    guard let download = Download(identifier) else { return false }
+    guard let owner = download.scope else { return true }
+    return owner != (session == .restoring ? savedOwner?.scope : scope)
+  }
+
+  private func clearStale() async {
+    let pending = await center.pendingIDs().filter(isStale)
+    if !pending.isEmpty { center.removePendingNotificationRequests(withIdentifiers: pending) }
+    let delivered = await center.deliveredIDs().filter(isStale)
+    let stale = Set(pending + delivered)
+    if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: Array(stale)) }
+  }
+
+  func presentationOptions(identifier: String) -> UNNotificationPresentationOptions {
+    guard let scope, Download(identifier)?.scope == scope, currentSession() == session else {
+      return []
+    }
+    return [.banner, .list]
+  }
+
+  @discardableResult
+  func handleTap(identifier: String) -> Bool {
+    guard let download = Download(identifier) else { return false }
+    guard download.scope != nil else { return true }
+    if session == nil || session == .restoring {
+      if download.scope == savedOwner?.scope { pending = download }
+    } else {
+      open(download)
+    }
+    return true
+  }
+
+  private func open(_ download: Download) {
+    guard case .active(let accountID, _) = session, currentSession() == session,
+      scope == download.scope, deepLinks?.accountID == accountID,
+      let url = URL(string: "putio:///downloads/\(download.fileID)")
+    else { return }
+    deepLinks?.receive(url)
+  }
+
+  @discardableResult
+  func post(
+    _ item: PutioOfflineItem, failure: PutioOfflineFailure? = nil, from origin: Session
+  ) -> Task<Void, Never>? {
+    guard let scope, origin == session, currentSession() == origin else { return nil }
+    let request = UNNotificationRequest(
+      identifier: "offline-\(scope.uuidString).\(item.id.rawValue)",
+      content: failure.map { Self.failureContent(item, $0) } ?? Self.completionContent(item),
+      trigger: nil)
+    return Task {
+      guard self.scope == scope, currentSession() == origin else { return }
+      try? await center.add(request)
+      guard self.scope != scope || currentSession() != origin else { return }
+      center.removePendingNotificationRequests(withIdentifiers: [request.identifier])
+      center.removeDeliveredNotifications(withIdentifiers: [request.identifier])
+    }
   }
 
   static func requestPermissionIfNeeded(center: UNUserNotificationCenter = .current()) async {
@@ -32,20 +195,11 @@ enum PutioOfflineNotifications {
     return await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
   }
 
-  static func notifyCompletion(
-    _ item: PutioOfflineItem, center: UNUserNotificationCenter = .current()
-  ) {
+  private static func completionContent(_ item: PutioOfflineItem) -> UNNotificationContent {
     let content = UNMutableNotificationContent()
     content.title = String(localized: "Download finished")
     content.body = item.name
-    post(content, for: item, center: center)
-  }
-
-  static func notifyFailure(
-    _ item: PutioOfflineItem, _ failure: PutioOfflineFailure,
-    center: UNUserNotificationCenter = .current()
-  ) {
-    post(failureContent(item, failure), for: item, center: center)
+    return content
   }
 
   static func failureContent(
@@ -56,32 +210,6 @@ enum PutioOfflineNotifications {
     content.subtitle = item.name
     content.body = failure.reason
     return content
-  }
-
-  private static func post(
-    _ content: UNMutableNotificationContent, for item: PutioOfflineItem,
-    center: UNUserNotificationCenter
-  ) {
-    let request = UNNotificationRequest(
-      identifier: "\(identifierPrefix)\(item.id.rawValue)", content: content, trigger: nil)
-    center.add(request)
-  }
-}
-
-@MainActor
-@Observable
-final class PutioNotificationLinks {
-  static let shared = PutioNotificationLinks()
-
-  private(set) var pending: URL?
-
-  func deliver(_ url: URL) {
-    pending = url
-  }
-
-  func take() -> URL? {
-    defer { pending = nil }
-    return pending
   }
 }
 

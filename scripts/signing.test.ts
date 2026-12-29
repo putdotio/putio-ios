@@ -117,6 +117,12 @@ test("install-signing exports a profile per app, keeps its secrets private, and 
   assert.match(television.calls, /profiles list --profile-type TVOS_APP_STORE --profile-state ACTIVE /);
   assert.doesNotMatch(television.env, /IOS|WATCH/);
 
+  const both = await install("both", TEAM, identity.sha256);
+  assert.equal(both.status, 0, both.stderr);
+  assert.match(both.env, new RegExp(`^PUTIO_IOS_PROVISIONING_PROFILE=${PHONE}$`, "m"));
+  assert.match(both.env, new RegExp(`^PUTIO_TVOS_PROVISIONING_PROFILE=${TELEVISION}$`, "m"));
+  assert.equal(both.calls.match(/signing keychain install/g)?.length, 1);
+
   const otherTeam = await install("ios", "OTHER12345", identity.sha256);
   assert.equal(otherTeam.status, 1);
   assert.doesNotMatch(otherTeam.calls, /profiles list/);

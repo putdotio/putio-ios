@@ -300,11 +300,13 @@ const parsePhasedRelease = (version: JsonObject, included: Json | undefined): Re
   }
   const linkage = relationship.data;
   if (linkage === null) return undefined;
-  if (!isObject(linkage) || linkage.type !== "appStoreVersionPhasedReleases" || typeof linkage.id !== "string") {
+  if (!isObject(linkage) || linkage.type !== "appStoreVersionPhasedReleases" || typeof linkage.id !== "string" || !linkage.id.trim()) {
     throw new Error("asc versions list returned a malformed phased-release linkage");
   }
   if (!Array.isArray(included)) throw new Error("asc versions list linked a phased release but included none");
-  const resource = included.find((candidate) => isObject(candidate) && candidate.type === linkage.type && candidate.id === linkage.id);
+  const matches = included.filter((candidate) => isObject(candidate) && candidate.type === linkage.type && candidate.id === linkage.id);
+  if (matches.length > 1) throw new Error("asc versions list returned duplicate phased releases");
+  const resource = matches[0];
   const phasedState = isObject(resource) && isObject(resource.attributes) ? resource.attributes.phasedReleaseState : undefined;
   if (typeof phasedState !== "string" || !PHASED_RELEASE_STATES.includes(phasedState)) {
     throw new Error(`asc versions list returned phased release ${linkage.id} without a known state`);

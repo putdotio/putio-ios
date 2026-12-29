@@ -82,7 +82,9 @@ struct PutioCastPicker: View {
     PutioSheetScaffold(
       title: String(localized: "Cast to"),
       dismissButton: nil,
-      trailingButton: PutioSheetIconButton(icon: .x, label: String(localized: "Close")) {
+      trailingButton: PutioSheetIconButton(
+        icon: .x, label: String(localized: "Close", bundle: .putioCore)
+      ) {
         model.presentsPicker = false
       }
     ) {
@@ -273,7 +275,8 @@ private struct PutioCastLocalNetworkAlert: ViewModifier {
       message: String(localized: "Turn it on in Settings to find Cast devices."),
       actions: [
         PutioAlertAction(
-          String(localized: "Cancel"), tier: .cancel, id: "cast.local-network.cancel"),
+          String(localized: "Cancel", bundle: .putioCore), tier: .cancel,
+          id: "cast.local-network.cancel"),
         PutioAlertAction(
           String(localized: "Open Settings"), tier: .primary, id: "cast.local-network.settings"
         ) {
@@ -291,10 +294,14 @@ struct PutioCastBar: View {
   let model: PutioCastModel
   let onOpen: () -> Void
 
+  private static let glyph = PutioMetricRole(value: 20, relativeTo: .body)
+  private static let toggleGlyph = PutioMetricRole(value: 24, relativeTo: .title3)
+
   var body: some View {
     HStack(spacing: PutioTheme.Spacing.space3) {
-      Image(systemName: "tv")
-        .foregroundStyle(PutioTheme.Colors.accent)
+      PutioIconView(.screencast, size: Self.glyph)
+        .foregroundStyle(PutioTheme.Colors.textSecondary)
+        .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
         Text(verbatim: model.currentTitle ?? "")
           .putioFont(PutioTheme.Typography.body)
@@ -312,15 +319,15 @@ struct PutioCastBar: View {
         Button {
           model.togglePlayback()
         } label: {
-          Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-            .font(.title3)
+          PutioIconView(model.isPlaying ? .pauseFill : .playFill, size: Self.toggleGlyph)
         }
         .accessibilityLabel(
-          model.isPlaying ? String(localized: "Pause") : String(localized: "Play")
+          model.isPlaying
+            ? String(localized: "Pause") : String(localized: "Play", bundle: .putioCore)
         )
         .accessibilityIdentifier("cast.bar.toggle")
       } else if case .failed = model.phase {
-        Image(systemName: "exclamationmark.triangle.fill")
+        PutioIconView(.warningCircleFill, size: Self.glyph)
           .foregroundStyle(PutioTheme.Colors.destructive)
       } else {
         ProgressView()
@@ -341,7 +348,7 @@ struct PutioCastBar: View {
     switch model.phase {
     case .failed: return String(localized: "Can’t play this on \(device).")
     case .playing: return String(localized: "Playing on \(device)")
-    case .loading, nil: return String(localized: "Loading on \(device)")
+    case .loading, nil: return String(localized: "Loading on \(device)…")
     }
   }
 }

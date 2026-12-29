@@ -294,6 +294,26 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertNil(contents.itemCount)
   }
 
+  func testContinuationRejectsItsOwnCursorWithoutAppendingRows() async {
+    let initial = BrowserTestFixtures.contents(
+      items: [BrowserTestFixtures.item(id: 1)], hasMore: true)
+    let model = PutioFolderModel(
+      folderID: .root,
+      load: { _ in initial },
+      continueLoad: { cursor in
+        PutioFolderContents(
+          folder: nil, items: [BrowserTestFixtures.item(id: 2)], nextCursor: cursor)
+      },
+      initialContents: initial
+    )
+
+    let appended = await model.loadMore()
+
+    XCTAssertFalse(appended)
+    XCTAssertEqual(model.loadMoreFailure?.kind, .invalidResponse)
+    XCTAssertEqual(model.state, .loaded(initial))
+  }
+
   func testContinuationStopsWhenTheServerHandsBackAConsumedCursor() async {
     func page(_ id: Int, cursor: String?) -> PutioFolderContents {
       let base = BrowserTestFixtures.contents(items: [BrowserTestFixtures.item(id: id)])
@@ -308,7 +328,7 @@ final class PutioFolderModelTests: XCTestCase {
       load: { _ in page(1, cursor: "A") },
       continueLoad: { cursor in
         requested.append(cursor)
-        return pages[cursor]!
+        return try XCTUnwrap(pages[cursor])
       }
     )
 
@@ -319,9 +339,10 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertTrue(first)
     XCTAssertFalse(cycled)
     XCTAssertEqual(requested, ["A", "B"])
-    XCTAssertNotNil(model.loadMoreFailure)
+    XCTAssertEqual(model.loadMoreFailure?.kind, .invalidResponse)
     guard case .loaded(let contents) = model.state else { return XCTFail("Expected contents") }
     XCTAssertEqual(contents.items.map(\.id.rawValue), [1, 2])
+    XCTAssertEqual(contents.nextCursor, "B")
 
     // A fresh listing may page through the same cursors again.
     _ = await model.refresh()
@@ -335,7 +356,7 @@ final class PutioFolderModelTests: XCTestCase {
     let current = BrowserTestFixtures.item(id: 8, parentID: 42, name: "Current.mkv")
     let refreshed = BrowserTestFixtures.item(id: 8, parentID: 42, name: "Refreshed.mkv")
     let outcome = PutioBulkFileOutcome(
-      action: .delete,
+      action: .delete(.trash),
       succeeded: [],
       failures: [
         PutioBulkFileItemFailure(item: stale, error: .transient, presentation: nil),
@@ -352,7 +373,7 @@ final class PutioFolderModelTests: XCTestCase {
     let item = BrowserTestFixtures.item(id: 7, parentID: 42, name: "Retry.mkv")
     let original = BrowserTestFixtures.contents(folderID: 42, items: [item])
     let outcome = PutioBulkFileOutcome(
-      action: .delete,
+      action: .delete(.trash),
       succeeded: [],
       failures: [
         PutioBulkFileItemFailure(item: item, error: .transient, presentation: nil)
@@ -412,36 +433,139 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertNil(model.refreshFailure)
   }
 
-  func testBulkRetryKeepsFailuresPastTheRefreshedFirstPage() async throws {
-    let onFirstPage = BrowserTestFixtures.item(id: 7, parentID: 42, name: "Page 1.mkv")
-    let pastFirstPage = BrowserTestFixtures.item(id: 60, parentID: 42, name: "Page 2.mkv")
-    let gone = BrowserTestFixtures.item(id: 8, parentID: 42, name: "Gone.mkv")
-    let refreshedFirstPage = BrowserTestFixtures.contents(
-      folderID: 42, items: [onFirstPage], hasMore: true)
-    let outcome = PutioBulkFileOutcome(
-      action: .delete,
-      succeeded: [],
-      failures: [onFirstPage, pastFirstPage].map {
-        PutioBulkFileItemFailure(item: $0, error: .transient, presentation: nil)
+  func testBulkRetrySubmitsOnlyCurrentFailuresAcrossPages() async throws {
+    let destination = PutioFolderRoute(id: PutioFileID(rawValue: 91), title: "Season 2")
+    for action in [
+      PutioBulkFileAction.delete(.trash), .move(destination: destination), .setWatched(true),
+    ] {
+      let first = BrowserTestFixtures.item(id: 7)
+      let success = BrowserTestFixtures.item(id: 8)
+      let later = BrowserTestFixtures.item(id: 60)
+      let renamed = later.renamed(to: "Updated.mkv")
+      let original = [first, success, later]
+      var calls: [PutioFileID] = []
+      let submit: @MainActor @Sendable (PutioFileID) throws -> Void = { id in
+        calls.append(id)
+        if calls.count <= original.count, id != success.id { throw PutioRuntimeError.transient }
       }
-    )
+      let model = PutioFolderModel(
+        folderID: .root,
+        load: { _ in BrowserTestFixtures.contents(items: [first, success], hasMore: true) },
+        continueLoad: { _ in BrowserTestFixtures.contents(items: [renamed]) },
+        actions: PutioFileActions(
+          createFolder: { _, _ in throw PutioRuntimeError.unknown },
+          renameFile: { _, _ in throw PutioRuntimeError.unknown },
+          deleteFile: { try submit($0) },
+          moveFile: { id, parent in
+            XCTAssertEqual(parent, destination.id)
+            try submit(id)
+          },
+          setWatched: { id, watched in
+            XCTAssertTrue(watched)
+            try submit(id)
+          }
+        ),
+        initialContents: BrowserTestFixtures.contents(items: original)
+      )
+      func perform(_ items: [PutioFileItem]) async {
+        switch action {
+        case .delete: await model.delete(items)
+        case .move(let folder): await model.move(items, to: folder)
+        case .setWatched(let watched): await model.setWatched(items, watched)
+        }
+      }
+
+      await perform(original)
+      let outcome = try XCTUnwrap(model.bulkOutcome)
+      model.clearBulkOutcome()
+      guard case .ready(let items) = await model.prepareBulkRetry(outcome) else {
+        return XCTFail("Expected a retry for \(action)")
+      }
+      await perform(items)
+
+      XCTAssertEqual(calls, [first.id, success.id, later.id, first.id, later.id])
+      XCTAssertEqual(model.bulkOutcome?.succeeded, [first, renamed])
+    }
+  }
+
+  func testBulkRetryJoinsAnAutomaticPageLoad() async throws {
+    let later = BrowserTestFixtures.item(id: 60)
+    let firstPage = BrowserTestFixtures.contents(items: [], hasMore: true)
+    let loader = ControlledFolderLoader()
+    addTeardownBlock { await loader.cancelPending() }
     let model = PutioFolderModel(
-      folderID: PutioFileID(rawValue: 42),
-      load: { _ in refreshedFirstPage },
-      initialContents: BrowserTestFixtures.contents(
-        folderID: 42, items: [onFirstPage, gone], hasMore: true)
+      folderID: .root, load: { _ in firstPage },
+      continueLoad: { _ in try await loader.load(folderID: .root) },
+      actions: PutioFileActions(
+        createFolder: { _, _ in throw PutioRuntimeError.unknown },
+        renameFile: { _, _ in throw PutioRuntimeError.unknown },
+        deleteFile: { _ in throw PutioRuntimeError.transient }
+      ),
+      initialContents: BrowserTestFixtures.contents(items: [later])
     )
 
-    let preparation = await model.prepareBulkRetry(outcome)
+    await model.delete([later])
+    let outcome = try XCTUnwrap(model.bulkOutcome)
+    model.clearBulkOutcome()
+    try await waitForState(model, .loaded(firstPage))
+    let automatic = Task { await model.loadMore() }
+    try await loader.waitForRequestCount(1)
+    let completion = Task { @MainActor in
+      await loader.succeed(request: 0, with: BrowserTestFixtures.contents(items: [later]))
+    }
+    let result = await model.prepareBulkRetry(outcome)
+    await completion.value
+    let appended = await automatic.value
 
-    XCTAssertEqual(preparation, .ready([onFirstPage, pastFirstPage]))
+    XCTAssertTrue(appended)
+    XCTAssertEqual(result, .ready([later]))
+    XCTAssertNil(model.bulkOutcome)
+  }
+
+  func testBulkRetryRecoversAfterPageFailureAndCancellation() async throws {
+    let first = BrowserTestFixtures.item(id: 7)
+    let later = BrowserTestFixtures.item(id: 60)
+    let outcome = PutioBulkFileOutcome(
+      action: .delete(.trash), succeeded: [],
+      failures: [first, later].map {
+        PutioBulkFileItemFailure(item: $0, error: .transient, presentation: nil)
+      })
+    let page = BrowserTestFixtures.contents(items: [first], hasMore: true)
+    var attempts = 0
+    var deleted: [PutioFileID] = []
+    let model = PutioFolderModel(
+      folderID: .root, load: { _ in page },
+      continueLoad: { _ in
+        attempts += 1
+        if attempts == 1 { throw PutioRuntimeError.transient }
+        if attempts == 2 { withUnsafeCurrentTask { $0?.cancel() } }
+        return BrowserTestFixtures.contents(items: [later])
+      },
+      actions: PutioFileActions(
+        createFolder: { _, _ in throw PutioRuntimeError.unknown },
+        renameFile: { _, _ in throw PutioRuntimeError.unknown },
+        deleteFile: { deleted.append($0) }
+      ),
+      initialContents: page
+    )
+
+    for _ in 1...2 {
+      let result = await Task { await model.prepareBulkRetry(outcome) }.value
+      if case .ready(let items) = result { await model.delete(items) }
+      XCTAssertEqual(result, .failed)
+      XCTAssertEqual(model.bulkOutcome, outcome)
+      XCTAssertTrue(deleted.isEmpty)
+      model.clearBulkOutcome()
+    }
+    let result = await model.prepareBulkRetry(outcome)
+    XCTAssertEqual(result, .ready([first, later]))
   }
 
   func testBulkRetryDropsFailuresMissingFromACompleteListing() async throws {
     let kept = BrowserTestFixtures.item(id: 7, parentID: 42, name: "Kept.mkv")
     let gone = BrowserTestFixtures.item(id: 60, parentID: 42, name: "Gone.mkv")
     let outcome = PutioBulkFileOutcome(
-      action: .delete,
+      action: .delete(.trash),
       succeeded: [],
       failures: [kept, gone].map {
         PutioBulkFileItemFailure(item: $0, error: .transient, presentation: nil)
@@ -621,10 +745,10 @@ final class PutioFolderModelTests: XCTestCase {
       (PutioRuntimeError.transient, "Couldn’t load this", "Check your connection and try again."),
       (
         PutioRuntimeError.unknown, "Couldn’t load this",
-        "put.io could not complete the request. Try again."
+        "put.io couldn’t complete the request. Try again."
       ),
       (
-        PutioFolderLoadError.forbidden, "Couldn’t load this",
+        PutioFolderLoadError.forbidden, "No access",
         "You don’t have access to this folder."
       ),
       (
@@ -645,6 +769,10 @@ final class PutioFolderModelTests: XCTestCase {
       XCTAssertEqual(presentation?.title, title, "\(error)")
       XCTAssertEqual(presentation?.message, message, "\(error)")
       XCTAssertEqual(presentation?.isOffline, error as? PutioFolderLoadError == .offline)
+      XCTAssertEqual(
+        presentation?.canRetry,
+        error as? PutioFolderLoadError != .offline && error as? PutioFolderLoadError != .forbidden,
+        "\(error)")
     }
   }
 
@@ -966,7 +1094,7 @@ final class PutioFolderModelTests: XCTestCase {
           createFolder: { _, _ in throw PutioRuntimeError.unknown },
           renameFile: { _, _ in throw PutioRuntimeError.unknown },
           deleteFile: { _ in throw PutioRuntimeError.unknown },
-          deleteFiles: { _ in
+          deleteFiles: { _, _ in
             try await mutation.run()
             return [:]
           },
@@ -1571,7 +1699,7 @@ final class PutioFolderModelTests: XCTestCase {
       action,
       .rename(fileID: item.id, oldName: "Original.mkv", newName: "Renamed.mkv")
     )
-    XCTAssertEqual(failure.title, "Could not rename item")
+    XCTAssertEqual(failure.title, "Couldn’t rename item")
     XCTAssertTrue(model.canStartAction)
   }
 
@@ -1610,7 +1738,7 @@ final class PutioFolderModelTests: XCTestCase {
     }
     XCTAssertEqual(
       action, .setWatched(fileID: item.id, parentID: .root, name: "Episode.mkv", watched: true))
-    XCTAssertEqual(failure.title, "Could not update watch status")
+    XCTAssertEqual(failure.title, "Couldn’t update played status")
     XCTAssertTrue(model.canStartAction)
   }
 
@@ -1990,7 +2118,7 @@ final class PutioFolderModelTests: XCTestCase {
       action,
       .rename(fileID: item.id, oldName: "Original.mkv", newName: "Renamed.mkv")
     )
-    XCTAssertEqual(failure.title, "Could not rename item")
+    XCTAssertEqual(failure.title, "Couldn’t rename item")
   }
 
   func testUnresolvedPreferencesPreventSingleAndBulkDeleteWithoutOptimisticRemoval() async {
@@ -2005,7 +2133,7 @@ final class PutioFolderModelTests: XCTestCase {
         createFolder: { _, _ in throw PutioRuntimeError.unknown },
         renameFile: { _, _ in throw PutioRuntimeError.unknown },
         deleteFile: { _ in deletions += 1 },
-        canDelete: { preferencesConfirmed }
+        trashEnabled: { preferencesConfirmed ? true : nil }
       ), initialContents: original)
     XCTAssertFalse(model.canDelete)
     await model.delete(item)
@@ -2037,7 +2165,7 @@ final class PutioFolderModelTests: XCTestCase {
     guard case .failed(_, let failure) = model.actionOutcome else {
       return XCTFail("expected failed action, got \(String(describing: model.actionOutcome))")
     }
-    XCTAssertEqual(failure.title, "Could not remove item")
+    XCTAssertEqual(failure.title, "Couldn’t remove item")
     XCTAssertEqual(model.state, .loaded(original))
   }
 
@@ -2121,7 +2249,7 @@ final class PutioFolderModelTests: XCTestCase {
       return XCTFail("expected failed restore, got \(String(describing: model.actionOutcome))")
     }
     XCTAssertEqual(fileIDs, [trashed.id])
-    XCTAssertEqual(failure.title, "Could not restore item")
+    XCTAssertEqual(failure.title, "Couldn’t restore item")
   }
 
   func testUndoAfterBulkTrashRestoresEveryRowInPlaceInOneRequest() async throws {
@@ -2182,7 +2310,7 @@ final class PutioFolderModelTests: XCTestCase {
     }
     XCTAssertTrue(failure.isTrashLimit)
 
-    let deleted = await model.delete(item, permanently: true)
+    let deleted = await model.delete(item, intent: .permanentAfterTrashLimit)
 
     XCTAssertTrue(deleted)
     XCTAssertEqual(recorder.permanent, [item.id])
@@ -2279,7 +2407,7 @@ final class PutioFolderModelTests: XCTestCase {
         destinationName: destination.title
       )
     )
-    XCTAssertEqual(failure.title, "Could not move item")
+    XCTAssertEqual(failure.title, "Couldn’t move item")
   }
 
   func testMoveRejectsTheCurrentParentAndTheSourceFolder() async {
@@ -2363,7 +2491,7 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertEqual(
       model.bulkProgress,
       PutioBulkFileProgress(
-        action: .delete,
+        action: .delete(.trash),
         completedCount: 0,
         totalCount: 2,
         currentItem: failed
@@ -2380,7 +2508,7 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertEqual(
       model.bulkProgress,
       PutioBulkFileProgress(
-        action: .delete,
+        action: .delete(.trash),
         completedCount: 1,
         totalCount: 2,
         currentItem: succeeded
@@ -2394,13 +2522,13 @@ final class PutioFolderModelTests: XCTestCase {
     guard let outcome = model.bulkOutcome else {
       return XCTFail("expected an aggregate bulk outcome")
     }
-    XCTAssertEqual(outcome.action, .delete)
+    XCTAssertEqual(outcome.action, .delete(.trash))
     XCTAssertEqual(outcome.succeeded, [succeeded])
     XCTAssertEqual(outcome.completedCount, 2)
     XCTAssertEqual(outcome.failures.count, 1)
     XCTAssertEqual(outcome.failures[0].item, failed)
     XCTAssertEqual(outcome.failures[0].error, .transient)
-    XCTAssertEqual(outcome.failures[0].presentation?.title, "Could not remove item")
+    XCTAssertEqual(outcome.failures[0].presentation?.title, "Couldn’t remove item")
     XCTAssertEqual(model.state, .loaded(reconciled))
     XCTAssertNil(model.activeBulkAction)
     XCTAssertNil(model.bulkProgress)
@@ -2558,7 +2686,7 @@ final class PutioFolderModelTests: XCTestCase {
         createFolder: { _, _ in throw PutioRuntimeError.unknown },
         renameFile: { _, _ in throw PutioRuntimeError.unknown },
         deleteFile: { _ in XCTFail("bulk delete must not fall back to per-item requests") },
-        deleteFiles: { fileIDs in
+        deleteFiles: { fileIDs, _ in
           batches.append(fileIDs)
           if batches.count == 1 { throw PutioRuntimeError.transient }
           return [:]
@@ -2608,7 +2736,7 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertEqual(model.bulkOutcome?.succeeded, [first])
     XCTAssertEqual(model.bulkOutcome?.failures.map(\.item), [second])
     XCTAssertEqual(model.bulkOutcome?.failures.map(\.error), [.notFound])
-    XCTAssertEqual(model.bulkOutcome?.failures.first?.presentation?.title, "Could not move item")
+    XCTAssertEqual(model.bulkOutcome?.failures.first?.presentation?.title, "Couldn’t move item")
   }
 
   func testRateLimitedBatchDefersEveryLaterBatch() async throws {
@@ -2622,7 +2750,7 @@ final class PutioFolderModelTests: XCTestCase {
         createFolder: { _, _ in throw PutioRuntimeError.unknown },
         renameFile: { _, _ in throw PutioRuntimeError.unknown },
         deleteFile: { _ in throw PutioRuntimeError.unknown },
-        deleteFiles: { _ in
+        deleteFiles: { _, _ in
           batchCount += 1
           throw PutioRuntimeError.rateLimited
         },
@@ -2638,6 +2766,54 @@ final class PutioFolderModelTests: XCTestCase {
     XCTAssertEqual(
       model.bulkOutcome?.failures.map(\.error), [.rateLimited, .rateLimited, .rateLimited])
     XCTAssertEqual(model.state, .loaded(original))
+  }
+
+  func testSharedSelectionsRejectOwnerActionsAfterRefreshAndRetry() async throws {
+    let owned = BrowserTestFixtures.item(id: 7)
+    let destination = PutioFolderRoute(id: PutioFileID(rawValue: 91), title: "Season 2")
+    for root in [false, true] {
+      let previous = BrowserTestFixtures.item(id: 8)
+      let shared = PutioFileItem(
+        id: previous.id, parentID: .root, name: previous.name, kind: root ? .folder : .video,
+        sizeBytes: 1, createdAt: .distantPast, updatedAt: .distantPast,
+        resumePositionSeconds: 0, isShared: !root, isSharedRoot: root)
+      let current = BrowserTestFixtures.contents(items: [owned, shared])
+      var requests: [PutioFileID] = []
+      let model = PutioFolderModel(
+        folderID: .root, load: { _ in current },
+        actions: PutioFileActions(
+          createFolder: { _, _ in throw PutioRuntimeError.unknown },
+          renameFile: { _, _ in throw PutioRuntimeError.unknown },
+          deleteFile: { requests.append($0) },
+          moveFile: { id, _ in requests.append(id) },
+          setWatched: { id, _ in requests.append(id) }
+        ),
+        initialContents: BrowserTestFixtures.contents(items: [owned, previous])
+      )
+      await model.refresh()
+      await model.delete(previous)
+      await model.move(previous, to: destination)
+      for items in [[previous], [owned, previous]] {
+        await model.move(items, to: destination)
+        await model.delete(items)
+        await model.setWatched(items, true)
+        for action in [
+          PutioBulkFileAction.delete(.trash), .move(destination: destination), .setWatched(true),
+        ] {
+          let outcome = PutioBulkFileOutcome(
+            action: action, succeeded: [],
+            failures: items.map {
+              PutioBulkFileItemFailure(item: $0, error: .transient, presentation: nil)
+            })
+          let result = await model.prepareBulkRetry(outcome)
+          XCTAssertEqual(result, .failed)
+          XCTAssertEqual(model.bulkOutcome, outcome)
+          model.clearBulkOutcome()
+        }
+      }
+      XCTAssertTrue(requests.isEmpty)
+      XCTAssertEqual(model.state, .loaded(current))
+    }
   }
 
   func testBulkActionsRejectEmptyStaleDuplicateAndInvalidMoveSelections() async {
@@ -3212,9 +3388,12 @@ final class PutioFolderModelTests: XCTestCase {
   // MARK: Sort
 
   func testSetSortPersistsThenReloadsAndReportsTheAction() async throws {
-    let item = BrowserTestFixtures.item(id: 1)
-    let original = BrowserTestFixtures.contents(items: [item], sort: .nameAscending)
-    let sorted = BrowserTestFixtures.contents(items: [item], sort: .sizeDescending)
+    let small = BrowserTestFixtures.item(id: 1, sizeBytes: 100)
+    let large = BrowserTestFixtures.item(id: 2, sizeBytes: 300)
+    let medium = BrowserTestFixtures.item(id: 3, sizeBytes: 200)
+    let original = BrowserTestFixtures.contents(
+      items: [small, large, medium], sort: .nameAscending)
+    let sorted = BrowserTestFixtures.contents(items: [large, medium, small], sort: .sizeDescending)
     let loader = ControlledFolderLoader()
     addTeardownBlock { await loader.cancelPending() }
     let sortRequests = ControlledBulkMutation()
@@ -3333,7 +3512,7 @@ final class PutioFolderModelTests: XCTestCase {
       return XCTFail("expected a failed sort outcome")
     }
     XCTAssertEqual(action, .sort(folderID: .root, sort: .typeAscending))
-    XCTAssertEqual(failure.title, "Couldn’t change sorting.")
+    XCTAssertEqual(failure.title, "Couldn’t change sorting")
   }
 }
 

@@ -6,17 +6,21 @@ description: Model-check put.io sign-in, restore, sign-out, and expiry in PutioS
 # Verify the session lifecycle
 
 [PutioSession.tla](../../../Tests/Formal/Session/PutioSession.tla) models
-`PutioSessionStore` as the shipped iOS and tvOS screens drive it. TLC checks
+`PutioSessionStore` as the shipped iOS and tvOS screens drive it. Everystate checks
 every order of user actions, server answers, put.io revocations, app
 relaunches, and reinstalls within the bounds below.
 
 ## Properties
 
+- **`RemovalOwnsGrant`:** pending removal keeps its marked credential outside
+  the signed-in shell until local cleanup finishes. Check `purgeBeforeIntent`
+  and `restoreSkipsRemoval` for counterexamples.
 - **`NoOrphanGrant`:** every grant put.io still accepts stays in the app: in
   the keychain, in a pending request, or as the signed-in token. Harm: a live
   session the app can no longer revoke stays under "Where you're signed in".
 - **`SignedInIsSaved`:** while signed in, the SDK token is the saved token.
   Harm: a relaunch restores a different session, or none.
+  `overlappingRevalidation` lets a second check clear the SDK token while the first loads the account.
 - **`PendingSignOutNeverSignedIn`:** while the sign-out intent is set, in
   defaults or on the saved credential, the account is never signed in. Harm: a
   sign-out that did not finish brings the account back on reopen or after a
@@ -35,15 +39,23 @@ an unfinished sign-out kept for revocation.
 ## Run
 
 ```bash
+pnpm install --frozen-lockfile
 mise run formal-session
 ```
 
-The task downloads TLC 1.7.4 into `build/formal/`, checks its SHA-256, and runs
-each property in about 5 seconds. It exits nonzero on a violation, on drift, or
-when a model action never fires. An action that never fires means the model
+The task runs each broken variant first. Everystate must exit 12 with the
+[expected invariant](../../../scripts/formal-session.ts) and a trace.
+The shipped model then runs once per property with `TypeOK`. Each run must
+exit 0 with `status: ok` and an empty queue.
+It exits nonzero on a violation, on drift, or when a model action has missing
+or zero coverage. An action that never fires means the model
 skips the code it names, so fix the action before you trust a pass.
 
 Every property must hold. Report any other result.
+
+For a negative control, run `mise run formal-session -- --variant purgeBeforeIntent`.
+Expect a nonzero exit and a `RemovalOwnsGrant` counterexample. A checker error
+does not count as a counterexample.
 
 ## Read a violation
 
@@ -88,7 +100,7 @@ below, and prints the new digest.
 
 ## Coverage
 
-Sync digest: `bbaac57de274354263be9f13e773aa3449db5a82b8bf4e484bd4c272990aa15b`
+Sync digest: `38a13770f54b195e9c25440057a09136760591a44be43dbd03e23cd37e6a958c`
 
 - `Packages/PutioCore/Sources/PutioDomain/Session/PutioSessionStore.swift` (all session transitions)
 - `Packages/PutioCore/Sources/PutioDomain/Session/PutioSignOutIntentStore.swift` (persisted sign-out intent)

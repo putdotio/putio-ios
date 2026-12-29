@@ -23,7 +23,7 @@ final class ConversionGateJourneyTests: XCTestCase {
     XCTAssertEqual(
       element("video.conversion-history").value as? String, "queued,converting",
       "the gate did not wait in the queue before converting")
-    XCTAssertTrue(app.staticTexts["Converting to MP4"].exists)
+    XCTAssertTrue(app.staticTexts["Converting to MP4…"].exists)
     XCTAssertEqual(progress.value as? String, "62%")
     XCTAssertTrue(
       app.staticTexts[
@@ -37,7 +37,7 @@ final class ConversionGateJourneyTests: XCTestCase {
       waitForValue(
         requests,
         "1|vlc-x-callback://x-callback-url/stream?url=https://api.put.io/v2/files/441/download"
-          + "&x-success=putio:///files/440"),
+          + "&x-success=io.put.dev.ios.vlc:///files/440"),
       "Open in VLC did not hand the episode off: \(requests.value ?? "")")
 
     app.buttons["Cancel"].tap()

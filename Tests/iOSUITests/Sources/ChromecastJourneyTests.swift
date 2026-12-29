@@ -455,12 +455,6 @@ final class ChromecastJourneyTests: XCTestCase {
       "session never connected: \(castButton.label)")
   }
 
-  private func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
-    let expectation = XCTNSPredicateExpectation(
-      predicate: NSPredicate(format: "hittable == true"), object: element)
-    return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
-  }
-
   private func signIn() {
     let button = element("auth.sign-in")
     XCTAssertTrue(button.appears(within: 10))

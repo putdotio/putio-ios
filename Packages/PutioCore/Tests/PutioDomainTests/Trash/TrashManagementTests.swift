@@ -695,7 +695,7 @@ final class TrashManagementTests: XCTestCase {
     guard case .failed(.permanentlyDelete(let failedItem), let failure) = model.mutationOutcome
     else { return XCTFail("expected permanent-delete failure") }
     XCTAssertEqual(failedItem, item)
-    XCTAssertEqual(failure.title, "Could not permanently delete item")
+    XCTAssertEqual(failure.title, "Couldn’t permanently delete item")
 
     await model.permanentlyDelete(item)
 
@@ -830,7 +830,7 @@ final class TrashManagementTests: XCTestCase {
       await model.refresh()
 
       XCTAssertEqual(model.page, original)
-      XCTAssertEqual(model.refreshFailure?.title, "Could not refresh Trash")
+      XCTAssertEqual(model.refreshFailure?.title, "Couldn’t refresh Trash")
       XCTAssertTrue(model.canMutate)
 
       await model.refresh()
@@ -2303,7 +2303,7 @@ final class TrashManagementTests: XCTestCase {
     XCTAssertEqual(model.page?.items, [])
     XCTAssertNil(model.page?.nextCursor)
     XCTAssertEqual(model.page?.totalCount, 1)
-    XCTAssertEqual(model.refreshFailure?.title, "Could not refresh Trash")
+    XCTAssertEqual(model.refreshFailure?.title, "Couldn’t refresh Trash")
     XCTAssertEqual(model.mutationOutcome, .permanentlyDeleted(item))
 
     await model.loadMore()
@@ -2425,7 +2425,7 @@ final class TrashManagementTests: XCTestCase {
 
     await model.loadIfNeeded()
     await model.refresh()
-    XCTAssertEqual(model.refreshFailure?.title, "Could not refresh Trash")
+    XCTAssertEqual(model.refreshFailure?.title, "Couldn’t refresh Trash")
 
     let retry = Task { await model.refresh() }
     await waitUntil("the suspended refresh started") { loader.requestCount >= 2 }
@@ -2435,7 +2435,7 @@ final class TrashManagementTests: XCTestCase {
     await retry.value
 
     XCTAssertEqual(model.page, original)
-    XCTAssertEqual(model.refreshFailure?.title, "Could not refresh Trash")
+    XCTAssertEqual(model.refreshFailure?.title, "Couldn’t refresh Trash")
     XCTAssertTrue(model.canMutate)
   }
 

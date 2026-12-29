@@ -21,7 +21,7 @@ struct ProxySettingsView: View {
         } else if model.loadFailure != nil {
           PutioSettingsSection(PutioProxyChoices.summary) {
             PutioSettingsFailedRows(
-              String(localized: "Couldn’t load proxies"),
+              String(localized: "Couldn’t load proxies", bundle: .putioCore),
               identifier: "proxy.failed",
               retryIdentifier: "proxy.retry"
             ) {
@@ -30,14 +30,14 @@ struct ProxySettingsView: View {
           }
         } else {
           PutioSettingsSection(PutioProxyChoices.summary) {
-            PutioSettingsLoadingRow(String(localized: "Loading proxies…"))
+            PutioSettingsLoadingRow(String(localized: "Loading proxies…", bundle: .putioCore))
               .accessibilityIdentifier("proxy.loading")
           }
         }
       }
       .listRowBackground(PutioTheme.Colors.surface)
     }
-    .navigationTitle(String(localized: "Choose your proxy"))
+    .navigationTitle(String(localized: "Choose your proxy", bundle: .putioCore))
     .navigationBarTitleDisplayMode(.inline)
     .putioFont(PutioTheme.Typography.body)
     .putioContentBackground()
@@ -47,7 +47,9 @@ struct ProxySettingsView: View {
       isPresented: $refusesRoute,
       message: PutioProxyChoices.unavailableMessage,
       actions: [
-        PutioAlertAction(String(localized: "OK"), tier: .neutral, id: "proxy.unavailable-dismiss")
+        PutioAlertAction(
+          String(localized: "OK", bundle: .putioCore), tier: .neutral,
+          id: "proxy.unavailable-dismiss")
       ]
     )
     .task { await model.loadIfNeeded() }

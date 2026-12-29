@@ -28,8 +28,8 @@ final class LicenseTextTests: XCTestCase {
 
   func testFFmpegOpensWithTheLGPLLikeTheTVBoard() throws {
     let text = try paragraphs(
-      "ffmpegbuild/LGPL-2.1.txt", "ffmpegbuild/dav1d.BSD-2-Clause.txt",
-      "ffmpegbuild/zimg.WTFPL.txt", "ffmpegbuild/libzvbi-ure.MIT.txt")
+      "ffmpegbuild-spm/LGPL-2.1.txt", "ffmpegbuild-spm/dav1d.BSD-2-Clause.txt",
+      "ffmpegbuild-spm/zimg.WTFPL.txt", "ffmpegbuild-spm/libzvbi-ure.MIT.txt")
     XCTAssertEqual(
       Array(text.prefix(6)).map { "\($0.isHeading ? "# " : "")\($0.text)" },
       [

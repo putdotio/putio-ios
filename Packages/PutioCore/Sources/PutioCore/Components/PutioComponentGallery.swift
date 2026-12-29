@@ -377,6 +377,7 @@ private struct ButtonsPage: View {
   }
 
   private struct ListDetailGallery: View {
+    // periphery:ignore
     @State private var selection: String?
 
     var body: some View {
@@ -471,7 +472,9 @@ private struct ButtonsPage: View {
       case downloads
     }
 
+    // periphery:ignore
     @State private var tab = GalleryTab.files
+    // periphery:ignore
     @State private var selection: PutioSelection<Int>
 
     init(initial: Initial) {
@@ -797,7 +800,7 @@ private struct StatesPage: View {
       }
       GallerySection(caption: "Error") {
         PutioErrorStateView(
-          title: "Could not load files",
+          title: "Couldn’t load files",
           message: "The request timed out.",
           retryTitle: "Retry",
           retry: {}
@@ -977,6 +980,7 @@ private struct FormsGallery: View {
     @Binding var invalid: String
     #if os(iOS)
       @State private var defaultSort = PutioFolderSort.nameAscending
+      // periphery:ignore
       @State private var downloadLimit = GalleryFixtures.downloadLimits[1]
     #else
       @State private var sortOrder = GalleryFixtures.sortOrders[0]
@@ -1388,7 +1392,7 @@ enum GalleryFixtures {
         title: "Rename",
         initialText: "Low Tide – Episode 1.en.srt",
         submitTitle: "Rename",
-        failureText: "Couldn’t rename."
+        failureText: "Couldn’t rename"
       ) { [log] name in
         log.sent.append(name)
         throw SaveFailure()

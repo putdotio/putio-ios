@@ -7,6 +7,29 @@ import XCTest
 
 @MainActor
 final class DeepLinkTests: XCTestCase {
+  func testDevelopmentBuildLeavesPublicLinksToTheStoreApp() throws {
+    let types = try XCTUnwrap(
+      Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]])
+    let schemes = types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
+    XCTAssertTrue(schemes.contains("putio-dev"))
+    XCTAssertFalse(schemes.contains("putio"))
+    XCTAssertEqual(PutioDeepLink.parse(try XCTUnwrap(URL(string: "putio-dev://history"))), .history)
+    XCTAssertNil(PutioDeepLink.parse(try XCTUnwrap(URL(string: "putio-dev://auth"))))
+  }
+
+  func testVLCReturnOnlyAcceptsThisAppsFilePaths() throws {
+    let scheme = try XCTUnwrap(PutioVLCHandoff.returnScheme)
+    XCTAssertEqual(scheme, "io.put.dev.ios.vlc")
+    XCTAssertEqual(
+      PutioDeepLink.parse(try XCTUnwrap(URL(string: "\(scheme):///files/0"))), .file(.root))
+    for value in [
+      "io.put.putio.vlc:///files/410", "\(scheme):///account", "\(scheme)://files/410",
+      "\(scheme):///link?code=ab12cd",
+    ] {
+      XCTAssertNil(PutioDeepLink.parse(try XCTUnwrap(URL(string: value))))
+    }
+  }
+
   func testLegacyPathFormsAndOwnedHTTPSHosts() throws {
     for value in [
       "putio:///files/410", "putio://files/410", "putio://put.io/files/410",

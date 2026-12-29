@@ -68,6 +68,8 @@ struct PutioOfflineItem: Identifiable, Codable, Equatable, Sendable {
 
   var isOriginal: Bool { playbackMethod == .directPlay }
 
+  var storesPlainFile: Bool { isOriginal || kind == .audio }
+
   /// The stored size, shown only once the download completes; a partial
   /// package's byte count is not a size the user can act on.
   var storedSizeText: String? {
@@ -218,8 +220,8 @@ struct PutioOfflineFailure: Codable, Equatable, Sendable {
 
   var reason: String {
     switch kind {
-    case .resolution: String(localized: "Connection lost")
-    case .authentication: String(localized: "Sign in again")
+    case .resolution: String(localized: "Connection lost", bundle: .putioCore)
+    case .authentication: String(localized: "Sign in again", bundle: .putioCore)
     case .notFound: String(localized: "No longer available")
     case .storage: String(localized: "Not enough storage")
     case .download, .conversion, .unexpected: String(localized: "Couldn’t download")
@@ -230,14 +232,15 @@ struct PutioOfflineFailure: Codable, Equatable, Sendable {
     kind: .authentication, message: String(localized: "Sign in again to continue this download."))
 
   static let download = Self(
-    kind: .download, message: String(localized: "The download could not finish. Try again."))
+    kind: .download, message: String(localized: "The download couldn’t finish. Try again."))
   static let conversion = Self(
-    kind: .conversion, message: String(localized: "The conversion did not finish. Try again."))
+    kind: .conversion, message: String(localized: "The conversion didn’t finish. Try again."))
   static let storage = Self(
     kind: .storage,
     message: String(localized: "Not enough space on this device. Free up storage and try again."))
   static let notFound = Self(
-    kind: .notFound, message: String(localized: "It may have been moved or deleted."))
+    kind: .notFound,
+    message: String(localized: "It may have been moved or deleted.", bundle: .putioCore))
 
   static func resolving(_ error: Error) -> Self? {
     switch error as? PutioRuntimeError {
@@ -246,17 +249,22 @@ struct PutioOfflineFailure: Codable, Equatable, Sendable {
     case .rateLimited:
       Self(
         kind: .unexpected,
-        message: String(localized: "put.io is receiving too many requests. Try again shortly."))
+        message: String(
+          localized: "put.io is receiving too many requests. Try again shortly.", bundle: .putioCore
+        ))
     case .transient:
-      Self(kind: .resolution, message: String(localized: "Check your connection and try again."))
+      Self(
+        kind: .resolution,
+        message: String(localized: "Check your connection and try again.", bundle: .putioCore))
     case .invalidResponse:
       Self(
         kind: .unexpected,
-        message: String(localized: "put.io returned an invalid response. Try again."))
+        message: String(
+          localized: "put.io returned an invalid response. Try again.", bundle: .putioCore))
     case .unknown, nil:
       Self(
         kind: .unexpected,
-        message: String(localized: "put.io could not prepare this file. Try again."))
+        message: String(localized: "put.io couldn’t prepare this file. Try again."))
     }
   }
 }
@@ -275,7 +283,7 @@ enum PutioOfflinePersistenceFailure: Equatable, Sendable {
 
   var title: String {
     switch self {
-    case .unsaved: String(localized: "Could not save downloads")
+    case .unsaved: String(localized: "Couldn’t save downloads")
     }
   }
 
@@ -285,10 +293,10 @@ enum PutioOfflinePersistenceFailure: Equatable, Sendable {
       outOfSpace
         ? String(
           localized:
-            "This device is out of space, so changes to your downloads were not saved. Free up storage and try again."
+            "This device is out of space, so changes to your downloads weren’t saved. Free up storage and try again."
         )
         : String(
-          localized: "Changes to your downloads could not be saved on this device. Try again.")
+          localized: "Changes to your downloads couldn’t be saved on this device. Try again.")
     }
   }
 }

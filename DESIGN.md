@@ -88,16 +88,14 @@ issues define scope for [TV browsing](https://github.com/putdotio/putio-ios/issu
 [TV playback](https://github.com/putdotio/putio-ios/issues/142),
 [TV settings](https://github.com/putdotio/putio-ios/issues/143),
 [the watch companion](https://github.com/putdotio/putio-ios/issues/154), and
-[Continue Watching](https://github.com/putdotio/putio-ios/issues/152); product
-rules live in the put.io Notion
-[Mobile app](https://app.notion.com/p/3ded546ba2f58193a18bd3c42b4d5504) and
-[Settings contract](https://app.notion.com/p/3ded546ba2f5812485d9d597fbcc1a80)
-pages.
+[Continue Watching](https://github.com/putdotio/putio-ios/issues/152). Keep changes within the
+owning issue's acceptance criteria. If behavior is unspecified, settle it
+in the issue before changing the app.
 
 ## Verification
 
 Component and theming changes follow the
-[proof table](AGENTS.md#verification-and-completion): intentional visual changes
+[proof table](CONTRIBUTING.md#verification): intentional visual changes
 need inspected, re-recorded baselines through the [harness](.agents/skills/verify-putio-apple/references/snapshots.md).
 Off-screen snapshots cannot prove Liquid Glass; inspect materials and Dynamic
 Type in the simulator.

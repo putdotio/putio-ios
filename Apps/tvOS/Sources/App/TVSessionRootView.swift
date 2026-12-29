@@ -14,10 +14,14 @@ struct TVSessionRootView: View {
   }
 
   var body: some View {
-    Group {
+    ZStack {
       switch runtime.session.state {
       case .unknown:
-        TVSessionCheckingView()
+        if runtime.session.isSignOutCleanupPending {
+          PutioLoadingStateView(title: String(localized: "Signing out", bundle: .putioCore))
+        } else {
+          Color("MoonriseBackground").ignoresSafeArea()
+        }
       case .signedOut, .authenticating:
         TVSignInView(session: runtime.session)
       case .signingOut:
@@ -28,6 +32,11 @@ struct TVSessionRootView: View {
       }
     }
     .background(PutioTheme.Colors.background.ignoresSafeArea())
+    .modifier(
+      MoonriseLaunch(
+        title: String(localized: "Checking your session", bundle: .putioCore),
+        session: runtime.session.state, interrupted: runtime.session.isSignOutCleanupPending)
+    )
     #if DEBUG
       .modifier(
         HarnessLiveSessionProbe(

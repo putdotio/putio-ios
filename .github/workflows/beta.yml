@@ -2,6 +2,44 @@ name: Beta
 run-name: Beta ${{ inputs.version }} from ${{ inputs.expected_sha }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
 on:
+  workflow_call:
+    secrets:
+      PUTIO_CI_APP_PRIVATE_KEY: { required: true }
+      APPLE_DISTRIBUTION_P12: { required: true }
+      APPLE_DISTRIBUTION_P12_PASSWORD: { required: true }
+      PUTIO_DEVELOPMENT_TEAM: { required: true }
+      APPSTORE_CONNECT_KEY_ID: { required: true }
+      APPSTORE_CONNECT_ISSUER_ID: { required: true }
+      APPSTORE_CONNECT_KEY_CONTENT: { required: true }
+      PUTIO_SENTRY_DSN: { required: true }
+      PUTIO_INTERCOM_API_KEY: { required: true }
+      PUTIO_INTERCOM_APP_ID: { required: true }
+      PUTIO_CHROMECAST_RECEIVER_APP_ID: { required: true }
+      SENTRY_AUTH_TOKEN: { required: true }
+      SLACK_BOT_TOKEN: { required: false }
+    outputs:
+      receipt:
+        description: Newly confirmed TestFlight pair
+        value: ${{ jobs.archive.outputs.receipt }}
+    inputs:
+      expected_sha:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      groups:
+        required: true
+        type: string
+      base:
+        required: true
+        type: string
+      notes:
+        required: true
+        type: string
+      dry_run:
+        default: false
+        type: boolean
   workflow_dispatch:
     inputs:
       expected_sha:
@@ -18,18 +56,23 @@ on:
         default: true
         type: boolean
       groups:
-        description: Comma-separated TestFlight groups; empty uploads the build without distributing it
+        description: Comma-separated internal TestFlight group IDs, required for distribution
         required: false
         default: ""
+        type: string
+      replace_build:
+        description: Active candidate build to replace with a new version
+        required: false
         type: string
 
 permissions: {}
 
 concurrency:
-  group: beta-main
-  cancel-in-progress: false
+  group: store-main
+  queue: max
 
 env:
+  PUTIO_BETA_MODE: ${{ inputs.base && 'nightly' || 'candidate' }}
   ASC_TELEMETRY_DISABLED: "1"
   ASC_SKILLS_AUTO_CHECK: "0"
 
@@ -40,6 +83,10 @@ defaults:
 jobs:
   ref:
     name: Validate ref
+    if: >- # zizmor: ignore[bot-conditions]
+      github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && github.workflow == 'Beta' && !inputs.base) ||
+      (inputs.base && github.workflow == 'Apple nightly' && github.actor == 'putio-scheduler[bot]'))
     uses: ./.github/workflows/delivery-ref.yml # zizmor: ignore[self-repository]
     permissions:
       actions: read
@@ -48,18 +95,30 @@ jobs:
       expected_sha: ${{ inputs.expected_sha }}
       version: ${{ inputs.version }}
 
-  inputs:
-    name: Pick the build number
+  archive:
+    name: iOS and tvOS beta
     needs: ref
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    if: needs.ref.outputs.sha != ''
+    environment: release
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
+    timeout-minutes: 180
     permissions:
+      actions: read
       contents: read
     outputs:
       build-number: ${{ steps.inputs.outputs.build-number }}
+      receipt: ${{ steps.ios.outputs.receipt || steps.tvos.outputs.receipt }}
+    env:
+      PUTIO_BETA_VERSION: ${{ inputs.version }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.ref.outputs.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
       - name: Require a version with no upload yet
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
@@ -72,48 +131,52 @@ jobs:
             exit 1
           fi
 
+      - name: Set up the Apple toolchain
+        uses: ./.github/actions/setup-apple/toolchain # zizmor: ignore[self-repository]
+
+      - name: Verify the pinned FFmpegBuild-SPM tag
+        id: ffmpeg
+        run: |
+          pin=$(jq -ce '.pins[] | select(.identity == "ffmpegbuild-spm")' Tuist/Package.resolved)
+          upstream=$(jq -er '.location' <<< "$pin")
+          tag="refs/tags/$(jq -er '.state.version' <<< "$pin")"
+          revision=$(git ls-remote --exit-code --refs "$upstream" "$tag" | cut -f1)
+          if [[ "$revision" != "$(jq -er '.state.revision' <<< "$pin")" ]]; then
+            echo "::error::FFmpegBuild-SPM tag differs from Tuist/Package.resolved"
+            exit 1
+          fi
+
+      - name: Prepare both platforms before reserving a build
+        run: |
+          pnpm install --frozen-lockfile
+          ./scripts/generate.sh
+          node scripts/beta.ts check-fonts
+
+      - id: reserve
+        if: ${{ !inputs.dry_run }}
+        uses: &mint actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        env: &write
+          INPUT_PERMISSION-ACTIONS-VARIABLES: write
+        with: &app
+          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
       - name: Pick the build number
         id: inputs
-        run: |
-          read -r day clock < <(date -u '+%y%m%d %H%M')
-          echo "build-number=$day.$((10#$clock))" >> "$GITHUB_OUTPUT"
-
-  archive:
-    name: ${{ matrix.name }} beta
-    needs: [ref, inputs]
-    runs-on: xcode-27
-    environment: release
-    timeout-minutes: 120
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: ios
-            name: iOS
-            asc-platform: IOS
-            dsyms: Putio
-          - platform: tvos
-            name: tvOS
-            asc-platform: TV_OS
-            dsyms: PutioTV
-    env:
-      PUTIO_BETA_PLATFORM: ${{ matrix.platform }}
-      PUTIO_BETA_VERSION: ${{ inputs.version }}
-      PUTIO_BETA_BUILD_NUMBER: ${{ needs.inputs.outputs.build-number }}
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.ref.outputs.sha }}
-          persist-credentials: false
-
-      - name: Set up the Apple toolchain
-        uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
+        env:
+          CHECKPOINT_TOKEN: ${{ steps.reserve.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.ref.outputs.sha }}
+          BETA_GROUPS: ${{ inputs.groups }}
+          REPLACE_BUILD: ${{ inputs.replace_build }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          NOTES_BASE: ${{ inputs.base }}
+        run: node scripts/beta-journal.ts begin >> "$GITHUB_OUTPUT"
 
       - name: Install the App Store distribution identity
+        if: &building steps.inputs.outputs.build-number != ''
         env:
           APPLE_DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
           APPLE_DISTRIBUTION_P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
@@ -122,75 +185,167 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
           ASC_BYPASS_KEYCHAIN: "1"
-        run: ./scripts/install-signing.sh "$PUTIO_BETA_PLATFORM"
+        run: ./scripts/install-signing.sh both
 
-      - name: Archive, validate, and export
+      - name: Archive, validate, and export iOS
+        if: *building
         env:
+          PUTIO_BETA_PREPARED: "1"
+          PUTIO_BETA_BUILD_NUMBER: ${{ steps.inputs.outputs.build-number }}
           PUTIO_DEVELOPMENT_TEAM: ${{ secrets.PUTIO_DEVELOPMENT_TEAM }}
           PUTIO_SENTRY_DSN: ${{ secrets.PUTIO_SENTRY_DSN }}
-          PUTIO_INTERCOM_API_KEY: ${{ matrix.platform == 'ios' && secrets.PUTIO_INTERCOM_API_KEY || '' }}
-          PUTIO_INTERCOM_APP_ID: ${{ matrix.platform == 'ios' && secrets.PUTIO_INTERCOM_APP_ID || '' }}
-          PUTIO_CHROMECAST_RECEIVER_APP_ID: ${{ matrix.platform == 'ios' && secrets.PUTIO_CHROMECAST_RECEIVER_APP_ID || '' }}
+          PUTIO_INTERCOM_API_KEY: ${{ secrets.PUTIO_INTERCOM_API_KEY }}
+          PUTIO_INTERCOM_APP_ID: ${{ secrets.PUTIO_INTERCOM_APP_ID }}
+          PUTIO_CHROMECAST_RECEIVER_APP_ID: ${{ secrets.PUTIO_CHROMECAST_RECEIVER_APP_ID }}
         run: |
-          ./scripts/beta-archive.sh "$PUTIO_BETA_PLATFORM" "$PUTIO_BETA_VERSION" "$PUTIO_BETA_BUILD_NUMBER" "$RUNNER_TEMP/beta"
+          ./scripts/beta-archive.sh ios "$PUTIO_BETA_VERSION" "$PUTIO_BETA_BUILD_NUMBER" "$RUNNER_TEMP/beta/ios"
+          rm -rf "$RUNNER_TEMP/beta/ios/DerivedData"
 
-      - name: Keep the dSYMs
+      - name: Keep the iOS dSYMs
+        if: *building
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dsyms-${{ matrix.platform }}-${{ inputs.version }}-${{ needs.inputs.outputs.build-number }}
-          path: ${{ runner.temp }}/beta/dSYMs
+          name: dsyms-ios-${{ inputs.version }}-${{ steps.inputs.outputs.build-number }}
+          path: ${{ runner.temp }}/beta/ios/dSYMs
           if-no-files-found: error
           retention-days: 90
 
-      - name: Upload dSYMs to Sentry
-        if: ${{ !inputs.dry_run }}
+      - name: Upload iOS dSYMs to Sentry
+        if: &publish ${{ !inputs.dry_run && steps.inputs.outputs.build-number != '' }}
         continue-on-error: true
         timeout-minutes: 15
-        env:
+        env: &sentry
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          DSYMS: ${{ matrix.dsyms }}
-        run: |
-          read -ra apps <<< "$DSYMS"
-          mise run upload-dsyms "$RUNNER_TEMP/beta/dSYMs" "${apps[@]}"
+        run: mise run upload-dsyms "$RUNNER_TEMP/beta/ios/dSYMs" Putio
 
-      - name: Upload to TestFlight
-        if: ${{ !inputs.dry_run }}
+      - name: Archive, validate, and export tvOS
+        if: *building
         env:
+          PUTIO_BETA_PREPARED: "1"
+          PUTIO_BETA_BUILD_NUMBER: ${{ steps.inputs.outputs.build-number }}
+          PUTIO_DEVELOPMENT_TEAM: ${{ secrets.PUTIO_DEVELOPMENT_TEAM }}
+          PUTIO_SENTRY_DSN: ${{ secrets.PUTIO_SENTRY_DSN }}
+        run: ./scripts/beta-archive.sh tvos "$PUTIO_BETA_VERSION" "$PUTIO_BETA_BUILD_NUMBER" "$RUNNER_TEMP/beta/tvos"
+
+      - name: Keep the tvOS dSYMs
+        if: *building
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dsyms-tvos-${{ inputs.version }}-${{ steps.inputs.outputs.build-number }}
+          path: ${{ runner.temp }}/beta/tvos/dSYMs
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload tvOS dSYMs to Sentry
+        if: *publish
+        continue-on-error: true
+        timeout-minutes: 15
+        env: *sentry
+        run: mise run upload-dsyms "$RUNNER_TEMP/beta/tvos/dSYMs" PutioTV
+
+      - id: ios-token
+        if: *publish
+        uses: *mint
+        env: *write
+        with: *app
+      - name: Upload iOS to TestFlight
+        id: ios
+        if: *publish
+        env:
+          CHECKPOINT_TOKEN: ${{ steps.ios-token.outputs.token }}
+          PUTIO_BETA_BUILD_NUMBER: ${{ steps.inputs.outputs.build-number }}
           ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
           ASC_BYPASS_KEYCHAIN: "1"
-          ASC_PLATFORM: ${{ matrix.asc-platform }}
+          ASC_PLATFORM: IOS
+          TEST_NOTES: ${{ inputs.notes }}
           BETA_GROUPS: ${{ inputs.groups }}
-        run: |
-          distribution=(--upload-only)
-          if [[ -n "$BETA_GROUPS" ]]; then
-            distribution=(--group "$BETA_GROUPS" --notify)
-          fi
-          app="$(jq -er .appId Config/AppStore.json)"
-          asc publish testflight --app "$app" --platform "$ASC_PLATFORM" \
-            --ipa "$RUNNER_TEMP/beta/$PUTIO_BETA_PLATFORM.ipa" --wait --timeout 30m \
-            "${distribution[@]}" --output markdown | tee -a "$GITHUB_STEP_SUMMARY"
+          SHA: ${{ needs.ref.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/beta-journal.ts deliver "$RUNNER_TEMP/beta/ios/ios.ipa"
+
+      - id: tvos-token
+        if: *publish
+        uses: *mint
+        env: *write
+        with: *app
+      - name: Upload tvOS to TestFlight
+        id: tvos
+        if: *publish
+        env:
+          CHECKPOINT_TOKEN: ${{ steps.tvos-token.outputs.token }}
+          PUTIO_BETA_BUILD_NUMBER: ${{ steps.inputs.outputs.build-number }}
+          ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_CONTENT }}
+          ASC_BYPASS_KEYCHAIN: "1"
+          ASC_PLATFORM: TV_OS
+          TEST_NOTES: ${{ inputs.notes }}
+          BETA_GROUPS: ${{ inputs.groups }}
+          SHA: ${{ needs.ref.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/beta-journal.ts deliver "$RUNNER_TEMP/beta/tvos/tvos.ipa"
 
       - name: Delete the signing keychain
         if: always() && env.PUTIO_SIGNING_KEYCHAIN != ''
         run: |
           [ ! -e "$PUTIO_SIGNING_KEYCHAIN" ] || asc signing keychain delete --keychain "$PUTIO_SIGNING_KEYCHAIN" --confirm --output json > /dev/null
 
+  announce:
+    needs: archive
+    if: github.event_name == 'workflow_dispatch' && !inputs.base && !inputs.dry_run && needs.archive.outputs.receipt != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - uses: putdotio/.github/.github/actions/notify@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+        with:
+          bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
+          channel-id: ${{ vars.SLACK_RELEASES_CHANNEL_ID }}
+          platform: Apple
+          event: candidate-ready
+          version: ${{ fromJSON(needs.archive.outputs.receipt).version }}
+          build: ${{ fromJSON(needs.archive.outputs.receipt).build }}
+          commit: ${{ fromJSON(needs.archive.outputs.receipt).sha }}
+
   tag:
     name: Tag the uploaded commit
-    if: ${{ !inputs.dry_run }}
-    needs: [ref, inputs, archive]
+    if: ${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}
+    needs: [ref, archive]
     runs-on: ubuntu-26.04
     environment: release
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
 
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.ref.outputs.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: "2026.12.18"
+          cache_save: false
+          install_args: node
+      - id: checkpoint
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        env:
+          INPUT_PERMISSION-ACTIONS-VARIABLES: read
+        with: *app
+      - name: Require the active delivered candidate
+        env:
+          CHECKPOINT_TOKEN: ${{ steps.checkpoint.outputs.token }}
+          SHA: ${{ needs.ref.outputs.sha }}
+          PUTIO_BETA_VERSION: ${{ inputs.version }}
+          PUTIO_BETA_BUILD_NUMBER: ${{ needs.archive.outputs.build-number }}
+        run: node scripts/beta-journal.ts candidate
       - name: Mint a putio-ci token for tagging
         id: token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
@@ -202,10 +357,11 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           VERSION: ${{ inputs.version }}
-          BUILD_NUMBER: ${{ needs.inputs.outputs.build-number }}
+          BUILD_NUMBER: ${{ needs.archive.outputs.build-number }}
           SHA: ${{ needs.ref.outputs.sha }}
         run: |
           tag="v$VERSION"
+          message="$(printf 'put.io %s\n\nBuild-Number: %s\nArtwork: Charcoal\nSource: %s' "$VERSION" "$BUILD_NUMBER" "$SHA")"
           if ref="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" 2>/dev/null)"; then
             if [ "$(jq -r .object.type <<< "$ref")" != tag ]; then
               echo "$tag already exists without a build number" >&2
@@ -213,13 +369,13 @@ jobs:
             fi
             existing="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<< "$ref")")"
             if [ "$(jq -r .object.sha <<< "$existing")" != "$SHA" ] \
-              || ! jq -r .message <<< "$existing" | grep -xF "Build-Number: $BUILD_NUMBER" > /dev/null; then
+              || [ "$(jq -r .message <<< "$existing")" != "$message" ]; then
               echo "$tag already exists for another commit or build" >&2
               exit 1
             fi
           else
             object="$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/tags" -f tag="$tag" -f object="$SHA" -f type=commit \
-              -f message="$(printf 'put.io %s\n\nBuild-Number: %s' "$VERSION" "$BUILD_NUMBER")" | jq -r .sha)"
+              -f message="$message" | jq -r .sha)"
             gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$object" > /dev/null
           fi
           echo "- Tagged \`$tag\` at \`$SHA\` (build $BUILD_NUMBER)" >> "$GITHUB_STEP_SUMMARY"

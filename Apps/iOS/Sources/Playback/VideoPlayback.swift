@@ -3,6 +3,53 @@ import Observation
 import PutioCore
 import SwiftUI
 
+private struct DownloadedVideoFailure: View {
+  @AccessibilityFocusState private var headingFocused: Bool
+  let online: Bool
+  let retry: () -> Void
+  let playOnline: () -> Void
+  private let title = String(localized: "Couldn’t play this video", bundle: .putioCore)
+
+  var body: some View {
+    ContentUnavailableView {
+      VStack(spacing: PutioTheme.Spacing.space3) {
+        Text(verbatim: "(x_x)")
+          .putioFont(PutioTheme.Typography.stateKaomoji)
+          .foregroundStyle(PutioTheme.Colors.textSecondary)
+          .accessibilityHidden(true)
+        Text(title)
+          .putioFont(PutioTheme.Typography.stateTitle)
+          .foregroundStyle(PutioTheme.Colors.textPrimary)
+      }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(title)
+      .accessibilityAddTraits(.isHeader)
+      .accessibilityFocused($headingFocused)
+      .onAppear { headingFocused = true }
+    } description: {
+      Text("Try the downloaded copy again.")
+        .putioFont(PutioTheme.Typography.stateMessage)
+        .foregroundStyle(PutioTheme.Colors.textSecondary)
+    } actions: {
+      HStack(spacing: PutioTheme.Spacing.space2) {
+        Button(PutioVideoPlaybackFailure.Recovery.tryAgainTitle, action: retry)
+          .buttonStyle(.bordered)
+          .buttonBorderShape(.capsule)
+          .controlSize(.large)
+          .tint(PutioTheme.Colors.textPrimary)
+        if online {
+          Button("Play online", action: playOnline)
+            .buttonStyle(.plain)
+            .padding(.horizontal, PutioTheme.Spacing.space3)
+            .frame(minHeight: 44)
+        }
+      }
+      .putioFont(PutioTheme.Typography.stateMessage)
+      .foregroundStyle(PutioTheme.Colors.textPrimary)
+    }
+  }
+}
+
 @MainActor
 struct PutioVideoPlaybackView: View {
   @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -46,6 +93,7 @@ struct PutioVideoPlaybackView: View {
   private let subtitlePolicy: PutioSubtitleStartupPolicy
   private let subtitleMemory: PutioSubtitleMemory?
   private let account: PutioAccountSnapshot?
+  private let isOnline: @MainActor () -> Bool
 
   init(
     route: PutioVideoRoute,
@@ -77,9 +125,11 @@ struct PutioVideoPlaybackView: View {
     subtitlePolicy: PutioSubtitleStartupPolicy = .accountDefault,
     subtitleMemory: PutioSubtitleMemory? = nil,
     account: PutioAccountSnapshot? = nil,
+    isOnline: @escaping @MainActor () -> Bool,
     resolve: @escaping PutioPlaybackResolve
   ) {
     self.account = account
+    self.isOnline = isOnline
     self.onFallbackPlays = onFallbackPlays
     self.castButton = castButton
     self.subtitlePolicy = subtitlePolicy
@@ -235,6 +285,7 @@ struct PutioVideoPlaybackView: View {
       values.selectedAudioLanguage = selectedAudioLanguage
       values.shownSubtitleText = shownSubtitleText
       values.shownCaption = transport.shownCaption
+      values.directPlayRoute = transport.directPlayRoute
       values.selectedSubtitle = selectedSubtitle
       values.playbackPosition = observedPlaybackPosition
       values.playbackReachedEnd = playbackReachedEnd
@@ -263,7 +314,7 @@ struct PutioVideoPlaybackView: View {
   private var waitState: some View {
     switch transport.wait.state {
     case .preparing:
-      PutioLoadingStateView(title: String(localized: "Preparing video"))
+      PutioLoadingStateView(title: String(localized: "Preparing video…"))
         .accessibilityIdentifier("video.preparing")
     case .stalled:
       ZStack {
@@ -275,7 +326,8 @@ struct PutioVideoPlaybackView: View {
           transport.reload()
         }
         .secondaryAction(
-          String(localized: "Back"), identifier: "video.stalled.back", perform: onDismiss
+          String(localized: "Back", bundle: .putioCore), identifier: "video.stalled.back",
+          perform: onDismiss
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("video.stalled")
@@ -324,13 +376,14 @@ struct PutioVideoPlaybackView: View {
     ZStack {
       Color.black.opacity(0.75).ignoresSafeArea()
       PutioErrorStateView(
-        icon: .warningCircle, title: String(localized: "Couldn’t find the next video"),
+        icon: .warningCircle,
+        title: String(localized: "Couldn’t find the next video", bundle: .putioCore),
         message: nil, retryIdentifier: "video.next-error.retry"
       ) {
         startNextVideoTask { await nextVideoModel.retry() }
       }
       .secondaryAction(
-        String(localized: "Cancel"), identifier: "video.next-error.cancel",
+        String(localized: "Cancel", bundle: .putioCore), identifier: "video.next-error.cancel",
         perform: cancelNextVideo
       )
       .accessibilityElement(children: .contain)
@@ -402,7 +455,7 @@ struct PutioVideoPlaybackView: View {
   private var content: some View {
     switch model.state {
     case .loading:
-      PutioLoadingStateView(title: String(localized: "Preparing video"))
+      PutioLoadingStateView(title: String(localized: "Preparing video…"))
         .accessibilityIdentifier("video.loading")
     case .ready(let source):
       let callbacks = playerCallbacks
@@ -461,7 +514,20 @@ struct PutioVideoPlaybackView: View {
       conversionGate(.converting(progress: 1))
         .accessibilityIdentifier("video.conversion-completed")
     case .failed(let failure):
-      if let notice = failure.inactiveAccountNotice(for: account) {
+      if model.failedSourceIsStored {
+        DownloadedVideoFailure(
+          online: isOnline(), retry: { retrySequence &+= 1 },
+          playOnline: {
+            playerFailureTask = Task {
+              guard isOnline() else { return }
+              await model.playOnline()
+            }
+          }
+        )
+        .accessibilityIdentifier("video.error")
+      } else if let notice = failure.inactiveAccountNotice(
+        for: account, sourceIsStored: model.failedSourceIsStored)
+      {
         PutioErrorStateView(
           title: notice.title,
           message: notice.daysUntilFilesDeleted().map(
@@ -515,7 +581,7 @@ struct PutioVideoPlaybackView: View {
       PutioErrorStateView(
         icon: .warningCircle, title: failure.title,
         message: failure.kind == .unsupported ? unsupportedMessage(failure) : failure.message,
-        actionTitle: String(localized: "Open in VLC"),
+        actionTitle: String(localized: "Open in VLC", bundle: .putioCore),
         actionIdentifier: failure.kind == .unsupported
           ? "video.unsupported.vlc" : "video.conversion.vlc",
         prominent: false, action: onOpenInVLC)
@@ -524,38 +590,6 @@ struct PutioVideoPlaybackView: View {
         title: failure.title, message: failure.message,
         retryTitle: PutioVideoPlaybackFailure.Recovery.tryAgainTitle, retry: retry)
     }
-  }
-}
-
-/// A conversion state under app.put.io's explanation of why the video waits.
-/// Centered when it fits; large text in landscape scrolls instead of clipping.
-struct PutioConversionStatusView<Status: View>: View {
-  @ViewBuilder let status: Status
-
-  var body: some View {
-    ViewThatFits(in: .vertical) {
-      content
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-      ScrollView {
-        content
-          .frame(maxWidth: .infinity)
-      }
-    }
-  }
-
-  private var content: some View {
-    VStack(spacing: PutioTheme.Spacing.space5) {
-      Text(PutioVideoPlaybackState.conversionExplanation)
-        .putioFont(PutioTheme.Typography.body)
-        .foregroundStyle(PutioTheme.Colors.textPrimary)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityIdentifier("conversion.explanation")
-      status
-        .fixedSize(horizontal: false, vertical: true)
-    }
-    .padding(PutioTheme.Spacing.space4)
-    .frame(maxWidth: 480)
   }
 }
 

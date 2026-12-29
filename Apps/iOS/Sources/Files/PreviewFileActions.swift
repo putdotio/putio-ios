@@ -36,7 +36,7 @@ struct PutioPreviewMoreMenu: View {
     } label: {
       PutioPreviewToolbarIcon(icon: .dotsThree)
     }
-    .accessibilityLabel(Text("More"))
+    .accessibilityLabel(Text("More", bundle: .putioCore))
     .menuOrder(.fixed)
     .menuStyle(.button)
     .buttonStyle(.plain)

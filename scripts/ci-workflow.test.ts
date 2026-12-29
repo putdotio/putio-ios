@@ -47,22 +47,42 @@ test("CI runs only for pull requests into and pushes to main", async () => {
   const pullRequest = recordAt(triggers, "pull_request", "ci.yml.on");
   assert.deepEqual(arrayAt(pullRequest, "branches", "ci.yml.on.pull_request"), ["main"]);
 
-  assert.deepEqual(arrayAt(pullRequest, "types", "ci.yml.on.pull_request"), [
-    "opened",
-    "synchronize",
-    "reopened",
-    "closed",
-  ]);
+  assert.deepEqual(
+    arrayAt(pullRequest, "types", "ci.yml.on.pull_request"),
+    ["opened", "synchronize", "reopened"],
+    "a closing pull request must not cancel the run that verifies its head",
+  );
 
   const push = recordAt(triggers, "push", "ci.yml.on");
   assert.deepEqual(arrayAt(push, "branches", "ci.yml.on.push"), ["main"]);
+});
 
+test("CI result passes only when every lane passed or was skipped", async (t) => {
+  const workflow = await loadWorkflow("ci.yml");
   const jobs = recordAt(workflow, "jobs", "ci.yml");
-  assert.equal(
-    recordAt(jobs, "changes", "ci.yml.jobs").if,
-    "github.event.action != 'closed'",
-    "a closed pull request only cancels its stale run",
-  );
+  const result = recordAt(jobs, "result", "ci.yml.jobs");
+  assert.equal(result.name, "CI result");
+  assert.equal(result.if, "always()", "a failed or cancelled lane must still report");
+  const lanes = Object.keys(jobs).filter((job) => job !== "result");
+  assert.deepEqual([...arrayAt(result, "needs", "result")].sort(), lanes.sort(), "CI result needs every lane");
+
+  const step = stepIn(workflow, "result", (value) => typeof value.run === "string");
+  assert.equal(recordAt(step, "env", "result step").NEEDS, "${{ toJSON(needs) }}");
+  const gate = await stepRunner(t, stringAt(step, "run", "result step"));
+  const check = (results: Record<string, string>) =>
+    gate({
+      PATH: process.env.PATH ?? "",
+      NEEDS: JSON.stringify(
+        Object.fromEntries(Object.entries(results).map(([job, value]) => [job, { result: value, outputs: {} }])),
+      ),
+    });
+
+  assert.equal((await check({ changes: "success", tooling: "success", ios: "skipped" })).status, 0);
+  assert.equal((await check({ changes: "skipped", tooling: "skipped" })).status, 0);
+  for (const blocked of ["failure", "cancelled"]) {
+    const run = await check({ changes: "success", tooling: "success", ios: blocked });
+    assert.equal(run.status, 1, blocked);
+  }
 });
 
 type GitHubContext = Readonly<{
@@ -77,33 +97,24 @@ type GitHubContext = Readonly<{
 }>;
 
 // Covers the expression subset these concurrency settings and conditions use
-// (`github.*`, quoted strings, `==`, `!=`, `&&`, `||`, `!`, and `cancelled()`,
-// which is false here). Property access is null-safe, as in GitHub expressions.
-const evaluate = (
-  value: unknown,
-  github: GitHubContext,
-  needs: Record<string, { outputs?: Record<string, string> }> = {},
-): unknown => {
+// (`github.*`, quoted strings, `==`, `!=`, `&&`, `||`, and `!`). Property access
+// is null-safe, as in GitHub expressions.
+const evaluate = (value: unknown, github: GitHubContext): unknown => {
   if (typeof value !== "string") return value;
   const run = (expression: string): unknown => {
-    assert.match(expression, /^(?:[\w.\-\s'=!&|]|cancelled\(\))+$/, `unsupported expression: ${expression}`);
-    const bracketed = expression.replace(/\.([A-Za-z_][\w-]*-[\w-]*)/g, '?.["$1"]');
-    const nullSafe = bracketed.replace(/(\w)\.(?=\w)/g, "$1?.");
-    return new Function("github", "needs", "cancelled", `return (${nullSafe});`)(github, needs, () => false) as unknown;
+    assert.match(expression, /^[\w.\s'=!&|]+$/, `unsupported expression: ${expression}`);
+    const nullSafe = expression.replace(/(\w)\.(?=\w)/g, "$1?.");
+    return new Function("github", `return (${nullSafe});`)(github) as unknown;
   };
   const whole = /^\$\{\{([^}]*)\}\}$/.exec(value);
   if (whole) return run(whole[1] ?? "");
   return value.replace(/\$\{\{([^}]*)\}\}/g, (_, expression: string) => String(run(expression)));
 };
 
-const runs = (
-  condition: unknown,
-  github: GitHubContext,
-  needs: Record<string, { outputs?: Record<string, string> }> = {},
-): unknown => {
+const runs = (condition: unknown, github: GitHubContext): unknown => {
   if (condition === undefined) return true;
   const text = String(condition);
-  return evaluate(text.includes("${{") ? text : `\${{ ${text} }}`, github, needs);
+  return evaluate(text.includes("${{") ? text : `\${{ ${text} }}`, github);
 };
 
 const pushTo = (branch: string): GitHubContext => ({
@@ -145,13 +156,12 @@ test("CI cancels a stale pull request run but never a push to main", async () =>
   assert.notEqual(push("1").group, pullRequest("2").group);
   assert.equal(pullRequest("3").group, pullRequest("4").group);
   assert.equal(pullRequest("4").cancelInProgress, true);
-  assert.equal(pullRequest("5", "refs/heads/main").group, pullRequest("3").group, "merging cancels the open run");
 });
 
 test("each macOS job of a push to main queues behind the running push's same job", async () => {
   const jobs = recordAt(await loadWorkflow("ci.yml"), "jobs", "ci.yml");
   const groups: unknown[] = [];
-  for (const job of ["checks", "tvos", "ios", "build"]) {
+  for (const job of ["checks", "tvos", "ios", "dead-code", "build"]) {
     const concurrency = recordAt(recordAt(jobs, job, "jobs"), "concurrency", job);
     assert.equal(concurrency["cancel-in-progress"], undefined, `${job} never cancels a running push`);
     const group = (event_name: string, run_id: string) =>
@@ -235,7 +245,7 @@ test("a push skips Checks and a test lane that passed on its tree in a pull requ
   assert.equal(runs(step.if, dispatchOn("main")), false);
 
   const outputs = recordAt(recordAt(recordAt(workflow, "jobs", "ci.yml"), "changes", "jobs"), "outputs", "changes");
-  for (const lane of ["checks", "ios", "tvos"]) {
+  for (const lane of ["checks", "ios", "tvos", "dead-code"]) {
     assert.ok(
       stringAt(outputs, lane, "outputs").startsWith(`\${{ steps.passed.outputs.${lane} != 'true' && (`),
       `${lane} must skip when it passed on this tree`,
@@ -291,6 +301,10 @@ test("a push skips Checks and a test lane that passed on its tree in a pull requ
     ).output,
     "checks=true\nios=true\ntvos=true\n",
   );
+  assert.equal(
+    (await find(api({ [`repos/${repository}/actions/runs/1/jobs`]: jobs({ "Dead code": "success" }) }))).output,
+    "dead-code=true\n",
+  );
 
   const none = async (fake: RecordValue, message: string, github = push) =>
     assert.equal((await find(fake, github)).output, "", message);
@@ -307,19 +321,6 @@ test("a push skips Checks and a test lane that passed on its tree in a pull requ
   const unknownTree = await find(api(), { ...pushTo("main"), event: { before } });
   assert.equal(unknownTree.output, "");
   assert.equal(unknownTree.calls, "", "a push without a tree looks nothing up");
-});
-
-test("cache pruning runs only for a hosted push and keeps the newest entries on main", async () => {
-  const workflow = await loadWorkflow("ci.yml");
-  const job = recordAt(recordAt(workflow, "jobs", "ci.yml"), "prune-caches", "jobs");
-  const step = stepIn(workflow, "prune-caches", (value) => value.run === "node scripts/prune-actions-caches.ts");
-  const hosted = { changes: { outputs: { "macos-runner": "xcode-27" } } };
-  const pool = { changes: { outputs: { "macos-runner": "zebroid-oss-macos" } } };
-  assert.equal(runs(job.if, pushTo("main"), hosted), true);
-  assert.equal(runs(job.if, pushTo("main"), pool), false, "pool pushes write Falcondev caches, not GitHub Actions caches");
-  assert.equal(stepEnv(step, pushTo("main")).PRUNE_REF, "refs/heads/main");
-  assert.equal(runs(job.if, pullRequestInto("main"), hosted), false, "a pull request ref names no branch to prune");
-  assert.equal(runs(job.if, dispatchOn("main"), hosted), false, "a dispatch saves no caches");
 });
 
 const laneFilters = async (): Promise<Map<string, readonly string[]>> => {
@@ -347,7 +348,7 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
   const lanes = (...paths: string[]) => selectedLanes(filters, paths);
   const every = ["checks", "build", "ios", "tvos"];
 
-  assert.deepEqual(lanes("AGENTS.md", "mise-tasks.toml", "scripts/xcode-skills.sh"), []);
+  assert.deepEqual(lanes("AGENTS.md", "mise-tasks.toml"), []);
   assert.deepEqual(lanes("docs/session.md", ".agents/skills/verify-putio-apple/SKILL.md", "LICENSE"), []);
   assert.deepEqual(lanes("scripts/string-catalog.ts", "scripts/string-catalog.test.ts", "tsconfig.json"), []);
   assert.deepEqual(lanes("renovate.json", ".github/dependabot.yml"), []);
@@ -356,7 +357,7 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
   assert.deepEqual(lanes("scripts/beta-archive.sh", "scripts/install-signing.sh", "scripts/upload-dsyms.sh"), []);
   assert.deepEqual(lanes(".github/workflows/a-new-workflow.yml", ".github/actionlint.yaml", ".github/zizmor.yml", ".gitignore"), []);
   assert.deepEqual(lanes("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"), [], "Tooling installs and runs the npm packages");
-  assert.deepEqual(lanes("scripts/prune-actions-caches.ts", "scripts/design-token-coverage.json"), []);
+  assert.deepEqual(lanes("scripts/design-token-coverage.json"), []);
   assert.deepEqual(lanes("Apps/iOS/Sources/Files/FileRow.swift"), ["checks", "build", "ios"]);
   assert.deepEqual(lanes("Apps/tvOS/Sources/App.swift"), ["checks", "build", "tvos"]);
   assert.deepEqual(lanes("Tests/iOS/Sources/FileRowTests.swift"), ["checks", "ios"]);
@@ -378,6 +379,37 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
     "an/unlisted/path",
   ]) {
     assert.deepEqual(lanes(path), every, path);
+  }
+});
+
+test("the dead-code lane runs for Swift sources, their tests, and its own scan", async () => {
+  const filters = await laneFilters();
+  const reaches = (path: string) =>
+    ["dead-code", "dead-code-config"].some((lane) =>
+      (filters.get(lane) ?? []).every((pattern) => picomatch(pattern, { dot: true })(path)),
+    );
+  for (const path of [
+    "Apps/iOS/Sources/Files/FileRow.swift",
+    "Apps/tvOS/Sources/App.swift",
+    "Packages/PutioCore/Sources/Session.swift",
+    "Tests/iOS/Sources/FileRowTests.swift",
+    "Tools/PutioHarness/Sources/PutioHarness/main.swift",
+    "Project.swift",
+    ".periphery.yml",
+    "scripts/dead-code.sh",
+    "scripts/verify.sh",
+  ]) {
+    assert.equal(reaches(path), true, path);
+  }
+  for (const path of [
+    "AGENTS.md",
+    "scripts/build.sh",
+    "scripts/test.sh",
+    "Tests/HarnessMedia/audio/a.m4a",
+    "Tests/iOS/Sources/Files/__Snapshots__/FilesBrowserRenderingTests/root.1.png",
+    ".github/workflows/beta.yml",
+  ]) {
+    assert.equal(reaches(path), false, path);
   }
 });
 
@@ -406,6 +438,7 @@ test("no tracked path reaches a macOS lane unclassified", async () => {
       "Tuist.swift",
       "mise.lock",
       "mise.toml",
+      "scripts/artwork.swift",
       "scripts/build.sh",
       "scripts/check-signing-profile.test.ts",
       "scripts/check-signing-profile.ts",
@@ -429,7 +462,7 @@ test("package.json keeps the scripts the macOS lanes run", async () => {
     "scripts",
     "package.json",
   );
-  const callers = ["../scripts/generate.sh", "../.github/actions/setup-apple/action.yml"];
+  const callers = ["../scripts/generate.sh", "../.github/actions/setup-apple/toolchain/action.yml"];
   const called = (await Promise.all(callers.map((path) => readFile(new URL(path, import.meta.url), "utf8"))))
     .flatMap((source) => [...source.matchAll(/pnpm run ([\w:-]+)/g)].map((match) => match[1] ?? ""));
   const pinned: Record<string, string> = {
@@ -492,7 +525,7 @@ test("PutioNightly builds only when a path its sources share with Putio can't co
   for (const path of [
     "Project.swift",
     "Tuist/Package.resolved",
-    "Apps/iOS/Resources/Nightly.xcassets/AppIcon.appiconset/Contents.json",
+    "scripts/artwork.swift",
     "Packages/SentrySDK/Package.swift",
     "scripts/build.sh",
     ".github/workflows/ci.yml",

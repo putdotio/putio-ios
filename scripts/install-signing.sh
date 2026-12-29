@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
-  echo "usage: scripts/install-signing.sh <ios|tvos>" >&2
+  echo "usage: scripts/install-signing.sh <ios|tvos|both>" >&2
   exit 64
 fi
 platform="$1"
@@ -15,7 +15,11 @@ fail() {
 }
 
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-profiles="$(node "$scripts/beta.ts" profiles "$platform")"
+if [[ "$platform" == both ]]; then
+  profiles="$(node "$scripts/beta.ts" profiles ios && node "$scripts/beta.ts" profiles tvos)"
+else
+  profiles="$(node "$scripts/beta.ts" profiles "$platform")"
+fi
 
 umask 077
 work="$(mktemp -d "$RUNNER_TEMP/signing.XXXXXX")"
@@ -30,7 +34,8 @@ keychain="$RUNNER_TEMP/putio-signing-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMP
 echo "PUTIO_SIGNING_KEYCHAIN=$keychain" >>"$GITHUB_ENV"
 identity="$(asc signing keychain install --identity "$work/identity.p12" \
   --identity-password-file "$work/identity-password" --keychain "$keychain" \
-  --keychain-password-file "$work/keychain-password" --add-to-search-list --confirm --output json)"
+  --keychain-password-file "$work/keychain-password" --add-to-search-list \
+  --add-apple-intermediates --confirm --output json)"
 certificate_sha256="$(jq -er '.certificateSha256' <<<"$identity")"
 team_id="$(jq -er '.teamId' <<<"$identity")"
 [ "$team_id" = "$PUTIO_DEVELOPMENT_TEAM" ] \

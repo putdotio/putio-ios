@@ -73,7 +73,7 @@ struct ProductAnalyticsPromptView: View {
       }
       .padding(.bottom, PutioTheme.Spacing.space1)
       Link(destination: PutioPrivacyControls.privacyPolicyURL) {
-        Text("Privacy policy")
+        Text("Privacy policy", bundle: .putioCore)
           .putioFont(PutioTheme.Typography.caption)
           .underline()
           .foregroundStyle(PutioTheme.Colors.textSecondary)

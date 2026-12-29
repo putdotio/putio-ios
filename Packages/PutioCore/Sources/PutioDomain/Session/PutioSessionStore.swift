@@ -22,9 +22,8 @@ public enum PutioSessionState: Equatable, Sendable {
   case signedOut(PutioSignedOutReason?)
   case authenticating
   case signedIn(PutioAccountSnapshot)
-  /// Restore kept the saved credential without put.io confirming it, and
-  /// opened the account as this device last saw it. `revalidate()` leaves
-  /// this state: to `signedIn` once put.io answers, or to expiry on a rejection.
+  /// A network failure left the saved account available for offline downloads.
+  /// Revalidation confirms it, expires a rejected grant, or opens recovery.
   case signedInUnconfirmed(PutioAccountSnapshot)
   case signingOut
 
@@ -103,10 +102,6 @@ public final class PutioSessionStore {
   public private(set) var isUpdatingAccountPreferences = false
   public private(set) var folderSortsRevision: UInt64 = 0
   private(set) var accountSnapshotRevision: UInt64 = 0
-  /// The account's download token, which put.io accepts only for media and
-  /// download URLs. Anything that leaves the app carries this instead of the
-  /// session token. Nil until the signed-in account loads.
-  @ObservationIgnored private(set) var downloadToken: String?
   @ObservationIgnored private var supportUserHash: String?
   private var lastPreferencesMutationSequence: UInt64 = 0
   /// Advances at every session boundary (restore, sign-in, sign-out,
@@ -130,12 +125,15 @@ public final class PutioSessionStore {
   private let deviceCodeBudgetStore: PutioDeviceCodeBudgetStore
   private let accountQuery: PutioAccountInfoQuery
   private let signOutIntentStore: PutioSignOutIntentStore
+  @ObservationIgnored public var removeDownloads: (@MainActor (Int) async throws -> Void)?
   private let accountSnapshotStore: PutioAccountSnapshotStore?
+  private let clock: any PutioSessionClock
   private var revalidation: Task<(any Error)?, Never>?
   private var restoration: Task<Void, Never>?
   private var pendingOAuthState: String?
   private var pendingOAuthGeneration: UInt64?
   private var deviceCodeTask: Task<Void, Never>?
+  public private(set) var needsRemovalRetry = false
   public private(set) var isSignOutCleanupPending = false
   @ObservationIgnored public var reportFailure: (PutioDiagnosticReport) -> Void = { _ in }
 
@@ -149,9 +147,11 @@ public final class PutioSessionStore {
     deviceCodeRequestLimit: Int = 5,
     deviceCodeRequestWindow: Duration = .seconds(15 * 60),
     deviceCodeBudgetStore: PutioDeviceCodeBudgetStore = PutioInMemoryDeviceCodeBudgetStore(),
-    supportIdentityPlatform: String? = nil
+    supportIdentityPlatform: String? = nil,
+    clock: any PutioSessionClock = PutioSystemSessionClock()
   ) {
     self.sdk = sdk
+    self.clock = clock
     self.deviceCodeBudgetStore = deviceCodeBudgetStore
     self.deviceCodeRequestLimit = deviceCodeRequestLimit
     self.deviceCodeRequestWindow = deviceCodeRequestWindow
@@ -162,8 +162,7 @@ public final class PutioSessionStore {
     self.callbackScheme = callbackScheme
     self.deviceCodePollInterval = deviceCodePollInterval
     accountQuery = PutioAccountInfoQuery(
-      downloadToken: true, intercom: supportIdentityPlatform != nil,
-      platform: supportIdentityPlatform)
+      intercom: supportIdentityPlatform != nil, platform: supportIdentityPlatform)
   }
 
   /// The signed-in account's support-messenger identity, when the runtime asked
@@ -191,12 +190,12 @@ public final class PutioSessionStore {
 
   private func runRestore() async {
     abandonPendingSignIn()
+    needsRemovalRetry = false
     let generation = advanceAuthenticationGeneration()
     if signOutIntentStore.isPending {
-      setSignOutCleanupPending(true)
       do {
         let token = try tokenStore.read()
-        await finishSignOut(token: token, generation: generation, reportsRevokeFailure: false)
+        await resumeSignOut(token: token, generation: generation)
       } catch {
         sdk.clearToken()
         state = .signedOut(.userSignedOut)
@@ -217,8 +216,7 @@ public final class PutioSessionStore {
       return
     }
     if signOutPending {
-      setSignOutCleanupPending(true)
-      await finishSignOut(token: storedToken, generation: generation, reportsRevokeFailure: false)
+      await resumeSignOut(token: storedToken, generation: generation)
       return
     }
     guard let token = storedToken, !token.isEmpty else {
@@ -275,18 +273,16 @@ public final class PutioSessionStore {
       expireSession(after: error)
       return nil
     }
-    holdUnconfirmedSession(after: error)
-    return error
-  }
-
-  private func holdUnconfirmedSession(after error: Error) {
-    if case .signedInUnconfirmed = state { return }
-    if let account = accountSnapshotStore?.read() {
-      state = .signedInUnconfirmed(account)
-      return
+    if let failure = error as? PutioSDKError, failure.isNetworkFailure {
+      if case .signedInUnconfirmed = state { return error }
+      if let account = accountSnapshotStore?.read() {
+        state = .signedInUnconfirmed(account)
+        return error
+      }
     }
     sdk.clearToken()
     failRestore(.sessionCheck, after: error)
+    return error
   }
 
   /// Removes a saved credential that could not be restored so a fresh sign-in
@@ -299,6 +295,9 @@ public final class PutioSessionStore {
     _ = advanceAuthenticationGeneration()
     sdk.clearToken()
     do {
+      guard try tokenStore.removalAccountID() == nil else {
+        throw PutioSessionOperationError.signInUnavailable
+      }
       try tokenStore.clear()
       accountSnapshotStore?.clear()
       state = .signedOut(nil)
@@ -310,6 +309,7 @@ public final class PutioSessionStore {
   // MARK: - Sign in
 
   public func beginSignIn() throws -> PutioSignInRequest {
+    guard !needsRemovalRetry else { throw PutioSessionOperationError.signInUnavailable }
     if case .signedOut(.restoreFailed) = state {
       throw PutioSessionOperationError.signInUnavailable
     }
@@ -376,6 +376,9 @@ public final class PutioSessionStore {
     sdk.setToken(token: token)
     accountSnapshotStore?.clear()
     do {
+      guard try tokenStore.removalAccountID() == nil else {
+        throw PutioSessionOperationError.signInUnavailable
+      }
       try tokenStore.write(token)
       setSignOutCleanupPending(false)
       return true
@@ -404,6 +407,7 @@ public final class PutioSessionStore {
   /// in, expired (`deviceCodeSignIn == .expired`, restart with another call),
   /// failed (`.signedOut(.authenticationFailed)`), or cancelled.
   public func signInWithDeviceCode() async {
+    guard !needsRemovalRetry else { return }
     if case .signedOut(.restoreFailed) = state { return }
     switch state {
     case .unknown, .signedOut:
@@ -442,7 +446,7 @@ public final class PutioSessionStore {
         approved.isOffline = false
         deviceCodeSignIn = .signingIn(approved)
         if await storeSignInToken(token, generation: generation) {
-          _ = await bootstrap(generation: generation)
+          _ = await checkSavedSession(token: token, generation: generation)
         }
         if generation == authenticationGeneration { deviceCodeSignIn = nil }
       }
@@ -463,7 +467,7 @@ public final class PutioSessionStore {
         continue
       }
       var budget = deviceCodeBudgetStore.read()
-      budget.requests.append(.now)
+      budget.requests.append(clock.now)
       deviceCodeBudgetStore.write(budget)
       do {
         let issued = try await sdk.getAuthCode()
@@ -473,7 +477,7 @@ public final class PutioSessionStore {
       } catch let error as PutioSDKError where error.isRateLimited {
         guard generation == authenticationGeneration else { throw CancellationError() }
         var budget = deviceCodeBudgetStore.read()
-        budget.blockedUntil = Date.now.addingTimeInterval(deviceCodeRequestWindowSeconds)
+        budget.blockedUntil = clock.now.addingTimeInterval(deviceCodeRequestWindowSeconds)
         deviceCodeBudgetStore.write(budget)
       }
     }
@@ -485,7 +489,7 @@ public final class PutioSessionStore {
   }
 
   private func deviceCodeRequestWait() -> Date? {
-    let now = Date.now
+    let now = clock.now
     let window = deviceCodeRequestWindowSeconds
     let stored = deviceCodeBudgetStore.read()
     let budget = PutioDeviceCodeBudget(
@@ -504,7 +508,7 @@ public final class PutioSessionStore {
 
   private func waitOutRateLimit(until: Date, generation: UInt64) async throws {
     deviceCodeSignIn = .rateLimited(until: until)
-    try await Task.sleep(for: .seconds(until.timeIntervalSinceNow))
+    try await clock.sleep(until: until)
     guard generation == authenticationGeneration else { throw CancellationError() }
     deviceCodeSignIn = .fetchingCode
   }
@@ -533,7 +537,7 @@ public final class PutioSessionStore {
     -> PutioDeviceCodeAuthorization?
   {
     while true {
-      try await Task.sleep(for: deviceCodePollInterval)
+      try await clock.sleep(for: deviceCodePollInterval)
       guard generation == authenticationGeneration else { throw CancellationError() }
       do {
         let token = try await sdk.checkAuthCodeMatch(code: code)
@@ -590,6 +594,55 @@ public final class PutioSessionStore {
   }
 
   // MARK: - Sign out
+
+  public func signOutRemovingDownloads(
+    accountID: Int, generation: UInt64, stopDownloads: () -> Void
+  ) async throws {
+    guard state.account?.id == accountID, generation == authenticationGeneration,
+      !sdk.config.token.isEmpty, removeDownloads != nil
+    else { throw PutioSessionOperationError.signInUnavailable }
+    let token = sdk.config.token
+    do {
+      try tokenStore.markRemoval(accountID: accountID, token: token)
+    } catch {
+      reportFailure(.session(.signOut, error))
+      throw error
+    }
+    abandonPendingSignIn()
+    let exitGeneration = advanceAuthenticationGeneration()
+    state = .signingOut
+    stopDownloads()
+    await resumeSignOut(token: token, generation: exitGeneration, reportsRevokeFailure: true)
+  }
+
+  private func resumeSignOut(
+    token: String?, generation: UInt64, reportsRevokeFailure: Bool = false
+  ) async {
+    isSignOutCleanupPending = true
+    accountSnapshotStore?.clear()
+    do {
+      if let accountID = try tokenStore.removalAccountID() {
+        guard let removeDownloads else { throw PutioSessionOperationError.signInUnavailable }
+        state = .signingOut
+        try await removeDownloads(accountID)
+        guard generation == authenticationGeneration else { return }
+        guard try tokenStore.read() == token else { throw PutioTokenStoreError.credentialChanged }
+        try tokenStore.markSignOutPending()
+      } else {
+        setSignOutCleanupPending(true)
+      }
+    } catch {
+      guard generation == authenticationGeneration else { return }
+      sdk.clearToken()
+      needsRemovalRetry = true
+      state = .signedOut(.userSignedOut)
+      reportFailure(.session(.signOut, error))
+      return
+    }
+    needsRemovalRetry = false
+    await finishSignOut(
+      token: token, generation: generation, reportsRevokeFailure: reportsRevokeFailure)
+  }
 
   public func signOut() async {
     guard state.account != nil else { return }
@@ -788,7 +841,6 @@ public final class PutioSessionStore {
   }
 
   private func apply(_ account: PutioAccount) {
-    downloadToken = account.downloadToken.isEmpty ? nil : account.downloadToken
     supportUserHash = accountQuery.intercom && !account.hash.isEmpty ? account.hash : nil
     confirm(snapshot(account))
     accountSnapshotRevision &+= 1
@@ -815,7 +867,6 @@ public final class PutioSessionStore {
   @discardableResult
   private func advanceAuthenticationGeneration() -> UInt64 {
     authenticationGeneration += 1
-    downloadToken = nil
     supportUserHash = nil
     // A new session boundary starts from a fresh bootstrap snapshot.
     isAccountStorageStale = false
@@ -866,10 +917,10 @@ public final class PutioSessionStore {
   private func message(for error: Error) -> String {
     if error is PutioDeviceCodeError {
       return String(
-        localized: "put.io did not return an activation code. Try again.", bundle: .module)
+        localized: "put.io didn’t return an activation code. Try again.", bundle: .module)
     }
     if error is PutioTokenStoreError {
-      return String(localized: "This device's keychain is unavailable. Try again.", bundle: .module)
+      return String(localized: "This device’s keychain is unavailable. Try again.", bundle: .module)
     }
     if let sdkError = error as? PutioSDKError {
       switch sdkError.type {
@@ -878,11 +929,11 @@ public final class PutioSessionStore {
           localized: "put.io is unreachable. Check your connection and try again.", bundle: .module)
       case .httpError, .decodingError, .unknownError:
         return String(
-          localized: "put.io could not complete the request. Try again.", bundle: .module)
+          localized: "put.io couldn’t complete the request. Try again.", bundle: .module)
       }
     }
     return (error as? LocalizedError)?.errorDescription
-      ?? String(localized: "Sign-in did not complete. Try again.", bundle: .module)
+      ?? String(localized: "Sign-in didn’t complete. Try again.", bundle: .module)
   }
 }
 

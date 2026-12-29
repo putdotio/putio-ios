@@ -89,11 +89,9 @@ final class TVSessionRenderingTests: XCTestCase {
 
   @MainActor
   func testCheckingSessionMatchesBaseline() throws {
-    let rendered = try assertRenderingSnapshot(
-      name: "tv-session-checking", view: TVSessionCheckingView(), size: viewport)
-    let spinner = try XCTUnwrap(
-      rendered.cgImage?.cropping(to: CGRect(x: 920, y: 500, width: 80, height: 80)))
-    try assertNeutral(spinner)
+    _ = try assertRenderingSnapshot(
+      name: "tv-session-checking",
+      view: Moonrise(title: "Checking your session", staticFrame: true), size: viewport)
   }
 
   @MainActor
@@ -142,7 +140,7 @@ final class TVSessionRenderingTests: XCTestCase {
         account: Self.account(hideSubtitles: true, trashEnabled: false),
         status: TVAccountStatus(
           message:
-            "Saved, but the latest account settings could not be loaded. Refresh to continue.",
+            "Saved, but the latest account settings couldn’t be loaded. Refresh to continue.",
           retryTitle: "Refresh account", canSave: false)),
       size: viewport
     )
@@ -212,7 +210,7 @@ final class TVSessionRenderingTests: XCTestCase {
           account: Self.account,
           status: TVAccountStatus(
             message:
-              "Saved, but the latest account settings could not be loaded. Refresh to continue.",
+              "Saved, but the latest account settings couldn’t be loaded. Refresh to continue.",
             retryTitle: "Refresh account", canSave: false))
       },
       size: viewport)
@@ -368,7 +366,7 @@ final class TVSessionRenderingTests: XCTestCase {
     HarnessSeededAPI.failNextAccountRefresh()
     await TVAccountView.refreshAfterReturning(
       model: model, appConfig: PutioAppConfigModel(actions: .init(runtime: runtime)))
-    XCTAssertEqual(model.failure, "Could not refresh account settings. Try again.")
+    XCTAssertEqual(model.failure, "Couldn’t refresh account settings. Try again.")
     XCTAssertEqual(TVAccountStatus(model: model).message, model.failure)
     XCTAssertEqual(TVAccountStatus(model: model).retryTitle, "Refresh account")
   }

@@ -26,7 +26,7 @@ final class PutioPlaybackRecoveryTests: XCTestCase {
     XCTAssertEqual(
       PutioVideoPlaybackState.conversionCompleted.conversionPhase, .converting(progress: 1))
     XCTAssertNil(PutioVideoPlaybackState.loading.conversionPhase)
-    XCTAssertEqual(PutioVideoConversionPhase.converting(progress: 0.4).title, "Converting to MP4")
+    XCTAssertEqual(PutioVideoConversionPhase.converting(progress: 0.4).title, "Converting to MP4…")
   }
 
   func testTheWebLinkOpensTheFile() {

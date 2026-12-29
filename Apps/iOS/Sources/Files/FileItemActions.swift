@@ -51,7 +51,7 @@ struct PutioFileItemActionsHost: ViewModifier {
         case .confirmPermanentDelete(let item):
           self.request = nil
           confirmAlert = PutioFileDeletionPresentation.permanentDeleteAlert(itemCount: 1) {
-            perform { await model.delete(item, permanently: true) }
+            perform { await model.delete(item, intent: .permanent) }
           }
         case .setWatched(let item, let watched):
           self.request = nil
@@ -67,13 +67,13 @@ struct PutioFileItemActionsHost: ViewModifier {
     for item: PutioFileItem, model: PutioFileItemActionModel
   ) -> PutioTextAlert {
     PutioTextAlert(
-      title: String(localized: "Rename"),
+      title: String(localized: "Rename", bundle: .putioCore),
       initialText: item.name,
-      submitTitle: String(localized: "Rename"),
-      failureText: String(localized: "Couldn’t rename.")
+      submitTitle: String(localized: "Rename", bundle: .putioCore),
+      failureText: String(localized: "Couldn’t rename")
     ) { name in
       await model.rename(item, to: name)
-      try model.settleRename(of: item)
+      try model.settleRename()
     }
   }
 

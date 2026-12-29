@@ -6,10 +6,6 @@ run = "./scripts/doctor.sh"
 description = "Generate the workspace and verify the provisioned host"
 run = ["pnpm install --frozen-lockfile", "./scripts/generate.sh", "./scripts/harness.sh doctor"]
 
-[xcode-skills]
-description = "Link the installed Xcode's agent skills into this checkout, untracked"
-run = "./scripts/xcode-skills.sh"
-
 [generate]
 description = "Generate the Xcode workspace without opening Xcode"
 run = "./scripts/generate.sh"
@@ -45,11 +41,11 @@ run = "./scripts/harness.sh"
 
 [dead-code]
 description = "Scan the app shells, PutioCore, and the harness for unused code with Periphery"
+depends = ["generate"]
 run = "./scripts/dead-code.sh"
 
 [formal-session]
-description = "Model-check the session lifecycle with a pinned TLC"
-tools = { java = "temurin-21" }
+description = "Check session lifecycle controls and invariants with everystate"
 run = "node scripts/formal-session.ts"
 
 [verify]

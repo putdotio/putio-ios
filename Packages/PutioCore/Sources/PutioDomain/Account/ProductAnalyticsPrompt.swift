@@ -102,7 +102,7 @@ public final class PutioProductAnalyticsPromptModel {
     case .invalidResponse:
       return String(localized: "put.io returned an invalid response. Try again.", bundle: .module)
     case .notFound, .unknown, nil:
-      return String(localized: "Could not save your choice. Try again.", bundle: .module)
+      return String(localized: "Couldn’t save your choice. Try again.", bundle: .module)
     }
   }
 }

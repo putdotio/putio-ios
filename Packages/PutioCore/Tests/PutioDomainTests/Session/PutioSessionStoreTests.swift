@@ -149,6 +149,12 @@ private final class FailingClearTokenStore: PutioTokenStore {
   func read() throws -> String? { try storage.read() }
   func readSignOutPending() throws -> Bool { try storage.readSignOutPending() }
   func write(_ token: String) throws { try storage.write(token) }
+  func removalAccountID() throws -> Int? { try storage.removalAccountID() }
+
+  func markRemoval(accountID: Int, token: String) throws {
+    try storage.markRemoval(accountID: accountID, token: token)
+  }
+
   func markSignOutPending() throws { try storage.markSignOutPending() }
   func clear() throws {
     try clearFails.withLock { clearFails in
@@ -202,6 +208,15 @@ private final class KeychainFailureTokenStore: PutioTokenStore {
       throw PutioTokenStoreError.keychainFailure(interactionNotAllowed)
     }
     try storage.write(token)
+  }
+
+  func removalAccountID() throws -> Int? { try storage.removalAccountID() }
+
+  func markRemoval(accountID: Int, token: String) throws {
+    if failures.withLock({ $0.write }) {
+      throw PutioTokenStoreError.keychainFailure(interactionNotAllowed)
+    }
+    try storage.markRemoval(accountID: accountID, token: token)
   }
 
   func markSignOutPending() throws {
@@ -286,7 +301,8 @@ final class PutioSessionStoreTests: XCTestCase {
     deviceCodePollInterval: Duration = .seconds(3),
     deviceCodeRequestLimit: Int = 5,
     deviceCodeRequestWindow: Duration = .seconds(15 * 60),
-    deviceCodeBudgetStore: PutioDeviceCodeBudgetStore = PutioInMemoryDeviceCodeBudgetStore()
+    deviceCodeBudgetStore: PutioDeviceCodeBudgetStore = PutioInMemoryDeviceCodeBudgetStore(),
+    clock: any PutioSessionClock = PutioSystemSessionClock()
   ) -> (PutioSessionStore, PutioSDK) {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [SessionMockURLProtocol.self]
@@ -303,7 +319,8 @@ final class PutioSessionStoreTests: XCTestCase {
         deviceCodeRequestLimit: deviceCodeRequestLimit,
         deviceCodeRequestWindow: deviceCodeRequestWindow,
         deviceCodeBudgetStore: deviceCodeBudgetStore,
-        supportIdentityPlatform: supportIdentityPlatform),
+        supportIdentityPlatform: supportIdentityPlatform,
+        clock: clock),
       sdk
     )
   }
@@ -692,6 +709,32 @@ final class PutioSessionStoreTests: XCTestCase {
     }
   }
 
+  func testServerFailureBlocksCachedAccountOnRestoreAndRevalidationUntilRetry() async throws {
+    for route in ["GET /v2/oauth2/validate", "GET /v2/account/info"] {
+      let launch = await relaunchUnconfirmed()
+      fixtures.networkFailureRoutes = []
+      fixtures.fixtures[route] = (
+        500, #"{"status":"ERROR","status_code":500,"error_type":"SERVER"}"#
+      )
+      await launch.store.revalidate()
+      let (restored, sdk) = makeStore(
+        tokenStore: launch.tokens, accountSnapshotStore: launch.accounts)
+      await restored.restore()
+
+      for (store, client) in [(launch.store, launch.sdk), (restored, sdk)] {
+        guard case .signedOut(.restoreFailed(.sessionCheck, _)) = store.state else {
+          return XCTFail("expected recovery after \(route)")
+        }
+        XCTAssertTrue(client.config.token.isEmpty)
+        XCTAssertThrowsError(try store.beginSignIn())
+      }
+      XCTAssertEqual(try launch.tokens.read(), "stored-token")
+      stubSignedInRoutes()
+      await restored.restore()
+      guard case .signedIn = restored.state else { return XCTFail("expected retry to sign in") }
+    }
+  }
+
   func testOfflineRestoreWithNoSavedAccountStillFailsTheSessionCheck() async {
     stubSignedInRoutes()
     fixtures.networkFailureRoutes = ["GET /v2/oauth2/validate"]
@@ -887,9 +930,9 @@ final class PutioSessionStoreTests: XCTestCase {
   }
 
   private static let keychainUnavailable =
-    PutioSignedOutReason.authenticationFailed("This device's keychain is unavailable. Try again.")
+    PutioSignedOutReason.authenticationFailed("This device’s keychain is unavailable. Try again.")
   private static let secureStorageFailed = PutioSessionState.signedOut(
-    .restoreFailed(.secureStorage, message: "This device's keychain is unavailable. Try again."))
+    .restoreFailed(.secureStorage, message: "This device’s keychain is unavailable. Try again."))
   private static let sessionCheckFailed = PutioSessionState.signedOut(
     .restoreFailed(
       .sessionCheck, message: "put.io is unreachable. Check your connection and try again."))
@@ -1254,19 +1297,122 @@ final class PutioSessionStoreTests: XCTestCase {
       tokenStore: PutioInMemoryTokenStore(token: "stored-token"))
     await unasked.restore()
     XCTAssertNil(unasked.supportIdentity, "a runtime that did not ask must not log anyone in")
-    let unaskedQuery = try XCTUnwrap(fixtures.requests.last?.url?.query)
+    let unaskedQuery = fixtures.requests.last?.url?.query ?? ""
     XCTAssertFalse(unaskedQuery.contains("intercom"), unaskedQuery)
+    XCTAssertFalse(unaskedQuery.contains("download_token"), unaskedQuery)
 
     let (store, _) = makeStore(
       tokenStore: PutioInMemoryTokenStore(token: "stored-token"), supportIdentityPlatform: "ios")
     await store.restore()
     let query = try XCTUnwrap(fixtures.requests.last?.url?.query)
     XCTAssertTrue(query.contains("intercom=1") && query.contains("platform=ios"), query)
+    XCTAssertFalse(query.contains("download_token"), query)
     XCTAssertEqual(store.supportIdentity, PutioSupportIdentity(userID: "1001", userHash: "hash"))
     XCTAssertFalse(String(reflecting: store.supportIdentity).contains("\"hash\""))
 
     await store.signOut()
     XCTAssertNil(store.supportIdentity)
+  }
+
+  func testRemovalSurvivesInterruptionAndOfflineRetryWithoutTouchingTheNextGrant() async throws {
+    stubSignedInRoutes()
+    let tokens = PutioInMemoryTokenStore(token: "first")
+    let intent = PutioInMemorySignOutIntentStore()
+    let (first, _) = makeStore(tokenStore: tokens, signOutIntentStore: intent)
+    await first.restore()
+    var owners: [Int] = []
+    first.removeDownloads = { id in
+      XCTAssertEqual(try tokens.removalAccountID(), id)
+      owners.append(id)
+      throw CancellationError()
+    }
+    try await first.signOutRemovingDownloads(
+      accountID: 1001, generation: first.authenticationGeneration
+    ) {
+      XCTAssertEqual(try? tokens.removalAccountID(), 1001)
+    }
+    XCTAssertEqual(first.state, .signedOut(.userSignedOut))
+    XCTAssertThrowsError(try first.beginSignIn())
+    XCTAssertEqual(fixtures.requestCount(route: "POST /v2/oauth/grants/logout"), 0)
+    fixtures.networkFailureRoutes = ["POST /v2/oauth/grants/logout", "GET /v2/oauth2/validate"]
+
+    let (offline, _) = makeStore(tokenStore: tokens, signOutIntentStore: intent)
+    offline.removeDownloads = { owners.append($0) }
+    await offline.restore()
+    XCTAssertEqual(offline.state, .signedOut(.userSignedOut))
+    XCTAssertEqual(owners, [1001, 1001])
+    XCTAssertNil(try tokens.removalAccountID())
+    XCTAssertTrue(try tokens.readSignOutPending())
+
+    let (retry, _) = makeStore(tokenStore: tokens, signOutIntentStore: intent)
+    retry.removeDownloads = { _ in XCTFail("finished removal replayed") }
+    await retry.restore()
+    XCTAssertEqual(retry.state, .signedOut(.userSignedOut))
+    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/oauth2/validate"), 1)
+
+    fixtures.networkFailureRoutes = []
+    fixtures.fixtures["GET /v2/account/info"] = (
+      200, Self.accountInfo(rememberVideoTime: true).replacingOccurrences(of: "1001", with: "2002")
+    )
+    let request = try retry.beginSignIn()
+    let state = try XCTUnwrap(oauthState(from: request.url))
+    let callback = try XCTUnwrap(URL(string: "putio://auth#access_token=next&state=\(state)"))
+    await retry.completeSignIn(callbackURL: callback)
+    XCTAssertEqual(retry.state.account?.id, 2002)
+    XCTAssertEqual(try tokens.read(), "next")
+    XCTAssertFalse(intent.isPending)
+    XCTAssertFalse(try tokens.readSignOutPending())
+  }
+
+  func testFailedRemovalMarkAndStaleConfirmationLeaveDownloadsAndSessionAlone() async throws {
+    stubSignedInRoutes()
+    let tokens = KeychainFailureTokenStore(token: "first", failingWrites: true)
+    let (store, _) = makeStore(tokenStore: tokens)
+    await store.restore()
+    store.removeDownloads = { _ in XCTFail("unrecorded deletion") }
+    let generation = store.authenticationGeneration
+    for (id, expected) in [(1001, generation), (2002, generation), (1001, generation + 1)] {
+      do {
+        try await store.signOutRemovingDownloads(accountID: id, generation: expected) {
+          XCTFail("stopped the queue before recording")
+        }
+        XCTFail("accepted an invalid or unsaved removal")
+      } catch {
+        XCTAssertEqual(store.state.account?.id, 1001)
+        XCTAssertEqual(store.authenticationGeneration, generation)
+        XCTAssertFalse(try tokens.readSignOutPending())
+      }
+    }
+    XCTAssertEqual(fixtures.requestCount(route: "POST /v2/oauth/grants/logout"), 0)
+  }
+
+  func testOnlyTheMarkedGrantCanResumeRemovalEvenWithoutDefaults() async throws {
+    stubSignedInRoutes()
+    let tokens = PutioInMemoryTokenStore(token: "first")
+    try tokens.markRemoval(accountID: 1001, token: "first")
+    let intent = PutioInMemorySignOutIntentStore()
+    let (recovered, _) = makeStore(tokenStore: tokens, signOutIntentStore: intent)
+    recovered.removeDownloads = { id in
+      XCTAssertEqual(id, 1001)
+      throw CocoaError(.fileWriteNoPermission)
+    }
+    await recovered.restore()
+    XCTAssertEqual(recovered.state, .signedOut(.userSignedOut))
+    XCTAssertEqual(try tokens.removalAccountID(), 1001)
+    XCTAssertTrue(fixtures.requests.isEmpty)
+    XCTAssertTrue(recovered.needsRemovalRetry)
+    recovered.removeDownloads = { id in XCTAssertEqual(id, 1001) }
+    await recovered.restore()
+    XCTAssertFalse(recovered.needsRemovalRetry)
+    XCTAssertNil(try tokens.removalAccountID())
+    try tokens.write("first")
+    try tokens.markRemoval(accountID: 1001, token: "first")
+    try tokens.write("replacement")
+    let (next, _) = makeStore(tokenStore: tokens, signOutIntentStore: intent)
+    next.removeDownloads = { _ in XCTFail("deleted the replacement's downloads") }
+    await next.restore()
+    XCTAssertTrue(next.state.isConfirmed)
+    XCTAssertEqual(try tokens.read(), "replacement")
   }
 
   func testSignOutClearsSessionState() async {
@@ -1581,13 +1727,6 @@ final class PutioSessionStoreTests: XCTestCase {
     XCTAssertNil(try tokenStore.read())
   }
 
-  func testCancelSignInReturnsToSignedOutWithoutError() async throws {
-    let (store, _) = makeStore(token: nil)
-    _ = try store.beginSignIn()
-    store.cancelSignIn()
-    XCTAssertEqual(store.state, .signedOut(nil))
-  }
-
   func testStrayCallbackWhileSignedInIsIgnored() async throws {
     stubSignedInRoutes()
     let (store, tokenStore) = makeStore(token: "stored-token")
@@ -1611,6 +1750,7 @@ final class PutioSessionStoreTests: XCTestCase {
     let (store, _) = makeStore(token: nil)
     _ = try store.beginSignIn()
     store.cancelSignIn()
+    XCTAssertEqual(store.state, .signedOut(nil))
 
     let callback = try XCTUnwrap(
       URL(string: "putio://auth#access_token=stray-token&state=stray-state")
@@ -1714,6 +1854,41 @@ final class PutioSessionStoreTests: XCTestCase {
     XCTAssertEqual(accountRequest.value(forHTTPHeaderField: "Authorization"), "token device-token")
   }
 
+  func testRejectedDeviceGrantNeverLoadsTheAccount() async throws {
+    stubSignedInRoutes()
+    stubDeviceCodeIssue(["DENY1"])
+    fixtures.fixtures["GET /v2/oauth2/oob/code/DENY1"] = (200, Self.approvedCode)
+    fixtures.fixtures["GET /v2/oauth2/validate"] = (200, Self.rejectedValidation)
+    let (store, tokens) = makeStore(token: nil)
+
+    await store.signInWithDeviceCode()
+
+    XCTAssertEqual(store.state, .signedOut(.sessionExpired))
+    XCTAssertNil(store.deviceCodeSignIn)
+    XCTAssertNil(try tokens.read())
+    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/account/info"), 0)
+  }
+
+  func testOfflineDeviceValidationRetriesTheSavedGrantWithoutAnotherCode() async throws {
+    stubSignedInRoutes()
+    stubDeviceCodeIssue(["KEEP1"])
+    fixtures.fixtures["GET /v2/oauth2/oob/code/KEEP1"] = (200, Self.approvedCode)
+    fixtures.networkFailureRoutes = ["GET /v2/oauth2/validate"]
+    let (store, tokens) = makeStore(token: nil)
+
+    await store.signInWithDeviceCode()
+
+    XCTAssertEqual(store.state, Self.sessionCheckFailed)
+    XCTAssertNil(store.deviceCodeSignIn)
+    XCTAssertEqual(try tokens.read(), "device-token")
+    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/account/info"), 0)
+    fixtures.networkFailureRoutes = []
+    await store.restore()
+    guard case .signedIn = store.state else { return XCTFail("expected saved grant to work") }
+    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/oauth2/oob/code"), 1)
+    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/oauth2/validate"), 2)
+  }
+
   func testAnApprovedCodeStaysOnScreenWhileTheAccountLoads() async throws {
     stubSignedInRoutes()
     stubDeviceCodeIssue(["SIGN1"])
@@ -1721,10 +1896,12 @@ final class PutioSessionStoreTests: XCTestCase {
     let account = "GET /v2/account/info"
     fixtures.gate(account)
     defer { fixtures.release(account) }
-    let (store, _) = makeStore(token: nil)
+    let (store, tokens) = makeStore(token: nil)
     let signIn = Task { await store.signInWithDeviceCode() }
 
     try await waitUntil { self.fixtures.requestCount(route: account) == 1 }
+    XCTAssertEqual(try tokens.read(), "device-token")
+    XCTAssertEqual(fixtures.requestCount(route: "GET /v2/oauth2/validate"), 1)
     XCTAssertEqual(store.state, .authenticating)
     XCTAssertEqual(store.deviceCodeSignIn, .signingIn(PutioDeviceCode(code: "SIGN1")))
     await store.signInWithDeviceCode()
@@ -1745,16 +1922,25 @@ final class PutioSessionStoreTests: XCTestCase {
     fixtures.fixtures[poll] = (200, Self.approvedCode)
     fixtures.networkFailureRoutes = [poll]
     let tokenStore = PutioInMemoryTokenStore(token: nil)
-    let store = makeStore(tokenStore: tokenStore, deviceCodePollInterval: .seconds(1)).0
+    let clock = ManualSessionClock()
+    let store = makeStore(
+      tokenStore: tokenStore, deviceCodePollInterval: .seconds(1), clock: clock
+    ).0
     let signIn = Task { await store.signInWithDeviceCode() }
     defer { signIn.cancel() }
 
-    try await waitUntil { store.deviceCodeSignIn?.deviceCode?.isOffline == true }
-    try await waitUntil { self.fixtures.requestCount(route: poll) >= 2 }
+    try await waitUntil {
+      store.deviceCodeSignIn?.deviceCode?.isOffline == true && clock.sleeperCount == 1
+    }
+    clock.advance(by: .seconds(1))
+    try await waitUntil {
+      self.fixtures.requestCount(route: poll) >= 2 && clock.sleeperCount == 1
+    }
     XCTAssertEqual(store.state, .authenticating)
     XCTAssertEqual(store.deviceCodeSignIn?.deviceCode?.code, "NET01")
 
     fixtures.networkFailureRoutes = []
+    clock.advance(by: .seconds(1))
     await signIn.value
     guard case .signedIn = store.state else {
       return XCTFail("expected signedIn, got \(store.state)")
@@ -1767,14 +1953,19 @@ final class PutioSessionStoreTests: XCTestCase {
     let poll = "GET /v2/oauth2/oob/code/NET02"
     fixtures.fixtures[poll] = (200, Self.pendingCode)
     fixtures.networkFailureRoutes = [poll]
+    let clock = ManualSessionClock()
     let store = makeStore(
-      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodePollInterval: .seconds(1)
+      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodePollInterval: .seconds(1),
+      clock: clock
     ).0
     let signIn = Task { await store.signInWithDeviceCode() }
     defer { signIn.cancel() }
 
-    try await waitUntil { store.deviceCodeSignIn?.deviceCode?.isOffline == true }
+    try await waitUntil {
+      store.deviceCodeSignIn?.deviceCode?.isOffline == true && clock.sleeperCount == 1
+    }
     fixtures.networkFailureRoutes = []
+    clock.advance(by: .seconds(1))
     try await waitUntil { store.deviceCodeSignIn?.deviceCode?.isOffline == false }
     XCTAssertEqual(store.deviceCodeSignIn, .awaitingApproval(PutioDeviceCode(code: "NET02")))
 
@@ -1819,18 +2010,23 @@ final class PutioSessionStoreTests: XCTestCase {
       (429, Self.rateLimited), (200, #"{"code": "LATE1", "qr_code_url": null}"#),
     ]
     fixtures.fixtures["GET /v2/oauth2/oob/code/LATE1"] = (200, Self.pendingCode)
-    let (store, _) = makeStore(
-      tokenStore: PutioInMemoryTokenStore(token: nil),
-      deviceCodeRequestWindow: .milliseconds(600))
+    let clock = ManualSessionClock()
+    let start = clock.now
+    let (store, _) = makeStore(tokenStore: PutioInMemoryTokenStore(token: nil), clock: clock)
     let signIn = Task { await store.signInWithDeviceCode() }
 
     try await waitUntil { store.deviceCodeSignIn?.rateLimitedUntil != nil }
+    let until = try XCTUnwrap(store.deviceCodeSignIn?.rateLimitedUntil)
+    XCTAssertEqual(until, start.addingTimeInterval(15 * 60))
     XCTAssertEqual(store.state, .authenticating)
+    try await waitUntil { clock.sleeperCount == 1 }
     await store.signInWithDeviceCode()
-    try await Task.sleep(for: .milliseconds(200))
-    XCTAssertNotNil(store.deviceCodeSignIn?.rateLimitedUntil)
+    clock.advance(to: until.addingTimeInterval(-0.001))
+    XCTAssertEqual(clock.sleeperCount, 1, "the wait ended before its deadline")
+    XCTAssertEqual(store.deviceCodeSignIn?.rateLimitedUntil, until)
     XCTAssertEqual(fixtures.requestCount(route: issue), 1, "nothing retries during the wait")
 
+    clock.advance(to: until)
     try await waitUntil {
       store.deviceCodeSignIn == .awaitingApproval(PutioDeviceCode(code: "LATE1"))
     }
@@ -1845,16 +2041,22 @@ final class PutioSessionStoreTests: XCTestCase {
     for code in ["BUD01", "BUD02", "BUD03"] {
       fixtures.fixtures["GET /v2/oauth2/oob/code/\(code)"] = (404, Self.expiredCode)
     }
+    let clock = ManualSessionClock()
     let (store, _) = makeStore(
-      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodeRequestLimit: 2,
-      deviceCodeRequestWindow: .seconds(2))
+      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodeRequestLimit: 2, clock: clock)
     await store.signInWithDeviceCode()
     await store.signInWithDeviceCode()
     XCTAssertEqual(store.deviceCodeSignIn, .expired(PutioDeviceCode(code: "BUD02")))
 
     let third = Task { await store.signInWithDeviceCode() }
-    try await waitUntil { store.deviceCodeSignIn?.rateLimitedUntil != nil }
+    try await waitUntil {
+      store.deviceCodeSignIn?.rateLimitedUntil != nil && clock.sleeperCount == 1
+    }
     XCTAssertEqual(fixtures.requestCount(route: issue), 2)
+    clock.advance(by: .seconds(15 * 60))
+    try await waitUntil {
+      store.deviceCodeSignIn == .expired(PutioDeviceCode(code: "BUD03"))
+    }
     await third.value
     XCTAssertEqual(store.deviceCodeSignIn, .expired(PutioDeviceCode(code: "BUD03")))
     XCTAssertEqual(fixtures.requestCount(route: issue), 3)
@@ -1867,8 +2069,10 @@ final class PutioSessionStoreTests: XCTestCase {
     defer { defaults.removePersistentDomain(forName: suite) }
     let budget = PutioUserDefaultsDeviceCodeBudgetStore(defaults: defaults)
     fixtures.fixtures[issue] = (429, Self.rateLimited)
+    let clock = ManualSessionClock()
     let (limited, _) = makeStore(
-      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodeBudgetStore: budget)
+      tokenStore: PutioInMemoryTokenStore(token: nil), deviceCodeBudgetStore: budget,
+      clock: clock)
     let first = Task { await limited.signInWithDeviceCode() }
     try await waitUntil { limited.deviceCodeSignIn?.rateLimitedUntil != nil }
     limited.cancelSignIn()
@@ -1877,12 +2081,13 @@ final class PutioSessionStoreTests: XCTestCase {
     stubDeviceCodeIssue(["SPENT"])
     for (label, persisted) in [
       ("a 429 wait", budget.read()),
-      ("a used budget", PutioDeviceCodeBudget(requests: Array(repeating: .now, count: 5))),
+      ("a used budget", PutioDeviceCodeBudget(requests: Array(repeating: clock.now, count: 5))),
     ] {
       budget.write(persisted)
       let (relaunched, _) = makeStore(
         tokenStore: PutioInMemoryTokenStore(token: nil),
-        deviceCodeBudgetStore: PutioUserDefaultsDeviceCodeBudgetStore(defaults: defaults))
+        deviceCodeBudgetStore: PutioUserDefaultsDeviceCodeBudgetStore(defaults: defaults),
+        clock: clock)
       let signIn = Task { await relaunched.signInWithDeviceCode() }
       try await waitUntil { relaunched.deviceCodeSignIn?.rateLimitedUntil != nil }
       let until = try XCTUnwrap(
@@ -1890,7 +2095,7 @@ final class PutioSessionStoreTests: XCTestCase {
       XCTAssertEqual(
         try XCTUnwrap(relaunched.deviceCodeSignIn?.rateLimitedUntil).timeIntervalSince(until), 0,
         accuracy: 0.001, "the wait shown after \(label) is not the persisted one")
-      try await Task.sleep(for: .milliseconds(100))
+      try await waitUntil { clock.sleeperCount == 1 }
       XCTAssertEqual(
         fixtures.requestCount(route: issue), 1, "a relaunch asked put.io again after \(label)")
       relaunched.cancelSignIn()
@@ -1901,14 +2106,16 @@ final class PutioSessionStoreTests: XCTestCase {
   func testCancellingDuringARateLimitWaitSendsNothingMore() async throws {
     let issue = "GET /v2/oauth2/oob/code"
     fixtures.fixtures[issue] = (429, Self.rateLimited)
-    let (store, _) = makeStore(
-      tokenStore: PutioInMemoryTokenStore(token: nil),
-      deviceCodeRequestWindow: .milliseconds(300))
+    let clock = ManualSessionClock()
+    let (store, _) = makeStore(tokenStore: PutioInMemoryTokenStore(token: nil), clock: clock)
     let signIn = Task { await store.signInWithDeviceCode() }
-    try await waitUntil { store.deviceCodeSignIn?.rateLimitedUntil != nil }
+    try await waitUntil {
+      store.deviceCodeSignIn?.rateLimitedUntil != nil && clock.sleeperCount == 1
+    }
     store.cancelSignIn()
     await signIn.value
-    try await Task.sleep(for: .milliseconds(500))
+    XCTAssertEqual(clock.sleeperCount, 0)
+    clock.advance(by: .seconds(15 * 60))
     XCTAssertEqual(store.state, .signedOut(nil))
     XCTAssertNil(store.deviceCodeSignIn)
     XCTAssertEqual(fixtures.requestCount(route: issue), 1)
@@ -1977,7 +2184,7 @@ final class PutioSessionStoreTests: XCTestCase {
     await store.signInWithDeviceCode()
     XCTAssertEqual(
       store.state,
-      .signedOut(.authenticationFailed("put.io could not complete the request. Try again.")))
+      .signedOut(.authenticationFailed("put.io couldn’t complete the request. Try again.")))
     XCTAssertNil(store.deviceCodeSignIn)
   }
 

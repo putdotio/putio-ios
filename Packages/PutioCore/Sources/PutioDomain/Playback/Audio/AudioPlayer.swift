@@ -171,6 +171,7 @@ public final class PutioAudioPlayerModel {
   @ObservationIgnored private var isTransitioning = false
   @ObservationIgnored private var holdsNextStart = false
   @ObservationIgnored private var requestedStartSeconds: Int?
+  @ObservationIgnored private var engineItem = EngineItem.none
   @ObservationIgnored private let reportFailure: (PutioDiagnosticReport) -> Void
 
   public init(
@@ -254,7 +255,13 @@ public final class PutioAudioPlayerModel {
   }
 
   public func pause() {
-    guard case .playing(let track) = state, !isTransitioning else { return }
+    guard !isTransitioning else { return }
+    if case .loading = state {
+      holdsNextStart = true
+      engine.pause()
+      return
+    }
+    guard case .playing(let track) = state else { return }
     engine.pause()
     state = .paused(track)
     positionReporter?.savePosition()
@@ -283,8 +290,10 @@ public final class PutioAudioPlayerModel {
     case .paused(let track), .interrupted(let track):
       guard activateSession() else { return }
       engine.play(rate: speed.rawValue)
-      state = .playing(track)
+      state = engineItem == .ready ? .playing(track) : .loading(track)
       publishNowPlaying()
+    case .loading where !isTransitioning && engineItem == .loading:
+      engine.play(rate: speed.rawValue)
     default:
       break
     }
@@ -295,6 +304,7 @@ public final class PutioAudioPlayerModel {
   public func seek(to seconds: Int) {
     switch state {
     case .playing, .paused, .interrupted, .ended: break
+    case .loading where engineItem != .none: break
     case .loading, .failed: return
     }
     guard !isTransitioning, let duration = durationSeconds else { return }
@@ -363,6 +373,7 @@ public final class PutioAudioPlayerModel {
     engine.onPositionChanged = nil
     engine.onPlayingChanged = nil
     engine.stop()
+    engineItem = .none
     engine = next
     resolve = nextResolve
     isOnReceiver = onReceiver
@@ -457,6 +468,7 @@ public final class PutioAudioPlayerModel {
     requestedStartSeconds = override
     elapsedSeconds = override ?? 0
     durationSeconds = nil
+    engineItem = .none
     positionReporter?.cancel()
     positionReporter = nil
     loadStartSeconds = nil
@@ -482,19 +494,17 @@ public final class PutioAudioPlayerModel {
       elapsedSeconds = startFrom
       awaitedSeconds = startFrom > 0 ? startFrom : nil
       loadStartSeconds = awaitedSeconds
+      let plays = !holdsNextStart
+      holdsNextStart = false
+      state = plays ? .loading(track) : .paused(track)
+      engineItem = .loading
       if override != nil {
         engine.load(url: source.url, exactlyAt: startFrom)
       } else {
         engine.load(url: source.url, startFromSeconds: startFrom, rule: positionPipeline.playedRule)
       }
       learnDuration(engine.durationSeconds)
-      if holdsNextStart {
-        holdsNextStart = false
-        state = .paused(track)
-      } else {
-        engine.play(rate: speed.rawValue)
-        state = .playing(track)
-      }
+      if plays { engine.play(rate: speed.rawValue) }
       startReporting(track: track, remembers: remembers, savedSeconds: source.startFromSeconds)
       publishNowPlaying()
     } catch {
@@ -563,6 +573,16 @@ public final class PutioAudioPlayerModel {
         elapsedSeconds = startSeconds
       }
       loadStartSeconds = nil
+      engineItem = .ready
+      if case .loading(let track) = state, !isTransitioning {
+        if holdsNextStart {
+          holdsNextStart = false
+          engine.pause()
+          state = .paused(track)
+        } else {
+          state = .playing(track)
+        }
+      }
       publishNowPlaying()
     }
     engine.onPositionChanged = { [weak self] seconds in
@@ -730,4 +750,10 @@ extension PutioVideoPlaybackFailure {
     default: String(localized: "put.io is temporarily unavailable. Try again.", bundle: .module)
     }
   }
+}
+
+private enum EngineItem {
+  case none
+  case loading
+  case ready
 }

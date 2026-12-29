@@ -1,8 +1,6 @@
 import Foundation
 
-/// The account-wide privacy controls every put.io app shares
-/// (putdotio/support#95, putdotio/support#135). The copy is the
-/// legal-approved set from putdotio/support#135, word for word.
+/// Account-wide privacy controls shared by all put.io apps. Preserve the approved wording.
 public enum PutioPrivacyControls {
   public struct Control: Equatable, Sendable {
     public let title: String

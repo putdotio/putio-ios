@@ -19,14 +19,16 @@ struct SessionRootView: View {
   }
 
   var body: some View {
-    Group {
+    ZStack {
       switch runtime.session.state {
       case .unknown:
-        SessionProgressScreen(
-          title: runtime.session.isSignOutCleanupPending
-            ? String(localized: "Signing out") : String(localized: "Restoring your session"))
+        if runtime.session.isSignOutCleanupPending {
+          SessionProgressScreen(title: String(localized: "Signing out…"))
+        } else {
+          Color("MoonriseBackground").ignoresSafeArea()
+        }
       case .signingOut:
-        SessionProgressScreen(title: String(localized: "Signing out"))
+        SessionProgressScreen(title: String(localized: "Signing out…"))
       case .signedOut, .authenticating:
         // One branch keeps the welcome screen mounted under the browser
         // sheet instead of swapping in a loading screen.
@@ -44,10 +46,13 @@ struct SessionRootView: View {
       }
     }
     .background(PutioTheme.Colors.background)
+    .modifier(
+      MoonriseLaunch(
+        title: String(localized: "Restoring your session…"), session: runtime.session.state,
+        interrupted: runtime.session.isSignOutCleanupPending,
+        navigating: deepLinks.hasReceivedLink)
+    )
     .onOpenURL { deepLinks.receive($0) }
-    .onChange(of: PutioNotificationLinks.shared.pending, initial: true) {
-      if let url = PutioNotificationLinks.shared.take() { deepLinks.receive(url) }
-    }
     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
       if let url = activity.webpageURL { deepLinks.receive(url) }
     }
@@ -56,22 +61,31 @@ struct SessionRootView: View {
       PutioSupportMessenger.shared.sessionDidChange(
         state, identity: runtime.session.supportIdentity)
       deepLinks.updateSession(state)
-      if state == .signedOut(.sessionExpired) || state == .signedOut(.userSignedOut) {
-        PutioCastReceiver.remember(usesPutioReceiver: false)
+      PutioOfflineNotifications.shared.updateSession(deepLinks: deepLinks) {
+        [session = runtime.session] in
+        PutioOfflineNotifications.Session(
+          session.state, generation: session.authenticationGeneration,
+          cleanupPending: session.isSignOutCleanupPending)
       }
-      if let previousAccount = previous.account {
-        if previousAccount.id == state.account?.id { return }
-        // The root survives shell removal, including failed sign-out and expiry.
-        cast.disconnect()
-        PutioCastReceiver.remember(usesPutioReceiver: false)
-        if case .signingOut = state {
-          PutioContinueWatchingStore.clear(accountID: previousAccount.id)
-          PutioConvertedFallbacks.clear(accountID: previousAccount.id)
-          PutioAutoRotateMemory.clear(accountID: previousAccount.id)
-        }
+      if case .signingOut = state, let previousAccount = previous.account {
+        PutioContinueWatchingStore.clear(accountID: previousAccount.id)
+        PutioConvertedFallbacks.clear(accountID: previousAccount.id)
+        PutioAutoRotateMemory.clear(accountID: previousAccount.id)
       }
-      if state.account != nil {
-        cast = PutioCastControllerFactory.makeModel(runtime: runtime, scenario: scenario)
+    }
+    .onChange(
+      of: PutioCastAccount(
+        runtime.session.state, cleanupPending: runtime.session.isSignOutCleanupPending),
+      initial: true
+    ) { previous, account in
+      switch account {
+      case .restoring: break
+      case .inactive: cast.leaveAccount()
+      case .active(let id):
+        if case .active(let old) = previous, old != id { cast.leaveAccount() }
+        cast = PutioCastControllerFactory.makeModel(
+          runtime: runtime, scenario: scenario, reusing: cast.googleController)
+        cast.googleController?.restoreAccount(id)
       }
     }
     #if DEBUG
@@ -82,7 +96,7 @@ struct SessionRootView: View {
     #endif
     .overlay(alignment: .topLeading) {
       #if DEBUG
-        if scenario == .filesBrowser {
+        if scenario == .filesBrowser || scenario == .live {
           Color.clear
             .frame(width: 1, height: 1)
             .accessibilityElement()
@@ -119,13 +133,14 @@ struct SessionRootView: View {
         Group {
           if let failure = deepLinks.failure {
             PutioErrorStateView(
-              title: String(localized: "Cannot open link"), message: failure.message,
-              retryTitle: failure.canRetry ? String(localized: "Try again") : nil,
+              title: String(localized: "Can’t open link"), message: failure.message,
+              retryTitle: failure.canRetry
+                ? String(localized: "Try again", bundle: .putioCore) : nil,
               retryIdentifier: "link.retry",
               retry: failure.canRetry ? { deepLinks.retry() } : nil
             )
           } else {
-            PutioLoadingStateView(title: String(localized: "Opening link"))
+            PutioLoadingStateView(title: String(localized: "Opening link…"))
               .accessibilityIdentifier("link.loading")
           }
         }
@@ -133,7 +148,7 @@ struct SessionRootView: View {
         .navigationTitle("Open link")
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
-            Button("Close") { deepLinks.cancel() }
+            Button(String(localized: "Close", bundle: .putioCore)) { deepLinks.cancel() }
               .accessibilityIdentifier("link.close")
           }
         }

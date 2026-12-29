@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PutioCore
 import SwiftUI
+import UIKit
 
 @MainActor
 struct FilesSearchView: View {
@@ -16,6 +17,67 @@ struct FilesSearchView: View {
   let onBulkDownload: PutioBulkFileSelection?
   let offlineFiles: PutioOfflineFolderFiles?
 
+  @MainActor
+  private final class FolderPositions {
+    weak var list: UIScrollView?
+    var centers: [PutioFileID: CGFloat] = [:]
+    var pending: (id: PutioFileID, center: CGFloat, revision: UInt64)?
+
+    func reset() {
+      centers.removeAll()
+      pending = nil
+    }
+
+    func save(_ id: PutioFileID, revision: UInt64) {
+      pending = centers[id].map { (id, $0, revision) }
+    }
+
+    func restore(revision: UInt64) {
+      guard let pending, revision == pending.revision &+ 1, let list,
+        let center = centers[pending.id]
+      else { return }
+      let delta = center - pending.center
+      guard abs(delta) > 0.5 else { return }
+      let top = -list.adjustedContentInset.top
+      let bottom = list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height
+      let y = max(top, min(bottom, list.contentOffset.y + delta))
+      self.pending = nil
+      list.setContentOffset(CGPoint(x: list.contentOffset.x, y: y), animated: false)
+    }
+  }
+
+  private struct ListProbe: UIViewRepresentable {
+    let positions: FolderPositions
+
+    final class Probe: UIView {
+      weak var positions: FolderPositions?
+
+      override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil else { return }
+        var ancestor = superview
+        while let view = ancestor {
+          if let list = view as? UIScrollView {
+            positions?.list = list
+            return
+          }
+          ancestor = view.superview
+        }
+      }
+    }
+
+    func makeUIView(context: Context) -> Probe {
+      let probe = Probe()
+      probe.isHidden = true
+      probe.positions = positions
+      return probe
+    }
+
+    func updateUIView(_ view: Probe, context: Context) { view.positions = positions }
+  }
+
+  @State private var positions = FolderPositions()
+  @State private var folderPath: [PutioFolderRoute] = []
   @State private var query = ""
   @State private var filter = PutioFileSearchFilter.all
   @State private var model: PutioFileSearchModel
@@ -73,12 +135,12 @@ struct FilesSearchView: View {
   }
 
   var body: some View {
-    NavigationStack {
+    NavigationStack(path: $folderPath) {
       results
         .safeAreaInset(edge: .top, spacing: 0) {
           if model.state != .idle { filterBar }
         }
-        .navigationTitle("Search")
+        .navigationTitle(String(localized: "Search", bundle: .putioCore))
         .putioContentBackground()
         .searchable(text: $query, prompt: PutioSearchResultPresentation.prompt)
         .onSubmit(of: .search) {
@@ -141,18 +203,33 @@ struct FilesSearchView: View {
         .putioExclusiveLinkSheet($linkItem)
         .putioToast($toast)
     }
+    .onChange(of: folderPath.first?.id) { _, id in
+      if let id {
+        positions.save(id, revision: model.resultsRevision)
+        model.openingFolder(id)
+      } else if refreshRequests.revision == model.resultsRefreshRevision {
+        positions.pending = nil
+      }
+    }
+    .onChange(of: query) { positions.reset() }
+    .onChange(of: filter) { positions.reset() }
     .putioStackFilesList()
   }
 
   private var filterBar: some View {
-    ScrollView(.horizontal) {
-      HStack(spacing: PutioTheme.Spacing.space2) {
-        ForEach(PutioFileSearchFilter.allCases, id: \.self) { option in
-          filterChip(option)
+    ScrollViewReader { proxy in
+      ScrollView(.horizontal) {
+        HStack(spacing: PutioTheme.Spacing.space2) {
+          ForEach(PutioFileSearchFilter.allCases, id: \.self) { option in
+            filterChip(option)
+          }
         }
+        .padding(.horizontal, filterMargin)
+        .padding(.vertical, PutioTheme.Spacing.space2)
       }
-      .padding(.horizontal, filterMargin)
-      .padding(.vertical, PutioTheme.Spacing.space2)
+      .onChange(of: filter, initial: true) { _, selected in
+        proxy.scrollTo(selected)
+      }
     }
     .scrollIndicators(.hidden)
     .clipped()
@@ -204,11 +281,11 @@ struct FilesSearchView: View {
     switch filter {
     case .all: String(localized: "All")
     case .folders: String(localized: "Folders")
-    case .videos: String(localized: "Videos")
-    case .audio: String(localized: "Audio")
+    case .videos: String(localized: "Videos", bundle: .putioCore)
+    case .audio: String(localized: "Audio", bundle: .putioCore)
     case .images: String(localized: "Images")
     case .documents: String(localized: "Documents")
-    case .subtitles: String(localized: "Subtitles")
+    case .subtitles: String(localized: "Subtitles", bundle: .putioCore)
     }
   }
 
@@ -239,7 +316,7 @@ struct FilesSearchView: View {
       PutioErrorStateView(
         title: copy.title,
         message: copy.message,
-        retryTitle: String(localized: "Try again"),
+        retryTitle: String(localized: "Try again", bundle: .putioCore),
         retryIdentifier: "files.search-retry"
       ) {
         Task { await refresh() }
@@ -251,12 +328,8 @@ struct FilesSearchView: View {
       {
         GeometryReader { geometry in
           ScrollView {
-            let nothing = PutioSearchResultPresentation.nothingMatches(model.query)
-            PutioEmptyStateView(
-              kaomoji: nothing.copy.kaomoji ?? .shrug, title: nothing.copy.title,
-              attributedMessage: noResultsMessage(nothing.copy.message, term: nothing.term)
-            )
-            .frame(minHeight: geometry.size.height)
+            emptyResults
+              .frame(minHeight: geometry.size.height)
           }
           .scrollBounceBehavior(.always)
           .refreshable { await refresh() }
@@ -267,7 +340,7 @@ struct FilesSearchView: View {
             VStack(spacing: PutioTheme.Spacing.space2) {
               Text(failure.message)
                 .putioFont(PutioTheme.Typography.caption)
-              Button("Try again") {
+              Button(String(localized: "Try again", bundle: .putioCore)) {
                 Task { await refresh() }
               }
               .accessibilityIdentifier("files.search-retry")
@@ -293,7 +366,7 @@ struct FilesSearchView: View {
             String(localized: "Folders"), id: "folders", items: groups.folders,
             endsList: groups.files.isEmpty && page.nextCursor == nil)
           group(
-            String(localized: "Files"), id: "files", items: groups.files,
+            String(localized: "Files", bundle: .putioCore), id: "files", items: groups.files,
             endsList: page.nextCursor == nil)
           if let cursor = page.nextCursor, model.refreshFailure == nil {
             Group {
@@ -314,7 +387,7 @@ struct FilesSearchView: View {
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
               } else {
-                ProgressView("Loading more results")
+                ProgressView("Loading more results…")
                   .task(
                     id: PageRequest(
                       cursor: cursor, generation: model.generation, isSearching: model.isSearching,
@@ -327,11 +400,38 @@ struct FilesSearchView: View {
             .listRowBackground(PutioTheme.Colors.background)
           }
         }
+        .onScrollPhaseChange { _, phase in
+          if phase == .tracking || phase == .interacting { positions.pending = nil }
+        }
         .listStyle(.plain)
         .putioFilesListMargins()
         .environment(\.defaultMinListRowHeight, PutioTheme.Spacing.space0)
         .refreshable { await refresh() }
       }
+    }
+  }
+
+  @ViewBuilder
+  private var emptyResults: some View {
+    if let title = PutioSearchResultPresentation.filteredEmptyTitle(model.filter) {
+      if model.isSearching {
+        PutioLoadingStateView(
+          title: PutioSearchResultPresentation.searching, titleVisibility: .hidden)
+      } else {
+        PutioEmptyStateView(
+          kaomoji: .shrug, title: title,
+          message: PutioSearchResultPresentation.tryAllTypes,
+          actionTitle: PutioSearchResultPresentation.showAllResults,
+          actionIdentifier: "files.search-show-all"
+        ) {
+          filter = .all
+        }
+      }
+    } else {
+      let nothing = PutioSearchResultPresentation.nothingMatches(model.query)
+      PutioEmptyStateView(
+        kaomoji: nothing.copy.kaomoji ?? .shrug, title: nothing.copy.title,
+        attributedMessage: noResultsMessage(nothing.copy.message, term: nothing.term))
     }
   }
 
@@ -399,6 +499,14 @@ struct FilesSearchView: View {
     let row = Group {
       if let route = presentation.folderRoute {
         NavigationLink(value: route) { PutioFileRow(rowModel(item)) }
+          .onGeometryChange(for: CGFloat.self) {
+            $0.frame(in: .global).midY
+          } action: { center in
+            positions.centers[item.id] = center
+            if positions.pending?.id == item.id {
+              positions.restore(revision: model.resultsRevision)
+            }
+          }
       } else if let route = presentation.fileRoute {
         Button {
           onFileSelected(route)
@@ -414,6 +522,11 @@ struct FilesSearchView: View {
     .putioCompactFilesRowPitch()
     .listRowBackground(PutioTheme.Colors.background)
     .background {
+      if item.kind == .folder {
+        ListProbe(positions: positions)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
       if let file = share.presented(for: item.id) {
         PutioShareSheetAnchor(file: file, name: item.name, model: share)
       }
@@ -512,7 +625,9 @@ struct FilesSearchView: View {
       case .retryable:
         toast = PutioToast(
           PutioScreenErrorKind.failed.title,
-          action: PutioToast.Action(String(localized: "Try again")) { startShare(item) })
+          action: PutioToast.Action(String(localized: "Try again", bundle: .putioCore)) {
+            startShare(item)
+          })
       case .final:
         toast = PutioToast(PutioScreenErrorKind.failed.title)
       }
@@ -520,7 +635,7 @@ struct FilesSearchView: View {
     guard fetching else { return }
     let preparing = PutioToast(
       String(localized: "Preparing…"),
-      action: PutioToast.Action(String(localized: "Cancel")) { share.cancel() },
+      action: PutioToast.Action(String(localized: "Cancel", bundle: .putioCore)) { share.cancel() },
       staysUntilDismissed: true)
     toast = preparing
     preparingToast = preparing.id

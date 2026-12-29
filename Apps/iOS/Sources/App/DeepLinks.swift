@@ -18,11 +18,16 @@ enum PutioDeepLink: Equatable {
 
   static func parse(_ url: URL) -> Self? {
     guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-      let scheme = components.scheme?.lowercased(), ["putio", "https"].contains(scheme)
+      let scheme = components.scheme?.lowercased()
     else { return nil }
     let host = components.host?.lowercased() ?? ""
     let ownedHost = host == "put.io" || host.hasSuffix(".put.io")
-    guard scheme == "putio" || ownedHost, host != "auth" else { return nil }
+    let vlcReturn = scheme == PutioVLCHandoff.returnScheme
+    let developmentLink = scheme == "putio-dev" && Bundle.main.bundleIdentifier == "io.put.dev.ios"
+    guard scheme == "putio" || developmentLink || (scheme == "https" && ownedHost) || vlcReturn,
+      host != "auth"
+    else { return nil }
+    if vlcReturn && (!host.isEmpty || !components.path.hasPrefix("/files/")) { return nil }
     guard components.user == nil, components.password == nil, components.port == nil,
       components.fragment == nil, components.percentEncodedPath == components.path,
       components.percentEncodedHost == components.host
@@ -87,11 +92,12 @@ enum PutioDeepLinkFailure: Error, Equatable {
 
   var message: String {
     switch self {
-    case .unavailable: String(localized: "This link cannot be opened in this app yet.")
+    case .unavailable: String(localized: "This link can’t be opened in this app yet.")
     case .historyDisabled: String(localized: "History is turned off in your account settings.")
-    case .missingFile: String(localized: "This item could not be found.")
-    case .connection: String(localized: "Check your connection and try again.")
-    case .invalidResponse: String(localized: "put.io returned an invalid response. Try again.")
+    case .missingFile: String(localized: "This item couldn’t be found.")
+    case .connection: String(localized: "Check your connection and try again.", bundle: .putioCore)
+    case .invalidResponse:
+      String(localized: "put.io returned an invalid response. Try again.", bundle: .putioCore)
     }
   }
 

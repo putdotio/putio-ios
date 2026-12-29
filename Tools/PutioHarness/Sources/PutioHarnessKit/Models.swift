@@ -121,30 +121,35 @@ public enum CaptureScenario: String, CaseIterable, Equatable, Sendable {
 }
 
 public enum JourneyScenario: String, CaseIterable, Equatable, Sendable {
+  case localFiles = "local-files"
   case filesBrowser = "files-browser"
   case deviceSignIn = "device-sign-in"
   case liveFilesBrowser = "live-files-browser"
+  case liveDownloads = "live-downloads"
   case liveDeviceSignIn = "live-device-sign-in"
 
   var fixtureSet: String {
     switch self {
+    case .localFiles: "putemu-local-files-v1"
     case .filesBrowser: "seeded-runtime-loop-v5"
     case .deviceSignIn: "seeded-device-sign-in-v4"
     case .liveFilesBrowser: "live-devs-auto-fixture-folder-v1"
+    case .liveDownloads: "live-devs-auto-downloads-v1"
     case .liveDeviceSignIn: "live-devs-auto-device-code-v1"
     }
   }
 
-  public var platform: HarnessPlatform {
+  public var platforms: [HarnessPlatform] {
     switch self {
-    case .filesBrowser, .liveFilesBrowser: .ios
-    case .deviceSignIn, .liveDeviceSignIn: .tvos
+    case .localFiles: [.ios, .tvos]
+    case .filesBrowser, .liveFilesBrowser, .liveDownloads: [.ios]
+    case .deviceSignIn, .liveDeviceSignIn: [.tvos]
     }
   }
 
   /// Live scenarios sign in to the devs-auto account; the rest are seeded.
   public var isLive: Bool {
-    self == .liveFilesBrowser || self == .liveDeviceSignIn
+    self == .liveFilesBrowser || self == .liveDownloads || self == .liveDeviceSignIn
   }
 }
 
@@ -378,6 +383,30 @@ enum LiveFilesJourneyContract {
     "live-signed-in", "live-fixture-folder", "live-preview", "live-authorized-apps",
     "live-signed-out",
   ]
+}
+
+enum LiveDownloadsJourneyContract {
+  static let testIdentifier =
+    "PutioUITests/LiveDownloadsJourneyTests/testDownloadsPlayOfflineAndASharedFileCopies"
+  static let attachmentNames = [
+    "live-downloads-signed-in", "live-downloads-finished", "live-downloads-info",
+    "live-downloads-offline-list", "live-downloads-offline-video",
+    "live-downloads-offline-audio", "live-downloads-offline-direct-play",
+    "live-downloads-copied", "live-downloads-signed-out",
+  ]
+  static let resultsAttachmentName = "live-downloads-results"
+  static let multiAudioVideo = ["playback-method-proof-1609", "qa1609-1794499787-5-multi.mkv"]
+  static let mp3 = ["test-files", "audio", "music", "smoke.mp3"]
+  static let flac = ["Demo Library", "Static Bloom – Main Theme.flac"]
+  static let sharedRootID = -2
+  static let sharedFile = "putio-typescript-sdk-shared-friend-fixture.txt"
+  static let videoEnvironment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_VIDEO_PATH"
+  static let videoBytesEnvironment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_VIDEO_BYTES"
+  static let mp3Environment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_MP3_PATH"
+  static let flacEnvironment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_FLAC_PATH"
+  static let sharedEnvironment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_SHARED_PATH"
+  static let sharedNameEnvironment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_SHARED_NAME"
+  static let sharedBytesEnvironment = "TEST_RUNNER_PUTIO_HARNESS_LIVE_SHARED_BYTES"
 }
 
 enum LiveDeviceSignInJourneyContract {
@@ -691,6 +720,7 @@ enum BoardCaptureContract {
       BoardCapture("rd-ios-45-search-start", .iphone, "testSearchStart"),
       BoardCapture("rd-ios-50-ipad-search", .ipad, "testSearch"),
       BoardCapture("rd-ios-28-search-none", .iphone, "testSearchNone"),
+      BoardCapture("rd-ios-search-filtered-empty", .iphone, "testSearchFilteredEmpty"),
       BoardCapture("rd-ios-46-search-failed", .iphone, "testSearchFailed"),
       BoardCapture("rd-ios-47-search-more-failed", .iphone, "testSearchMoreFailed"),
       BoardCapture("rd-ios-71-search-long-query", .iphone, "testSearchLongQuery"),
@@ -821,7 +851,7 @@ enum BoardCaptureContract {
         "duo-downloads-selection", .duoOpen, "testDownloadsDetail",
         environment: ["PUTIO_DOWNLOADS_DETAIL": "duo-selection"]),
       BoardCapture(
-        "rd-ios-dl-27-duo-folded", .duoFolded, "testDownloadsFixture",
+        "rd-ios-dl-30-duo-folded", .duoFolded, "testDownloadsFixture",
         environment: ["PUTIO_DOWNLOADS_FIXTURE": "list"]),
       BoardCapture(
         "ipad-downloads-long-press", .ipad, "testDownloadsMenu", screenBase: false,
@@ -876,7 +906,7 @@ enum BoardCaptureContract {
       BoardCapture("rd-ios-pv-11-trashed", .iphone, "testPreviewTrashed"),
       BoardCapture("rd-ios-pv-18-more-trash-off", .iphone, "testPreviewMoreTrashOff"),
       BoardCapture("rd-ios-pv-19-delete-confirm", .iphone, "testPreviewDeleteConfirm"),
-      BoardCapture("rd-ios-pv-17-duo-folded-image", .duoFolded, "testDuoPreviewImage"),
+      BoardCapture("rd-ios-pv-22-duo-folded-image", .duoFolded, "testDuoPreviewImage"),
       BoardCapture("rd-ios-pv-16-duo-image", .duoOpen, "testDuoPreviewImage"),
       BoardCapture("rd-ios-pv-14-ipad-image", .ipad, "testIPadPreviewImage"),
       BoardCapture("rd-ios-pv-15-ipad-pdf", .ipad, "testIPadPreviewDocument"),
@@ -1654,6 +1684,14 @@ enum BrowserJourneyContract {
       "account-rating", "AccountJourneyTests/testRatingAndContactLinksOpenOnlyAfterExplicitTaps",
       attachmentNames: ["runtime-account-rating"], timeAllowance: 120),
     JourneyPreflight(
+      "sign-out-interrupted",
+      "AccountJourneyTests/testInterruptedDownloadRemovalFinishesOnOfflineLaunch",
+      attachmentNames: [
+        "runtime-removal-unsaved", "runtime-removal-retry", "runtime-removal-interrupted",
+        "runtime-removal-offline",
+        "runtime-removal-recovered",
+      ], timeAllowance: 180),
+    JourneyPreflight(
       "sign-out-downloads",
       "AccountJourneyTests/testSignOutKeepsOrRemovesDownloadsAndDismissChangesNothing",
       attachmentNames: ["runtime-sign-out-downloads", "runtime-sign-out-no-downloads"],
@@ -1713,6 +1751,14 @@ enum BrowserJourneyContract {
         "runtime-downloads-remove",
       ],
       timeAllowance: 180),
+    JourneyPreflight(
+      "download-retry", "PlaybackErrorsJourneyTests/testRetryDownloadedVideo",
+      attachmentNames: ["runtime-download-retry-offline", "runtime-download-retry-online"],
+      timeAllowance: 120),
+    JourneyPreflight(
+      "original-retry", "PlaybackErrorsJourneyTests/testRetryDownloadedOriginalAtLargeText",
+      attachmentNames: ["runtime-original-retry-offline", "runtime-original-retry-online"],
+      timeAllowance: 120),
     JourneyPreflight(
       "downloads-offline", "DownloadsJourneyTests/testDownloadsTabWorksOffline",
       attachmentNames: ["runtime-downloads-offline"], timeAllowance: 120),
@@ -1838,6 +1884,7 @@ enum BrowserJourneyContract {
       "deep-links", "DeepLinkJourneyTests/testColdWarmAndSignedOutLinksUseExistingScreens",
       attachmentNames: [
         "runtime-deep-link-loading", "runtime-deep-link-error", "runtime-deep-link-folder",
+        "runtime-deep-link-restoring", "runtime-deep-link-restored",
       ],
       timeAllowance: 180),
     JourneyPreflight(
@@ -1952,12 +1999,35 @@ enum BrowserJourneyContract {
       ],
       timeAllowance: 240),
     JourneyPreflight(
+      "search-return-matching",
+      "DeepSearchReturnJourneyTests/testReturnAfterMatchingFolderCreation",
+      attachmentNames: [
+        "matching-deep-before", "matching-deep-control", "matching-deep-after",
+        "matching-deep-fresh",
+      ],
+      timeAllowance: 180),
+    JourneyPreflight(
+      "search-return-unrelated",
+      "DeepSearchReturnJourneyTests/testReturnAfterUnrelatedFolderCreation",
+      attachmentNames: [
+        "unrelated-deep-before", "unrelated-deep-control", "unrelated-deep-after",
+        "unrelated-deep-fresh",
+      ],
+      timeAllowance: 180),
+    JourneyPreflight(
       "search-restoration",
       "FilesBrowserJourneyTests/testSearchPaginationRetryAndFolderRestoration",
       attachmentNames: ["runtime-search-results"], timeAllowance: 180),
     JourneyPreflight(
       "search-filters", "FilesBrowserJourneyTests/testSearchFiltersGroupsAndResultMenu",
       attachmentNames: ["runtime-search-grouped"], timeAllowance: 120),
+    JourneyPreflight(
+      "search-filtered-empty", "FilteredSearchJourneyTests/testShowAllResultsKeepsQuery",
+      attachmentNames: ["runtime-search-filtered-empty", "runtime-search-all-results"],
+      timeAllowance: 120),
+    JourneyPreflight(
+      "search-filtered-retry",
+      "FilteredSearchJourneyTests/testFilterFailureRetriesBeforeOfferingAllResults"),
     JourneyPreflight(
       "search-states", "FilesBrowserJourneyTests/testSearchEmptyAndFailureStates",
       attachmentNames: [
@@ -2126,6 +2196,10 @@ enum BrowserJourneyContract {
       "inactive-playback",
       "InactiveAccountJourneyTests/testPlaybackOnAnInactiveAccountShowsTheAccountNotice",
       attachmentNames: ["runtime-inactive-playback"], timeAllowance: 90),
+    JourneyPreflight(
+      "inactive-corrupt-download",
+      "InactiveAccountJourneyTests/testACorruptDownloadOnAnInactiveAccountKeepsTryAgain",
+      attachmentNames: ["runtime-inactive-corrupt-download"], timeAllowance: 90),
     JourneyPreflight(
       "inactive-family",
       "InactiveAccountJourneyTests/testFamilyMemberSeesTheFamilyPlanNoticeWithoutADate"),

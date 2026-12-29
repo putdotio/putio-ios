@@ -10,7 +10,7 @@ struct AccountView: View {
   let openDestination: AccountDestination?
   @Environment(\.openURL) private var openURL
   @Environment(\.locale) private var locale
-  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @State private var signOutFailure: PutioToast?
   @State private var signOutDownloadedBytes: Int64?
   @State private var confirmAlert: PutioConfirmAlert?
   @State private var saveFailures = PutioSettingSaveFailures()
@@ -29,6 +29,7 @@ struct AccountView: View {
         }
     }
     .putioSettingSaveFailures(saveFailures)
+    .putioToast($signOutFailure)
   }
 
   private var settingsList: some View {
@@ -52,12 +53,12 @@ struct AccountView: View {
     AccountProfileHeader(account: account)
     Group {
       storageSection
-      PutioSettingsSection(String(localized: "Library")) {
+      PutioSettingsSection(String(localized: "Library", bundle: .putioCore)) {
         row(String(localized: "Exclusive links"), icon: .link, opens: .publicLinks)
           .accessibilityIdentifier("account.public-links")
         if account.trashEnabled {
           row(
-            String(localized: "Trash"), icon: .trash,
+            String(localized: "Trash", bundle: .putioCore), icon: .trash,
             value: PutioFileRowModel.sizeText(bytes: account.trashSizeBytes),
             valueStyle: .measurement, opens: .trash
           )
@@ -67,7 +68,7 @@ struct AccountView: View {
       switch settingsState {
       case .loading:
         AccountUntitledSection {
-          PutioSettingsLoadingRow(String(localized: "Loading account settings"))
+          PutioSettingsLoadingRow(String(localized: "Loading account settings…"))
             .accessibilityIdentifier("account.settings-loading")
         }
         downloadsSection
@@ -124,7 +125,7 @@ struct AccountView: View {
   }
 
   private var signOutRow: some View {
-    PutioDestructiveRow(String(localized: "Sign out"), alignment: .center) {
+    PutioDestructiveRow(String(localized: "Sign out", bundle: .putioCore), alignment: .center) {
       askToSignOut()
     }
     .accessibilityIdentifier("auth.sign-out")
@@ -136,24 +137,22 @@ struct AccountView: View {
       titleVisibility: .visible,
       presenting: signOutDownloadedBytes
     ) { _ in
-      Button(signOutPrompt.confirmTitle, role: .destructive) {
+      Button(String(localized: "Keep downloads", bundle: .putioCore)) {
         signOut(removingDownloads: false)
       }
       .accessibilityIdentifier("auth.sign-out-confirm")
-      Button(role: .destructive) {
+      Button(String(localized: "Remove downloads", bundle: .putioCore), role: .destructive) {
         signOut(removingDownloads: true)
-      } label: {
-        Text(signOutPrompt.removeDownloadsTitle(downloadedBytes: downloads.storedBytes))
       }
       .accessibilityIdentifier("auth.sign-out-remove-downloads")
-      Button("Cancel", role: .cancel) {}
-    } message: { _ in
-      Text(signOutPrompt.message(downloadedBytes: downloads.storedBytes))
+      Button(String(localized: "Cancel", bundle: .putioCore), role: .cancel) {}
+    } message: { bytes in
+      Text(signOutPrompt.message(downloadedBytes: bytes, locale: locale))
     }
   }
 
   private var signOutPrompt: PutioSignOutPrompt {
-    PutioSignOutPrompt(device: .current, sizeInMessage: dynamicTypeSize >= .xxLarge)
+    PutioSignOutPrompt(device: .current)
   }
 
   private func askToSignOut() {
@@ -171,9 +170,27 @@ struct AccountView: View {
 
   private func signOut(removingDownloads: Bool) {
     signOutDownloadedBytes = nil
-    if removingDownloads { downloads.purgeAccountStorage() }
-    PutioFilesNavigationRestoration().clear(accountID: account.id)
-    Task { await runtime.session.signOut() }
+    let session = runtime.session
+    let generation = session.authenticationGeneration
+    let accountID = account.id
+    Task {
+      guard session.authenticationGeneration == generation else { return }
+      if removingDownloads {
+        do {
+          try await session.signOutRemovingDownloads(accountID: accountID, generation: generation) {
+            downloads.stopForRemoval()
+          }
+        } catch {
+          guard session.authenticationGeneration == generation else { return }
+          signOutFailure = PutioToast(
+            String(localized: "Couldn’t save your choice. Try again.", bundle: .putioCore),
+            icon: .warning, width: .fit)
+        }
+      } else {
+        PutioFilesNavigationRestoration().clear(accountID: accountID)
+        await session.signOut()
+      }
+    }
   }
 
   private var storageSection: some View {
@@ -214,9 +231,9 @@ struct AccountView: View {
   }
 
   private var filesSection: some View {
-    PutioSettingsSection(String(localized: "Files")) {
+    PutioSettingsSection(String(localized: "Files", bundle: .putioCore)) {
       PutioMenuRow(
-        String(localized: "Default sort order"),
+        String(localized: "Default sort order", bundle: .putioCore),
         icon: .sortAscending,
         selection: preferences.account?.defaultSort,
         save: { sort in
@@ -233,7 +250,7 @@ struct AccountView: View {
       .id(AccountSettingRow.defaultSort)
       .accessibilityIdentifier("settings.default-sort")
       PutioToggleRow(
-        title: String(localized: "Move deleted files to trash"), icon: .trash,
+        title: String(localized: "Move deleted files to trash", bundle: .putioCore), icon: .trash,
         isOn: trashEnabled
       )
       .disabled(settingsLocked)
@@ -250,9 +267,10 @@ struct AccountView: View {
   }
 
   private var playbackSection: some View {
-    PutioSettingsSection(String(localized: "Playback")) {
+    PutioSettingsSection(String(localized: "Playback", bundle: .putioCore)) {
       PutioToggleRow(
-        title: String(localized: "Resume where you left off"), icon: .playCircle,
+        title: String(localized: "Resume where you left off", bundle: .putioCore),
+        icon: .playCircle,
         isOn: resumeEnabled
       )
       .disabled(settingsLocked)
@@ -294,9 +312,9 @@ struct AccountView: View {
   }
 
   private var subtitlesSection: some View {
-    PutioSettingsSection(String(localized: "Subtitles")) {
+    PutioSettingsSection(String(localized: "Subtitles", bundle: .putioCore)) {
       PutioToggleRow(
-        String(localized: "Show subtitles"), icon: .closedCaptioning,
+        String(localized: "Show subtitles", bundle: .putioCore), icon: .closedCaptioning,
         isOn: !(preferences.account ?? account).hideSubtitles
       ) { show in
         try await commit(.showSubtitles, .showSubtitles(show))
@@ -306,7 +324,7 @@ struct AccountView: View {
       .accessibilityIdentifier("playback-settings.subtitles")
       if !(preferences.account ?? account).hideSubtitles {
         PutioToggleRow(
-          String(localized: "Pick matching subtitles"), icon: .listChecks,
+          String(localized: "Pick matching subtitles", bundle: .putioCore), icon: .listChecks,
           isOn: !(preferences.account ?? account).dontAutoSelectSubtitles
         ) { pick in
           try await commit(.pickMatchingSubtitles, .dontAutoSelectSubtitles(!pick))
@@ -330,9 +348,10 @@ struct AccountView: View {
   }
 
   private var privacySection: some View {
-    PutioSettingsSection(String(localized: "Privacy")) {
+    PutioSettingsSection(String(localized: "Privacy", bundle: .putioCore)) {
       PutioToggleRow(
-        title: String(localized: "Keep account history"), icon: .clockCounterClockwise,
+        title: String(localized: "Keep account history", bundle: .putioCore),
+        icon: .clockCounterClockwise,
         isOn: historyEnabled
       )
       .disabled(settingsLocked)
@@ -354,7 +373,9 @@ struct AccountView: View {
         .accessibilityIdentifier("security.link-device")
       PutioLinkRow(
         String(localized: "Two-factor authentication"), icon: .lockKey,
-        value: account.twoFactorEnabled ? String(localized: "On") : String(localized: "Off")
+        value: account.twoFactorEnabled
+          ? String(localized: "On", bundle: .putioCore)
+          : String(localized: "Off", bundle: .putioCore)
       ) {
         openURL(PutioAccountWeb.securityURL)
       }
@@ -363,13 +384,14 @@ struct AccountView: View {
   }
 
   private var aboutSection: some View {
-    PutioSettingsSection(String(localized: "About")) {
+    PutioSettingsSection(String(localized: "About", bundle: .putioCore)) {
       row(
-        String(localized: "App info"), icon: .info, value: PutioAppInfo.shortVersion(),
+        String(localized: "App info", bundle: .putioCore), icon: .info,
+        value: PutioAppInfo.shortVersion(),
         valueStyle: .measurement, opens: .appInfo
       )
       .accessibilityIdentifier("account.about")
-      PutioLinkRow(String(localized: "Privacy policy"), icon: .fileText) {
+      PutioLinkRow(String(localized: "Privacy policy", bundle: .putioCore), icon: .fileText) {
         openURL(PutioPrivacyControls.privacyPolicyURL)
       }
       .accessibilityIdentifier("account.privacy-policy")
@@ -482,7 +504,7 @@ struct PutioPlaybackConfigRows: View {
     if appConfig.config != nil {
       if appConfig.offersAutoplay(suggestsNextVideo: suggestsNextVideo) {
         PutioToggleRow(
-          String(localized: "Autoplay next video"), icon: .skipForward,
+          String(localized: "Autoplay next video", bundle: .putioCore), icon: .skipForward,
           isOn: appConfig.autoplayNextVideo
         ) { enabled in
           try await commit(.autoplayNextVideo(enabled)) {
@@ -538,7 +560,7 @@ private struct AccountListStyle: ViewModifier {
       .listStyle(.insetGrouped)
       .listSectionSpacing(PutioTheme.Spacing.space1)
       .environment(\.defaultMinListHeaderHeight, PutioTheme.Spacing.space0)
-      .navigationTitle("Account")
+      .navigationTitle(String(localized: "Account", bundle: .putioCore))
       .putioFont(PutioTheme.Typography.body)
       .putioContentBackground()
       .task { await preferences.loadSettingsIfNeeded() }

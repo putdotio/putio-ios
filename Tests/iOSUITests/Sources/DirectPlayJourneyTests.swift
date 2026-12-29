@@ -58,22 +58,35 @@ final class DirectPlayJourneyTests: XCTestCase {
     waitForOriginal()
     let audio = element("video.audio-language")
     let subtitle = element("video.subtitle")
-    XCTAssertTrue(waitForValue(audio, "en"), "audio: \(audio.value ?? "")")
-    XCTAssertTrue(keepsValue(subtitle, "en"), "subtitle: \(subtitle.value ?? "")")
     let position = element("video.current-position")
     XCTAssertTrue(
       waitFor(NSPredicate(format: "value.intValue >= 2"), position, timeout: 15),
       "the original is not playing: \(position.value ?? "")")
     let playPause = element("video.play-pause")
     app.setVideoPlaying(false, with: playPause)
+    XCTAssertTrue(waitForValue(audio, "en"), "audio: \(audio.value ?? "")")
+    XCTAssertTrue(keepsValue(subtitle, "en"), "subtitle: \(subtitle.value ?? "")")
     let audioChip = element("video.chip.audio")
     XCTAssertTrue(waitForLabel(audioChip, "Audio: English"), audioChip.label)
     XCTAssertTrue(app.videoClose.exists)
-    XCTAssertFalse(
-      element("video.airplay").exists, "AirPlay shows on the engine's software route")
+    let route = try XCTUnwrap(element("video.direct-route").value as? String)
+    XCTAssertTrue(["software", "loopback"].contains(route), "unexpected route: \(route)")
+    XCTAssertEqual(element("video.airplay").exists, route == "loopback", "route: \(route)")
     screenshot("runtime-direct-play-controls")
 
-    let before = Int(position.value as? String ?? "") ?? 0
+    var before = try XCTUnwrap((position.value as? String).flatMap(Int.init))
+    // Leave room for a ten-second seek and a resume below the short fixture's played threshold.
+    for _ in 0..<3 {
+      if before < 10 { break }
+      let back = element("video.skip-back")
+      app.revealVideoControls(showing: back)
+      back.tap()
+      XCTAssertTrue(
+        waitFor(NSPredicate(format: "value.intValue <= %d", before - 9), position, timeout: 10),
+        "the backward seek did not land: \(position.value ?? "")")
+      before = try XCTUnwrap((position.value as? String).flatMap(Int.init))
+    }
+    XCTAssertLessThan(before, 10)
     app.revealVideoControls(showing: element("video.skip-forward"))
     element("video.skip-forward").tap()
     XCTAssertTrue(
@@ -97,8 +110,8 @@ final class DirectPlayJourneyTests: XCTestCase {
     let subtitlesChip = element("video.chip.subtitles")
     pickSubtitle(app.buttons["video.subtitles.off"], showing: subtitlesChip)
     XCTAssertTrue(waitForValue(subtitle, "off"), "subtitle: \(subtitle.value ?? "")")
-    let saved = Int(position.value as? String ?? "") ?? 0
-    XCTAssertGreaterThan(saved, 0)
+    let saved = try XCTUnwrap((position.value as? String).flatMap(Int.init))
+    XCTAssertGreaterThanOrEqual(saved, before + 9, "audio switch lost the seek on \(route)")
     app.closeVideo()
 
     openVideo(startingOver: false)
@@ -110,8 +123,8 @@ final class DirectPlayJourneyTests: XCTestCase {
     XCTAssertTrue(
       waitFor(NSPredicate(format: "value.intValue >= %d", resumedAt), position, timeout: 10),
       "playback did not start at the saved position: \(position.value ?? "")")
-    XCTAssertTrue(keepsValue(subtitle, "off"), "Off was not remembered: \(subtitle.value ?? "")")
     app.setVideoPlaying(false, with: playPause)
+    XCTAssertTrue(keepsValue(subtitle, "off"), "Off was not remembered: \(subtitle.value ?? "")")
     XCTAssertTrue(waitForLabel(subtitlesChip, "Subtitles: Off"), subtitlesChip.label)
     let turkishSubtitle = app.buttons.matching(
       NSPredicate(
@@ -152,18 +165,21 @@ final class DirectPlayJourneyTests: XCTestCase {
     video.press(forDuration: 1)
   }
 
-  private func openVideo(startingOver: Bool, retryingSeededFailure: Bool = false) {
+  private func openVideo(
+    startingOver: Bool, retryingSeededFailure: Bool = false,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
     app.showTabBar()
     app.buttons["Files"].tap()
     let video = element("files.item.412")
-    XCTAssertTrue(video.appears(within: 10))
+    XCTAssertTrue(video.appears(within: 10), file: file, line: line)
     video.tap()
-    app.answerResumePrompt(startingOver: startingOver)
+    app.answerResumePrompt(startingOver: startingOver, file: file, line: line)
     if retryingSeededFailure {
-      XCTAssertTrue(element("video.error").appears(within: 10))
+      XCTAssertTrue(element("video.error").appears(within: 10), file: file, line: line)
       app.buttons["Try again"].tap()
     }
-    XCTAssertTrue(element("video.ready").appears(within: 30))
+    XCTAssertTrue(element("video.ready").appears(within: 30), file: file, line: line)
   }
 
   private func startOverIfAsked() {

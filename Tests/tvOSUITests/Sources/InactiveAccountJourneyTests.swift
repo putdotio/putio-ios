@@ -1,7 +1,7 @@
 import XCTest
 
-final class InactiveAccountJourneyTests: XCTestCase {
-  private var app: XCUIApplication!
+final class InactiveAccountJourneyTests: XCTestCase, TVFocusDriving {
+  var app: XCUIApplication!
   private let remote = XCUIRemote.shared
 
   override func setUp() {
@@ -122,12 +122,6 @@ final class InactiveAccountJourneyTests: XCTestCase {
     app.descendants(matching: .any).matching(identifier: identifier).firstMatch
   }
 
-  private func hasFocus(_ identifier: String) -> Bool {
-    app.descendants(matching: .any)
-      .matching(NSPredicate(format: "identifier == %@ AND hasFocus == true", identifier))
-      .firstMatch.exists
-  }
-
   private func focus(_ identifier: String) -> Bool {
     for direction in [XCUIRemote.Button.down, .up] {
       for _ in 0..<12 {
@@ -136,15 +130,6 @@ final class InactiveAccountJourneyTests: XCTestCase {
       }
     }
     return waitUntil(timeout: 1.5) { self.hasFocus(identifier) }
-  }
-
-  private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if condition() { return true }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-    }
-    return condition()
   }
 
   /// The app-switch snapshot fades out after the app returns, so the first

@@ -14,7 +14,7 @@ public struct PutioLoadingStateView: View {
   }
 
   public static var files: Self {
-    Self(title: String(localized: "Loading files", bundle: .putioCore), titleVisibility: .hidden)
+    Self(title: String(localized: "Loading files…", bundle: .putioCore), titleVisibility: .hidden)
   }
 
   #if os(tvOS)

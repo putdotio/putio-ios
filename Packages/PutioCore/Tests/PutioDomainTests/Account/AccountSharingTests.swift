@@ -61,7 +61,6 @@ final class ProxyChooserModelTests: XCTestCase {
     XCTAssertEqual(outcome, .unavailable)
     XCTAssertEqual(session.account?.routeName, "default")
     XCTAssertEqual(model.selection, "default")
-    XCTAssertFalse(model.isRequestConfirmed)
   }
 
   func testChoosingTheCurrentRouteSavesNothing() async {
@@ -79,9 +78,7 @@ final class ProxyChooserModelTests: XCTestCase {
     XCTAssertEqual(saves, 0)
   }
 
-  /// A save whose account reload fails leaves the account stale; the chosen
-  /// route is confirmed only after the retry refreshes it.
-  func testTheRequestIsConfirmedOnlyOnceTheAccountShowsItAndIsFresh() async {
+  func testAnUnconfirmedRouteSaveSettlesOnRetry() async {
     var fixture: ProxySessionFixture?
     let (model, session) = makeModel(
       route: "default", routes: routes,
@@ -99,11 +96,13 @@ final class ProxyChooserModelTests: XCTestCase {
 
     let outcome = await model.select("London")
     XCTAssertEqual(outcome, .savedUnconfirmed)
-    XCTAssertEqual(model.requestedRoute, "London")
-    XCTAssertFalse(model.isRequestConfirmed)
+    XCTAssertEqual(model.selection, "London")
+    XCTAssertTrue(model.preferences.isStale)
 
     await model.retry()
-    XCTAssertTrue(model.isRequestConfirmed)
+    XCTAssertFalse(model.preferences.isStale)
+    XCTAssertFalse(model.preferences.isBusy)
+    XCTAssertEqual(model.selection, "London")
   }
 
   private func makeModel(
@@ -163,7 +162,7 @@ final class AccountPreferencesStatusTests: XCTestCase {
         isStale: { stale }, isUpdating: { false }))
 
     XCTAssertEqual(
-      model.statusMessage, "Account settings could not be confirmed. Refresh to continue.")
+      model.statusMessage, "Account settings couldn’t be confirmed. Refresh to continue.")
     XCTAssertEqual(model.retryTitle, "Refresh account")
 
     await model.retry()
@@ -244,20 +243,13 @@ final class AccountConfirmationTests: XCTestCase {
     XCTAssertTrue(pad.message.contains("this iPad"))
   }
 
-  func testTheDownloadSizeMovesIntoTheMessageAtLargeTextSizes() {
-    let locale = Locale(identifier: "en_US")
-    let compact = PutioSignOutPrompt(device: .iPhone, sizeInMessage: false)
+  func testSignOutAsksAboutTheFormattedSize() {
+    let prompt = PutioSignOutPrompt(device: .iPhone)
+    let message = prompt.message(
+      downloadedBytes: 4_400_000_000, locale: Locale(identifier: "en_US"))
     XCTAssertEqual(
-      compact.message(downloadedBytes: 2_000_000_000, locale: locale), compact.message)
-    XCTAssertTrue(
-      compact.removeDownloadsTitle(downloadedBytes: 2_000_000_000, locale: locale).contains("("))
-
-    let large = PutioSignOutPrompt(device: .iPhone, sizeInMessage: true)
-    XCTAssertTrue(
-      large.message(downloadedBytes: 2_000_000_000, locale: locale).hasPrefix("Downloads use"))
-    XCTAssertEqual(
-      large.removeDownloadsTitle(downloadedBytes: 2_000_000_000, locale: locale),
-      "Sign out and remove downloads")
+      message.replacingOccurrences(of: "\u{a0}", with: " "),
+      "What would you like to do with your 4.4 GB of downloads?")
   }
 
   func testTurningOffResumeWarnsItErasesEveryPosition() {

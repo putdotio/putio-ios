@@ -8,6 +8,7 @@
     var selectedAudioLanguage: String?
     var shownSubtitleText: String?
     var shownCaption: String?
+    var directPlayRoute: String?
     var selectedSubtitle: String?
     var playbackPosition: Int?
     var playbackReachedEnd = false
@@ -23,8 +24,13 @@
           HarnessProbe("video.resume-position", "Resume position", "\(source.startFromSeconds)"))
       }
       if playerIsReady { probes.append(HarnessProbe("video.ready", "Video ready")) }
+      if let directPlayRoute {
+        probes.append(HarnessProbe("video.direct-route", "Direct play route", directPlayRoute))
+      }
       if let source {
         probes.append(HarnessProbe("video.source", "Video source", Self.sourceName(source)))
+        probes.append(
+          HarnessProbe("video.location", "Video location", source.isStored ? "file" : "remote"))
       }
       if let selectedAudioLanguage {
         probes.append(
@@ -86,6 +92,10 @@
 
     static func audioState(_ value: String) -> HarnessProbe {
       HarnessProbe("audio.state", "Audio player state", value)
+    }
+
+    static func audioElapsed(_ seconds: Int) -> HarnessProbe {
+      HarnessProbe("audio.elapsed-seconds", "Audio elapsed seconds", "\(seconds)")
     }
   }
 

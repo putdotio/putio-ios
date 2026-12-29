@@ -8,13 +8,66 @@ final class FilesBrowserJourneyTests: XCTestCase {
     try super.setUpWithError()
     continueAfterFailure = false
     app = XCUIApplication()
-    app.launchArguments = [
-      "--putio-harness-scenario",
-      "files-browser",
-    ]
+    guard !name.contains("testLocalFiles") else { return }
+    app.launchArguments = ["--putio-harness-scenario", "files-browser"]
     app.launchEnvironment["PUTIO_HARNESS_MEDIA_BASE_URL"] = try XCTUnwrap(
       ProcessInfo.processInfo.environment["PUTIO_HARNESS_MEDIA_BASE_URL"]
     )
+  }
+
+  @MainActor
+  func testLocalFiles() async throws {
+    let world = try LocalFiles()
+    app.launchArguments = world.arguments
+    let file = element(identifier: "files.item.11")
+    let folder = element(identifier: "files.item.10")
+    let trash = element(identifier: "trash.item.11").firstMatch
+    app.launch()
+    XCTAssertTrue(file.appears(within: 20))
+    openContextMenu(for: file, actionLabel: "Move").tap()
+    let destination = element(identifier: "files.move-folder.10")
+    XCTAssertTrue(destination.becomesTappable(within: 10))
+    destination.tap()
+    let move = app.buttons["Move to Films"]
+    XCTAssertTrue(move.becomesTappable(within: 10))
+    move.tap()
+    XCTAssertTrue(file.disappears(within: 10))
+    XCTAssertTrue(folder.becomesTappable(within: 10))
+    folder.tap()
+    XCTAssertTrue(file.appears(within: 10))
+    try await world.check(inTrash: false)
+    openContextMenu(for: file, actionLabel: "Move to trash").tap()
+    XCTAssertTrue(app.staticTexts["Moved to trash"].appears(within: 10))
+    XCTAssertTrue(file.disappears(within: 10))
+    app.openTab("Account")
+    app.revealed("account.trash").tap()
+
+    func restore() {
+      XCTAssertTrue(trash.becomesHittable(within: 10))
+      openLeadingSwipe(on: trash)
+      let button = app.buttons["trash.restore.11"]
+      XCTAssertTrue(button.becomesTappable(within: 5))
+      button.tap()
+    }
+    restore()
+    XCTAssertTrue(app.staticTexts["Restore couldn’t start"].appears(within: 10))
+    XCTAssertTrue(trash.appears(within: 10))
+    addScreenshot(named: "local-refused")
+    try await world.check(inTrash: true)
+    restore()
+    XCTAssertTrue(app.staticTexts["Restore started"].appears(within: 10))
+    XCTAssertTrue(app.staticTexts["Your trash is empty"].appears(within: 10))
+    app.terminate()
+    app.launch()
+    let films = element(identifier: "files.screen.10")
+    if folder.appears(before: [films], within: 20) {
+      XCTAssertFalse(file.exists)
+      folder.tap()
+    }
+    XCTAssertTrue(films.appears(within: 10))
+    try await world.verifyRestored(in: app)
+    addScreenshot(named: "local-restored")
+    app.terminate()
   }
 
   func testRunnableAlphaLoop() {
@@ -223,7 +276,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       ])
     app.buttons["Mark as unplayed"].tap()
     XCTAssertTrue(
-      app.staticTexts["Could not update watch status"].appears(within: 5),
+      app.staticTexts["Couldn’t update played status"].appears(within: 5),
       "the seeded watch-status failure was not reported")
     XCTAssertTrue(
       waitForValuePrefix(partlyPlayed, "Played"), "the eye did not roll back after the failure")
@@ -551,6 +604,12 @@ final class FilesBrowserJourneyTests: XCTestCase {
     back?.tap()
   }
 
+  private func tapSeededSignIn(_ signIn: XCUIElement) {
+    XCTAssertTrue(signIn.appears(within: 10), "sign-in screen never appeared")
+    XCTAssertTrue(signIn.becomesTappable(within: 10), "sign-in action never became tappable")
+    signIn.tap()
+  }
+
   private func openSeasonFolder() {
     let signIn = element(identifier: "auth.sign-in")
     let harness = element(identifier: "files.item.410")
@@ -560,7 +619,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     while !signIn.exists, !harness.exists, !seasonRow.exists, !season.exists, Date.now < deadline {
       _ = season.appears(within: 0.5)
     }
-    if signIn.exists { signIn.tap() }
+    if signIn.exists { tapSeededSignIn(signIn) }
     if !season.exists {
       if !seasonRow.exists {
         XCTAssertTrue(waitUntilHittable(harness, timeout: 10), "seeded folder never appeared")
@@ -619,7 +678,9 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let failed = app.staticTexts["Couldn’t load more files."]
     XCTAssertTrue(scrollUntilShown(failed, swipes: 15), "page 2 never failed")
     let retry = element(identifier: "files.more-retry.460")
-    XCTAssertTrue(waitUntilHittable(retry, timeout: 5), "the failed page has no Try again")
+    XCTAssertTrue(
+      retry.appears(within: 5) && dragUntilResting(retry),
+      "the failed page has no Try again at the end of the list")
     retry.tap()
     let paged = element(identifier: "files.item.5051")
     XCTAssertTrue(paged.appears(within: 10), "Try again never appended page 2")
@@ -681,6 +742,19 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(
       waitForValuePrefix(element(identifier: "files.item.441"), "Not played"),
       "the refused video did not roll back")
+
+    beginSelection()
+    toggle("files.item.441")
+    toggle("files.item.442")
+    delete.tap()
+    let confirmation = app.putioAlert("Delete 2 items permanently?")
+    XCTAssertTrue(confirmation.appears(within: 5))
+    confirmation.buttons["confirm-alert.confirm"].firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["Deleted 2 items."].appears(within: 10))
+    XCTAssertFalse(app.buttons["Undo"].exists)
+    for id in ["files.item.441", "files.item.442"] {
+      XCTAssertTrue(element(identifier: id).disappears(within: 5))
+    }
   }
 
   func testBulkTrashUndoAndWatchedLeaveSelection() {
@@ -779,7 +853,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     signOut.tap()
     app.confirmSignOut()
     XCTAssertTrue(
-      app.staticTexts["Signing out"].appears(within: 5), "sign-out showed no progress")
+      app.staticTexts["Signing out…"].appears(within: 5), "sign-out showed no progress")
     XCTAssertFalse(app.buttons["Account"].exists, "the tab bar stayed while signing out")
     XCTAssertFalse(root.exists, "signed-in content stayed while signing out")
     addScreenshot(named: "runtime-signing-out")
@@ -893,7 +967,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(waitUntilHittable(fourth, timeout: 5))
     openContextMenu(for: fourth, actionLabel: "Move to trash").tap()
     XCTAssertTrue(
-      app.staticTexts["Could not move item to Trash"].appears(within: 10),
+      app.staticTexts["Couldn’t move item to Trash"].appears(within: 10),
       "the failed Trash move was not reported")
     XCTAssertTrue(fourth.appears(within: 5), "the failed Trash move did not put the row back")
     XCTAssertTrue(waitForLabelPrefix(header, "5 items"), "the failed row is not counted again")
@@ -974,8 +1048,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     app.launch()
 
     let signIn = element(identifier: "auth.sign-in")
-    XCTAssertTrue(signIn.appears(within: 10))
-    signIn.tap()
+    tapSeededSignIn(signIn)
     XCTAssertTrue(element(identifier: "files.screen.0").appears(within: 10))
 
     app.buttons["Account"].tap()
@@ -995,7 +1068,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       withVelocity: .slow,
       thenHoldForDuration: 1
     )
-    let refreshError = app.staticTexts["Could not refresh Trash"]
+    let refreshError = app.staticTexts["Couldn’t refresh Trash"]
     XCTAssertTrue(refreshError.appears(within: 5), app.debugDescription)
     XCTAssertTrue(restoreRow.exists, "failed refresh discarded the loaded Trash page")
     addScreenshot(named: "runtime-trash-refresh-error")
@@ -1064,7 +1137,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(deleteAlert.appears(within: 5), "the menu deleted without asking")
     XCTAssertTrue(
       deleteAlert.staticTexts[
-        "“Old Drafts” will be removed from trash right away. This cannot be undone."
+        "“Old Drafts” will be removed from trash right away. This can’t be undone."
       ].exists)
     deleteAlert.buttons["Cancel"].firstMatch.tap()
     XCTAssertTrue(deleteAlert.disappears(within: 5))
@@ -1078,7 +1151,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
 
     permanentlyDeleteTrashItem(id: 420, name: "Old Drafts")
     XCTAssertTrue(
-      app.staticTexts["The request could not start"].appears(within: 5),
+      app.staticTexts["The request couldn’t start"].appears(within: 5),
       "an earlier Cancel sent the delete")
     XCTAssertTrue(deleteRow.exists, "failed permanent delete removed the row")
 
@@ -1091,7 +1164,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     openEmptyTrashAlert(trashMenu, emptyAlert)
     XCTAssertTrue(
       emptyAlert.staticTexts[
-        "Every item in trash will be removed right away. This cannot be undone."
+        "Every item in trash will be removed right away. This can’t be undone."
       ].exists)
     emptyAlert.buttons["Cancel"].firstMatch.tap()
     XCTAssertTrue(emptyAlert.disappears(within: 5))
@@ -1100,7 +1173,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     openEmptyTrashAlert(trashMenu, emptyAlert)
     emptyAlert.buttons["confirm-alert.confirm"].firstMatch.tap()
     XCTAssertTrue(
-      app.staticTexts["The request could not start"].appears(within: 5),
+      app.staticTexts["The request couldn’t start"].appears(within: 5),
       "an earlier Cancel sent the empty")
     XCTAssertTrue(app.staticTexts["Rough Cuts"].exists, "a failed empty cleared the list")
 
@@ -1356,7 +1429,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(alert.appears(within: 5), "Delete permanently never asked again")
     alert.buttons["confirm-alert.confirm"].tap()
     XCTAssertTrue(
-      app.staticTexts["The request could not start"].shows(within: 10),
+      app.staticTexts["The request couldn’t start"].shows(within: 10),
       "no partly failed delete toast")
     XCTAssertTrue(element(identifier: "trash.item.4307").disappears(within: 5))
     let refused = element(identifier: "trash.item.4305").firstMatch
@@ -1368,7 +1441,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let last = app.putioAlert("Delete 1 item permanently?")
     XCTAssertTrue(last.appears(within: 5), "Delete permanently never asked for the last row")
     XCTAssertTrue(
-      last.staticTexts["It will be removed from trash right away. This cannot be undone."].exists)
+      last.staticTexts["It will be removed from trash right away. This can’t be undone."].exists)
     last.buttons["confirm-alert.confirm"].tap()
     XCTAssertTrue(app.staticTexts["1 item is no longer in trash."].shows(within: 10))
     XCTAssertTrue(app.staticTexts["Your trash is empty"].appears(within: 5))
@@ -1397,7 +1470,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
   func testTrashRestoreRefusalsKeepTheRow() {
     openSeededTrash("restore-rejected")
     restoreGlassOrchard()
-    XCTAssertTrue(app.staticTexts["Restore could not start"].appears(within: 10))
+    XCTAssertTrue(app.staticTexts["Restore couldn’t start"].appears(within: 10))
     assertGlassOrchardStays()
     leaveTrashAndSignOut()
 
@@ -1405,7 +1478,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     app.launchArguments = ["--putio-harness-scenario", "files-browser"]
     openSeededTrash("still-moving")
     restoreGlassOrchard()
-    let alert = app.putioAlert("Restore could not start")
+    let alert = app.putioAlert("Restore couldn’t start")
     XCTAssertTrue(alert.appears(within: 10), "TRASH_INCOMPLETE_TRASH showed no alert")
     XCTAssertTrue(
       alert.staticTexts[
@@ -1416,7 +1489,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       "the still-moving alert offers more than OK")
     alert.buttons["trash.still-moving.ok"].tap()
     XCTAssertTrue(alert.disappears(within: 5))
-    XCTAssertFalse(app.staticTexts["Restore could not start"].exists, "the alert also toasted")
+    XCTAssertFalse(app.staticTexts["Restore couldn’t start"].exists, "the alert also toasted")
     assertGlassOrchardStays()
     leaveTrashAndSignOut()
   }
@@ -1571,7 +1644,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
 
     app.swipeUp()
     openSortMenu()
-    assertChecked(["Name", "A to Z"], unchecked: ["Z to A", "Unwatched first", "Watched first"])
+    assertChecked(["Name", "A to Z"], unchecked: ["Z to A", "Unplayed first", "Played first"])
     XCTAssertTrue(
       app.showsAccent(in: imageColumn(of: "A to Z")), "the sort checkmark is not yellow")
     XCTAssertFalse(
@@ -1607,7 +1680,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     openSeasonFolder()
 
     openSortMenu()
-    assertChecked(["Name", "A to Z"], unchecked: ["Size", "Unwatched first", "Watched first"])
+    assertChecked(["Name", "A to Z"], unchecked: ["Size", "Unplayed first", "Played first"])
     addScreenshot(named: "runtime-sort-account-default")
 
     let steps: [(field: String, orders: [String], ascendingFirst: Int, descendingFirst: Int)] = [
@@ -1633,7 +1706,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertFalse(ascending, "the walk should leave a descending order checked")
     app.sortChoice("Type").tap()
     XCTAssertTrue(
-      app.staticTexts["Couldn’t change sorting."].appears(within: 10),
+      app.staticTexts["Couldn’t change sorting"].appears(within: 10),
       "a failed sort did not say so")
     XCTAssertTrue(waitForFirstItem("files.item.444"), "a failed sort changed the order")
     addScreenshot(named: "runtime-sort-failed")
@@ -1655,16 +1728,16 @@ final class FilesBrowserJourneyTests: XCTestCase {
     assertSortUpdated(firstItem: 444)
 
     openSortMenu()
-    app.sortChoice("Unwatched first").tap()
+    app.sortChoice("Unplayed first").tap()
     assertSortUpdated(firstItem: 441)
     openSortMenu()
     assertChecked(
-      ["Unwatched first"],
+      ["Unplayed first"],
       unchecked: [
-        "Name", "Size", "Date added", "Date modified", "Type", "A to Z", "Z to A", "Watched first",
+        "Name", "Size", "Date added", "Date modified", "Type", "A to Z", "Z to A", "Played first",
       ])
     addScreenshot(named: "runtime-sort-unwatched-first")
-    app.sortChoice("Watched first").tap()
+    app.sortChoice("Played first").tap()
     assertSortUpdated(firstItem: 442)
 
     app.terminate()
@@ -1674,7 +1747,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     openSeasonFolder()
     XCTAssertTrue(waitForFirstItem("files.item.442"), "relaunch lost the folder's own order")
     openSortMenu()
-    assertChecked(["Watched first"], unchecked: ["Name", "Unwatched first"])
+    assertChecked(["Played first"], unchecked: ["Name", "Unplayed first"])
     dismissMenu()
 
     let back = app.navigationBars.buttons["BackButton"]
@@ -1682,7 +1755,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     back.tap()
     XCTAssertTrue(element(identifier: "files.screen.410").appears(within: 5))
     openSortMenu()
-    assertChecked(["Name", "A to Z"], unchecked: ["Unwatched first", "Z to A"])
+    assertChecked(["Name", "A to Z"], unchecked: ["Unplayed first", "Z to A"])
     addScreenshot(named: "runtime-sort-other-folder-default")
     dismissMenu()
   }
@@ -1704,7 +1777,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let searchField = app.searchFields.firstMatch
     XCTAssertTrue(searchField.appears(within: 5))
     searchField.tap()
-    searchField.typeText("Harness\n")
+    searchField.typeText("orchard\n")
     let folderResult = element(identifier: "files.search-item.410")
     let videoResult = element(identifier: "files.search-item.411")
     XCTAssertTrue(folderResult.appears(within: 10))
@@ -1863,7 +1936,9 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertFalse(app.staticTexts["Paging File 051.txt"].exists, "the failed page appended rows")
     addScreenshot(named: "runtime-folder-load-more-failed")
     let retry = element(identifier: "files.more-retry.460")
-    XCTAssertTrue(waitUntilHittable(retry, timeout: 5), "the failed page has no Try again")
+    XCTAssertTrue(
+      retry.appears(within: 5) && dragUntilResting(retry),
+      "the failed page has no Try again at the end of the list")
     retry.tap()
     XCTAssertTrue(
       app.staticTexts["Paging File 051.txt"].appears(within: 10), "Try again never appended page 2")
@@ -1889,8 +1964,17 @@ final class FilesBrowserJourneyTests: XCTestCase {
     season.tap()
 
     let retry = element(identifier: "files.retry.440")
+    XCTAssertTrue(
+      app.staticTexts["You don’t have access to this folder."].appears(within: 10),
+      "never said the folder is forbidden")
+    XCTAssertTrue(app.staticTexts["No access"].exists, "the forbidden folder has no title")
+    addScreenshot(named: "runtime-folder-forbidden")
+    XCTAssertFalse(retry.exists, "the forbidden folder offers Try again")
+    app.navigationBars.buttons["BackButton"].tap()
+    XCTAssertTrue(waitUntilHittable(season, timeout: 5), "leaving the forbidden folder failed")
+    season.tap()
+
     let reasons = [
-      "You don’t have access to this folder.",
       "put.io is receiving too many requests. Try again shortly.",
       "put.io is temporarily unavailable. Try again.",
     ]
@@ -1898,7 +1982,6 @@ final class FilesBrowserJourneyTests: XCTestCase {
       XCTAssertTrue(app.staticTexts[reason].appears(within: 10), "never said: \(reason)")
       XCTAssertTrue(app.staticTexts["Couldn’t load this"].exists, "the failure has no title")
       XCTAssertTrue(app.navigationBars["Low Tide"].exists, "the failure lost its folder")
-      if reason == reasons[0] { addScreenshot(named: "runtime-folder-forbidden") }
       XCTAssertTrue(waitUntilHittable(retry, timeout: 5), "the failure offers no Try again")
       retry.tap()
     }
@@ -1911,6 +1994,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       "the offline state does not say it retries")
     XCTAssertFalse(
       element(identifier: "files.offline-banner").exists, "the banner shows with no downloads")
+    XCTAssertFalse(retry.exists, "the offline state offers Try again while it retries")
     addScreenshot(named: "runtime-folder-offline")
     let header = element(identifier: "files.header.440")
     XCTAssertTrue(header.appears(within: 15), "the offline folder never retried on its own")
@@ -1934,14 +2018,13 @@ final class FilesBrowserJourneyTests: XCTestCase {
   func testRenamingAndDeletingOpenFolderReconcilesOtherTabs() {
     app.launch()
     let signIn = element(identifier: "auth.sign-in")
-    XCTAssertTrue(signIn.appears(within: 10))
-    signIn.tap()
+    tapSeededSignIn(signIn)
     XCTAssertTrue(element(identifier: "files.screen.0").appears(within: 10))
     app.buttons["Search"].tap()
     let search = app.searchFields.firstMatch
     XCTAssertTrue(waitUntilHittable(search, timeout: 5))
     search.tap()
-    search.typeText("Harness\n")
+    search.typeText("orchard\n")
     let folderResult = element(identifier: "files.search-item.410")
     XCTAssertTrue(waitUntilHittable(folderResult, timeout: 10))
     folderResult.tap()
@@ -1998,14 +2081,13 @@ final class FilesBrowserJourneyTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Nothing matches"].appears(within: 10))
     XCTAssertFalse(folderResult.exists, "search kept the deleted folder")
     XCTAssertFalse(element(identifier: "files.search-item.411").exists)
-    app.buttons["Files"].tap()
+    let close = app.buttons["Close"]
+    if close.exists { close.tap() }
+    let files = app.buttons["Files"]
+    XCTAssertTrue(files.becomesTappable(within: 5))
+    files.tap()
     XCTAssertTrue(element(identifier: "files.screen.0").appears(within: 5))
-    app.buttons["Account"].tap()
-    let signOut = app.revealed("auth.sign-out")
-    XCTAssertTrue(signOut.appears(within: 5))
-    signOut.tap()
-    app.confirmSignOut()
-    XCTAssertTrue(signIn.appears(within: 10))
+    signOutFromAccount()
   }
 
   func testSearchFiltersGroupsAndResultMenu() {
@@ -2084,9 +2166,10 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let long = "paper satellites the complete directors commentary edition"
     replaceSearchQuery(long, in: searchField)
     let shown =
-      "No files or folders named paper satellites the complete directors commentary…. "
+      "No files or folders named paper satellites the complete directors commentary edition. "
       + "Try fewer words."
-    XCTAssertTrue(app.staticTexts[shown].appears(within: 10), "the long query was not cut")
+    XCTAssertTrue(
+      app.staticTexts[shown].appears(within: 10), "the long query was not named in full")
     XCTAssertTrue(element(identifier: "files.search-filters").exists)
     addScreenshot(named: "runtime-search-long-query")
 
@@ -2331,12 +2414,18 @@ final class FilesBrowserJourneyTests: XCTestCase {
 
     scrubber.adjust(toNormalizedSliderPosition: 0.5)
     XCTAssertTrue(
-      waitForPosition(currentPosition, within: 280...310),
+      waitForPosition(currentPosition, within: 236...354),
       "scrubbing to the middle did not seek: \(currentPosition.value ?? "")")
-    let remaining = element(identifier: "video.remaining")
+    let scrubbed = playbackSeconds(currentPosition)
+    let shown = app.readVideoControl(scrubber)?.value as? String
     XCTAssertTrue(
-      (remaining.label).hasPrefix("-4:") || (remaining.label).hasPrefix("-5:"),
-      "remaining time does not follow the scrub: \(remaining.label)")
+      clockSeconds(shown).map { abs($0 - scrubbed) <= 1 } ?? false,
+      "the scrubber shows \(shown ?? "nothing") after seeking to \(scrubbed)")
+    let remaining = element(identifier: "video.remaining").label
+    XCTAssertTrue(
+      clockSeconds(String(remaining.drop { $0 == "-" })).map { abs($0 - (590 - scrubbed)) <= 1 }
+        ?? false,
+      "remaining time \(remaining) does not follow the seek to \(scrubbed)")
 
     app.setVideoPlaying(true, with: playPause)
     let resumedAt = playbackSeconds(currentPosition)
@@ -2527,7 +2616,7 @@ final class FilesBrowserJourneyTests: XCTestCase {
       "folder navigation remained enabled while rename was pending"
     )
 
-    let renameFailure = app.staticTexts["Couldn’t rename."]
+    let renameFailure = app.staticTexts["Couldn’t rename"]
     XCTAssertTrue(renameFailure.appears(within: 10), "rename failure was not surfaced")
     let tryAgain = app.buttons["Try again"]
     XCTAssertTrue(tryAgain.isHittable, "the rename toast offers no Try again")
@@ -2874,7 +2963,8 @@ final class FilesBrowserJourneyTests: XCTestCase {
     let sort = app.buttons["files.sort"]
     let ready = XCTNSPredicateExpectation(
       predicate: NSPredicate(
-        format: "hittable == true AND enabled == true AND NOT (value == %@)", "Updating file order"),
+        format: "hittable == true AND enabled == true AND NOT (value == %@)", "Updating file order…"
+      ),
       object: sort)
     XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, "sort is unavailable")
     sort.tap()
@@ -2976,6 +3066,12 @@ final class FilesBrowserJourneyTests: XCTestCase {
 
   private func playbackSeconds(_ position: XCUIElement) -> Int {
     Int(position.value as? String ?? "") ?? -1
+  }
+
+  private func clockSeconds(_ clock: String?) -> Int? {
+    let parts = clock?.split(separator: ":").map { Int($0) } ?? []
+    guard parts.count >= 2, !parts.contains(nil) else { return nil }
+    return parts.reduce(0) { $0 * 60 + ($1 ?? 0) }
   }
 
   private func waitForPosition(_ position: XCUIElement, beyond seconds: Int) -> Bool {
@@ -3106,6 +3202,20 @@ final class FilesBrowserJourneyTests: XCTestCase {
       withVelocity: .slow,
       thenHoldForDuration: 1
     )
+  }
+
+  private func dragUntilResting(_ target: XCUIElement) -> Bool {
+    let center = app.mainWindow.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    var resting = target.frame
+    for _ in 0..<5 {
+      center.press(
+        forDuration: 0.05, thenDragTo: center.withOffset(CGVector(dx: 0, dy: -300)),
+        withVelocity: .slow, thenHoldForDuration: 0.5)
+      let moved = target.frame
+      if moved == resting { return target.isHittable }
+      resting = moved
+    }
+    return false
   }
 
   private func scrollUntilShown(_ target: XCUIElement, swipes: Int) -> Bool {

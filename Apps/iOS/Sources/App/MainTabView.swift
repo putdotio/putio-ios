@@ -77,6 +77,7 @@ struct MainTabView: View {
     case pin(PutioFileID)
   }
   @State private var selectedTab: SelectedTab = .files
+  // periphery:ignore
   @State private var tabCustomization = TabViewCustomization()
   @State private var offersSidebar = false
   @State private var filesNavigation: PutioFilesNavigationRequest?
@@ -100,6 +101,7 @@ struct MainTabView: View {
   @State private var audioPlayback: PutioAudioPlaybackSession
   @State private var miniPlayerPlacement = PutioAudioMiniPlayerPlacement()
   @State private var presentedPreview: PutioPreviewPresentation?
+  // periphery:ignore
   @State private var previewToast: PutioToast?
   #if DEBUG
     @State private var harnessPreviewRequests = HarnessPreviewRequests()
@@ -130,7 +132,7 @@ struct MainTabView: View {
           .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
       } label: {
         Label {
-          Text("Files")
+          Text("Files", bundle: .putioCore)
         } icon: {
           tabIcon(selectedTab == .files ? .folderFill : .folder, for: .files)
         }
@@ -170,7 +172,7 @@ struct MainTabView: View {
           .id(historyRevision)
         } label: {
           Label {
-            Text("History")
+            Text("History", bundle: .putioCore)
           } icon: {
             tabIcon(.clockCounterClockwise, for: .history)
           }
@@ -201,7 +203,7 @@ struct MainTabView: View {
         .id(accountNavigationRevision)
       } label: {
         Label {
-          Text("Account")
+          Text("Account", bundle: .putioCore)
         } icon: {
           tabIcon(.userCircle, for: .account)
         }
@@ -226,7 +228,7 @@ struct MainTabView: View {
         .shellTabContent(shellToast, miniPlayer: miniPlayer, offersSidebar: $offersSidebar)
       } label: {
         Label {
-          Text("Search")
+          Text("Search", bundle: .putioCore)
         } icon: {
           tabIcon(systemName: "magnifyingglass", for: .search)
         }
@@ -252,7 +254,7 @@ struct MainTabView: View {
             .accessibilityIdentifier("shell.pinned.item.\(pin.id.rawValue)")
           }
         } header: {
-          Text("Pinned")
+          Text("Pinned", bundle: .putioCore)
         }
         .customizationID("shell.pinned")
         .defaultVisibility(.hidden, for: .tabBar)
@@ -345,7 +347,7 @@ struct MainTabView: View {
           onStopCasting: { cast.disconnect() },
           castMenuItem: cast.showsCastButton ? AnyView(PutioCastMenuButton(model: cast)) : nil,
           onDismiss: { audioPlayback.isPresented = false },
-          showsHarnessReadiness: scenario == .filesBrowser
+          showsHarnessReadiness: scenario == .filesBrowser || scenario == .live
         )
         .putioCastLocalNetworkAlert(cast)
         .putioCastPicker(cast)
@@ -421,6 +423,7 @@ struct MainTabView: View {
     .overlay(alignment: .topTrailing) {
       #if DEBUG
         if scenario == .filesBrowser { harnessProbes }
+        if scenario == .live { HarnessLiveProbes(account: account) }
       #endif
     }
     .onChange(of: deepLinks.destination, initial: true) { _, destination in
@@ -969,7 +972,7 @@ struct MainTabView: View {
       suggestsNextVideo: account.suggestNextVideo,
       autoplayNextVideo: { await appConfig.resolveAutoplayNextVideo() },
       reportFailure: { SentryTelemetry.report($0) },
-      showsHarnessReadiness: scenario == .filesBrowser,
+      showsHarnessReadiness: scenario == .filesBrowser || scenario == .live,
       conversionPollInterval: scenario == .filesBrowser
         ? .milliseconds(1_200) : PutioVideoPlaybackModel.conversionPollInterval,
       upNextSleep: upNextSleep,
@@ -1033,6 +1036,7 @@ struct MainTabView: View {
         dontAutoSelectSubtitles: account.dontAutoSelectSubtitles),
       subtitleMemory: subtitleMemory,
       account: account,
+      isOnline: { offlineQueue.isOnline },
       resolve: { fileID in
         try await resolvePlaybackSource(fileID: fileID, method: route.method)
       }

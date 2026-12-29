@@ -39,6 +39,16 @@ public struct PutioToast: Identifiable, Equatable, Sendable {
     self.staysUntilDismissed = staysUntilDismissed
   }
 
+  package var announcement: String {
+    guard let action else { return text }
+    let separator = text.last?.isPunctuation == true ? " " : ". "
+    return text + separator + action.title
+  }
+
+  package func holdsForAccessibility(voiceOverEnabled: Bool, focused: Bool) -> Bool {
+    focused || (voiceOverEnabled && action != nil)
+  }
+
   public static func == (lhs: PutioToast, rhs: PutioToast) -> Bool {
     lhs.id == rhs.id
   }

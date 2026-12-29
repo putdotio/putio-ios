@@ -120,8 +120,8 @@ extension PutioFolderSort {
       String(localized: "Oldest first", bundle: .module)
     case .dateAddedDescending, .dateModifiedDescending:
       String(localized: "Newest first", bundle: .module)
-    case .watchStatusAscending: String(localized: "Unwatched first", bundle: .module)
-    case .watchStatusDescending: String(localized: "Watched first", bundle: .module)
+    case .watchStatusAscending: String(localized: "Unplayed first", bundle: .module)
+    case .watchStatusDescending: String(localized: "Played first", bundle: .module)
     }
   }
 

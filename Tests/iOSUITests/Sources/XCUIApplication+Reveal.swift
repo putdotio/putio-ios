@@ -28,7 +28,8 @@ extension XCUIApplication {
     let choice = buttons[startingOver ? "video.resume.start-over" : "video.resume.resume"]
       .firstMatch
     XCTAssertTrue(
-      choice.waitForExistence(timeout: 15), "the video never asked where to start",
+      choice.waitForExistence(timeout: 15 * XCUIElement.timeoutScale),
+      "the video never asked where to start",
       file: file, line: line)
     choice.tap()
     XCTAssertTrue(
@@ -67,6 +68,23 @@ extension XCUIApplication {
       if element.exists, element.frame.minY < frame.midY { swipeDown() } else { swipeUp() }
       swipes += 1
     }
+  }
+
+  func bringClear(
+    _ element: XCUIElement, of overlay: XCUIElement, maximumSwipes: Int = 3,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let overlayTop: () -> CGFloat = {
+      overlay.exists && overlay.frame.minY > self.frame.midY ? overlay.frame.minY : .infinity
+    }
+    var swipes = 0
+    while element.exists, element.frame.maxY > overlayTop(), swipes < maximumSwipes {
+      swipeUp()
+      swipes += 1
+    }
+    XCTAssertLessThanOrEqual(
+      element.frame.maxY, overlayTop(), "an overlay covers \(element.identifier)",
+      file: file, line: line)
   }
 
   func showTabBar() {

@@ -10,6 +10,7 @@ import {
   lanes,
   releaseValues,
   xcodebuildArguments,
+  validateExport,
 } from "./beta.ts";
 
 const manifest = JSON.parse(await readFile(new URL("../Config/BrandFonts.json", import.meta.url), "utf8")) as Parameters<
@@ -40,6 +41,7 @@ test("each platform builds its production identity with its own OAuth client", (
     "MARKETING_VERSION=1.0.0",
     "CURRENT_PROJECT_VERSION=261129.905",
     "PUTIO_IOS_BUNDLE_ID=io.put.putio",
+    "PUTIO_IOS_URL_SCHEME=putio",
     "PUTIO_OAUTH_CLIENT_ID=3001",
     "DEVELOPMENT_TEAM=TEAM123456",
     "PUTIO_SENTRY_DSN=https://canary-key@sentry.example/42",
@@ -102,9 +104,33 @@ test("a signed build needs a profile for every app, and an unsigned one signs no
 });
 
 test("version and build number shapes are enforced", () => {
+  for (const [platform, env] of [["ios", iosEnv], ["tvos", tvosEnv]] as const) {
+    assert.doesNotThrow(() => xcodebuildArguments(platform, "4.0.0", "301797.426494.9999", env));
+    for (const build of ["301797.426494.10000", "301797.426494.868000"]) {
+      assert.throws(() => xcodebuildArguments(platform, "4.0.0", build, env), /18 characters/);
+    }
+  }
   assert.throws(() => xcodebuildArguments("ios", "1.0", "1", iosEnv), /marketing version/);
   assert.throws(() => xcodebuildArguments("ios", "1.0.0", "2611291.905", iosEnv), /build number/);
   assert.throws(() => xcodebuildArguments("watchos", "1.0.0", "1", iosEnv), /unknown platform/);
+});
+
+test("the same production schemes export Starfield only for internal testing", () => {
+  const settings = { method: "app-store-connect", destination: "export", manageAppVersionAndBuildNumber: false };
+  for (const [platform, env] of [["ios", iosEnv], ["tvos", tvosEnv]] as const) {
+    const nightly = { ...env, PUTIO_BETA_MODE: "nightly" };
+    const args = xcodebuildArguments(platform, "4.0.0", "300001.1", nightly);
+    assert.equal(args[1], platform === "ios" ? "Putio" : "PutioTV");
+    assert.ok(args.includes("PUTIO_ARTWORK=Starfield"));
+    assert.ok(args.includes(`${lanes[platform].bundleSetting}=io.put.putio`));
+    assert.match(exportOptions(platform, nightly), /testFlightInternalTestingOnly<\/key>\s*<true\/>/);
+    assert.match(exportOptions(platform, env), /testFlightInternalTestingOnly<\/key>\s*<false\/>/);
+    for (const value of [undefined, false, "true"]) {
+      assert.throws(() => validateExport({ ...settings, testFlightInternalTestingOnly: value }, nightly));
+    }
+    assert.throws(() => validateExport({ ...settings, testFlightInternalTestingOnly: true }, env));
+    assert.throws(() => exportOptions(platform, { ...env, PUTIO_BETA_MODE: "unknown" }));
+  }
 });
 
 test("export options map every signed bundle ID to its profile", () => {

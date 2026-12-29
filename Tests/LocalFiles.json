@@ -1,0 +1,7 @@
+{
+  "files": [
+    { "id": 10, "name": "Films", "files": [] },
+    { "id": 11, "name": "Northbound.srt" }
+  ],
+  "faults": [{ "operation": "trash.restore", "effect": { "status": 503 }, "times": 1 }]
+}

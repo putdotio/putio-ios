@@ -57,12 +57,4 @@ final class TVSessionBoardCaptureTests: XCTestCase {
     add(attachment)
   }
 
-  private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if condition() { return true }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-    }
-    return condition()
-  }
 }

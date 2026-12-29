@@ -12,11 +12,15 @@
     case offline
     case fileStates = "file-states"
     case fileWaiting = "file-waiting"
+    case corrupt
+    case corruptOriginal = "corrupt-original"
 
     static let launchArgument = "--putio-harness-downloads"
     static let mediaPrefix = "harness-media/"
     static let missingPackage = mediaPrefix + "missing.movpkg"
     static let removingPackage = mediaPrefix + "removing.movpkg"
+    static let corruptPackage = "tmp/harness-offline-corrupt.mp4"
+    static let corruptDirectory = "tmp/harness-offline-corrupt-original"
 
     static func parse(_ arguments: [String]) -> Self? {
       guard let flag = arguments.firstIndex(of: launchArgument),
@@ -67,6 +71,16 @@
       try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
       try? store.save(items: items, concurrencyLimit: concurrencyLimit)
       try? store.recordPackages(at: items.compactMap(\.localPath))
+      if self == .corruptOriginal, let item = items.first {
+        let directory = URL(fileURLWithPath: NSHomeDirectory()).appending(
+          path: Self.corruptDirectory)
+        try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? Data("corrupt".utf8).write(
+          to: PutioOfflineOriginalPackage.mediaURL(in: directory, name: item.name))
+      } else if self == .corrupt {
+        try? Data("corrupt".utf8).write(
+          to: URL(fileURLWithPath: NSHomeDirectory()).appending(path: Self.corruptPackage))
+      }
       guard locked else { return }
       try? fileManager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
     }
@@ -165,6 +179,12 @@
           Self.episode(3, .waitingForStorage, created: today, bytes: 3_400_000_000),
           missing,
         ]
+      case .corrupt, .corruptOriginal:
+        var corrupt = Self.episode(1, .completed, created: today)
+        corrupt.localPath = self == .corrupt ? Self.corruptPackage : Self.corruptDirectory
+        corrupt.playbackMethod = self == .corrupt ? .standard : .directPlay
+        corrupt.storedBytes = 3_240_000_000
+        return [corrupt]
       case .empty:
         return []
       }

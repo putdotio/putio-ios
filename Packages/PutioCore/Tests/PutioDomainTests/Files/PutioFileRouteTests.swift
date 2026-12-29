@@ -24,7 +24,7 @@ final class PutioFileRouteTests: XCTestCase {
     XCTAssertEqual(watched.orders, [.nameAscending, .nameDescending])
     XCTAssertFalse(watched.orders.contains(where: watched.isChecked))
     XCTAssertEqual(
-      PutioFolderSortChoices.videoOrders.map(\.orderTitle), ["Unwatched first", "Watched first"])
+      PutioFolderSortChoices.videoOrders.map(\.orderTitle), ["Unplayed first", "Played first"])
     XCTAssertEqual(watched.selecting(.type), .typeAscending)
     XCTAssertEqual(
       PutioFolderSortChoices.fields.map(\.menuTitle),
@@ -43,8 +43,8 @@ final class PutioFileRouteTests: XCTestCase {
       (.dateModifiedDescending, "Date modified, newest first"),
       (.typeAscending, "Type, A to Z"),
       (.typeDescending, "Type, Z to A"),
-      (.watchStatusAscending, "Unwatched first"),
-      (.watchStatusDescending, "Watched first"),
+      (.watchStatusAscending, "Unplayed first"),
+      (.watchStatusDescending, "Played first"),
     ]
     XCTAssertEqual(androidSummaries.count, PutioFolderSortKey.allCases.count * 2)
     for (sort, summary) in androidSummaries {
@@ -64,7 +64,7 @@ final class PutioFileRouteTests: XCTestCase {
       trash.failureTitle(allItemsFailed: false), "Some items couldn’t be moved to Trash")
     XCTAssertEqual(
       trash.outcomeMessage(succeeded: 1, failed: 1),
-      "Moved 1 item to Trash. 1 couldn’t be moved to Trash.")
+      "Moved 1 item to trash. 1 couldn’t be moved to Trash.")
 
     let permanentDelete = PutioFileDeletionPresentation(trashEnabled: false)
     XCTAssertEqual(permanentDelete.actionTitle, "Delete permanently")

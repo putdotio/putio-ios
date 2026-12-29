@@ -188,7 +188,7 @@ final class HistoryJourneyTests: XCTestCase {
     let firstEvent = element("history.item.907")
 
     openHistory("slow")
-    XCTAssertTrue(labeled("Loading history").appears(within: 5), "History shows no spinner")
+    XCTAssertTrue(labeled("Loading history…").appears(within: 5), "History shows no spinner")
     addScreenshot(named: "runtime-history-loading")
     app.buttons["Files"].tap()
     XCTAssertTrue(element("files.screen.0").appears(within: 5))
@@ -250,7 +250,7 @@ final class HistoryJourneyTests: XCTestCase {
   }
 
   private let navigationBlocked =
-    "This item cannot be opened right now. Check Files, then try again."
+    "This item can’t be opened right now. Check Files, then try again."
 
   private func dayTitle(daysAgo: Int) -> String {
     let calendar = Calendar.current
@@ -280,7 +280,7 @@ final class HistoryJourneyTests: XCTestCase {
     let searchField = app.searchFields.firstMatch
     XCTAssertTrue(searchField.appears(within: 5))
     searchField.tap()
-    searchField.typeText("Harness\n")
+    searchField.typeText("orchard\n")
     let folderResult = element("files.search-item.410")
     XCTAssertTrue(folderResult.appears(within: 10))
     folderResult.tap()

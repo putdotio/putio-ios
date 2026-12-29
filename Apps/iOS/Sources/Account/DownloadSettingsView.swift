@@ -48,6 +48,7 @@ struct DownloadSettingsView: View {
 
   private static var onThisDeviceTitle: String {
     UIDevice.current.userInterfaceIdiom == .pad
-      ? String(localized: "On this iPad") : String(localized: "On this iPhone")
+      ? String(localized: "On this iPad", bundle: .putioCore)
+      : String(localized: "On this iPhone", bundle: .putioCore)
   }
 }

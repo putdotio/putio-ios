@@ -133,7 +133,13 @@ final class PutioSystemOfflineDownloadEngine: NSObject, PutioOfflineDownloadEngi
     return configuration
   }
 
-  nonisolated static let relay = PutioOfflineDownloadRelay()
+  nonisolated static let relay = PutioOfflineDownloadRelay { work in
+    if Thread.isMainThread {
+      MainActor.assumeIsolated { work() }
+    } else {
+      DispatchQueue.main.async { work() }
+    }
+  }
   private var tasks: [PutioFileID: URLSessionTask] = [:]
   private var pendingStarts: [PutioFileID: UUID] = [:]
   /// Set by the app delegate, per session, when iOS relaunches us for its events.
@@ -265,6 +271,14 @@ final class PutioSystemOfflineDownloadEngine: NSObject, PutioOfflineDownloadEngi
     tasks[fileID]?.cancel()
     stopProgress(fileID)
     tasks[fileID] = nil
+  }
+
+  func cancelForSignOut() async throws {
+    let owned = await allTasks().filter { owns($0) != nil }
+    try await relay.cancelAndDrain(owned, accountID: accountID)
+    try PutioOfflineEventJournal.retry()
+    try PutioOfflineEventJournal.append(relay.takeBuffered())
+    try PutioOfflineEventJournal.removeDownloads(accountID: accountID)
   }
 
   /// Duplicate tasks for one file id (a crash between start and persist)
@@ -479,6 +493,28 @@ final class PutioOfflineDownloadRelay: NSObject, AVAssetDownloadDelegate,
     didSet { drain() }
   }
 
+  @MainActor private var cancelling: [ObjectIdentifier: URLSessionTask] = [:]
+
+  @MainActor func cancelAndDrain(_ tasks: [URLSessionTask], accountID: Int) async throws {
+    for task in tasks {
+      guard
+        !buffered.contains(where: { event in
+          if case .completion(let completed, _) = event { return completed === task }
+          return false
+        })
+      else { continue }
+      cancelling[ObjectIdentifier(task)] = task
+      task.cancel()
+    }
+    let deadline = ContinuousClock.now + .seconds(15)
+    while cancelling.values.contains(where: {
+      PutioSystemOfflineDownloadEngine.parse($0.taskDescription)?.accountID == accountID
+    }) {
+      guard ContinuousClock.now < deadline else { throw URLError(.timedOut) }
+      try await Task.sleep(for: .milliseconds(50))
+    }
+  }
+
   @MainActor func takeBuffered() -> [Event] {
     defer { buffered = [] }
     return buffered
@@ -508,6 +544,7 @@ final class PutioOfflineDownloadRelay: NSObject, AVAssetDownloadDelegate,
   }
 
   @MainActor fileprivate func deliver(_ event: Event) {
+    if case .completion(let task, _) = event { cancelling[ObjectIdentifier(task)] = nil }
     guard let engine, engine.accepts(event) else {
       buffer(event)
       return
@@ -662,6 +699,19 @@ enum PutioOfflineEventJournal {
     try FileManager.default.createDirectory(
       at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
     try data.write(to: fileURL, options: .atomic)
+  }
+
+  @MainActor static func removeDownloads(accountID: Int) throws {
+    let entries = current()
+    let remaining = try entries.filter { entry in
+      guard PutioSystemOfflineDownloadEngine.parse(entry.description)?.accountID == accountID
+      else { return true }
+      if let location = entry.location {
+        try PutioOfflineStore.removeIfPresent(URL(fileURLWithPath: location))
+      }
+      return false
+    }
+    if remaining.count != entries.count { try write(remaining) }
   }
 
   /// Hands this account's entries to the engine and removes them. A file

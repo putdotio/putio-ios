@@ -167,7 +167,7 @@ public final class PutioAccountPreferencesModel {
           failure =
             String(
               localized:
-                "Saved, but the latest account settings could not be loaded. Refresh to continue.",
+                "Saved, but the latest account settings couldn’t be loaded. Refresh to continue.",
               bundle: .module)
           return .savedUnconfirmed
         }
@@ -181,7 +181,7 @@ public final class PutioAccountPreferencesModel {
         guard let message = Self.message(for: error) else { return .skipped }
         if isStale {
           failure = String(
-            localized: "Could not confirm your change. Refresh account settings before continuing.",
+            localized: "Couldn’t confirm your change. Refresh account settings before continuing.",
             bundle: .module)
         } else {
           failure = message
@@ -208,7 +208,7 @@ public final class PutioAccountPreferencesModel {
         settingsLoad = .loaded
       } else if account != nil {
         failure = String(
-          localized: "Could not refresh account settings. Try again.", bundle: .module)
+          localized: "Couldn’t refresh account settings. Try again.", bundle: .module)
       }
     }
     await task.value
@@ -239,11 +239,11 @@ public final class PutioAccountPreferencesModel {
 
   public static var staleMessage: String {
     String(
-      localized: "Account settings could not be confirmed. Refresh to continue.", bundle: .module)
+      localized: "Account settings couldn’t be confirmed. Refresh to continue.", bundle: .module)
   }
 
   public static var savingTitle: String {
-    String(localized: "Saving settings", bundle: .module)
+    String(localized: "Saving settings…", bundle: .module)
   }
 
   private static func message(for error: Error) -> String? {
@@ -258,7 +258,7 @@ public final class PutioAccountPreferencesModel {
     case .invalidResponse:
       return String(localized: "put.io returned an invalid response. Try again.", bundle: .module)
     case .notFound, .unknown, nil:
-      return String(localized: "Could not save account settings. Try again.", bundle: .module)
+      return String(localized: "Couldn’t save account settings. Try again.", bundle: .module)
     }
   }
 }

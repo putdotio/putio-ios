@@ -20,8 +20,10 @@ while IFS= read -r argument; do
 done <<<"$settings"
 node scripts/beta.ts check-fonts
 
-pnpm install --frozen-lockfile
-./scripts/generate.sh
+if [[ "${PUTIO_BETA_PREPARED:-}" != 1 ]]; then
+  pnpm install --frozen-lockfile
+  ./scripts/generate.sh
+fi
 
 rm -rf "$output"
 mkdir -p "$output"
@@ -42,6 +44,7 @@ fi
 
 node scripts/beta.ts export-options "$platform" >"$output/ExportOptions.plist"
 plutil -lint "$output/ExportOptions.plist" >/dev/null
+node scripts/beta.ts validate-export "$output/ExportOptions.plist"
 xcodebuild -exportArchive -quiet \
   -archivePath "$archive" \
   -exportOptionsPlist "$output/ExportOptions.plist" \

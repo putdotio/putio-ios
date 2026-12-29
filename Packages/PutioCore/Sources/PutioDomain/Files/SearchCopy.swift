@@ -18,7 +18,7 @@ public struct PutioSearchStateCopy: Equatable, Sendable {
 public enum PutioSearchResultPresentation {
   public static var prompt: String { String(localized: "Search your files", bundle: .module) }
 
-  public static var searching: String { String(localized: "Searching files", bundle: .module) }
+  public static var searching: String { String(localized: "Searching files…", bundle: .module) }
 
   public static var start: PutioSearchStateCopy {
     #if os(tvOS)
@@ -38,7 +38,7 @@ public enum PutioSearchResultPresentation {
       if failure.isOffline {
         return PutioSearchStateCopy(
           kaomoji: .knockedOut,
-          title: String(localized: "Can't connect to put.io", bundle: .module),
+          title: String(localized: "Can’t connect to put.io", bundle: .module),
           message: String(
             localized: "Check your internet connection and try again.", bundle: .module))
       }
@@ -50,6 +50,26 @@ public enum PutioSearchResultPresentation {
         title: String(localized: "Couldn’t search", bundle: .module),
         message: failure.isOffline ? PutioScreenErrorKind.failed.message : failure.message)
     #endif
+  }
+
+  public static func filteredEmptyTitle(_ filter: PutioFileSearchFilter) -> String? {
+    switch filter {
+    case .all: nil
+    case .folders: String(localized: "No matching folders", bundle: .module)
+    case .videos: String(localized: "No matching videos", bundle: .module)
+    case .audio: String(localized: "No matching audio", bundle: .module)
+    case .images: String(localized: "No matching images", bundle: .module)
+    case .documents: String(localized: "No matching documents", bundle: .module)
+    case .subtitles: String(localized: "No matching subtitles", bundle: .module)
+    }
+  }
+
+  public static var tryAllTypes: String {
+    String(localized: "Try searching all file types.", bundle: .module)
+  }
+
+  public static var showAllResults: String {
+    String(localized: "Show all results", bundle: .module)
   }
 
   /// "No files or folders named “query”." with the shown term split out, so

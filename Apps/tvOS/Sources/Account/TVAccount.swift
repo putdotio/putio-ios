@@ -432,6 +432,7 @@ struct TVAccountScreen: View {
 
   @State private var confirmation: TVAccountConfirmation?
   @State private var panelRow: TVAccountRow?
+  @State private var rowBeforeSave: TVAccountRow?
   @FocusState private var focusedRow: TVAccountRow?
 
   static var saveFailedMessage: String {
@@ -460,7 +461,7 @@ struct TVAccountScreen: View {
           .padding(.horizontal, -TVAccountLayout.focusOverflow)
           .padding(.bottom, -TVAccountLayout.focusOverflow)
       }
-      .defaultFocus($focusedRow, Self.firstRow(for: account))
+      .defaultFocus($focusedRow, restingRow)
       TVAccountPanel(content: panel(for: shownRow))
         .frame(width: TVAccountLayout.panelWidth)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -470,6 +471,19 @@ struct TVAccountScreen: View {
     .background(PutioTheme.Colors.background.ignoresSafeArea())
     .onChange(of: focusedRow) { _, row in
       if let row { panelRow = row }
+    }
+    .onChange(of: listedRows) { _, rows in
+      guard let panelRow, !panelRow.opensMenu, rows.contains(panelRow) else { return }
+      focusedRow = panelRow
+    }
+    .onChange(of: status.canSave) { _, canSave in
+      guard canSave else {
+        rowBeforeSave = focusedRow ?? panelRow
+        return
+      }
+      defer { rowBeforeSave = nil }
+      guard let row = rowBeforeSave, !row.opensMenu, listedRows.contains(row) else { return }
+      focusedRow = row
     }
     .alert(
       confirmation?.words.title ?? "",
@@ -488,6 +502,15 @@ struct TVAccountScreen: View {
 
   private var shownRow: TVAccountRow {
     panelRow ?? initialRow ?? Self.firstRow(for: account)
+  }
+
+  private var listedRows: [TVAccountRow] {
+    TVAccountSection.allCases.flatMap { $0.rows(for: account, offersAutoplay: autoplay != nil) }
+  }
+
+  private var restingRow: TVAccountRow {
+    guard let panelRow, !panelRow.opensMenu else { return Self.firstRow(for: account) }
+    return panelRow
   }
 
   static func firstRow(for account: PutioAccountSnapshot) -> TVAccountRow {
@@ -664,6 +687,13 @@ struct TVAccountScreen: View {
 }
 
 extension TVAccountRow {
+  var opensMenu: Bool {
+    switch self {
+    case .defaultSort, .playedThreshold, .proxy: true
+    default: false
+    }
+  }
+
   /// Show Home and autoplay are kept apart from the account's settings, so
   /// a stale account doesn't block them.
   var savesToAccount: Bool {

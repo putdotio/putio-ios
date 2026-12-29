@@ -77,7 +77,7 @@ struct TVTrashView: View {
         Text(
           String(
             localized:
-              "“\(item.name)” will be removed from trash right away. This cannot be undone.",
+              "“\(item.name)” will be removed from trash right away. This can’t be undone.",
             bundle: .putioCore))
       }
       .alert(String(localized: "Empty trash?", bundle: .putioCore), isPresented: $confirmsEmpty) {
@@ -90,7 +90,7 @@ struct TVTrashView: View {
       } message: {
         Text(
           String(
-            localized: "Every item in trash will be removed right away. This cannot be undone.",
+            localized: "Every item in trash will be removed right away. This can’t be undone.",
             bundle: .putioCore))
       }
       .alert(

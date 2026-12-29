@@ -56,7 +56,7 @@ private struct PutioVideoUpNextCard: View {
       spacing: PutioTheme.Spacing.space3, rowSpacing: PutioTheme.Spacing.space2,
       headingMinWidth: headingMinWidth, headingIdealWidth: ownsRow ? .infinity : headingIdealWidth
     ) {
-      Text("Up next in \(countdown)")
+      Text("Up next in \(countdown)", bundle: .putioCore)
         .putioFont(PutioTheme.Typography.caption)
         .foregroundStyle(.white.opacity(0.6))
         .monospacedDigit()
@@ -94,12 +94,13 @@ private struct PutioVideoUpNextCard: View {
   private var actions: some View {
     HStack(spacing: PutioTheme.Spacing.space2) {
       Button(action: onCancel) {
-        PutioVideoPillLabel(title: String(localized: "Cancel"))
+        PutioVideoPillLabel(title: String(localized: "Cancel", bundle: .putioCore))
       }
       .buttonStyle(.plain)
       .accessibilityIdentifier("video.cancel-next")
       Button(action: onPlay) {
-        PutioVideoPillLabel(title: String(localized: "Play next"), prominent: true)
+        PutioVideoPillLabel(
+          title: String(localized: "Play next", bundle: .putioCore), prominent: true)
       }
       .buttonStyle(.plain)
       .accessibilityIdentifier("video.play-next")

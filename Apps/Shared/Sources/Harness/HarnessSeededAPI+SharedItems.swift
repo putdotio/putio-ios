@@ -2,7 +2,7 @@ import Foundation
 
 #if DEBUG
   extension HarnessSeededAPI {
-    static let sharedRootID = 520
+    static let sharedRootID = -2
     static let sharedFriendID = 521
     static let sharedSecondFriendID = 522
     static let sharedHolidayFolderID = 523
@@ -161,13 +161,6 @@ import Foundation
         copies = [:]
         nextCopyID = 9_001
       }
-    }
-
-    private static func listing(parent: String, rows: [String]) -> (Int, String) {
-      (
-        200,
-        #"{"parent":\#(parent),"files":[\#(rows.joined(separator: ","))],"total":\#(rows.count)}"#
-      )
     }
 
     private static func sharedFolderObject(

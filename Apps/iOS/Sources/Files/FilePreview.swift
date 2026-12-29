@@ -974,7 +974,7 @@ struct PutioPreviewView: View {
             PutioPreviewBackLabel(fill: .clearGlass)
           }
           .buttonStyle(.plain)
-          .accessibilityLabel(String(localized: "Back"))
+          .accessibilityLabel(String(localized: "Back", bundle: .putioCore))
           .accessibilityIdentifier("preview.back")
           VStack(spacing: 0) {
             shareButton(model)
@@ -1011,7 +1011,7 @@ struct PutioPreviewView: View {
     }
     .buttonStyle(.plain)
     .foregroundStyle(PutioTheme.Colors.textPrimary)
-    .accessibilityLabel(Text("Share"))
+    .accessibilityLabel(Text("Share", bundle: .putioCore))
     .accessibilityIdentifier("preview.share")
   }
 
@@ -1028,7 +1028,7 @@ struct PutioPreviewView: View {
       .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxX }) {
         titleSpan.leading = $0
       }
-      .accessibilityLabel(String(localized: "Back"))
+      .accessibilityLabel(String(localized: "Back", bundle: .putioCore))
       .accessibilityIdentifier("preview.back")
     }
     .sharedBackgroundVisibility(.hidden)
@@ -1075,13 +1075,18 @@ struct PutioPreviewView: View {
     var actions: [PutioItemAction] = []
     if rows.contains(.rename) {
       actions.append(
-        PutioItemAction(id: "rename", title: String(localized: "Rename"), icon: .pencilSimple) {
+        PutioItemAction(
+          id: "rename", title: String(localized: "Rename", bundle: .putioCore), icon: .pencilSimple
+        ) {
           request(.rename(item))
         })
     }
     if rows.contains(.move) {
       actions.append(
-        PutioItemAction(id: "move", title: String(localized: "Move"), icon: .folderSimpleDashed) {
+        PutioItemAction(
+          id: "move", title: String(localized: "Move", bundle: .putioCore),
+          icon: .folderSimpleDashed
+        ) {
           request(.move(item))
         })
     }
@@ -1102,34 +1107,35 @@ struct PutioPreviewView: View {
   private func requestRemoval(of item: PutioFileItem) {
     guard itemActions.canDelete else { return }
     if fileActions.trashEnabled {
-      remove(item, permanently: false)
+      remove(item, intent: .trash)
     } else {
       confirmAlert = PutioFileDeletionPresentation.permanentDeleteAlert(itemCount: 1) {
-        remove(item, permanently: true)
+        remove(item, intent: .permanent)
       }
     }
   }
 
-  private func remove(_ item: PutioFileItem, permanently: Bool) {
+  private func remove(_ item: PutioFileItem, intent: PutioDeletionIntent) {
     actedOn = nil
     let pager = pager
     let itemActions = itemActions
     Task {
-      await itemActions.delete(item, permanently: permanently)
+      await itemActions.delete(item, intent: intent)
       let outcome = itemActions.outcome
       itemActions.clearOutcome()
       switch outcome {
       case .succeeded(.delete):
         if zoomedID == item.id { zoomedID = nil }
         if !pager.remove(item.id) { onDismiss() }
-        toast = removalToast(for: item, permanently: permanently, in: pager)
-      case .failed(.delete, let failure) where failure.isTrashLimit && !pager.isClosed:
+        toast = removalToast(for: item, permanently: intent.permanently, in: pager)
+      case .failed(.delete, let failure)
+      where intent == .trash && failure.isTrashLimit && !pager.isClosed:
         confirmAlert = PutioFileDeletionPresentation.trashLimitAlert {
-          remove(item, permanently: true)
+          remove(item, intent: .permanentAfterTrashLimit)
         }
       case .failed(.delete, _):
         toast = PutioToast(
-          PutioFileDeletionPresentation(trashEnabled: fileActions.trashEnabled && !permanently)
+          PutioFileDeletionPresentation(trashEnabled: intent == .trash)
             .singleFailureTitle)
       default:
         break
@@ -1212,7 +1218,7 @@ struct PutioPreviewPage: View {
     case .loading where !isCurrent:
       Color.black
     case .loading:
-      PutioLoadingStateView(title: String(localized: "Loading"), titleVisibility: .hidden)
+      PutioLoadingStateView(title: String(localized: "Loading…"), titleVisibility: .hidden)
         .ignoresSafeArea()
         .accessibilityIdentifier("preview.loading")
     case .image(let image):
@@ -1566,7 +1572,7 @@ final class PutioTextPreviewContainer: UIView, UITextViewDelegate {
     let body = PutioTheme.Typography.body.scaledUIFont(
       compatibleWith: traitCollection, fallback: UIFont.systemFont(ofSize:weight:)
     ).font
-    shareButton.configuration?.title = String(localized: "Share")
+    shareButton.configuration?.title = String(localized: "Share", bundle: .putioCore)
     shareButton.configuration?.titleTextAttributesTransformer =
       UIConfigurationTextAttributesTransformer { incoming in
         var outgoing = incoming

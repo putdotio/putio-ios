@@ -20,6 +20,7 @@ if [[ "${PUTIO_TUIST_DEPENDENCIES_CACHED:-}" != "1" ]]; then
   fi
 fi
 node scripts/open-source-licenses.ts
+swift scripts/artwork.swift
 brand_fonts=""
 for font in Resources/BrandFonts/*.otf; do
   if [[ -e "$font" ]]; then

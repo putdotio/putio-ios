@@ -31,6 +31,8 @@ enum PutioOfflineQueueFactory {
     }
     // A queue outlived by its shell must not write to the next shell's document.
     let sessionGeneration = runtime.session.authenticationGeneration
+    let notificationSession = PutioOfflineNotifications.Session.active(
+      accountID: accountID, generation: sessionGeneration)
     var watchedStatus: PutioOfflineWatchedStatus?
     if seeded == nil {
       watchedStatus = { fileID in try await runtime.getFile(fileID: fileID).isWatched }
@@ -42,11 +44,11 @@ enum PutioOfflineQueueFactory {
       availableStorage: { seededFreeBytes ?? PutioOfflineQueue.deviceAvailableBytes() },
       notifyCompletion: { item in
         guard !harness else { return }
-        PutioOfflineNotifications.notifyCompletion(item)
+        PutioOfflineNotifications.shared.post(item, from: notificationSession)
       },
       notifyFailure: { item, failure in
         guard !harness else { return }
-        PutioOfflineNotifications.notifyFailure(item, failure)
+        PutioOfflineNotifications.shared.post(item, failure: failure, from: notificationSession)
       },
       reportFailure: { SentryTelemetry.report($0) },
       packageExists: seeded?.packageExists,
@@ -95,7 +97,15 @@ enum PutioOfflineQueueFactory {
         }
       }
     } else {
-      queue.observeNetwork()
+      #if DEBUG
+        if scenario == .live, HarnessLiveNetworkCut.isCut {
+          queue.setOnline(false)
+        } else {
+          queue.observeNetwork()
+        }
+      #else
+        queue.observeNetwork()
+      #endif
     }
     return queue
   }
@@ -141,7 +151,9 @@ enum PutioOfflineQueueFactory {
         deletePackages: fixture.deletePackages,
         removingIDs: fixture.removingIDs,
         prepare: { queue in
-          if fixture == .offline { HarnessDownloadsNetwork.cut(queue) }
+          if fixture == .offline || HarnessLiveNetworkCut.isCut {
+            HarnessDownloadsNetwork.cut(queue)
+          }
         })
     #else
       return nil
@@ -227,6 +239,7 @@ enum PutioCastControllerFactory {
   static func usesGoogleCast(scenario: HarnessScenario) -> Bool {
     #if DEBUG
       scenario != .filesBrowser && scenario != .gallery && scenario != .exercised
+        && LocalServer.current == nil
     #else
       true
     #endif
@@ -243,7 +256,10 @@ enum PutioCastControllerFactory {
   #endif
 
   @MainActor
-  static func makeModel(runtime: PutioRuntime, scenario: HarnessScenario) -> PutioCastModel {
+  static func makeModel(
+    runtime: PutioRuntime, scenario: HarnessScenario,
+    reusing google: PutioGoogleCastController? = nil
+  ) -> PutioCastModel {
     let controller: any PutioCastControlling
     #if DEBUG
       let harness = scenario == .filesBrowser
@@ -255,11 +271,11 @@ enum PutioCastControllerFactory {
           holdsLoads: arguments.contains("--putio-harness-cast-load-held"),
           connection: harness ? harnessCastConnection(arguments) : .unavailable)
       } else {
-        controller = PutioGoogleCastController()
+        controller = google ?? PutioGoogleCastController(session: runtime.session)
       }
     #else
       let harness = false
-      controller = PutioGoogleCastController()
+      controller = google ?? PutioGoogleCastController(session: runtime.session)
     #endif
     #if DEBUG
       let subtitleMemory = HarnessSubtitleMemory.make()

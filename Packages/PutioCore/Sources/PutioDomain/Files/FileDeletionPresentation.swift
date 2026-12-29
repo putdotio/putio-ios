@@ -33,8 +33,8 @@ public struct PutioFileDeletionPresentation: Equatable, Sendable {
 
   public var singleFailureTitle: String {
     trashEnabled
-      ? String(localized: "Could not move item to Trash", bundle: .module)
-      : String(localized: "Could not delete item", bundle: .module)
+      ? String(localized: "Couldn’t move item to Trash", bundle: .module)
+      : String(localized: "Couldn’t delete item", bundle: .module)
   }
 
   public static func permanentDeleteAlert(
@@ -72,26 +72,26 @@ public struct PutioFileDeletionPresentation: Equatable, Sendable {
   public func failureTitle(allItemsFailed: Bool) -> String {
     switch (trashEnabled, allItemsFailed) {
     case (true, true):
-      String(localized: "Could not move items to Trash", bundle: .module)
+      String(localized: "Couldn’t move items to Trash", bundle: .module)
     case (true, false):
       String(localized: "Some items couldn’t be moved to Trash", bundle: .module)
     case (false, true):
-      String(localized: "Could not delete items", bundle: .module)
+      String(localized: "Couldn’t delete items", bundle: .module)
     case (false, false):
       String(localized: "Some items couldn’t be deleted", bundle: .module)
     }
   }
 
   public func outcomeMessage(succeeded: Int, failed: Int) -> String {
-    let successText =
-      trashEnabled
-      ? String(localized: "Moved \(succeeded) items to Trash.", bundle: .module)
-      : String(localized: "Deleted \(succeeded) items.", bundle: .module)
+    guard trashEnabled else {
+      let successText = String(localized: "Deleted \(succeeded) items.", bundle: .module)
+      guard failed > 0 else { return successText }
+      return
+        "\(successText) \(String(localized: "\(failed) couldn’t be deleted.", bundle: .module))"
+    }
+    let successText = String(localized: "Moved \(succeeded) items to trash", bundle: .module)
     guard failed > 0 else { return successText }
-    let failureText =
-      trashEnabled
-      ? String(localized: "\(failed) couldn’t be moved to Trash.", bundle: .module)
-      : String(localized: "\(failed) couldn’t be deleted.", bundle: .module)
-    return "\(successText) \(failureText)"
+    return
+      "\(successText). \(String(localized: "\(failed) couldn’t be moved to Trash.", bundle: .module))"
   }
 }

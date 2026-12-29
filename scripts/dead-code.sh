@@ -6,8 +6,6 @@ cd "$repo_root"
 
 derived_data=build/DeadCode/DerivedData
 
-./scripts/generate.sh
-
 # Periphery cannot pick a destination per scheme, so build the index here.
 # Every test plan is built so test-only callers count as uses.
 for entry in Putio:Putio:iOS Putio:PutioJourneys:iOS PutioTV:PutioTV:tvOS PutioTV:PutioTVJourneys:tvOS; do
@@ -29,10 +27,11 @@ swift build --build-tests --enable-index-store \
 swift build --build-tests --enable-index-store \
   --package-path Tools/PutioHarness --scratch-path build/DeadCode/PutioHarness
 
+status=0
 periphery scan --skip-build \
   --index-store-path "$derived_data/Index.noindex/DataStore" \
   --index-store-path build/DeadCode/PutioCore/debug/index/store \
-  "$@"
+  "$@" || status=$?
 # The harness is its own SwiftPM package with no Xcode project, so it gets
 # the same retention flags here instead of a second config.
 (
@@ -43,5 +42,7 @@ periphery scan --skip-build \
     --retain-equatable-properties \
     --disable-redundant-public-analysis \
     --relative-results \
+    --strict \
     "$@"
-)
+) || status=$?
+exit "$status"

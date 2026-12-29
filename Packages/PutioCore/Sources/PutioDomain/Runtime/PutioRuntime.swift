@@ -19,10 +19,13 @@ public final class PutioRuntime {
     urlSession: URLSession = .shared,
     deviceCodePollInterval: Duration = .seconds(3),
     deviceCodeBudgetStore: PutioDeviceCodeBudgetStore = PutioInMemoryDeviceCodeBudgetStore(),
-    supportIdentityPlatform: String? = nil
+    supportIdentityPlatform: String? = nil,
+    apiURL: String? = nil
   ) {
     let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: clientID, clientName: clientName),
+      config: apiURL.map {
+        PutioSDKConfig(baseURL: $0, clientID: clientID, clientName: clientName)
+      } ?? PutioSDKConfig(clientID: clientID, clientName: clientName),
       urlSession: urlSession
     )
     self.sdk = sdk
@@ -142,6 +145,11 @@ public final class PutioRuntime {
       throw PutioRuntimeError.invalidResponse
     }
     return token
+  }
+
+  func fetchDownloadToken() async throws -> String? {
+    let account = try await sdk.getAccountInfo(query: PutioAccountInfoQuery(downloadToken: true))
+    return try? requireDownloadToken(account.downloadToken)
   }
 
   @discardableResult

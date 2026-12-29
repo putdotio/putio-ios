@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseConfig } from "./app-store.ts";
-import { iconProblems, metadataProblems, readCatalogIcons } from "./release-metadata.ts";
+import { iconProblems, metadataProblems, readCatalogIcons, validateArtwork, validateServer } from "./release-metadata.ts";
 
 export type Platform = "ios" | "tvos";
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -88,7 +88,7 @@ export const lanes: Readonly<Record<Platform, Lane>> = {
     destination: "generic/platform=iOS",
     bundleSetting: "PUTIO_IOS_BUNDLE_ID",
     oauthClientId: "3001",
-    settings: [`PUTIO_APP_STORE_ID=${appStoreId}`],
+    settings: [`PUTIO_APP_STORE_ID=${appStoreId}`, "PUTIO_IOS_URL_SCHEME=putio"],
     values: [
       developmentTeam,
       sentryDsn,
@@ -155,6 +155,7 @@ export const laneFor = (platform: string): Lane => {
 export const versionProblems = (version: string, build: string): string[] => {
   const problems: string[] = [];
   if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(version)) problems.push("the marketing version must look like 1.0.0");
+  if (build.length > 18) problems.push("Apple limits the build number to 18 characters including dots");
   if (!/^[0-9]{1,6}(\.[0-9]{1,6}){0,2}$/.test(build)) {
     problems.push("the build number must be up to three dotted parts of at most 6 digits, or Google Cast aborts at launch");
   }
@@ -189,11 +190,27 @@ const settled = (problems: readonly string[], context: string): void => {
   if (problems.length > 0) throw new Error(`${context}\n${problems.join("\n")}`);
 };
 
+export const artwork = (env: Environment) => {
+  switch (env.PUTIO_BETA_MODE ?? "candidate") {
+    case "candidate": return "Charcoal";
+    case "nightly": return "Starfield";
+    default: throw new Error("unknown beta mode");
+  }
+};
+
+export const validateExport = (settings: unknown, env: Environment): void => {
+  if (!isDictionary(settings) || settings.method !== "app-store-connect" || settings.destination !== "export"
+    || settings.manageAppVersionAndBuildNumber !== false || settings.testFlightInternalTestingOnly !== (artwork(env) === "Starfield")) {
+    throw new Error("export settings do not match the requested audience and build");
+  }
+};
+
 export const xcodebuildArguments = (platform: string, version: string, build: string, env: Environment): string[] => {
   const lane = laneFor(platform);
   const release = releaseValues(lane, env);
   settled([...versionProblems(version, build), ...release.problems], `the ${platform} beta lane cannot build`);
   const settings = [
+    `PUTIO_ARTWORK=${artwork(env)}`,
     `MARKETING_VERSION=${version}`,
     `CURRENT_PROJECT_VERSION=${build}`,
     `${lane.bundleSetting}=${lane.apps[0]?.bundleId}`,
@@ -230,6 +247,8 @@ export const exportOptions = (platform: string, env: Environment): string => {
   <string>manual</string>
   <key>manageAppVersionAndBuildNumber</key>
   <false/>
+  <key>testFlightInternalTestingOnly</key>
+  <${artwork(env) === "Starfield" ? "true" : "false"}/>
   <key>teamID</key>
   <string>${required(release.values, "PUTIO_DEVELOPMENT_TEAM")}</string>
   <key>provisioningProfiles</key>
@@ -425,6 +444,7 @@ const validateArchive = (platform: string, version: string, build: string, archi
     }
     const snapshot = snapshotApp(path, manifest, signed);
     const found = appProblems(app, snapshot, { version, build, values: release.values, signed }, manifest);
+    found.push(...validateArtwork(path, snapshot.info, artwork(env)), ...validateServer(path, snapshot.info));
     problems.push(...found.map((problem) => `${app.path}: ${problem}`));
     for (const file of Object.keys(snapshot.privacy)) console.log(`beta: privacy manifest ${app.path}/${file}`);
     const symbols = `${basename(app.path)}.dSYM`;
@@ -459,6 +479,9 @@ const main = (argv: readonly string[], env: Environment): void => {
     case "export-options":
       process.stdout.write(exportOptions(argument(0, "platform"), env));
       return;
+    case "validate-export":
+      validateExport(readPlist(argument(0, "plist")), env);
+      break;
     case "validate":
       validateArchive(argument(0, "platform"), argument(1, "version"), argument(2, "build"), argument(3, "archive"), env);
       return;

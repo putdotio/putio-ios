@@ -37,11 +37,11 @@ final class TrashPresentationTests: XCTestCase {
       (.permanentlyDeletedItems([one]), .done("1 item is no longer in trash.")),
       (.permanentlyDeletedItems([one, item(2)]), .done("2 items are no longer in trash.")),
       (.emptied(), .done("Trash is empty.")),
-      (.failed(.permanentlyDelete(one), failure), .failed("The request could not start")),
-      (.failed(.permanentlyDeleteItems([one]), failure), .failed("The request could not start")),
-      (.failed(.empty, failure), .failed("The request could not start")),
-      (.failed(.restore(one), failure), .failed("Restore could not start")),
-      (.failed(.restoreAll, failure), .failed("Restore could not start")),
+      (.failed(.permanentlyDelete(one), failure), .failed("The request couldn’t start")),
+      (.failed(.permanentlyDeleteItems([one]), failure), .failed("The request couldn’t start")),
+      (.failed(.empty, failure), .failed("The request couldn’t start")),
+      (.failed(.restore(one), failure), .failed("Restore couldn’t start")),
+      (.failed(.restoreAll, failure), .failed("Restore couldn’t start")),
       (
         .failed(.restoreItems([one, item(2)]), failure),
         .restoreFailed("Couldn’t restore 2 items from trash", items: [one, item(2)])
@@ -59,7 +59,7 @@ final class TrashPresentationTests: XCTestCase {
       XCTAssertEqual(
         PutioTrashMutationOutcome.failed(mutation, stillMoving).notice,
         .stillMoving(
-          title: "Restore could not start",
+          title: "Restore couldn’t start",
           message: "This item is still moving to trash. You can try restoring it later."))
     }
   }

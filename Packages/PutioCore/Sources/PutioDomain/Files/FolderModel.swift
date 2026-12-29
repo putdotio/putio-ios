@@ -14,7 +14,13 @@ public final class PutioFolderModel {
 
   public private(set) var state: PutioFolderLoadState
   public private(set) var refreshFailure: PutioBrowserErrorPresentation?
-  public private(set) var isLoadingMore = false
+  public private(set) var isLoadingMore = false {
+    didSet {
+      guard !isLoadingMore else { return }
+      for waiter in pageWaiters { waiter.resume() }
+      pageWaiters.removeAll()
+    }
+  }
   public private(set) var loadMoreFailure: PutioBrowserErrorPresentation?
   // Bumped whenever a load or mutation settles, or a continuation is
   // cancelled, so a continuation the settling work superseded, or one whose
@@ -52,6 +58,7 @@ public final class PutioFolderModel {
   // Kept apart from `actionOutcome`, which screens clear once they show it.
   @ObservationIgnored private var lastCommittedAction: PutioFileAction?
   @ObservationIgnored private var trashedPositions: [PutioFileID: Int] = [:]
+  @ObservationIgnored private var pageWaiters: [CheckedContinuation<Void, Never>] = []
   @ObservationIgnored private var listingWaiters: [CheckedContinuation<Void, Never>] = []
 
   public init(
@@ -97,7 +104,7 @@ public final class PutioFolderModel {
     return false
   }
 
-  public var trashSettingKnown: Bool { actions?.canDelete() == true }
+  public var trashSettingKnown: Bool { actions?.trashEnabled() != nil }
 
   private var mutationIsActive: Bool {
     activeAction != nil || activeBulkAction != nil
@@ -279,22 +286,25 @@ public final class PutioFolderModel {
   }
 
   @discardableResult
-  public func delete(_ item: PutioFileItem, permanently: Bool = false) async -> Bool {
-    guard let actions, canDelete, case .loaded(let contents) = state else { return false }
+  public func delete(_ item: PutioFileItem, permanently: Bool) async -> Bool {
+    await delete(item, intent: permanently ? .permanent : .trash)
+  }
+
+  @discardableResult
+  public func delete(_ item: PutioFileItem, intent: PutioDeletionIntent = .trash) async -> Bool {
+    guard let actions, canStartAction, actions.allows(intent), case .loaded(let contents) = state
+    else { return false }
     guard let index = contents.items.firstIndex(where: { $0.id == item.id }) else { return false }
     let currentItem = contents.items[index]
+    guard currentItem.allowsOwnerActions else { return false }
     let action = PutioFileAction.delete(
-      fileID: currentItem.id, name: currentItem.name, permanently: permanently)
+      fileID: currentItem.id, name: currentItem.name, permanently: intent.permanently)
     begin(action)
     trashedPositions = [currentItem.id: index]
     state = .loaded(contents.removing(currentItem.id))
 
     return await run(action, rollback: contents) {
-      if permanently {
-        try await actions.deleteFilePermanently(currentItem.id)
-      } else {
-        try await actions.deleteFile(currentItem.id)
-      }
+      try await actions.delete(currentItem.id, intent: intent)
       return nil
     }
   }
@@ -350,7 +360,9 @@ public final class PutioFolderModel {
   public func move(_ item: PutioFileItem, to destination: PutioFolderRoute) async {
     guard let actions, canStartAction, case .loaded(let contents) = state else { return }
     guard let currentItem = contents.items.first(where: { $0.id == item.id }) else { return }
-    guard destination.id != currentItem.parentID, destination.id != currentItem.id else { return }
+    guard currentItem.allowsOwnerActions, destination.id != currentItem.parentID,
+      destination.id != currentItem.id
+    else { return }
     let action = PutioFileAction.move(
       fileID: currentItem.id,
       name: currentItem.name,
@@ -367,15 +379,15 @@ public final class PutioFolderModel {
     }
   }
 
-  public func delete(_ selectedItems: [PutioFileItem]) async {
+  public func delete(_ selectedItems: [PutioFileItem], intent: PutioDeletionIntent = .trash) async {
     guard
       let actions,
-      canDelete,
+      canStartAction, intent != .permanentAfterTrashLimit, actions.allows(intent),
       case .loaded(let contents) = state,
       let items = latestItems(for: selectedItems, in: contents)
     else { return }
 
-    let action = PutioBulkFileAction.delete
+    let action = PutioBulkFileAction.delete(intent)
     beginBulk(action, items: items)
     let itemIDs = Set(items.map(\.id))
     trashedPositions = Dictionary(
@@ -387,7 +399,8 @@ public final class PutioFolderModel {
     await runBulk(
       action, items: items, batchSize: actions.batchSize, originalContents: contents
     ) { batch in
-      try await actions.deleteFiles(batch.map(\.id))
+      guard actions.allows(intent) else { throw PutioRuntimeError.transient }
+      return try await actions.deleteFiles(batch.map(\.id), intent)
     }
   }
 
@@ -473,13 +486,26 @@ public final class PutioFolderModel {
     } else {
       refreshed = await refresh()
     }
-    guard refreshed, case .loaded(let contents) = state else {
-      restoreBulkOutcome(outcome)
-      return .failed
+    while refreshed, !Task.isCancelled, case .loaded(let contents) = state {
+      let items = outcome.retryableItems(in: contents.items)
+      if items.count == outcome.failures.count || !contents.hasMore {
+        guard items.allSatisfy(\.allowsOwnerActions) else { break }
+        if case .delete(let intent) = outcome.action, let actions, !actions.allows(intent) {
+          break
+        }
+        bulkOutcome = nil
+        return .ready(items)
+      }
+      if isLoadingMore {
+        let listing = generation
+        await withCheckedContinuation { pageWaiters.append($0) }
+        guard generation == listing, nextCursor != contents.nextCursor else { break }
+      } else if !(await loadMore()) {
+        break
+      }
     }
-    bulkOutcome = nil
-    return .ready(
-      outcome.retryableItems(in: contents.items, listingIsComplete: !contents.hasMore))
+    restoreBulkOutcome(outcome)
+    return .failed
   }
 
   private func begin(_ action: PutioFileAction) {
@@ -654,7 +680,8 @@ public final class PutioFolderModel {
     guard !selectedIDs.isEmpty, Set(selectedIDs).count == selectedIDs.count else { return nil }
     let itemsByID = Dictionary(uniqueKeysWithValues: contents.items.map { ($0.id, $0) })
     let latestItems = selectedIDs.compactMap { itemsByID[$0] }
-    guard latestItems.count == selectedIDs.count else { return nil }
+    guard latestItems.count == selectedIDs.count, latestItems.allSatisfy(\.allowsOwnerActions)
+    else { return nil }
     return latestItems
   }
 
@@ -676,8 +703,8 @@ public final class PutioFolderModel {
     item: PutioFileItem
   ) -> PutioFileAction {
     switch action {
-    case .delete:
-      return .delete(fileID: item.id, name: item.name)
+    case .delete(let intent):
+      return .delete(fileID: item.id, name: item.name, permanently: intent.permanently)
     case .move(let destination):
       return .move(
         fileID: item.id,

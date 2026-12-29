@@ -134,8 +134,10 @@ struct PutioFileDetailView: View {
         .lineLimit(1)
         .accessibilityIdentifier("files.detail.play")
       } else {
-        PutioButton(String(localized: "Open"), icon: .arrowSquareOut, tier: .primary, size: .medium)
-        {
+        PutioButton(
+          String(localized: "Open", bundle: .putioCore), icon: .arrowSquareOut, tier: .primary,
+          size: .medium
+        ) {
           open()
         }
         .lineLimit(1)
@@ -146,14 +148,14 @@ struct PutioFileDetailView: View {
           .disabled(true)
           .accessibilityIdentifier("files.detail.on-device")
       } else if let onDownload, route.supportsOfflineDownload {
-        iconButton(.arrowCircleDown, label: String(localized: "Download")) {
+        iconButton(.arrowCircleDown, label: String(localized: "Download", bundle: .putioCore)) {
           onDownload(route)
         }
         .disabled(offlineStatus == .queued)
         .accessibilityIdentifier("files.detail.download")
       }
       if fileShare != nil {
-        iconButton(.export, label: String(localized: "Share")) { startShare() }
+        iconButton(.export, label: String(localized: "Share", bundle: .putioCore)) { startShare() }
           .disabled(shareSource == nil || isFetchingShare)
           .accessibilityIdentifier("files.detail.share")
           .background {
@@ -171,7 +173,7 @@ struct PutioFileDetailView: View {
         .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
         .tint(PutioTheme.Colors.textPrimary)
-        .accessibilityLabel(Text("More"))
+        .accessibilityLabel(Text("More", bundle: .putioCore))
         .accessibilityIdentifier("files.detail.more")
       }
     }
@@ -216,7 +218,8 @@ struct PutioFileDetailView: View {
     if let onExternalPlayback, route.supportsExternalPlayback {
       actions.append(
         PutioItemAction(
-          id: "open-in-vlc", title: String(localized: "Open in VLC"), icon: .trafficCone
+          id: "open-in-vlc", title: String(localized: "Open in VLC", bundle: .putioCore),
+          icon: .trafficCone
         ) { onExternalPlayback(route) })
     }
     if let pins = pinned?.model, !item.isShared || pins.isPinned(item.id) {
@@ -224,10 +227,14 @@ struct PutioFileDetailView: View {
       let location = folderTitles?.last ?? loadedFolder
       actions.append(
         pins.isPinned(item.id)
-          ? PutioItemAction(id: "unpin", title: String(localized: "Unpin"), icon: .pushPinSlash) {
+          ? PutioItemAction(
+            id: "unpin", title: String(localized: "Unpin", bundle: .putioCore), icon: .pushPinSlash
+          ) {
             Task { await pins.unpin(item) }
           }
-          : PutioItemAction(id: "pin", title: String(localized: "Pin"), icon: .pushPin) {
+          : PutioItemAction(
+            id: "pin", title: String(localized: "Pin", bundle: .putioCore), icon: .pushPin
+          ) {
             Task { await pins.pin(item, in: location) }
           })
     }
@@ -343,7 +350,9 @@ struct PutioFileDetailView: View {
       case .retryable:
         toast = PutioToast(
           PutioScreenErrorKind.failed.title,
-          action: PutioToast.Action(String(localized: "Try again")) { startShare() })
+          action: PutioToast.Action(String(localized: "Try again", bundle: .putioCore)) {
+            startShare()
+          })
       case .final:
         toast = PutioToast(PutioScreenErrorKind.failed.title)
       }
@@ -351,7 +360,7 @@ struct PutioFileDetailView: View {
     guard fetching else { return }
     let preparing = PutioToast(
       String(localized: "Preparing…"),
-      action: PutioToast.Action(String(localized: "Cancel")) { share.cancel() },
+      action: PutioToast.Action(String(localized: "Cancel", bundle: .putioCore)) { share.cancel() },
       staysUntilDismissed: true)
     toast = preparing
     preparingToast = preparing.id
@@ -371,7 +380,7 @@ struct PutioPreviewPlayButton: View {
         .contentShape(Circle())
     }
     .buttonStyle(.plain)
-    .accessibilityLabel(Text("Play"))
+    .accessibilityLabel(Text("Play", bundle: .putioCore))
     .accessibilityIdentifier(identifier)
   }
 }

@@ -10,9 +10,8 @@ import Observation
 public final class PutioFileItemActionModel {
   private(set) var activeAction: PutioFileAction?
   public private(set) var outcome: PutioFileActionOutcome?
-  /// Rows to leave out of the results: a Trash move hides its row as it is
-  /// tapped, and a committed delete keeps it hidden until the results reload.
-  /// A delete that did not commit shows the row again.
+  /// Rows to leave out of the results: a committed delete keeps its row
+  /// hidden until the results reload.
   public private(set) var hiddenIDs: Set<PutioFileID> = []
   private var hiddenUntilRevision: UInt64 = 0
 
@@ -24,12 +23,6 @@ public final class PutioFileItemActionModel {
     self.refreshRequests = refreshRequests
   }
 
-  /// Hides a row in the same transaction as the tap that moves it to Trash.
-  public func hideForTrash(_ item: PutioFileItem) {
-    hiddenIDs.insert(item.id)
-    hiddenUntilRevision = max(hiddenUntilRevision, refreshRequests.revision &+ 1)
-  }
-
   /// Shows hidden rows again once the reloaded results reflect every
   /// settled delete; results that predate one keep its row hidden.
   public func revealHiddenItems(reflecting refreshRevision: UInt64) {
@@ -39,7 +32,7 @@ public final class PutioFileItemActionModel {
 
   public var canStartAction: Bool { activeAction == nil }
 
-  public var canDelete: Bool { canStartAction && actions.canDelete() }
+  public var canDelete: Bool { canStartAction && actions.trashEnabled() != nil }
 
   public func rename(_ item: PutioFileItem, to proposedName: String) async {
     let name = proposedName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -49,16 +42,12 @@ public final class PutioFileItemActionModel {
     }
   }
 
-  public func delete(_ item: PutioFileItem, permanently: Bool = false) async {
+  public func delete(_ item: PutioFileItem, intent: PutioDeletionIntent = .trash) async {
     let settled: PutioFileActionOutcome? =
-      canDelete
-      ? await run(.delete(fileID: item.id, name: item.name, permanently: permanently)) {
+      canStartAction && actions.allows(intent)
+      ? await run(.delete(fileID: item.id, name: item.name, permanently: intent.permanently)) {
         [actions] in
-        if permanently {
-          try await actions.deleteFilePermanently(item.id)
-        } else {
-          try await actions.deleteFile(item.id)
-        }
+        try await actions.delete(item.id, intent: intent)
         // Hidden before the refresh this delete requests can reload results.
         self.hiddenIDs.insert(item.id)
       } : nil

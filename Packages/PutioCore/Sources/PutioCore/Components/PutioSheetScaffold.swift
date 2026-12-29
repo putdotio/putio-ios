@@ -61,6 +61,7 @@ public struct PutioSheetScaffold<Content: View>: View {
 
   #if os(iOS)
     @Environment(\.dismiss) private var dismiss
+    // periphery:ignore
     @State private var internalPath = NavigationPath()
   #endif
 

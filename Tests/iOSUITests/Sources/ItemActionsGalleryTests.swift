@@ -59,7 +59,7 @@ final class ItemActionsGalleryTests: XCTestCase {
 
     submit.tap()
     XCTAssertTrue(alert.disappears(within: 5), "the alert stayed open after submit")
-    XCTAssertTrue(app.staticTexts["Couldn’t rename."].appears(within: 5), "no failure toast")
+    XCTAssertTrue(app.staticTexts["Couldn’t rename"].appears(within: 5), "no failure toast")
     let tryAgain = app.buttons["Try again"]
     XCTAssertTrue(tryAgain.appears(within: 5), "the failure toast offers no Try again")
     XCTAssertTrue(reported(equals: "Sent: \(renamed)"))

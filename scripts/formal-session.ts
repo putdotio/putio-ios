@@ -1,11 +1,13 @@
 // Model-checks the session lifecycle in Tests/Formal/Session/PutioSession.tla
-// with a pinned TLC, then reports drift between the model and the code it
+// with everystate, then reports drift between the model and the code it
 // covers. See .agents/skills/verify-session-lifecycle/SKILL.md.
 //
 //   node scripts/formal-session.ts [--variant <name>]
-import { spawn } from "node:child_process";
+//   node scripts/formal-session.ts --digest
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -15,29 +17,27 @@ const modelDirectory = join(root, "Tests/Formal/Session");
 const skill = join(root, ".agents/skills/verify-session-lifecycle/SKILL.md");
 const workDirectory = join(root, "build/formal");
 
-const tlc = {
-  version: "1.7.4",
-  url: "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar",
-  sha256: "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88",
-};
-const jar = join(workDirectory, `tla2tools-${tlc.version}.jar`);
+const checker = join(root, "node_modules/.bin/everystate");
 
 const bounds = { MaxGen: 10, MaxGrants: 3 };
 const properties = [
+  "RemovalOwnsGrant",
   "NoOrphanGrant",
   "SignedInIsSaved",
   "PendingSignOutNeverSignedIn",
   "SessionCheckKeepsCredential",
   "UnconfirmedAccountIsItsCredentials",
 ] as const;
-const variants = [
-  "shipped",
-  "noBootstrapGenerationGuard",
-  "restoreIgnoresSignOutIntent",
-  "restoreIgnoresKeychainIntent",
-  "removeBeforeRevoking",
-  "accountSnapshotOutlivesItsCredential",
-] as const;
+const controls = {
+  purgeBeforeIntent: "RemovalOwnsGrant",
+  restoreSkipsRemoval: "RemovalOwnsGrant",
+  noBootstrapGenerationGuard: "SignedInIsSaved",
+  restoreIgnoresSignOutIntent: "PendingSignOutNeverSignedIn",
+  restoreIgnoresKeychainIntent: "PendingSignOutNeverSignedIn",
+  removeBeforeRevoking: "NoOrphanGrant",
+  accountSnapshotOutlivesItsCredential: "UnconfirmedAccountIsItsCredentials",
+  overlappingRevalidation: "SignedInIsSaved",
+} satisfies Record<string, (typeof properties)[number]>;
 
 // Model actions in the code's words, for counterexamples.
 const steps: Readonly<Record<string, string>> = {
@@ -55,6 +55,10 @@ const steps: Readonly<Record<string, string>> = {
   RateWaitDone: "waitOutRateLimit() ends its wait and asks for a code again",
   ApprovalDone: "runDeviceCodeSignIn() gets the approval, keeps the code signing in, and calls storeSignInToken()",
   RevokeNewDone: "storeSignInToken() gets the best-effort logout answer",
+  RemoveStart: "signOutRemovingDownloads() records the owner before any deletion",
+  ResumeRemoval: "restore() reads the interrupted removal",
+  RemovalFailed: "removal fails and retains the marked credential",
+  RemovalDone: "removal completes before revocation",
   SignOutStart: "signOut() saves its intent, marks the credential, and calls logout",
   LogoutDone: "finishSignOut() gets the logout answer and clears the keychain",
   ServerRevokes: "the user revokes a grant on put.io",
@@ -67,33 +71,17 @@ const steps: Readonly<Record<string, string>> = {
 const { values } = parseArgs({
   options: {
     variant: { type: "string", default: "shipped" },
+    digest: { type: "boolean", default: false },
   },
 });
 const variant = values.variant ?? "shipped";
-if (!(variants as readonly string[]).includes(variant)) {
-  throw new Error(`--variant must be one of: ${variants.join(", ")}`);
+if (variant !== "shipped" && !Object.hasOwn(controls, variant)) {
+  throw new Error(`--variant must be one of: shipped, ${Object.keys(controls).join(", ")}`);
 }
 
-const digest = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+type Outcome = { violation?: string; report: string };
 
-const ensureJar = async (): Promise<void> => {
-  try {
-    if (digest(await readFile(jar)) === tlc.sha256) return;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  const response = await fetch(tlc.url);
-  if (!response.ok) throw new Error(`${tlc.url} returned ${response.status}`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (digest(bytes) !== tlc.sha256) throw new Error(`tla2tools.jar ${tlc.version} failed its SHA-256 check`);
-  await mkdir(workDirectory, { recursive: true });
-  await writeFile(`${jar}.partial`, bytes);
-  await rename(`${jar}.partial`, jar);
-};
-
-type Outcome = { property: string; passed: boolean; report: string };
-
-const runTLC = async (property: string): Promise<Outcome> => {
+const check = async (variant: string, property: string): Promise<Outcome> => {
   const name = `${property}-${variant}`;
   const config = join(workDirectory, `${name}.cfg`);
   await writeFile(
@@ -107,64 +95,48 @@ const runTLC = async (property: string): Promise<Outcome> => {
       "",
     ].join("\n"),
   );
-  const states = join(workDirectory, "states", name);
-  await rm(states, { recursive: true, force: true });
-  const output = await new Promise<string>((done, fail) => {
-    const child = spawn(
-      "java",
-      // One worker keeps breadth-first order, so a counterexample is a shortest one.
-      ["-XX:+UseParallelGC", "-cp", jar, "tlc2.TLC", "-workers", "1", "-deadlock", "-coverage", "60",
-        "-metadir", states, "-config", config, "PutioSession.tla"],
-      { cwd: modelDirectory },
-    );
-    let text = "";
-    child.stdout.on("data", (chunk) => (text += chunk));
-    child.stderr.on("data", (chunk) => (text += chunk));
-    child.on("error", fail);
-    child.on("close", () => done(text));
-  });
-  if (output.includes("Model checking completed. No error has been found.")) {
-    const dead = Object.keys(steps).filter((action) =>
-      new RegExp(`^<${action} line [^>]*>: \\d+:0$`, "m").test(output),
-    );
-    if (dead.length > 0) {
-      throw new Error(`${property}: these model actions never fire: ${dead.join(", ")}`);
+  const run = spawnSync(checker,
+    ["-json", "-workers", "1", "-deadlock", "-coverage", "60", "-config", config, "PutioSession.tla"],
+    { cwd: modelDirectory, encoding: "utf8", env: { ...process.env, EVERYSTATE_BINARY: undefined } },
+  );
+  if (run.error) throw run.error;
+  if (run.status !== 0 && run.status !== 12) {
+    throw new Error(`everystate stopped checking ${property} (${run.signal ?? run.status}):\n${run.stderr}${run.stdout}`);
+  }
+  const result = JSON.parse(run.stdout);
+  if (run.status === 0) {
+    assert.equal(result.status, "ok");
+    assert.equal(result.queue, 0);
+    assert(Number.isSafeInteger(result.distinct) && result.distinct > 0);
+    const missing = new Set(Object.keys(steps));
+    for (const { label, generated } of result.coverage) {
+      const action = /^<(\w+) line /.exec(label)?.[1];
+      if (action && Number.isSafeInteger(generated) && generated > 0) missing.delete(action);
     }
-    const count = /(\d+) distinct states found, 0 states left/.exec(output)?.[1] ?? "?";
-    return { property, passed: true, report: `${property}: holds (${count} distinct states)` };
+    if (missing.size) throw new Error(`${property}: missing action coverage: ${[...missing].join(", ")}`);
+    return { report: `${property}: holds (${result.distinct} distinct states)` };
   }
-  if (!output.includes(`Invariant ${property} is violated`)) {
-    throw new Error(`TLC did not finish checking ${property}:\n${output}`);
+  // TypeOK runs alongside each property and can fail first in a broken variant.
+  assert(result.name === property || result.name === "TypeOK");
+  const violation = result.name === property ? property : `TypeOK (checking ${property})`;
+  // Every control breaks a transition. A broken initial state cannot prove it fired.
+  if (result.status === "invariant-init") {
+    assert(Array.isArray(result.trace) && result.trace.length === 1);
+    throw new Error(`${variant}: ${violation}: VIOLATED in initial state: ${JSON.stringify(result.trace[0].state)}`);
   }
-  return { property, passed: false, report: `${property}: VIOLATED\n${counterexample(output)}` };
+  assert.equal(result.status, "invariant");
+  assert(Array.isArray(result.trace) && result.trace.length > 1);
+  return { violation: result.name, report: `${violation}: VIOLATED\n${counterexample(result.trace)}` };
 };
 
-// TLC prints every state in full; keep each step's action and what changed.
-const counterexample = (output: string): string => {
+const counterexample = (trace: Array<{ action: string | null; state: Record<string, string> }>): string => {
   const lines: string[] = [];
-  let previous = new Map<string, string>();
-  for (const block of output.split(/\nState \d+: /).slice(1)) {
-    const [header, ...body] = block.split("\n");
-    const action = /^<(\w+) line/.exec(header)?.[1] ?? "Init";
-    const current = new Map<string, string>();
-    let name = "";
-    for (const line of body) {
-      const match = /^\/\\ (\w+) = (.*)$/.exec(line);
-      if (match) {
-        name = match[1];
-        current.set(name, match[2]);
-      } else if (name && line.startsWith(" ")) {
-        current.set(name, `${current.get(name)} ${line.trim()}`);
-      } else if (line.trim() === "" || !line.startsWith(" ")) {
-        name = "";
-      }
-    }
-    if (action !== "Init") {
-      const changed = [...current].filter(([key, value]) => previous.get(key) !== value && key !== "launched");
-      const description = steps[action] ?? action;
-      lines.push(`  ${lines.length + 1}. ${description}: ${changed.map(([k, v]) => `${k}=${v}`).join(", ")}`);
-    }
-    previous = current;
+  for (let i = 1; i < trace.length; i++) {
+    const { action, state } = trace[i];
+    assert(action && Object.hasOwn(steps, action), `Unknown trace action: ${action}`);
+    const previous = trace[i - 1].state;
+    const changed = Object.entries(state).filter(([key, value]) => previous[key] !== value && key !== "launched");
+    lines.push(`  ${i}. ${steps[action]}: ${changed.map(([k, v]) => `${k}=${v}`).join(", ")}`);
   }
   return lines.join("\n");
 };
@@ -185,13 +157,22 @@ const drift = async (): Promise<string | undefined> => {
   return current === sync ? undefined : current;
 };
 
-await ensureJar();
-console.log(`TLC ${tlc.version}, variant ${variant}, bounds ${JSON.stringify(bounds)}`);
 const outcomes: Outcome[] = [];
-for (const property of properties) {
-  const outcome = await runTLC(property);
-  console.log(outcome.report);
-  outcomes.push(outcome);
+if (!values.digest) {
+  await mkdir(workDirectory, { recursive: true });
+  console.log(`everystate, variant ${variant}, bounds ${JSON.stringify(bounds)}`);
+  if (variant === "shipped") {
+    for (const [control, expected] of Object.entries(controls)) {
+      const outcome = await check(control, expected);
+      assert.equal(outcome.violation, expected, `${control} must break ${expected}: ${outcome.report}`);
+      console.log(`${control}: caught ${expected}`);
+    }
+  }
+  for (const property of properties) {
+    const outcome = await check(variant, property);
+    console.log(outcome.report);
+    outcomes.push(outcome);
+  }
 }
 const changed = await drift();
 if (changed) {
@@ -200,4 +181,5 @@ if (changed) {
       `Check the model against the covered files, then set the skill's sync digest to ${changed}.`,
   );
 }
-if (changed || outcomes.some((outcome) => !outcome.passed)) process.exitCode = 1;
+if (values.digest && !changed) console.log("The covered files match the sync digest.");
+if (changed || outcomes.some((outcome) => outcome.violation)) process.exitCode = 1;

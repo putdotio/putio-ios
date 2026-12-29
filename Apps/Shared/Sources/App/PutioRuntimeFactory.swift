@@ -12,7 +12,30 @@ import Synchronization
 enum PutioRuntimeFactory {
   @MainActor
   static func make(scenario: HarnessScenario) -> PutioRuntime {
+    let runtime = makeRuntime(scenario: scenario)
+    #if os(iOS)
+      #if DEBUG
+        var failCleanup =
+          scenario == .filesBrowser
+          && HarnessLaunch.arguments.contains("--putio-harness-fail-cleanup-once")
+      #endif
+      runtime.session.removeDownloads = { accountID in
+        #if DEBUG
+          if failCleanup {
+            failCleanup = false
+            throw CocoaError(.fileWriteNoPermission)
+          }
+        #endif
+        try await PutioOfflineStore.removeForSignOut(accountID: accountID, scenario: scenario)
+      }
+    #endif
+    return runtime
+  }
+
+  @MainActor
+  private static func makeRuntime(scenario: HarnessScenario) -> PutioRuntime {
     #if DEBUG
+      if let server = LocalServer.current { return makeRuntime(server: server) }
       if scenario == .live {
         // Live runs sign in to the devs-auto test account against put.io,
         // under the harness keychain item rather than the real login's.
@@ -21,6 +44,8 @@ enum PutioRuntimeFactory {
           clientName: clientName,
           tokenStore: liveTokenStore,
           signOutIntentStore: harnessSignOutIntentStore,
+          accountSnapshotStore: harnessAccountSnapshotStore,
+          urlSession: HarnessLiveNetworkCut.session(),
           deviceCodeBudgetStore: PutioUserDefaultsDeviceCodeBudgetStore(),
           supportIdentityPlatform: supportIdentityPlatform
         )
@@ -60,22 +85,16 @@ enum PutioRuntimeFactory {
         let signOutIntentStore: PutioSignOutIntentStore
         var accountSnapshotStore: PutioAccountSnapshotStore?
         if scenario == .filesBrowser || scenario == .deviceSignIn {
-          let keychain = PutioKeychainTokenStore(service: harnessKeychainService)
+          let keychain = seededKeychain
           let arguments = ProcessInfo.processInfo.arguments
           accountSnapshotStore = harnessAccountSnapshotStore
-          if arguments.contains(signedOutAtLaunchArgument) {
-            try? keychain.clear()
-          }
-          if arguments.contains(savedCredentialAtLaunchArgument) {
-            try? keychain.write(HarnessSeededAPI.token)
-            harnessSignOutIntentStore.setPending(false)
-            accountSnapshotStore?.clear()
-          }
           let failsCredentialRead = arguments.contains(credentialReadFailsOnceArgument)
+          let failsRemovalMark = arguments.contains("--putio-harness-fail-removal-mark-once")
           tokenStore =
-            failSignOut || failsCredentialRead
+            failSignOut || failsCredentialRead || failsRemovalMark
             ? HarnessFaultyTokenStore(
-              storage: keychain, failsFirstRead: failsCredentialRead, failsClear: failSignOut)
+              storage: keychain, failsFirstRead: failsCredentialRead, failsClear: failSignOut,
+              failsRemovalMark: failsRemovalMark)
             : keychain
           signOutIntentStore = harnessSignOutIntentStore
         } else {
@@ -135,6 +154,21 @@ enum PutioRuntimeFactory {
   }
 
   #if DEBUG
+    /// The sign-in lives in memory: a deleted app can leave the real one in
+    /// the keychain.
+    @MainActor
+    static func makeRuntime(server: LocalServer) -> PutioRuntime {
+      PutioRuntime(
+        clientID: clientID,
+        clientName: clientName,
+        tokenStore: PutioInMemoryTokenStore(token: server.token),
+        signOutIntentStore: PutioInMemorySignOutIntentStore(),
+        urlSession: server.session(),
+        supportIdentityPlatform: supportIdentityPlatform,
+        apiURL: server.apiURL
+      )
+    }
+
     /// A signed-out launch the harness asked for by name; a launch with no
     /// scenario, as from Xcode or on a paired device, stays on put.io.
     static var harnessHoldsSignedOutLaunch: Bool {
@@ -148,6 +182,20 @@ enum PutioRuntimeFactory {
     static let signedOutAtLaunchArgument = "--putio-harness-signed-out-at-launch"
     static let savedCredentialAtLaunchArgument = "--putio-harness-saved-credential-at-launch"
     static let credentialReadFailsOnceArgument = "--putio-harness-credential-read-fails-once"
+
+    @MainActor
+    private static let seededKeychain: PutioKeychainTokenStore = {
+      let keychain = PutioKeychainTokenStore(service: harnessKeychainService)
+      if HarnessLaunch.arguments.contains(signedOutAtLaunchArgument) {
+        try? keychain.clear()
+      }
+      if HarnessLaunch.arguments.contains(savedCredentialAtLaunchArgument) {
+        try? keychain.write(HarnessSeededAPI.token)
+        harnessSignOutIntentStore.setPending(false)
+        harnessAccountSnapshotStore?.clear()
+      }
+      return keychain
+    }()
 
     // Harness sign-in still round-trips the keychain for cold restore, but
     // never under the real login's item, which a proof run would overwrite
@@ -210,11 +258,13 @@ enum PutioRuntimeFactory {
     private let storage: PutioTokenStore
     private let readFailurePending: Mutex<Bool>
     private let failsClear: Bool
+    private let removalFailurePending: Mutex<Bool>
 
-    init(storage: PutioTokenStore, failsFirstRead: Bool, failsClear: Bool) {
+    init(storage: PutioTokenStore, failsFirstRead: Bool, failsClear: Bool, failsRemovalMark: Bool) {
       self.storage = storage
       readFailurePending = Mutex(failsFirstRead)
       self.failsClear = failsClear
+      removalFailurePending = Mutex(failsRemovalMark)
     }
 
     func read() throws -> String? {
@@ -229,6 +279,17 @@ enum PutioRuntimeFactory {
     func readSignOutPending() throws -> Bool { try storage.readSignOutPending() }
 
     func write(_ token: String) throws { try storage.write(token) }
+
+    func removalAccountID() throws -> Int? { try storage.removalAccountID() }
+
+    func markRemoval(accountID: Int, token: String) throws {
+      let fails = removalFailurePending.withLock { pending in
+        defer { pending = false }
+        return pending
+      }
+      if fails { throw HarnessRuntimeError.credentialRemovalFixture }
+      try storage.markRemoval(accountID: accountID, token: token)
+    }
 
     func markSignOutPending() throws { try storage.markSignOutPending() }
 

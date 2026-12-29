@@ -64,20 +64,16 @@ public enum PutioAccountConfirmations {
   }
 
   public static func signOut(device: PutioDevice) -> PutioConfirmation {
-    PutioSignOutPrompt(device: device, sizeInMessage: false).confirmation
+    PutioSignOutPrompt(device: device).confirmation
   }
 }
 
 /// Signing out keeps a phone's downloads unless the user also removes them.
-/// At the largest text sizes the downloaded size moves from the button into
-/// the message, so the button label stays short.
 public struct PutioSignOutPrompt: Equatable, Sendable {
   public let device: PutioDevice
-  public let sizeInMessage: Bool
 
-  public init(device: PutioDevice, sizeInMessage: Bool) {
+  public init(device: PutioDevice) {
     self.device = device
-    self.sizeInMessage = sizeInMessage
   }
 
   public var title: String {
@@ -109,29 +105,8 @@ public struct PutioSignOutPrompt: Equatable, Sendable {
   }
 
   public func message(downloadedBytes bytes: Int64, locale: Locale = .current) -> String {
-    guard sizeInMessage, bytes > 0 else { return message }
     let size = PutioFileRowModel.sizeText(bytes: bytes, locale: locale)
-    switch device {
-    case .iPad:
-      return String(
-        localized:
-          "Downloads use \(size) and stay on this iPad. They come back when you sign in again.",
-        bundle: .module)
-    case .iPhone, .appleTV:
-      return String(
-        localized:
-          "Downloads use \(size) and stay on this iPhone. They come back when you sign in again.",
-        bundle: .module)
-    }
-  }
-
-  public func removeDownloadsTitle(downloadedBytes bytes: Int64, locale: Locale = .current)
-    -> String
-  {
-    guard !sizeInMessage, bytes > 0 else {
-      return String(localized: "Sign out and remove downloads", bundle: .module)
-    }
-    let size = PutioFileRowModel.sizeText(bytes: bytes, locale: locale)
-    return String(localized: "Sign out and remove downloads (\(size))", bundle: .module)
+    return String(
+      localized: "What would you like to do with your \(size) of downloads?", bundle: .module)
   }
 }

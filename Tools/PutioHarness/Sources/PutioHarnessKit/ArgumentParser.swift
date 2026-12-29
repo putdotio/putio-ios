@@ -7,11 +7,12 @@ public enum HarnessArgumentParser {
       putio-harness <build|boot|launch|exercise|screenshot|record|proof> --platform <ios|watchos|tvos|all> [--run-id ID] [--record-seconds N] [--scenario signed-out|gallery|signed-in] [--output text|json]
       putio-harness <build|launch|proof> --platform tvos --device <udid|identifier|name> [--run-id ID] [--record-seconds N] [--output text|json]
       putio-harness test --platform <ios|tvos> [--snapshots assert|record] [--output text|json]
+      putio-harness journey --platform ios|tvos --scenario local-files [--run-id ID] [--output text|json]
       putio-harness journey --platform ios --scenario files-browser [--only CHECK[,CHECK...]] [--simulators N] [--run-id ID] [--output text|json]
       putio-harness journey --platform ios --boards BOARD[,BOARD...] [--device iphone|ipad|duo-folded|duo-open] [--orientation portrait|landscape] [--xxl] [--run-id ID] [--output text|json]
       putio-harness journey --platform tvos --scenario device-sign-in [--only CHECK[,CHECK...]] [--run-id ID] [--output text|json]
       putio-harness journey --platform tvos --boards BOARD[,BOARD...] [--run-id ID] [--output text|json]
-      putio-harness journey --platform ios --scenario live-files-browser [--run-id ID] [--output text|json]
+      putio-harness journey --platform ios --scenario live-files-browser|live-downloads [--run-id ID] [--output text|json]
       putio-harness journey --platform tvos --scenario live-device-sign-in [--run-id ID] [--output text|json]
       putio-harness auth-status [--output text|json]
       putio-harness live-fixture [--output text|json]
@@ -105,9 +106,10 @@ public enum HarnessArgumentParser {
           "journey: --scenario must be one of: "
             + JourneyScenario.allCases.map(\.rawValue).joined(separator: ", "))
       }
-      guard scenario.platform == platform else {
+      guard scenario.platforms.contains(platform) else {
         throw HarnessFailure(
-          "journey: --scenario \(scenario.rawValue) runs only on \(scenario.platform.rawValue)")
+          "journey: --scenario \(scenario.rawValue) runs only on \(scenario.platforms.map(\.rawValue).joined(separator: ", "))"
+        )
       }
       let only = try parsePreflights(options.value("only"), scenario: scenario)
       let simulators = try parseSimulators(options.value("simulators"), scenario: scenario)

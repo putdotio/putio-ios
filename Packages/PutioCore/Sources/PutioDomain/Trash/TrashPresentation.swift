@@ -40,7 +40,7 @@ extension PutioTrashMutationOutcome {
         String(localized: "Couldn’t restore \(items.count) items from trash", bundle: .module),
         items: items)
     case .failed(.permanentlyDelete, _), .failed(.permanentlyDeleteItems, _), .failed(.empty, _):
-      return .failed(String(localized: "The request could not start", bundle: .module))
+      return .failed(String(localized: "The request couldn’t start", bundle: .module))
     case .failed(.restore, _), .failed(.restoreAll, _):
       return .failed(Self.restoreRejected)
     }
@@ -54,6 +54,6 @@ extension PutioTrashMutationOutcome {
   }
 
   private static var restoreRejected: String {
-    String(localized: "Restore could not start", bundle: .module)
+    String(localized: "Restore couldn’t start", bundle: .module)
   }
 }

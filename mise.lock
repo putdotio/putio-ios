@@ -3,75 +3,54 @@
 lockfile_version = 4
 
 [[tools."github:rorkai/App-Store-Connect-CLI"]]
-version = "7.13.0"
+version = "7.22.1"
 backend = "github:rorkai/App-Store-Connect-CLI"
-specifiers = ["7.13.0"]
+specifiers = ["7.22.1"]
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.linux-arm64"]
-checksum = "sha256:015da5d304b2109e16b56214fae28fece19cf653189a0e78f650fa5daac76152"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.13.0/asc_7.13.0_linux_arm64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/834489873"
+checksum = "sha256:e4d90c90596b46dab84ed063a9e8759c056c126ec0d680917039d65cbf202e59"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.22.1/asc_7.22.1_linux_arm64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/937766760"
 provenance = "github-attestations"
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.linux-x64"]
-checksum = "sha256:6f217500257fa3ba421c3f7f3495e74786ea6fa1baa38d29cf98575faa263386"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.13.0/asc_7.13.0_linux_amd64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/834489673"
+checksum = "sha256:32396a2564f07308b5e01a7338e2a647bcf6885125dcf910121e87d807b88593"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.22.1/asc_7.22.1_linux_amd64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/937765817"
 provenance = "github-attestations"
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.macos-arm64"]
-checksum = "sha256:eb655dfcc75deb6afe47f23bfd7c11e4d3e69c6869691a6995d7ac13c1603a08"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.13.0/asc_7.13.0_macOS_arm64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/834490239"
+checksum = "sha256:b8aa01040db68a485610cee8c3d55e8fa731c7590124247dd270204f0749dd3f"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.22.1/asc_7.22.1_macOS_arm64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/937767263"
 provenance = "github-attestations"
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.macos-x64"]
-checksum = "sha256:b113efcf15c26ef84e8f847ee8590f8973a84732734c69e669f69c12e490f38f"
-url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.13.0/asc_7.13.0_macOS_amd64"
-url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/834490035"
+checksum = "sha256:7e5785c2201d0f2590128640286b4e4fd838c7f019746eeca8075333e351df31"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.22.1/asc_7.22.1_macOS_amd64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/937767009"
 provenance = "github-attestations"
 
-[[tools.java]]
-version = "temurin-21.0.13.1+2.0.LTS"
-backend = "core:java"
-specifiers = ["temurin-21"]
-
-[tools.java."platforms.linux-arm64"]
-checksum = "sha256:8c72816a6b308842d5ed1f13e5826b69c567da4784f7238d7e800efa71fe54b1"
-url = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_aarch64_linux_hotspot_21.0.13.1_2.tar.gz"
-
-[tools.java."platforms.linux-x64"]
-checksum = "sha256:bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e"
-url = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz"
-
-[tools.java."platforms.macos-arm64"]
-checksum = "sha256:48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14"
-url = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.13.1_2.tar.gz"
-
-[tools.java."platforms.macos-x64"]
-checksum = "sha256:1b5eff1741bb83d32e2e19aade71452bb42e40f047c01d3e178d438304c9a26d"
-url = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_mac_hotspot_21.0.13.1_2.tar.gz"
-
 [[tools.node]]
-version = "26.14.0"
+version = "26.15.1"
 backend = "core:node"
-specifiers = ["26.14.0"]
+specifiers = ["26.15.1"]
 
 [tools.node."platforms.linux-arm64"]
-checksum = "sha256:206121672327663b8b41d73a3a72bd412f4e5d336aad55cbdb3abe4af06787c7"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-arm64.tar.gz"
+checksum = "sha256:445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5"
+url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-arm64.tar.gz"
 
 [tools.node."platforms.linux-x64"]
-checksum = "sha256:a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-x64.tar.gz"
+checksum = "sha256:1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd"
+url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-x64.tar.gz"
 
 [tools.node."platforms.macos-arm64"]
-checksum = "sha256:1c65aaa7d4f1a86e3448f09c536ea45f6e23e2ef472390eee080e9a8deb9a1fe"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-darwin-arm64.tar.gz"
+checksum = "sha256:61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515"
+url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz"
 
 [tools.node."platforms.macos-x64"]
-checksum = "sha256:beb83702da2b17cef03a9b714ece776ccdc4cc424c21d6403e4f5d12d9a74ce8"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-darwin-x64.tar.gz"
+checksum = "sha256:e03baed9ebdf74d98987bff133984d3546458ace517fe6669c6e995ff0c61a32"
+url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-x64.tar.gz"
 
 [[tools.periphery]]
 version = "3.8.0"
@@ -95,32 +74,32 @@ url = "https://github.com/peripheryapp/periphery/releases/download/3.8.0/periphe
 url_api = "https://api.github.com/repos/peripheryapp/periphery/releases/assets/489291944"
 
 [[tools.pnpm]]
-version = "12.26.0"
+version = "12.31.0"
 backend = "aqua:pnpm/pnpm"
-specifiers = ["12.26.0"]
+specifiers = ["12.31.0"]
 
 [tools.pnpm."platforms.linux-arm64"]
-checksum = "sha256:321767eb7939c3d09577fed77d1c0c1b0802b690000f301382ea0b9297e01c2e"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.26.0/pnpm-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/819897786"
+checksum = "sha256:5bc2b54b4840527a9490445953c73c15613042f90a17a046aa80d01ea7677327"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.31.0/pnpm-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/937693180"
 provenance = "github-attestations"
 
 [tools.pnpm."platforms.linux-x64"]
-checksum = "sha256:1b27412c9d86763b5722a6e563c34f894e9ddcfa8f613d8778a476633b4e4402"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.26.0/pnpm-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/819897768"
+checksum = "sha256:d944b01e5fd762fef32b70e8ffcfbf52ff59d3c4d68f3c0b0122a4d24ca07c6a"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.31.0/pnpm-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/937693412"
 provenance = "github-attestations"
 
 [tools.pnpm."platforms.macos-arm64"]
-checksum = "sha256:3b71a8a0cf3f1bdb8d65c2d06bf54575201ee4a62b7ec568e874af5c31022760"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.26.0/pnpm-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/819897787"
+checksum = "sha256:c8163d4856716a7bd40c0048901d6203e139da62bc113339182fdfdeed9270f9"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.31.0/pnpm-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/937693178"
 provenance = "github-attestations"
 
 [tools.pnpm."platforms.macos-x64"]
-checksum = "sha256:8d224eb669a321628a167a4dc0dcacbf25d3aea446b67683f8340aa7858e8805"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.26.0/pnpm-darwin-x64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/819897779"
+checksum = "sha256:5d79d902e4c188b9ad5aec43287bb732681180c3c2a12ef962ca98d1a9d99698"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.31.0/pnpm-darwin-x64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/937693183"
 provenance = "github-attestations"
 
 [[tools.sentry-cli]]
@@ -153,30 +132,30 @@ url = "https://github.com/getsentry/sentry-cli/releases/download/3.8.2/sentry-cl
 url_api = "https://api.github.com/repos/getsentry/sentry-cli/releases/assets/665583207"
 
 [[tools.tuist]]
-version = "4.218.10"
+version = "4.220.3"
 backend = "aqua:tuist/tuist"
-specifiers = ["4.218.10"]
+specifiers = ["4.220.3"]
 
 [tools.tuist."platforms.linux-arm64"]
-checksum = "sha256:2bfa5c574c48d2e496a300dc090a22d610d9572b9f2c0f03a2d04d70eff7c23e"
+checksum = "sha256:539b5b8d7a54d0605228e7d0152c510a8c17ab9a2cbbbbdc197d62fec237cefe"
 checksum_source = "mise-versions"
-url = "https://github.com/tuist/tuist/releases/download/4.218.10/tuist-linux-aarch64.tar.gz"
-url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/831573929"
+url = "https://github.com/tuist/tuist/releases/download/4.220.3/tuist-linux-aarch64.tar.gz"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/929438746"
 
 [tools.tuist."platforms.linux-x64"]
-checksum = "sha256:ccd1a70307ad43987561fbe8228f4e0b61b816df76aceed03b71efff61a6f66f"
+checksum = "sha256:d13f253c14e877a93b8f4ef209649885629b685be837d1c1696137ecd425e5a7"
 checksum_source = "mise-versions"
-url = "https://github.com/tuist/tuist/releases/download/4.218.10/tuist-linux-x86_64.tar.gz"
-url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/831573917"
+url = "https://github.com/tuist/tuist/releases/download/4.220.3/tuist-linux-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/929438740"
 
 [tools.tuist."platforms.macos-arm64"]
-checksum = "sha256:a92bbdb83807aa516067711abaa994fdfe17fa6342c64612dbf69a917c256a69"
+checksum = "sha256:bf1adb132994eda30f947b8e57c7cdf339c4a0e6672e204cadb7eb823912101a"
 checksum_source = "mise-versions"
-url = "https://github.com/tuist/tuist/releases/download/4.218.10/tuist.zip"
-url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/831573910"
+url = "https://github.com/tuist/tuist/releases/download/4.220.3/tuist.zip"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/929438743"
 
 [tools.tuist."platforms.macos-x64"]
-checksum = "sha256:a92bbdb83807aa516067711abaa994fdfe17fa6342c64612dbf69a917c256a69"
+checksum = "sha256:bf1adb132994eda30f947b8e57c7cdf339c4a0e6672e204cadb7eb823912101a"
 checksum_source = "mise-versions"
-url = "https://github.com/tuist/tuist/releases/download/4.218.10/tuist.zip"
-url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/831573910"
+url = "https://github.com/tuist/tuist/releases/download/4.220.3/tuist.zip"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/929438743"

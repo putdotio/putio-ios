@@ -98,6 +98,18 @@ final class PutioVideoWaitModelTests: XCTestCase {
     XCTAssertEqual(model.state, .clear)
   }
 
+  func testSuccessfulPausedReloadRestoresControlsAfterAStall() async {
+    let (model, clock) = makeModel()
+    model.activityChanged(.playing)
+    model.activityChanged(.waiting)
+    await clock.advance()
+    await clock.advance()
+    model.activityChanged(.paused)
+    XCTAssertEqual(model.state, .stalled)
+    model.pausedReloadCompleted()
+    XCTAssertEqual(model.state, .clear)
+  }
+
   func testPausingWhileBufferingClearsTheSpinner() async {
     let (model, clock) = makeModel()
     model.activityChanged(.playing)

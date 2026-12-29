@@ -8,7 +8,7 @@ final class ExternalPlaybackTests: XCTestCase {
   func testRemovedVLCFixtureStaysListedUntilTheHandoff() async {
     let opener = HarnessExternalURLOpener(
       vlcInstalled: false, hidesVLCAtHandoff: true, refusesFirstHandoff: false)
-    let model = PutioExternalPlaybackModel(opener: opener, returnsToFolder: false) { _ in
+    let model = PutioExternalPlaybackModel(opener: opener, returnScheme: nil) { _ in
       XCTFail("resolved a file for a removed VLC")
       return PutioFileDownloadSource(
         id: PutioFileID(rawValue: 412), kind: .video, name: "Movie.mkv",
