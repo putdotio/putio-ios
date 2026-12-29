@@ -93,7 +93,7 @@ final class ProductAnalyticsTests: XCTestCase {
             ("app_opened", "route", "\(title)/\(fileName)"),
             ("app_opened", "route", "https://\(host)/"),
             ("app_opened", "route", email),
-            ("app_opened", "route", "Zürich"),
+            ("app_opened", "route", "Zürich\n"),
             ("app_opened", "route", 1),
             ("screen_viewed", "route", "default"),
             ("playback_started", "route", "default")
@@ -105,7 +105,10 @@ final class ProductAnalyticsTests: XCTestCase {
     }
 
     func testAppOpenedKeepsAShortRouteName() throws {
-        for route in ["default", "Amsterdam (NL)", "us-west_2.b", String(repeating: "a", count: 64)] {
+        for route in [
+            "default", "Amsterdam (NL)", "Washington, D.C.", "us-west_2.b", "Zürich", "Zu\u{0308}rich",
+            "St. John's", "St. John’s", "東京", String(repeating: "a", count: 64)
+        ] {
             let kept = try XCTUnwrap(AnalyticsAllowlist.allowedProperties(event: "app_opened", properties: ["entry": "direct", "route": route]))
             XCTAssertEqual(kept["route"] as? String, route)
         }

@@ -269,7 +269,7 @@ enum AnalyticsAllowlist {
     ]
 
     static let eventPatternProperties: [String: [String: String]] = [
-        "app_opened": ["route": "^[A-Za-z0-9_ .()-]{1,64}\\z"]
+        "app_opened": ["route": #"^[\p{L}\p{M}0-9_ .,'’()-]{1,64}\z"#]
     ]
 
     static let patternProperties: [String: String] = [
