@@ -5,9 +5,9 @@ set -euo pipefail
 bin="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/bin"
 [[ ! -e "$bin/mise" ]] || exit 0
 
-version=2026.12.18
-archive=f150c7a0dd4ae3fe45515fc341afba7bd783990e71a72323e80db7bd8e481e33
-binary=3ba40da0d135d35a5c32813a5cbea054ef42ff3b9b9051a93fa90bd541f75ac6
+version=2026.12.21
+archive=05b0019c653bd3b1581c964a002a3c9719c8010d4b0d478df74658aad9e59d2c
+binary=69a8f8d4fa69a53dfda560532c09bc9247bbbdcd2a866ab174ba3438bd33994b
 url="${NPM_CONFIG_REGISTRY%/npm/}/github/jdx/mise/releases/download/v$version/mise-v$version-macos-arm64.tar.gz"
 work=$(mktemp -d "$RUNNER_TEMP/mise.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
