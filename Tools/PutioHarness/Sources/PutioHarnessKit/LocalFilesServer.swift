@@ -64,6 +64,7 @@ private struct Startup: Decodable {
 
 struct LocalFilesRequest: Decodable {
   struct Fault: Decodable { let status: Int }
+  let method: String
   let operation: String?
   let status: Int?
   let fault: Fault?
@@ -71,8 +72,24 @@ struct LocalFilesRequest: Decodable {
   let unknownOptions: [String]
 
   enum CodingKeys: String, CodingKey {
-    case operation, status, fault, unknown
+    case method, operation, status, fault, unknown
     case unknownOptions = "unknown_options"
+  }
+
+  /// GET requests that still change something: a position, a saved copy, a new device code.
+  private static let getWrites: Set = [
+    "files.start-from.delete", "files.put-mp4-to-my-folders", "auth.code.create",
+  ]
+
+  /// Later pages are read with POST.
+  private var isWrite: Bool {
+    guard let operation else { return false }
+    if operation.hasSuffix(".continue") { return false }
+    return Self.getWrites.contains(operation) || !["GET", "HEAD"].contains(method)
+  }
+
+  private var outcome: String {
+    "\(operation ?? "?"):\(status ?? 0)" + (fault.map { " (fault \($0.status))" } ?? "")
   }
 
   static func check(_ requests: [Self]) throws {
@@ -83,15 +100,15 @@ struct LocalFilesRequest: Decodable {
       let names = unexpected.map { "\($0.operation ?? "unknown operation") \($0.unknownOptions)" }
       throw HarnessFailure("unknown putemu traffic: \(names)")
     }
-    let moves = requests.filter { $0.operation == "files.move" }
-    let deletes = requests.filter { $0.operation == "files.delete" }
-    let restores = requests.filter { $0.operation == "trash.restore" }
-    guard moves.map(\.status) == [200], deletes.map(\.status) == [200],
-      restores.map(\.status) == [503, 200], restores.map(\.fault?.status) == [503, nil]
+    // Reads may repeat. Every write, refused or not, belongs to one step of the journey.
+    let writes = requests.filter(\.isWrite).map(\.outcome)
+    guard
+      writes == [
+        "files.move:200", "files.delete:200", "trash.restore:503 (fault 503)", "trash.restore:200",
+      ]
     else {
-      let trace = requests.map { "\($0.operation ?? "?"):\($0.status ?? 0)" }
       throw HarnessFailure(
-        "expected move, trash, refused restore and successful retry; saw \(trace)")
+        "expected only move, trash, refused restore and successful retry, in order; saw \(writes)")
     }
   }
 }
