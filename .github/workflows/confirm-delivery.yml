@@ -35,6 +35,7 @@ jobs:
     environment: release
     permissions:
       contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,11 +50,11 @@ jobs:
         env:
           INPUT_PERMISSION-ACTIONS-VARIABLES: write
         with:
-          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.PUTIO_IOS_RELEASER_CLIENT_ID }}
+          private-key: '' # v3.5.0 uses OIDC when empty
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
-          permission-contents: read
+          permission-metadata: read
       - id: delivery
         env:
           CHECKPOINT_TOKEN: ${{ steps.checkpoint.outputs.token }}

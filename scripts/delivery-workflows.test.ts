@@ -520,17 +520,16 @@ test("Beta refuses a version that already has an upload, before it builds", asyn
   }
 });
 
-test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", async (t) => {
+test("Beta tags the uploaded commit once with the workflow token, and never on a dry run", async (t) => {
   const job = beta.jobs.tag;
   assert.equal(job?.if, "${{ !inputs.dry_run && github.event_name == 'workflow_dispatch' && !inputs.base }}", "only an owner candidate can consume the tag");
   assert.deepEqual(job?.needs, ["ref", "archive"]);
-  const mint = job?.steps?.find((step) => step.id === "token");
-  assert.equal(mint?.id, "token");
-  assert.equal(mint?.with?.["permission-contents"], "write");
-  assert.equal(mint?.with?.repositories, "${{ github.event.repository.name }}");
+  assert.deepEqual(job.permissions, { contents: "write", "id-token": "write" });
+  assert.equal(beta.jobs.archive.permissions?.contents, "read");
   const create = job?.steps?.find((step) => /git\/refs/.test(step.run ?? ""));
+  assert.ok(create);
   assert.deepEqual(create?.env, {
-    GH_TOKEN: "${{ steps.token.outputs.token }}",
+    GH_TOKEN: "${{ github.token }}",
     VERSION: "${{ inputs.version }}",
     BUILD_NUMBER: "${{ needs.archive.outputs.build-number }}",
     SHA: "${{ needs.ref.outputs.sha }}",
@@ -582,7 +581,7 @@ test("Beta tags the uploaded commit once as putio-ci, and never on a dry run", a
   assert.equal(retry.summary, created.summary);
   const steps = job.steps ?? [];
   const guard = steps.findIndex((step) => step.run === "node scripts/beta-journal.ts candidate");
-  assert.ok(guard >= 0 && guard < steps.findIndex((step) => step.id === "token"));
+  assert.ok(guard >= 0 && guard < steps.indexOf(create));
   assert.doesNotMatch(JSON.stringify(steps), /beta-journal\.ts (begin|deliver)|beta-archive|publish testflight/);
 });
 
@@ -636,26 +635,30 @@ test("Submit ships only the newest tagged upload and reads its build number from
 test("only serialized delivery jobs mint scoped checkpoint tokens", async () => {
   const reached: string[] = [];
   const confirm = await load("confirm-delivery.yml");
-  for (const [file, workflow] of [["beta.yml", beta], ["screenshots.yml", listing], ["submit.yml", submit], ["delivery-ref.yml", deliveryRef], ["confirm", confirm]] as const) {
-    if (/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([workflow.env]))) reached.push(file);
+  assert.deepEqual(nightly.jobs.distribute.permissions, { actions: "read", contents: "write", "id-token": "write" });
+  for (const [file, workflow] of [["beta", beta], ["listing", listing], ["submit", submit], ["ref", deliveryRef], ["confirm", confirm], ["nightly", nightly]] as const) {
+    assert.doesNotMatch(JSON.stringify(workflow), /PUTIO_CI_APP_/, file);
     for (const [name, job] of Object.entries(workflow.jobs)) {
-      if (/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([job.env]))) reached.push(`${file} ${name}`);
       for (const step of job.steps ?? []) {
-        if (!/PUTIO_CI_APP_PRIVATE_KEY/.test(JSON.stringify([step.with, step.env, step.run]))) continue;
+        if (!step.uses?.startsWith("actions/create-github-app-token")) continue;
         assert.match(step.uses ?? "", /^actions\/create-github-app-token@[a-f0-9]{40}$/);
         assert.equal(workflow.concurrency?.group, "store-main");
         assert.equal(job.environment, "release");
-        assert.equal(step.with?.repositories, "${{ github.event.repository.name }}");
-        if (step.id !== "token") {
-          assert.equal(step.with?.["permission-contents"], "read");
-          const access = step.env?.["INPUT_PERMISSION-ACTIONS-VARIABLES"];
-          if (access === "read") continue;
-          assert.equal(access, "write");
-        }
-        reached.push(`${file} ${name} ${step.id}`);
+        assert.equal(job.permissions?.["id-token"], "write");
+        assert.deepEqual(step.with, {
+          "client-id": "${{ vars.PUTIO_IOS_RELEASER_CLIENT_ID }}",
+          "private-key": "",
+          owner: "${{ github.repository_owner }}",
+          repositories: "${{ github.event.repository.name }}",
+          "permission-metadata": "read",
+        });
+        reached.push(`${file} ${name} ${step.id} ${step.env?.["INPUT_PERMISSION-ACTIONS-VARIABLES"]}`);
       }
     }
   }
-  assert.deepEqual(reached, ["beta.yml archive reserve", "beta.yml archive ios-token", "beta.yml archive tvos-token",
-    "beta.yml tag token", "confirm confirm checkpoint"]);
+  assert.deepEqual(reached, [
+    "beta archive reserve write", "beta archive ios-token write", "beta archive tvos-token write",
+    "beta tag checkpoint read", "listing listing checkpoint read", "submit attach checkpoint read",
+    "submit submit checkpoint read", "confirm confirm checkpoint write",
+  ]);
 });
