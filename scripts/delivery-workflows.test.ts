@@ -193,29 +193,18 @@ test("submission runs the tagged commit in the release Environment only", async 
   assert.doesNotMatch(JSON.stringify(workflow), /delivery-ref|expected_sha/, "Submit doesn't need the delivery branch head");
 });
 
-test("release tags only after the upload, as putio-ci with nothing else", async () => {
+test("release tags only after the upload with the workflow token and no secrets", async () => {
   const workflow = await loadYaml(".github/workflows/release.yml");
   assert.deepEqual(Object.keys(recordAt(workflow, "on", "release.yml")), ["workflow_dispatch"]);
   const tag = recordAt(recordAt(workflow, "jobs", "release.yml"), "tag", "release.yml.jobs");
   assert.deepEqual(tag.needs, ["validate-ref", "release"]);
   assert.equal(tag.environment, "release");
-  assert.equal("permissions" in tag, false, "the tag needs the App token, not a broader GITHUB_TOKEN");
+  assert.deepEqual(workflow.permissions, { contents: "read" });
+  assert.deepEqual(tag.permissions, { contents: "write" });
   const steps = arrayAt(tag, "steps", "release.yml.jobs.tag").map((step, index) => asRecord(step, `tag.steps[${index}]`));
-  const mint = steps[0] ?? {};
-  assert.match(String(mint.uses), /^actions\/create-github-app-token@[0-9a-f]{40}$/);
-  const raw = await readFile(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
-  assert.match(raw, /create-github-app-token@[0-9a-f]{40} # v\d+\.\d+\.\d+/, "pin carries its version comment");
-  assert.deepEqual(recordAt(mint, "with", "tag.steps[0]"), {
-    "client-id": "${{ vars.PUTIO_CI_APP_CLIENT_ID }}",
-    "private-key": "${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}",
-    owner: "${{ github.repository_owner }}",
-    repositories: "${{ github.event.repository.name }}",
-    "permission-contents": "write",
-  });
-  const serialized = JSON.stringify(tag);
-  assert.deepEqual([...new Set(serialized.match(/secrets\.[A-Z_]+/g))], ["secrets.PUTIO_CI_APP_PRIVATE_KEY"]);
-  assert.doesNotMatch(serialized, /actions\/checkout/);
-  assert.match(JSON.stringify(steps[1]), /GH_TOKEN.*steps\.token\.outputs\.token/);
+  assert.equal(steps.length, 1);
+  assert.doesNotMatch(JSON.stringify(tag), /secrets\.|actions\/checkout|create-github-app-token/);
+  assert.equal(recordAt(steps[0] ?? {}, "env", "tag.steps[0]").GH_TOKEN, "${{ github.token }}");
 });
 
 test("asc output piped to the summary still fails the step", async () => {
