@@ -52,6 +52,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+      id-token: write
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -86,11 +87,11 @@ jobs:
         env:
           INPUT_PERMISSION-ACTIONS-VARIABLES: read
         with:
-          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.PUTIO_IOS_RELEASER_CLIENT_ID }}
+          private-key: '' # v3.5.0 uses OIDC when empty
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
-          permission-contents: read
+          permission-metadata: read
       - name: Check the delivery reservation
         if: ${{ !inputs.dry_run }}
         env:
