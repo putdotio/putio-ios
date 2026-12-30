@@ -303,21 +303,13 @@ jobs:
     runs-on: ubuntu-latest
     environment: release
     timeout-minutes: 5
+    permissions:
+      contents: write
 
     steps:
-      - name: Mint a putio-ci token for tagging
-        id: token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: ${{ github.event.repository.name }}
-          permission-contents: write
-
       - name: Create v${{ inputs.version }}
         env:
-          GH_TOKEN: ${{ steps.token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ inputs.version }}
           SHA: ${{ needs.validate-ref.outputs.sha }}
           BUILD_NUMBER: ${{ needs.release.outputs.build_number }}
