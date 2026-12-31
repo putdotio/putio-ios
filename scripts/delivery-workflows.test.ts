@@ -526,7 +526,7 @@ test("Beta tags the uploaded commit once with the workflow token, and never on a
   assert.deepEqual(job?.needs, ["ref", "archive"]);
   assert.deepEqual(job.permissions, { contents: "write", "id-token": "write" });
   assert.equal(beta.jobs.archive.permissions?.contents, "read");
-  const create = job?.steps?.find((step) => /git\/refs/.test(step.run ?? ""));
+  const create = job?.steps?.find((step) => step.run === "bash scripts/tag-candidate.sh");
   assert.ok(create);
   assert.deepEqual(create?.env, {
     GH_TOKEN: "${{ github.token }}",
@@ -560,6 +560,9 @@ test("Beta tags the uploaded commit once with the workflow token, and never on a
   assert.deepEqual(posts(rerun.calls), []);
 
   const refused: [Env, RegExp][] = [
+    [{ FAKE_REF_ERROR: '{"status":"403"}' }, /could not look up v4\.0\.1/],
+    [{ FAKE_REF_ERROR: "" }, /could not look up v4\.0\.1/],
+    [{ FAKE_REF: annotatedRef, FAKE_TAG: tagObject(tagSha, "261206.1512").replace("commit", "tag") }, /another commit or build/],
     [{ FAKE_REF: annotatedRef, FAKE_TAG: tagObject("b".repeat(40), "261206.1512") }, /^v4\.0\.1 already exists for another commit or build$/m],
     [{ FAKE_REF: annotatedRef, FAKE_TAG: tagObject(tagSha, "261206.1513") }, /^v4\.0\.1 already exists for another commit or build$/m],
     [{ FAKE_REF: annotatedRef, FAKE_TAG: tagObject(tagSha, "261206.15120") }, /^v4\.0\.1 already exists for another commit or build$/m],
@@ -583,6 +586,53 @@ test("Beta tags the uploaded commit once with the workflow token, and never on a
   const guard = steps.findIndex((step) => step.run === "node scripts/beta-journal.ts candidate");
   assert.ok(guard >= 0 && guard < steps.indexOf(create));
   assert.doesNotMatch(JSON.stringify(steps), /beta-journal\.ts (begin|deliver)|beta-archive|publish testflight/);
+});
+
+test("only recovery of the same active pair can run Beta's tag writer", async (t) => {
+  const { confirm, tag } = (await load("confirm-delivery.yml")).jobs;
+  assert.equal(confirm.permissions?.contents, "read");
+  assert.equal(confirm.outputs?.candidate, "${{ steps.delivery.outputs.candidate }}");
+  assert.equal(tag.needs, "confirm");
+  assert.equal(tag.if, "(inputs.operation == 'recover-ios' || inputs.operation == 'recover-tvos') && needs.confirm.outputs.candidate != ''");
+  assert.deepEqual(tag.permissions, beta.jobs.tag.permissions);
+  assert.doesNotMatch(JSON.stringify(tag), /secrets\.|ASC_|APPSTORE/);
+  const steps = tag.steps ?? [];
+  const guard = steps.find((step) => step.id === "candidate");
+  const writer = steps.at(-1);
+  assert.ok(guard?.run && writer?.run && steps.indexOf(guard) < steps.indexOf(writer));
+  assert.equal(writer.run, "bash scripts/tag-candidate.sh");
+  assert.deepEqual(writer.env, {
+    GH_TOKEN: "${{ github.token }}", SHA: "${{ steps.candidate.outputs.sha }}",
+    VERSION: "${{ steps.candidate.outputs.version }}", BUILD_NUMBER: "${{ steps.candidate.outputs.build }}",
+  });
+  assert.equal(guard.env?.RECOVERED_CANDIDATE, "${{ needs.confirm.outputs.candidate }}");
+  assert.equal(guard.env?.BUILD, "${{ inputs.build }}");
+  const run = await stepRunner(t, guard.run, `#!/bin/bash
+echo "$*" >> "$GH_LOG"
+[[ "$*" == "api --method GET repos/putdotio/putio-ios/actions/variables/DELIVERY_STATE" && "$GH_TOKEN" == checkpoint ]] || exit 1
+echo "$VARIABLE"
+`);
+  const baseline = { mode: "candidate", sha: tagSha, version: "4.0.1", build: "261206.1512" };
+  const receipts = { IOS: "1".repeat(64), TV_OS: "2".repeat(64) };
+  const state = { revision: 7, floor: baseline.build, candidate: baseline, baseline, pending: null, receipts };
+  const check = (changes: object, build = baseline.build) => run({
+    GITHUB_ACTIONS: "true", GITHUB_REF: "refs/heads/main", CHECKPOINT_TOKEN: "checkpoint", BUILD: build,
+    RECOVERED_CANDIDATE: JSON.stringify({ ...baseline, receipts }),
+    VARIABLE: JSON.stringify({ name: "DELIVERY_STATE", value: JSON.stringify({ ...state, ...changes }) }),
+  });
+  const current = await check({});
+  assert.equal(current.status, 0, current.stderr);
+  assert.equal(current.output, `sha=${tagSha}\nversion=4.0.1\nbuild=261206.1512\n`);
+  for (const changes of [
+    { candidate: null }, { receipts: null }, { receipts: { ...receipts, IOS: "3".repeat(64) } },
+    ...[{ sha: "b".repeat(40) }, { version: "4.0.2" }, { build: "261206.1511" }].map((fields) =>
+      ({ baseline: { ...baseline, ...fields }, candidate: { ...baseline, ...fields } })),
+  ]) {
+    const result = await check(changes);
+    assert.notEqual(result.status, 0);
+    assert.equal(result.output, "");
+  }
+  assert.notEqual((await check({}, "261206.1513")).status, 0);
 });
 
 test("Submit ships only the newest tagged upload and reads its build number from the tag", async (t) => {
@@ -659,6 +709,6 @@ test("only serialized delivery jobs mint scoped checkpoint tokens", async () => 
   assert.deepEqual(reached, [
     "beta archive reserve write", "beta archive ios-token write", "beta archive tvos-token write",
     "beta tag checkpoint read", "listing listing checkpoint read", "submit attach checkpoint read",
-    "submit submit checkpoint read", "confirm confirm checkpoint write",
+    "submit submit checkpoint read", "confirm confirm checkpoint write", "confirm tag checkpoint read",
   ]);
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { allocate, groupIDs, identity, inspect, type Identity, type Platform, type Store } from "./beta-delivery.ts";
 import { cancel, ledger, reconcile, reject, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
-import { confirmDelivery, github } from "./beta-journal.ts";
+import { confirmDelivery, github, recover } from "./beta-journal.ts";
 import { eligible, testerNotes } from "./beta-nightly.ts";
 
 const plan = identity({ mode: "nightly", sha: "e".repeat(40), version: "4.0.0", build: "301234.1.0" });
@@ -76,6 +76,44 @@ function fixture(platform: Platform, intent: Identity) {
   };
   return { attributes, release, detail, membership, group, sends, store, data };
 }
+
+test("recovery checks both Apple receipts and retries only the candidate tag after the checkpoint", async () => {
+  for (const mode of ["nightly", "candidate"] as const) {
+    const start = begin({ ...plan, mode });
+    const intent = identity(start.pending);
+    const ios = fixture("IOS", intent);
+    const tv = fixture("TV_OS", intent);
+    const store: Store = (args) => {
+      assert.notEqual(args[0], "publish");
+      return (args.includes("TV_OS") ? tv : ios).store(args);
+    };
+    const journal = memory(ledger({ ...start, pending: { ...start.pending, IOS: "uploading", TV_OS: "uploading" } }));
+    ios.sends.push([]);
+    tv.sends.push([]);
+    const run = (platform: Platform, build = intent.build, decision?: string) =>
+      recover(journal, store, "42", build, platform, "staff", decision);
+    assert.equal((await run("IOS")).candidate, undefined);
+    assert.ok(journal.read().pending);
+    const result = await run("TV_OS");
+    assert.deepEqual(result.delivered, intent);
+    if (mode === "nightly") {
+      assert.equal(result.candidate, undefined);
+      await assert.rejects(run("TV_OS"));
+      continue;
+    }
+    const state = journal.read();
+    const candidate = JSON.stringify({ ...intent, receipts: state.receipts });
+    assert.equal(result.candidate, candidate);
+    assert.deepEqual(await run("IOS"), { candidate });
+    assert.equal(journal.read(), state);
+    await assert.rejects(run("IOS", "1"), /wrong candidate build/);
+    await assert.rejects(run("IOS", intent.build, "confirmed-absent"), /wrong pending build/);
+    const swapped = memory(ledger({ ...state, receipts: { IOS: state.receipts?.TV_OS, TV_OS: state.receipts?.IOS } }));
+    await assert.rejects(recover(swapped, store, "42", intent.build, "TV_OS", "staff"), /IOS candidate mismatch/);
+    tv.attributes.expired = true;
+    await assert.rejects(run("IOS"), /invalid build/);
+  }
+});
 
 test("rejecting a half-delivered nightly checks only the platform that did not arrive", () => {
   const start = begin(plan);

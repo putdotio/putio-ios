@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { allocate, application, asc, dictionary, groupIDs, identity, type Identity, type Mode } from "./beta-delivery.ts";
+import { allocate, application, asc, dictionary, groupIDs, identity, type Identity, type Mode, type Store } from "./beta-delivery.ts";
 import { cancel, ledger, PendingTesting, reconcile, reject, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
 import { green, permission, permitted, read, testerNotes } from "./beta-nightly.ts";
 
@@ -58,6 +58,25 @@ export async function confirmDelivery(...args: [...Parameters<typeof reconcile>,
   }
 }
 
+function candidateReceipt(state: Ledger, build: string, plan: Identity, remote?: { store: Store; app: string }) {
+  if (plan.build !== build || !state.receipts) throw new Error("wrong candidate build");
+  requireCandidate(state, plan, remote);
+  return JSON.stringify({ ...identity(plan), receipts: state.receipts });
+}
+
+export async function recover(journal: Journal, store: Store, app: string, build: string, platform: string, groups: string, decision?: string) {
+  const state = journal.read();
+  if (platform !== "IOS" && platform !== "TV_OS") throw new Error("wrong platform");
+  // The checkpoint may have committed before Beta or a previous recovery could tag it.
+  if (!state.pending && !decision) return { candidate: candidateReceipt(state, build, state.baseline, { store, app }) };
+  if (!state.pending || state.pending.build !== build) throw new Error("wrong pending build");
+  const delivered = await confirmDelivery(journal, store, app, state.pending, platform, groupIDs(groups),
+    { confirmAbsent: decision === "confirmed-absent", beforeSend: () => { throw new Error("recovery cannot publish"); } });
+  const candidate = delivered?.mode === "candidate" && !decision
+    ? candidateReceipt(journal.read(), build, delivered, { store, app }) : undefined;
+  return { delivered, notes: state.pending.notes, candidate };
+}
+
 function mode(raw: string | undefined): Mode {
   if (raw === "candidate" || raw === "nightly") return raw;
   throw new Error("missing delivery mode");
@@ -87,6 +106,13 @@ async function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
     return;
   }
   if (command === "plan" && (!permission(env, env.GITHUB_SHA ?? "") || !green(read, env.GITHUB_SHA ?? ""))) return;
+  if (command === "recover") {
+    const [platform, groups, decision] = rest;
+    const result = await recover(journal, asc, application(), arg, platform, groups, decision);
+    notify(result.delivered, result.notes);
+    if (result.candidate && env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `candidate=${result.candidate}\n`);
+    return;
+  }
   const state = command === "plan" ? ledger(JSON.parse(env.DELIVERY_STATE ?? "")) : journal.read();
   if (command === "plan") {
     if (!permitted(state, env, env.GITHUB_SHA ?? "")) return;
@@ -105,11 +131,10 @@ async function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
     journal.save(state, released);
     return notify(released.baseline);
   }
-  if (command === "recover") {
-    const [platform, groups, decision] = rest;
-    if (!state.pending || state.pending.build !== arg || (platform !== "IOS" && platform !== "TV_OS")) throw new Error("wrong pending build");
-    return notify(await confirmDelivery(journal, asc, application(), state.pending, platform, groupIDs(groups),
-      { confirmAbsent: decision === "confirmed-absent", beforeSend: () => { throw new Error("recovery cannot publish"); } }), state.pending.notes);
+  if (command === "recovered-candidate") {
+    if (candidateReceipt(state, arg, state.baseline) !== env.RECOVERED_CANDIDATE) throw new Error("recovered candidate changed");
+    const { sha, version, build } = state.baseline;
+    return console.log(`sha=${sha}\nversion=${version}\nbuild=${build}`);
   }
   if (command === "listing") {
     if (state.pending || (state.candidate && state.candidate.version !== env.STORE_VERSION)) throw new Error("listing conflicts with delivery");

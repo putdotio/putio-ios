@@ -11,7 +11,7 @@ on:
       build:
         type: string
         required: true
-        description: Exact build from the delivery journal
+        description: Exact journal build (repeat recovery to retry a missing candidate tag)
       groups:
         type: string
         description: Original internal group IDs for recovery
@@ -30,6 +30,7 @@ jobs:
     if: github.repository == 'putdotio/putio-ios' && github.ref == 'refs/heads/main' && inputs.confirmed
     outputs:
       receipt: ${{ steps.delivery.outputs.receipt }}
+      candidate: ${{ steps.delivery.outputs.candidate }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     environment: release
@@ -76,6 +77,50 @@ jobs:
             release) node scripts/beta-journal.ts release "$BUILD" ;;
             *) exit 1 ;;
           esac
+
+  tag:
+    needs: confirm
+    if: >-
+      (inputs.operation == 'recover-ios' || inputs.operation == 'recover-tvos') &&
+      needs.confirm.outputs.candidate != ''
+    runs-on: ubuntu-26.04
+    environment: release
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          version: "2026.12.21"
+          cache_save: false
+          install_args: node
+      - id: checkpoint
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        env:
+          INPUT_PERMISSION-ACTIONS-VARIABLES: read
+        with:
+          client-id: ${{ vars.PUTIO_IOS_RELEASER_CLIENT_ID }}
+          private-key: '' # v3.5.0 uses OIDC when empty
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-metadata: read
+      - id: candidate
+        env:
+          CHECKPOINT_TOKEN: ${{ steps.checkpoint.outputs.token }}
+          RECOVERED_CANDIDATE: ${{ needs.confirm.outputs.candidate }}
+          BUILD: ${{ inputs.build }}
+        run: node scripts/beta-journal.ts recovered-candidate "$BUILD" >> "$GITHUB_OUTPUT"
+      - name: Tag the recovered commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+          BUILD_NUMBER: ${{ steps.candidate.outputs.build }}
+          SHA: ${{ steps.candidate.outputs.sha }}
+        run: bash scripts/tag-candidate.sh
 
   announce:
     needs: confirm
