@@ -74,6 +74,8 @@ function related(build: Record<string, unknown>, included: unknown[], name: stri
   return row.attributes;
 }
 
+export class ExpiredBuild extends Error {}
+
 export function inspect(store: Store, app: string, platform: Platform, plan: Identity, groups: string[]) {
   const result = store(["builds", "list", "--app", app, "--platform", platform, "--version", plan.version,
     "--build-number", plan.build, "--processing-state", "all", "--include", "preReleaseVersion,buildBetaDetail"]);
@@ -87,6 +89,7 @@ export function inspect(store: Store, app: string, platform: Platform, plan: Ide
   const version = related(build, result.included, "preReleaseVersion", "preReleaseVersions");
   if (version.platform !== platform || version.version !== plan.version) throw new Error("wrong platform or marketing version");
   const { processingState, expired, buildAudienceType } = build.attributes;
+  if (expired === true) throw new ExpiredBuild(`${platform}: invalid build (expired)`);
   if (processingState === "PROCESSING") return { state: "processing", id: build.id } as const;
   if (processingState !== "VALID" || expired !== false ||
     buildAudienceType !== (plan.mode === "nightly" ? "INTERNAL_ONLY" : "APP_STORE_ELIGIBLE")) {

@@ -351,23 +351,4 @@ jobs:
           VERSION: ${{ inputs.version }}
           BUILD_NUMBER: ${{ needs.archive.outputs.build-number }}
           SHA: ${{ needs.ref.outputs.sha }}
-        run: |
-          tag="v$VERSION"
-          message="$(printf 'put.io %s\n\nBuild-Number: %s\nArtwork: Charcoal\nSource: %s' "$VERSION" "$BUILD_NUMBER" "$SHA")"
-          if ref="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" 2>/dev/null)"; then
-            if [ "$(jq -r .object.type <<< "$ref")" != tag ]; then
-              echo "$tag already exists without a build number" >&2
-              exit 1
-            fi
-            existing="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<< "$ref")")"
-            if [ "$(jq -r .object.sha <<< "$existing")" != "$SHA" ] \
-              || [ "$(jq -r .message <<< "$existing")" != "$message" ]; then
-              echo "$tag already exists for another commit or build" >&2
-              exit 1
-            fi
-          else
-            object="$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/tags" -f tag="$tag" -f object="$SHA" -f type=commit \
-              -f message="$message" | jq -r .sha)"
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$object" > /dev/null
-          fi
-          echo "- Tagged \`$tag\` at \`$SHA\` (build $BUILD_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
+        run: bash scripts/tag-candidate.sh

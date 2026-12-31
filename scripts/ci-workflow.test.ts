@@ -354,7 +354,7 @@ test("pull requests start only the macOS lanes their paths reach", async () => {
   assert.deepEqual(lanes("renovate.json", ".github/dependabot.yml"), []);
   assert.deepEqual(lanes(".github/workflows/beta.yml", "scripts/beta.ts", "scripts/beta.test.ts"), []);
   assert.deepEqual(lanes(".github/workflows/delivery-ref.yml", ".github/workflows/screenshots.yml", ".github/workflows/submit.yml"), []);
-  assert.deepEqual(lanes("scripts/beta-archive.sh", "scripts/install-signing.sh", "scripts/upload-dsyms.sh"), []);
+  assert.deepEqual(lanes("scripts/beta-archive.sh", "scripts/install-signing.sh", "scripts/upload-dsyms.sh", "scripts/tag-candidate.sh"), []);
   assert.deepEqual(lanes(".github/workflows/a-new-workflow.yml", ".github/actionlint.yaml", ".github/zizmor.yml", ".gitignore"), []);
   assert.deepEqual(lanes("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"), [], "Tooling installs and runs the npm packages");
   assert.deepEqual(lanes("scripts/design-token-coverage.json"), []);

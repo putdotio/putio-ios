@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { allocate, groupIDs, identity, inspect, type Identity, type Platform, type Store } from "./beta-delivery.ts";
 import { cancel, ledger, reconcile, reject, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
-import { confirmDelivery, github } from "./beta-journal.ts";
+import { confirmDelivery, github, recover } from "./beta-journal.ts";
 import { eligible, testerNotes } from "./beta-nightly.ts";
 
 const plan = identity({ mode: "nightly", sha: "e".repeat(40), version: "4.0.0", build: "301234.1.0" });
@@ -76,6 +76,102 @@ function fixture(platform: Platform, intent: Identity) {
   };
   return { attributes, release, detail, membership, group, sends, store, data };
 }
+
+test("recovery checks both Apple receipts and retries only the candidate tag after the checkpoint", async () => {
+  for (const mode of ["nightly", "candidate"] as const) {
+    const start = begin({ ...plan, mode });
+    const intent = identity(start.pending);
+    const ios = fixture("IOS", intent);
+    const tv = fixture("TV_OS", intent);
+    const store: Store = (args) => {
+      assert.notEqual(args[0], "publish");
+      return (args.includes("TV_OS") ? tv : ios).store(args);
+    };
+    const journal = memory(ledger({ ...start, pending: { ...start.pending, IOS: "uploading", TV_OS: "uploading" } }));
+    ios.sends.push([]);
+    tv.sends.push([]);
+    const run = (platform: Platform, build = intent.build, decision?: string) =>
+      recover(journal, store, "42", build, platform, "staff", decision);
+    assert.equal((await run("IOS")).candidate, undefined);
+    assert.ok(journal.read().pending);
+    const result = await run("TV_OS");
+    assert.deepEqual(result.delivered, intent);
+    if (mode === "nightly") {
+      assert.equal(result.candidate, undefined);
+      await assert.rejects(run("TV_OS"));
+      continue;
+    }
+    const state = journal.read();
+    const candidate = JSON.stringify({ ...intent, receipts: state.receipts });
+    assert.equal(result.candidate, candidate);
+    assert.deepEqual(await run("IOS"), { candidate });
+    assert.equal(journal.read(), state);
+    await assert.rejects(run("IOS", "1"), /wrong candidate build/);
+    await assert.rejects(run("IOS", intent.build, "confirmed-absent"), /wrong pending build/);
+    const swapped = memory(ledger({ ...state, receipts: { IOS: state.receipts?.TV_OS, TV_OS: state.receipts?.IOS } }));
+    await assert.rejects(recover(swapped, store, "42", intent.build, "TV_OS", "staff"), /IOS candidate mismatch/);
+    tv.attributes.expired = true;
+    await assert.rejects(run("IOS"), /invalid build/);
+  }
+});
+
+test("an absence check that finds the last build delivered also emits the candidate tag", async () => {
+  const start = begin({ ...plan, mode: "candidate" });
+  const intent = identity(start.pending);
+  const ios = fixture("IOS", intent);
+  const tv = fixture("TV_OS", intent);
+  ios.sends.push([]);
+  tv.sends.push([]);
+  const journal = memory(ledger({ ...start, pending: { ...start.pending, IOS: "uploading", TV_OS: "uploading" } }));
+  const store: Store = (args) => (args.includes("TV_OS") ? tv : ios).store(args);
+  await recover(journal, store, "42", intent.build, "TV_OS", "staff");
+  const result = await recover(journal, store, "42", intent.build, "IOS", "staff", "confirmed-absent");
+  assert.deepEqual(result.delivered, intent);
+  assert.equal(result.candidate, JSON.stringify({ ...intent, receipts: journal.read().receipts }));
+});
+
+test("an expired first build blocks tagging but does not strand the last upload", async () => {
+  for (const first of ["IOS", "TV_OS"] as const) {
+    const start = begin({ ...plan, mode: "candidate" });
+    const intent = identity(start.pending);
+    const ios = fixture("IOS", intent);
+    const tv = fixture("TV_OS", intent);
+    ios.sends.push([]);
+    tv.sends.push([]);
+    const journal = memory(ledger({ ...start, pending: { ...start.pending, IOS: "uploading", TV_OS: "uploading" } }));
+    const store: Store = (args) => (args.includes("TV_OS") ? tv : ios).store(args);
+    await recover(journal, store, "42", intent.build, first, "staff");
+    (first === "IOS" ? ios : tv).attributes.expired = true;
+    const retry = () => recover(journal, store, "42", intent.build, first === "IOS" ? "TV_OS" : "IOS", "staff");
+    await assert.rejects(retry(), /expired/);
+    assert.equal(journal.read().pending, null);
+    assert.ok(journal.read().receipts);
+    await assert.rejects(retry(), /expired/);
+    assert.equal(cancel(journal.read(), intent.build).candidate, null);
+  }
+});
+
+test("a failed receipt check leaves the final recovery and announcement retryable", async () => {
+  const start = begin({ ...plan, mode: "candidate" });
+  const intent = identity(start.pending);
+  const ios = fixture("IOS", intent);
+  const tv = fixture("TV_OS", intent);
+  ios.sends.push([]);
+  tv.sends.push([]);
+  const journal = memory(ledger({ ...start, pending: { ...start.pending, IOS: "uploading", TV_OS: "uploading" } }));
+  const store: Store = (args) => (args.includes("TV_OS") ? tv : ios).store(args);
+  await recover(journal, store, "42", intent.build, "IOS", "staff");
+  const pending = journal.read();
+  await assert.rejects(recover(journal, (args) => {
+    if (args.includes("IOS")) throw new Error("Apple timeout");
+    return store(args);
+  }, "42", intent.build, "TV_OS", "staff"), /Apple timeout/);
+  assert.equal(journal.read(), pending);
+  const retry = await recover(journal, store, "42", intent.build, "TV_OS", "staff");
+  assert.deepEqual(retry.delivered, intent);
+  assert.ok(retry.candidate);
+  assert.equal((await recover(journal, store, "42", intent.build, "TV_OS", "staff")).delivered, undefined);
+});
 
 test("rejecting a half-delivered nightly checks only the platform that did not arrive", () => {
   const start = begin(plan);

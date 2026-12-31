@@ -58,6 +58,7 @@ test("unknown inputs ship; docs, tests and CI alone do not", () => {
   const skip = ["Tests/iOS/Files.swift", "Packages/PutioCore/Tests/A.swift", "scripts/a.test.ts", "docs/intro.md", "README.md",
     ".github/workflows/ci.yml", "scripts/verify.sh", "Tools/PutioHarness/Sources/Harness.swift",
     "scripts/beta-journal.ts", "scripts/beta-state.ts", "scripts/store-images.ts", "scripts/store-images/template.html", "scripts/upload-dsyms.sh",
+    "scripts/tag-candidate.sh",
     "Config/StoreImages.lock.json", "Config/StoreCaptions.json", "Config/StoreScreenshots.json"];
   for (const path of skip) assert.equal(relevant(path), false, path);
   for (const path of ["Apps/iOS/Sources/Localizable.xcstrings", "Packages/PutioCore/Sources/Core.swift", "Tuist/Package.resolved",
