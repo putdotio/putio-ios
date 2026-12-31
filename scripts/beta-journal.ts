@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { allocate, application, asc, dictionary, groupIDs, identity, type Identity, type Mode, type Store } from "./beta-delivery.ts";
+import { allocate, application, asc, dictionary, ExpiredBuild, groupIDs, identity, type Identity, type Mode, type Store } from "./beta-delivery.ts";
 import { cancel, ledger, PendingTesting, reconcile, reject, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
 import { green, permission, permitted, read, testerNotes } from "./beta-nightly.ts";
 
@@ -76,7 +76,13 @@ export async function recover(journal: Journal, store: Store, app: string, build
     save(previous, next) {
       // Verify before committing the last receipt so a store timeout leaves recovery retryable.
       if (!next.pending && next.baseline.mode === "candidate") {
-        candidate = candidateReceipt(next, build, next.baseline, { store, app });
+        try {
+          candidate = candidateReceipt(next, build, next.baseline, { store, app });
+        } catch (error) {
+          // Expiry is permanent. Keep both confirmed uploads so the owner can cancel the pair.
+          if (error instanceof ExpiredBuild) journal.save(previous, next);
+          throw error;
+        }
       }
       journal.save(previous, next);
     },

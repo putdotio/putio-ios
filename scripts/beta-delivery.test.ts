@@ -130,6 +130,27 @@ test("an absence check that finds the last build delivered also emits the candid
   assert.equal(result.candidate, JSON.stringify({ ...intent, receipts: journal.read().receipts }));
 });
 
+test("an expired first build blocks tagging but does not strand the last upload", async () => {
+  for (const first of ["IOS", "TV_OS"] as const) {
+    const start = begin({ ...plan, mode: "candidate" });
+    const intent = identity(start.pending);
+    const ios = fixture("IOS", intent);
+    const tv = fixture("TV_OS", intent);
+    ios.sends.push([]);
+    tv.sends.push([]);
+    const journal = memory(ledger({ ...start, pending: { ...start.pending, IOS: "uploading", TV_OS: "uploading" } }));
+    const store: Store = (args) => (args.includes("TV_OS") ? tv : ios).store(args);
+    await recover(journal, store, "42", intent.build, first, "staff");
+    (first === "IOS" ? ios : tv).attributes.expired = true;
+    const retry = () => recover(journal, store, "42", intent.build, first === "IOS" ? "TV_OS" : "IOS", "staff");
+    await assert.rejects(retry(), /expired/);
+    assert.equal(journal.read().pending, null);
+    assert.ok(journal.read().receipts);
+    await assert.rejects(retry(), /expired/);
+    assert.equal(cancel(journal.read(), intent.build).candidate, null);
+  }
+});
+
 test("a failed receipt check leaves the final recovery and announcement retryable", async () => {
   const start = begin({ ...plan, mode: "candidate" });
   const intent = identity(start.pending);
