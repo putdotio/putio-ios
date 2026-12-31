@@ -80,9 +80,7 @@ jobs:
 
   tag:
     needs: confirm
-    if: >-
-      (inputs.operation == 'recover-ios' || inputs.operation == 'recover-tvos') &&
-      needs.confirm.outputs.candidate != ''
+    if: needs.confirm.outputs.candidate != ''
     runs-on: ubuntu-26.04
     environment: release
     timeout-minutes: 5

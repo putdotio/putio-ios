@@ -593,7 +593,7 @@ test("only recovery of the same active pair can run Beta's tag writer", async (t
   assert.equal(confirm.permissions?.contents, "read");
   assert.equal(confirm.outputs?.candidate, "${{ steps.delivery.outputs.candidate }}");
   assert.equal(tag.needs, "confirm");
-  assert.equal(tag.if, "(inputs.operation == 'recover-ios' || inputs.operation == 'recover-tvos') && needs.confirm.outputs.candidate != ''");
+  assert.equal(tag.if, "needs.confirm.outputs.candidate != ''");
   assert.deepEqual(tag.permissions, beta.jobs.tag.permissions);
   assert.doesNotMatch(JSON.stringify(tag), /secrets\.|ASC_|APPSTORE/);
   const steps = tag.steps ?? [];

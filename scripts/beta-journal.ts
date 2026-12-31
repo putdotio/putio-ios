@@ -70,10 +70,19 @@ export async function recover(journal: Journal, store: Store, app: string, build
   // The checkpoint may have committed before Beta or a previous recovery could tag it.
   if (!state.pending && !decision) return { candidate: candidateReceipt(state, build, state.baseline, { store, app }) };
   if (!state.pending || state.pending.build !== build) throw new Error("wrong pending build");
-  const delivered = await confirmDelivery(journal, store, app, state.pending, platform, groupIDs(groups),
+  let candidate: string | undefined;
+  const recovery: Journal = {
+    read: () => journal.read(),
+    save(previous, next) {
+      // Verify before committing the last receipt so a store timeout leaves recovery retryable.
+      if (!next.pending && next.baseline.mode === "candidate") {
+        candidate = candidateReceipt(next, build, next.baseline, { store, app });
+      }
+      journal.save(previous, next);
+    },
+  };
+  const delivered = await confirmDelivery(recovery, store, app, state.pending, platform, groupIDs(groups),
     { confirmAbsent: decision === "confirmed-absent", beforeSend: () => { throw new Error("recovery cannot publish"); } });
-  const candidate = delivered?.mode === "candidate" && !decision
-    ? candidateReceipt(journal.read(), build, delivered, { store, app }) : undefined;
   return { delivered, notes: state.pending.notes, candidate };
 }
 

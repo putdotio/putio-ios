@@ -115,6 +115,43 @@ test("recovery checks both Apple receipts and retries only the candidate tag aft
   }
 });
 
+test("an absence check that finds the last build delivered also emits the candidate tag", async () => {
+  const start = begin({ ...plan, mode: "candidate" });
+  const intent = identity(start.pending);
+  const ios = fixture("IOS", intent);
+  const tv = fixture("TV_OS", intent);
+  ios.sends.push([]);
+  tv.sends.push([]);
+  const journal = memory(ledger({ ...start, pending: { ...start.pending, IOS: "uploading", TV_OS: "uploading" } }));
+  const store: Store = (args) => (args.includes("TV_OS") ? tv : ios).store(args);
+  await recover(journal, store, "42", intent.build, "TV_OS", "staff");
+  const result = await recover(journal, store, "42", intent.build, "IOS", "staff", "confirmed-absent");
+  assert.deepEqual(result.delivered, intent);
+  assert.equal(result.candidate, JSON.stringify({ ...intent, receipts: journal.read().receipts }));
+});
+
+test("a failed receipt check leaves the final recovery and announcement retryable", async () => {
+  const start = begin({ ...plan, mode: "candidate" });
+  const intent = identity(start.pending);
+  const ios = fixture("IOS", intent);
+  const tv = fixture("TV_OS", intent);
+  ios.sends.push([]);
+  tv.sends.push([]);
+  const journal = memory(ledger({ ...start, pending: { ...start.pending, IOS: "uploading", TV_OS: "uploading" } }));
+  const store: Store = (args) => (args.includes("TV_OS") ? tv : ios).store(args);
+  await recover(journal, store, "42", intent.build, "IOS", "staff");
+  const pending = journal.read();
+  await assert.rejects(recover(journal, (args) => {
+    if (args.includes("IOS")) throw new Error("Apple timeout");
+    return store(args);
+  }, "42", intent.build, "TV_OS", "staff"), /Apple timeout/);
+  assert.equal(journal.read(), pending);
+  const retry = await recover(journal, store, "42", intent.build, "TV_OS", "staff");
+  assert.deepEqual(retry.delivered, intent);
+  assert.ok(retry.candidate);
+  assert.equal((await recover(journal, store, "42", intent.build, "TV_OS", "staff")).delivered, undefined);
+});
+
 test("rejecting a half-delivered nightly checks only the platform that did not arrive", () => {
   const start = begin(plan);
   const intent = identity(start.pending);
