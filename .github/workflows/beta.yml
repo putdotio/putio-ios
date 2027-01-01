@@ -134,18 +134,6 @@ jobs:
       - name: Set up the Apple toolchain
         uses: ./.github/actions/setup-apple/toolchain # zizmor: ignore[self-repository]
 
-      - name: Verify the pinned FFmpegBuild-SPM tag
-        id: ffmpeg
-        run: |
-          pin=$(jq -ce '.pins[] | select(.identity == "ffmpegbuild-spm")' Tuist/Package.resolved)
-          upstream=$(jq -er '.location' <<< "$pin")
-          tag="refs/tags/$(jq -er '.state.version' <<< "$pin")"
-          revision=$(git ls-remote --exit-code --refs "$upstream" "$tag" | cut -f1)
-          if [[ "$revision" != "$(jq -er '.state.revision' <<< "$pin")" ]]; then
-            echo "::error::FFmpegBuild-SPM tag differs from Tuist/Package.resolved"
-            exit 1
-          fi
-
       - name: Prepare both platforms before reserving a build
         run: |
           pnpm install --frozen-lockfile

@@ -8,9 +8,7 @@ let package = Package(
     .package(path: "../Packages/GoogleCastSDK"),
     .package(path: "../Packages/SentrySDK"),
     .package(url: "https://github.com/intercom/intercom-ios-sp", exact: "19.14.2"),
-    .package(
-      url: "https://github.com/superuser404notfound/AetherEngine",
-      revision: "242fb1b527d044c71d677351d92e6531fdf310ac"),
+    .package(url: "https://github.com/superuser404notfound/AetherEngine", exact: "8.0.0"),
     .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.7"),
   ]
 )

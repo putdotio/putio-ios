@@ -22,8 +22,8 @@
     private var engine: AetherEngine?
     private var owner: ObjectIdentifier?
 
-    func claim(by owner: AnyObject) throws -> AetherEngine {
-      let engine = try engine ?? AetherEngine()
+    func claim(by owner: AnyObject) -> AetherEngine {
+      let engine = engine ?? AetherEngine()
       if self.engine == nil {
         engine.maximumSubtitleAdvanceSeconds = 0
         engine.maximumSubtitleDelaySeconds = PutioSubtitleTiming.limitSeconds
@@ -128,13 +128,7 @@
       failureReported = false
       readyReported = false
       positionEstablished = false
-      let engine: AetherEngine
-      do {
-        engine = try PutioDirectPlayEngine.shared.claim(by: self)
-      } catch {
-        reportFailure(Self.error(nil), generation: playbackGeneration)
-        return
-      }
+      let engine = PutioDirectPlayEngine.shared.claim(by: self)
       self.engine = engine
       engine.bind(view: view)
       transport.engineChanged(to: engine)
