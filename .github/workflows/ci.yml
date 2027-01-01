@@ -102,7 +102,7 @@ jobs:
               done \
             | while read -r job; do
                 case "$job" in
-                  Checks) echo "checks=true" ;;
+                  Checks | "Checks and builds") echo "checks=true" ;;
                   "iOS tests") echo "ios=true" ;;
                   "tvOS tests") echo "tvos=true" ;;
                   "Dead code") echo "dead-code=true" ;;
@@ -294,35 +294,6 @@ jobs:
   # overlaps another, a `verify` dispatch included, queues until slots free up.
   # On pushes each macOS job queues behind the same job of the running push, and
   # a newer push replaces a waiting one.
-  checks:
-    name: Checks
-    needs: changes
-    concurrency:
-      group: main-ci-checks-${{ github.event_name == 'push' && 'main' || github.run_id }}
-    if: ${{ !cancelled() && needs.changes.outputs.checks == 'true' }}
-    runs-on: ${{ vars.CI_RUNNER_MACOS_SMALL || 'zci-macos-small' }}
-    timeout-minutes: 30
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # Only the test lanes compare snapshots, which are most of the download.
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /*
-            !__Snapshots__/
-
-      - name: Set up the Apple toolchain
-        uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
-
-      - name: Test profile decoding with the macOS tools
-        run: node --test scripts/check-signing-profile.test.ts
-
-      - name: Verify checks
-        run: ./scripts/verify.sh checks
-
   tvos:
     name: tvOS tests
     needs: changes
@@ -415,11 +386,11 @@ jobs:
         run: ./scripts/verify.sh dead-code
 
   build:
-    name: Builds
+    name: Checks and builds
     needs: changes
     concurrency:
       group: main-ci-build-${{ github.event_name == 'push' && 'main' || github.run_id }}
-    if: ${{ !cancelled() && needs.changes.outputs.build == 'true' }}
+    if: ${{ !cancelled() && (needs.changes.outputs.checks == 'true' || needs.changes.outputs.build == 'true') }}
     runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     timeout-minutes: 30
 
@@ -455,13 +426,23 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-xcode-cas-build-${{ github.event_name == 'push' && format('{0}-', env.PUTIO_CAS_WEEK) || '' }}
 
-      - name: Build the affected app shells in Release
+      - name: Test profile decoding with the macOS tools
+        run: node --test scripts/check-signing-profile.test.ts
+
+      - name: Verify checks and builds
         env:
           PUTIO_BUILD_SCHEMES: ${{ needs.changes.outputs.release-schemes }}
-        run: ./scripts/verify.sh build
+          CHECKS: ${{ needs.changes.outputs.checks }}
+          BUILD: ${{ needs.changes.outputs.build }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          lanes=()
+          if [[ "$CHECKS" == true || "$EVENT" == pull_request ]]; then lanes+=(checks); fi
+          if [[ "$BUILD" == true ]]; then lanes+=(build); fi
+          ./scripts/verify.sh "${lanes[@]}"
 
       - name: Save Xcode compilation cache
-        if: success() && github.event_name == 'push'
+        if: success() && github.event_name == 'push' && needs.changes.outputs.build == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/DerivedData/CompilationCache.noindex
@@ -469,7 +450,7 @@ jobs:
 
   result:
     name: CI result
-    needs: [changes, tooling, linux, app-store, checks, tvos, ios, dead-code, build]
+    needs: [changes, tooling, linux, app-store, tvos, ios, dead-code, build]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

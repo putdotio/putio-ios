@@ -161,7 +161,7 @@ test("CI cancels a stale pull request run but never a push to main", async () =>
 test("each macOS job of a push to main queues behind the running push's same job", async () => {
   const jobs = recordAt(await loadWorkflow("ci.yml"), "jobs", "ci.yml");
   const groups: unknown[] = [];
-  for (const job of ["checks", "tvos", "ios", "dead-code", "build"]) {
+  for (const job of ["tvos", "ios", "dead-code", "build"]) {
     const concurrency = recordAt(recordAt(jobs, job, "jobs"), "concurrency", job);
     assert.equal(concurrency["cancel-in-progress"], undefined, `${job} never cancels a running push`);
     const group = (event_name: string, run_id: string) =>
@@ -304,6 +304,10 @@ test("a push skips Checks and a test lane that passed on its tree in a pull requ
   assert.equal(
     (await find(api({ [`repos/${repository}/actions/runs/1/jobs`]: jobs({ "Dead code": "success" }) }))).output,
     "dead-code=true\n",
+  );
+  assert.equal(
+    (await find(api({ [`repos/${repository}/actions/runs/1/jobs`]: jobs({ "Checks and builds": "success" }) }))).output,
+    "checks=true\n",
   );
 
   const none = async (fake: RecordValue, message: string, github = push) =>
@@ -501,8 +505,8 @@ test("a profile selector change runs its decode test on macOS", async () => {
   for (const path of ["scripts/check-signing-profile.ts", "scripts/check-signing-profile.test.ts"]) {
     assert.deepEqual(selectedLanes(await laneFilters(), [path]), ["checks"], path);
   }
-  const checks = recordAt(recordAt(await loadWorkflow("ci.yml"), "jobs", "ci.yml"), "checks", "jobs");
-  const runs = arrayAt(checks, "steps", "checks").map((step) => asRecord(step, "checks step").run);
+  const checks = recordAt(recordAt(await loadWorkflow("ci.yml"), "jobs", "ci.yml"), "build", "jobs");
+  const runs = arrayAt(checks, "steps", "build").map((step) => asRecord(step, "build step").run);
   assert.ok(runs.includes("node --test scripts/check-signing-profile.test.ts"), "security and plutil exist only on macOS");
 });
 
