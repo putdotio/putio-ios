@@ -2,7 +2,7 @@ import XCTest
 
 struct LocalFiles {
   let origin: String
-  private let token = "putemu-token"
+  private let token = "putilator-token"
 
   init() throws {
     guard let value = ProcessInfo.processInfo.environment["PUTIO_LOCAL_PORT"] else {

@@ -130,7 +130,7 @@ public enum JourneyScenario: String, CaseIterable, Equatable, Sendable {
 
   var fixtureSet: String {
     switch self {
-    case .localFiles: "putemu-local-files-v1"
+    case .localFiles: "putilator-local-files-v1"
     case .filesBrowser: "seeded-runtime-loop-v5"
     case .deviceSignIn: "seeded-device-sign-in-v4"
     case .liveFilesBrowser: "live-devs-auto-fixture-folder-v1"

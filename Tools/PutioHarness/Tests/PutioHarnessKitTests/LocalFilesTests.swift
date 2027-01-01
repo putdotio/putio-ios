@@ -14,7 +14,7 @@ func localFilesReportsJourneyAndLogFailures(unreadable: Bool) {
   } catch {
     let message = String(describing: error)
     #expect(message.contains("restore failed"))
-    #expect(message.contains("putemu log:"))
+    #expect(message.contains("putilator log:"))
     if unreadable { #expect(message.contains("log unavailable")) }
   }
 }

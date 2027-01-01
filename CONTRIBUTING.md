@@ -111,7 +111,7 @@ first start decides. The app stops at launch when you start it the other way:
 delete it or use a fresh simulator. Release builds do not contain the setting;
 `mise run build` checks each app for it.
 
-For an offline Files journey, put [putemu](https://github.com/putdotio/putio-emulator)
+For an offline Files journey, put [putilator](https://github.com/putdotio/putio-emulator)
 on `PATH`. Run either command from a clean, committed checkout:
 
 ```bash
