@@ -6,9 +6,8 @@ cd "$repo_root"
 
 derived_data=build/DeadCode/DerivedData
 
-# Periphery cannot pick a destination per scheme, so build the index here.
-# Every test plan is built so test-only callers count as uses.
-for entry in Putio:Putio:iOS Putio:PutioJourneys:iOS PutioTV:PutioTV:tvOS PutioTV:PutioTVJourneys:tvOS; do
+# Periphery needs an index per platform; build each test plan for test-only callers.
+for entry in Putio:Putio:iOS PutioTV:PutioTV:tvOS PutioTV:PutioTVJourneys:tvOS; do
   IFS=: read -r scheme plan platform <<<"$entry"
   xcodebuild build-for-testing -quiet \
     -workspace Putio.xcworkspace \
