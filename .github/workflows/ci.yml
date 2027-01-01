@@ -1,8 +1,8 @@
 name: CI
 run-name: CI for ${{ github.event_name }} on ${{ github.ref_name }}
 
-# A pull request runs the Linux jobs. Delivery calls this workflow for the exact
-# commit it ships and gets every job; a dispatch does the same for any branch.
+# A pull request runs only the Linux job. Delivery calls this workflow for the
+# exact commit it ships and gets every job; a dispatch does the same for any branch.
 on:
   pull_request:
     branches:
@@ -18,80 +18,6 @@ permissions:
   contents: read
 
 jobs:
-  tooling:
-    name: Tooling
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    env:
-      ASC_TELEMETRY_DISABLED: "1"
-      ASC_SKILLS_AUTO_CHECK: "0"
-      PUTIO_REQUIRE_ASC: "1"
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Lint Swift
-        run: ./scripts/test.sh lint
-
-      - name: Check Markdown links
-        uses: putdotio/.github/.github/actions/links@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
-
-      - name: Install Node.js, pnpm, and asc
-        uses: ./.github/actions/setup-apple/mise # zizmor: ignore[self-repository]
-        with:
-          cache_save: ${{ github.event_name != 'pull_request' }}
-          install_args: node pnpm github:rorkai/App-Store-Connect-CLI
-
-      # The second status runs without the variable, so the check fails if
-      # telemetry was off for any other reason.
-      - name: Prove asc telemetry is off
-        run: |
-          asc telemetry status --output json | jq -e '.enabled == false and .reason == "ASC_TELEMETRY_DISABLED"'
-          env -u ASC_TELEMETRY_DISABLED asc telemetry status --output json | jq -e '.enabled == true'
-
-      - name: Verify tooling
-        run: ./scripts/verify.sh tooling
-
-      - name: Check the store listings
-        run: |
-          node scripts/app-store.ts check
-          node scripts/app-store.ts check --config Config/AppStore.tvOS.json
-          node scripts/store-images-lock.ts verify
-          if [ -s "$HOME/.asc/telemetry-spool.jsonl" ]; then
-            echo "asc queued telemetry events" >&2
-            exit 1
-          fi
-
-      - name: Scan secrets and workflows
-        if: ${{ !cancelled() }}
-        uses: putdotio/.github/.github/actions/scan@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
-
-  linux:
-    name: PutioDomain on Linux
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env:
-      SWIFT_IMAGE: swift:6.3.3-bookworm@sha256:c9f794576de5de709a83bae11b5cc184e817a6fcbd326534520d0583b947f5cd
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /*
-            !__Snapshots__/
-
-      # A job container takes about ten seconds longer to start than this.
-      - name: Test PutioDomain
-        run: |
-          docker run --rm --quiet -v "$PWD:/repo" -w /repo "$SWIFT_IMAGE" \
-            swift test -Xswiftc -gnone --package-path Packages/PutioCore
-
   checks:
     name: Checks
     if: github.event_name != 'pull_request'
@@ -245,25 +171,89 @@ jobs:
           path: build/DerivedData/CompilationCache.noindex
           key: ${{ runner.os }}-xcode-cas-build-${{ env.PUTIO_CAS_WEEK }}-${{ github.sha }}
 
+  # One job, so a pull request waits for one machine. Delivery reads its success
+  # as the pass for the commit.
   result:
     name: CI result
-    needs: [tooling, linux, checks, tvos, ios, dead-code, build]
+    needs: [checks, tvos, ios, dead-code, build]
     if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 20
+    env:
+      SWIFT_IMAGE: swift:6.3.3-bookworm@sha256:c9f794576de5de709a83bae11b5cc184e817a6fcbd326534520d0583b947f5cd
+      ASC_TELEMETRY_DISABLED: "1"
+      ASC_SKILLS_AUTO_CHECK: "0"
+      PUTIO_REQUIRE_ASC: "1"
 
     steps:
-      # Delivery reads this job as the pass for its commit, so only a pull
-      # request may skip a job.
-      - name: Require every job to pass
+      - name: Require every Mac job to pass
+        if: github.event_name != 'pull_request'
         env:
           NEEDS: ${{ toJSON(needs) }}
-          MAY_SKIP: ${{ github.event_name == 'pull_request' }}
         run: |
-          blocked="$(jq -r --arg skip "$MAY_SKIP" 'to_entries[]
-            | select(.value.result != "success" and ($skip != "true" or .value.result != "skipped"))
-            | "\(.key): \(.value.result)"' <<< "$NEEDS")"
-          if [[ -n "$blocked" ]]; then
-            while read -r lane; do echo "::error::$lane"; done <<< "$blocked"
+          jq 'map_values(.result)' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !__Snapshots__/
+
+      # The image takes half a minute to pull, so the tests run beside the steps below.
+      - name: Start the PutioDomain tests
+        id: domain
+        run: |
+          (
+            status=0
+            docker run --rm --quiet -v "$PWD:/repo" -w /repo "$SWIFT_IMAGE" \
+              swift test -Xswiftc -gnone --scratch-path /tmp/build --package-path Packages/PutioCore \
+              > "$RUNNER_TEMP/domain.log" 2>&1 || status=$?
+            echo "$status" > "$RUNNER_TEMP/domain.status"
+          ) &
+
+      - name: Lint Swift
+        run: ./scripts/test.sh lint
+
+      - name: Check Markdown links
+        uses: putdotio/.github/.github/actions/links@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+
+      - name: Install Node.js, pnpm, and asc
+        uses: ./.github/actions/setup-apple/mise # zizmor: ignore[self-repository]
+        with:
+          cache_save: ${{ github.event_name != 'pull_request' }}
+          install_args: node pnpm github:rorkai/App-Store-Connect-CLI
+
+      # The second status runs without the variable, so the check fails if
+      # telemetry was off for any other reason.
+      - name: Prove asc telemetry is off
+        run: |
+          asc telemetry status --output json | jq -e '.enabled == false and .reason == "ASC_TELEMETRY_DISABLED"'
+          env -u ASC_TELEMETRY_DISABLED asc telemetry status --output json | jq -e '.enabled == true'
+
+      - name: Verify tooling
+        run: ./scripts/verify.sh tooling
+
+      - name: Check the store listings
+        run: |
+          node scripts/app-store.ts check
+          node scripts/app-store.ts check --config Config/AppStore.tvOS.json
+          node scripts/store-images-lock.ts verify
+          if [ -s "$HOME/.asc/telemetry-spool.jsonl" ]; then
+            echo "asc queued telemetry events" >&2
             exit 1
           fi
+
+      - name: Scan secrets and workflows
+        if: ${{ !cancelled() }}
+        uses: putdotio/.github/.github/actions/scan@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+
+      - name: Test PutioDomain on Linux
+        if: ${{ !cancelled() && steps.domain.outcome == 'success' }}
+        run: |
+          until [[ -s "$RUNNER_TEMP/domain.status" ]]; do sleep 1; done
+          cat "$RUNNER_TEMP/domain.log"
+          exit "$(cat "$RUNNER_TEMP/domain.status")"

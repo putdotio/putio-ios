@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import { parse } from "yaml";
@@ -10,7 +12,7 @@ type Job = Readonly<{
   if?: string;
   needs?: readonly string[];
   "runs-on": string;
-  steps: readonly Readonly<{ run?: string; env?: Readonly<Record<string, string>> }>[];
+  steps: readonly Readonly<{ id?: string; name?: string; if?: string; run?: string; env?: Readonly<Record<string, string>> }>[];
 }>;
 
 const ci = parse(await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8")) as Readonly<{
@@ -18,20 +20,16 @@ const ci = parse(await readFile(new URL("../.github/workflows/ci.yml", import.me
   concurrency: Readonly<Record<string, string>>;
   jobs: Readonly<Record<string, Job>>;
 }>;
-const { result, ...lanes } = ci.jobs;
-const linux = ["tooling", "linux"];
-const fullRunOnly = "github.event_name != 'pull_request'";
+const { result, ...macJobs } = ci.jobs;
 
 test("CI runs for pull requests into main, delivery and dispatches, never for a push", () => {
   assert.deepEqual(ci.on, { pull_request: { branches: ["main"] }, workflow_call: null, workflow_dispatch: null });
 });
 
-test("a pull request runs the Linux jobs and every other run adds the Mac jobs", () => {
-  for (const [name, job] of Object.entries(lanes)) {
-    assert.equal(job.if, linux.includes(name) ? undefined : fullRunOnly, name);
-    assert.equal(job["runs-on"].startsWith("ubuntu-"), linux.includes(name), name);
-  }
-  assert.deepEqual(Object.keys(lanes), [...linux, "checks", "tvos", "ios", "dead-code", "build"]);
+test("a pull request runs only CI result, and every other run adds the Mac jobs", () => {
+  assert.deepEqual(Object.keys(macJobs), ["checks", "tvos", "ios", "dead-code", "build"]);
+  for (const [name, job] of Object.entries(macJobs)) assert.equal(job.if, "github.event_name != 'pull_request'", name);
+  assert.match(result?.["runs-on"] ?? "", /^ubuntu-/);
 });
 
 test("a new push cancels the stale pull request run and nothing else", () => {
@@ -39,32 +37,42 @@ test("a new push cancels the stale pull request run and nothing else", () => {
   assert.equal(ci.concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}");
 });
 
-test("CI result needs every job, and only a pull request may skip one", () => {
+test("outside a pull request CI result fails unless every Mac job passed", () => {
   assert.equal(result?.name, "CI result");
-  assert.equal(result.if, "always()", "a failed or cancelled job must still report");
-  assert.deepEqual([...(result.needs ?? [])].sort(), Object.keys(lanes).sort());
+  assert.equal(result.if, "always()", "a skipped or failed Mac job must still report");
+  assert.deepEqual([...(result.needs ?? [])].sort(), Object.keys(macJobs).sort());
 
   const step = result.steps[0];
-  assert.equal(step?.env?.NEEDS, "${{ toJSON(needs) }}");
-  assert.equal(step.env.MAY_SKIP, "${{ github.event_name == 'pull_request' }}");
-  const gate = (maySkip: boolean, ios: string) =>
-    spawnSync("bash", ["-e", "-c", step.run ?? "exit 9"], {
-      encoding: "utf8",
-      env: {
-        PATH: process.env.PATH,
-        MAY_SKIP: String(maySkip),
-        NEEDS: JSON.stringify({ tooling: { result: "success", outputs: {} }, ios: { result: ios, outputs: {} } }),
-      },
+  assert.equal(step?.if, "github.event_name != 'pull_request'");
+  assert.equal(step.env?.NEEDS, "${{ toJSON(needs) }}");
+  const gate = (ios: string) =>
+    spawnSync("bash", ["-e", "-c", step.run ?? ""], {
+      env: { PATH: process.env.PATH, NEEDS: JSON.stringify({ build: { result: "success" }, ios: { result: ios } }) },
     }).status;
-  for (const maySkip of [true, false]) {
-    assert.equal(gate(maySkip, "success"), 0);
-    for (const blocked of ["failure", "cancelled"]) assert.equal(gate(maySkip, blocked), 1, blocked);
+  assert.equal(gate("success"), 0);
+  for (const blocked of ["failure", "cancelled", "skipped"]) assert.equal(gate(blocked), 1, blocked);
+});
+
+test("CI result reports the PutioDomain verdict from the background run", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "putio-domain-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const start = result?.steps.find((step) => step.id === "domain")?.run ?? "";
+  const finish = result?.steps.find((step) => step.name === "Test PutioDomain on Linux");
+  assert.equal(finish?.if, "${{ !cancelled() && steps.domain.outcome == 'success' }}");
+  for (const status of [0, 1]) {
+    await writeFile(join(dir, "docker"), `#!/bin/sh\necho tests ran\nexit ${status}\n`, { mode: 0o755 });
+    await rm(join(dir, "domain.status"), { force: true });
+    const verdict: SpawnSyncReturns<string> = spawnSync("bash", ["-e", "-c", `${start}\n${finish?.run}`], {
+      encoding: "utf8",
+      timeout: 20_000,
+      env: { PATH: `${dir}:${process.env.PATH}`, RUNNER_TEMP: dir, SWIFT_IMAGE: "swift" },
+    });
+    assert.equal(verdict.status, status);
+    assert.equal(verdict.stdout, "tests ran\n");
   }
-  assert.equal(gate(true, "skipped"), 0);
-  assert.equal(gate(false, "skipped"), 1, "a full run with a skipped job is no pass");
 });
 
 test("the profile decode test runs on macOS", () => {
-  const runs = lanes.checks?.steps.map((step) => step.run);
+  const runs = macJobs.checks?.steps.map((step) => step.run);
   assert.ok(runs?.includes("node --test scripts/check-signing-profile.test.ts"), "security and plutil exist only on macOS");
 });
