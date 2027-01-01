@@ -22,7 +22,7 @@ runs:
       with:
         version: "2026.12.21"
         cache: ${{ inputs.cache }}
-        cache_save: ${{ inputs.cache == 'true' && github.event_name == 'push' }}
+        cache_save: ${{ inputs.cache }}
 
     - name: Provision licensed brand fonts
       shell: bash

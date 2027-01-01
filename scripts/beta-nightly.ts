@@ -28,19 +28,29 @@ function onlyTestsOrDocs(api: Read, sha: string, head: string) {
       (file.previous_filename === undefined || safe(file.previous_filename)));
 }
 
-export function green(api: Read, sha: string, reservedNightly = false) {
+export function atHead(api: Read, sha: string, reservedNightly = false) {
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("invalid main SHA");
   const head = api("branches/main");
   if (!dictionary(head) || !dictionary(head.commit) || typeof head.commit.sha !== "string" || !/^[a-f0-9]{40}$/.test(head.commit.sha)) throw new Error("invalid main response");
-  if (head.commit.sha !== sha && !(reservedNightly && onlyTestsOrDocs(api, sha, head.commit.sha))) return false;
-  const response = api(`actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=${sha}&per_page=1`);
-  if (!dictionary(response) || !Array.isArray(response.workflow_runs)) throw new Error("invalid CI response");
-  if (response.workflow_runs.length === 0) return false;
-  const current: unknown = response.workflow_runs[0];
-  if (!dictionary(current) || !dictionary(current.head_repository) || typeof current.status !== "string") throw new Error("invalid CI verdict");
-  return current.head_repository.full_name === "putdotio/putio-ios" && current.head_branch === "main" &&
-    current.head_sha === sha && current.event === "push" && current.status === "completed" && current.conclusion === "success";
+  return head.commit.sha === sha || (reservedNightly && onlyTestsOrDocs(api, sha, head.commit.sha));
 }
+
+// Delivery and CI dispatches on main run every check, and `CI result` passes only when all of them did.
+export function passed(api: Read, sha: string) {
+  const response = api(`actions/runs?branch=main&event=workflow_dispatch&head_sha=${sha}&per_page=100`);
+  if (!dictionary(response) || !Array.isArray(response.workflow_runs)) throw new Error("invalid CI response");
+  return response.workflow_runs.some((run: unknown) => {
+    if (!dictionary(run) || typeof run.id !== "number") throw new Error("invalid CI run");
+    if (run.head_sha !== sha || run.head_branch !== "main" || run.event !== "workflow_dispatch") return false;
+    const page = api(`actions/runs/${run.id}/jobs?filter=all&per_page=100`);
+    if (!dictionary(page) || !Array.isArray(page.jobs)) throw new Error("invalid CI jobs");
+    return page.jobs.some((job: unknown) => dictionary(job) && typeof job.name === "string" &&
+      /(?:^| \/ )CI result$/.test(job.name) && job.conclusion === "success");
+  });
+}
+
+export const green = (api: Read, sha: string, reservedNightly = false) =>
+  atHead(api, sha, reservedNightly) && passed(api, sha);
 
 export function relevant(path: string) {
   if (/^(docs|Tests|\.github|\.agents|\.claude|screenshots|metadata)\//.test(path)) return false;
@@ -79,6 +89,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sha = process.env.RUN_SHA;
   if (process.env.GITHUB_REPOSITORY !== "putdotio/putio-ios" || process.env.RUN_REF !== "refs/heads/main") throw new Error("unexpected delivery source");
   if (!sha || process.env.EXPECTED_SHA !== sha || !/^\d+\.\d+\.\d+$/.test(process.env.VERSION ?? "")) throw new Error("unexpected source or version");
-  if (green(read, sha)) console.log(`sha=${sha}`);
-  else if (!scheduled(process.env)) throw new Error("main moved or its current push CI has not passed");
+  if (atHead(read, sha)) console.log(`sha=${sha}\npassed=${passed(read, sha)}`);
+  else if (!scheduled(process.env)) throw new Error("main moved");
 }
