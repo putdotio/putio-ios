@@ -1,15 +1,21 @@
 import Darwin
 import Foundation
 
-let putemuMinimumVersion = "0.10.1"
+func putemuMinimumVersion(in root: URL) throws -> String {
+  let file = root.appending(path: ".putemu-version")
+  let minimum = try String(contentsOf: file, encoding: .utf8)
+    .trimmingCharacters(in: .whitespacesAndNewlines)
+  guard !minimum.isEmpty else { throw HarnessFailure(".putemu-version is empty") }
+  return minimum
+}
 
-func putemuVersionSupported(_ output: String) -> Bool {
+func putemuVersionSupported(_ output: String, minimum: String) -> Bool {
   let fields = output.split(whereSeparator: \.isWhitespace).map(String.init)
   guard fields.count == 2, fields[0] == "putemu" else { return false }
   let found = fields[1].split(separator: ".").compactMap { Int(String($0)) }
-  let minimum = putemuMinimumVersion.split(separator: ".").compactMap { Int(String($0)) }
-  guard found.count == 3, minimum.count == 3 else { return false }
-  for (lhs, rhs) in zip(found, minimum) where lhs != rhs {
+  let required = minimum.split(separator: ".").compactMap { Int(String($0)) }
+  guard found.count == 3, required.count == 3 else { return false }
+  for (lhs, rhs) in zip(found, required) where lhs != rhs {
     return lhs > rhs
   }
   return true
@@ -18,14 +24,15 @@ func putemuVersionSupported(_ output: String) -> Bool {
 func withLocalFilesServer<T>(
   runner: ProcessRunner, root: URL, run: (UInt16) throws -> T
 ) throws -> T {
+  let minimum = try putemuMinimumVersion(in: root)
   let version = try runner.run("putemu", ["--version"])
   let found = version.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
   let detail =
     version.status == 0
     ? found : version.combinedOutput.trimmingCharacters(in: .whitespacesAndNewlines)
-  guard version.status == 0 && putemuVersionSupported(found) else {
+  guard version.status == 0 && putemuVersionSupported(found, minimum: minimum) else {
     throw HarnessFailure(
-      "putemu \(putemuMinimumVersion) or newer required; found \(detail.isEmpty ? "putemu not found" : detail)"
+      "putemu \(minimum) or newer required; found \(detail.isEmpty ? "putemu not found" : detail)"
     )
   }
   let server = Process()
@@ -53,7 +60,7 @@ func withLocalFilesServer<T>(
     let localPort = UInt16(exactly: port), localPort > 0
   else {
     throw HarnessFailure(
-      "putemu did not announce a port; check putemu \(putemuMinimumVersion) or newer is on PATH")
+      "putemu did not announce a port; check putemu \(minimum) or newer is on PATH")
   }
   output.readabilityHandler = { handle in
     if handle.availableData.isEmpty { handle.readabilityHandler = nil }

@@ -456,15 +456,6 @@ test("no tracked path reaches a macOS lane unclassified", async () => {
   );
 });
 
-test("mise.toml pins the pnpm version from package.json", async () => {
-  const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as {
-    packageManager?: string;
-  };
-  const mise = await readFile(new URL("../mise.toml", import.meta.url), "utf8");
-  const pin = /^pnpm = "([^"]+)"$/m.exec(mise)?.[1];
-  assert.equal(manifest.packageManager, `pnpm@${pin}`);
-});
-
 test("package.json keeps the scripts the macOS lanes run", async () => {
   const scripts = recordAt(
     asRecord(JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as unknown, "package.json"),

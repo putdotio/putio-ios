@@ -113,7 +113,8 @@ delete it or use a fresh simulator. Release builds do not contain the setting;
 
 For an offline Files journey, put `putemu` on `PATH`;
 [the harness](Tools/PutioHarness/Sources/PutioHarnessKit/LocalFilesServer.swift)
-checks the minimum version. Run either command from a clean, committed checkout:
+checks the minimum in [.putemu-version](./.putemu-version). Run either command
+from a clean, committed checkout:
 
 ```bash
 mise run harness -- journey --platform ios --scenario local-files

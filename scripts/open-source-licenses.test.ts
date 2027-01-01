@@ -94,8 +94,8 @@ test("one package resolved to two versions stops generation", () => {
   const pin = (version: string) =>
     JSON.stringify({ pins: [{ identity: "swift-syntax", state: { version } }] });
   assert.throws(
-    () => resolvedPins([pin("604.0.0"), pin("605.0.0")]),
-    /swift-syntax resolves to both 604.0.0 and 605.0.0/,
+    () => resolvedPins([pin("1.2.3"), pin("1.2.4")]),
+    /swift-syntax resolves to both 1\.2\.3 and 1\.2\.4/,
   );
 });
 
@@ -118,11 +118,11 @@ test("each package link names the resolved version", async () => {
 test("a link that names another version stops generation", async () => {
   const raw = JSON.parse(configText);
   raw.packages.aetherengine.source =
-    "https://github.com/superuser404notfound/AetherEngine/tree/7.65.0";
+    "https://github.com/superuser404notfound/AetherEngine/tree/1.2.3";
   const resolved = await resolveRepository(root);
   assert.throws(
     () => buildManifest(parseConfig(raw), resolved, vendored),
-    new RegExp(`aetherengine.source names 7.65.0, but ${resolved.get("aetherengine")} is resolved`),
+    new RegExp(`aetherengine.source names 1\\.2\\.3, but ${resolved.get("aetherengine")} is resolved`),
   );
 });
 
