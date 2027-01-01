@@ -5,7 +5,9 @@ set -euo pipefail
 bin="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/bin"
 [[ ! -e "$bin/mise" ]] || exit 0
 
-version=2026.12.21
+action="${BASH_SOURCE[0]%/*}/toolchain/action.yml"
+version="$(sed -n 's/^[[:space:]]*version: "\([^"]*\)"$/\1/p' "$action" | head -1)"
+[[ -n "$version" ]] || { echo "no mise version in the Apple toolchain action" >&2; exit 1; }
 archive=05b0019c653bd3b1581c964a002a3c9719c8010d4b0d478df74658aad9e59d2c
 binary=69a8f8d4fa69a53dfda560532c09bc9247bbbdcd2a866ab174ba3438bd33994b
 url="${NPM_CONFIG_REGISTRY%/npm/}/github/jdx/mise/releases/download/v$version/mise-v$version-macos-arm64.tar.gz"

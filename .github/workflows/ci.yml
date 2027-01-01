@@ -217,9 +217,8 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js and pnpm
-        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        uses: ./.github/actions/setup-apple/mise # zizmor: ignore[self-repository]
         with:
-          version: "2026.12.21"
           cache_save: ${{ github.event_name == 'push' }}
           install_args: node pnpm
 
@@ -263,9 +262,8 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js, pnpm, and asc
-        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        uses: ./.github/actions/setup-apple/mise # zizmor: ignore[self-repository]
         with:
-          version: "2026.12.21"
           cache_save: ${{ github.event_name == 'push' }}
           install_args: node pnpm github:rorkai/App-Store-Connect-CLI
 

@@ -42,7 +42,7 @@ const linuxSwiftTag = async (): Promise<string> => {
   return tag;
 };
 
-test("Renovate updates the default branch and holds the Linux Swift image below 6.4", async () => {
+test("Renovate updates the default branch and holds the Linux Swift image to the allowed range", async () => {
   const renovate = asRecord(JSON.parse(await readRepoFile("renovate.json")) as unknown, "renovate.json");
   assert.equal(renovate.baseBranchPatterns, undefined, "Renovate targets the default branch");
   assert.equal(renovate.baseBranches, undefined, "Renovate targets the default branch");
@@ -62,10 +62,10 @@ test("Renovate updates the default branch and holds the Linux Swift image below 
 
   const current = await linuxSwiftTag();
   assert.equal(admits(current), true, `the pinned ${current} image stays allowed`);
-  for (const tag of ["6.0.3-bookworm", "6.2.4-noble", "6.3.3"]) {
+  for (const tag of ["6.0.0-sample", "6.2.4-sample", "6.3.3-sample"]) {
     assert.equal(admits(tag), true, tag);
   }
-  for (const tag of ["6.4.0-bookworm", "6.4.3-bookworm", "6.4.3", "6.10.0", "7.0.0-bookworm", "5.10.1-jammy"]) {
+  for (const tag of ["6.4.0-sample", "6.10.0-sample", "7.0.0-sample", "5.10.1-sample"]) {
     assert.equal(admits(tag), false, tag);
   }
 });

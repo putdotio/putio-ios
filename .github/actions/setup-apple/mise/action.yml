@@ -1,0 +1,30 @@
+name: Install pinned mise
+description: Run mise-action with the version pinned by the Apple toolchain action.
+inputs:
+  cache:
+    description: Allow reading and writing the shared mise cache.
+    default: "true"
+  cache_save:
+    description: Save the mise cache after the job.
+    default: "true"
+  install_args:
+    description: Tools for mise-action to install.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Read the mise version
+      id: version
+      shell: bash
+      run: |
+        version="$(sed -n 's/^[[:space:]]*version: "\([^"]*\)"$/\1/p' "$GITHUB_ACTION_PATH/../toolchain/action.yml" | head -1)"
+        test -n "$version" || { echo "no mise version in the Apple toolchain action" >&2; exit 1; }
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - name: Install pinned mise
+      uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+      with:
+        version: ${{ steps.version.outputs.version }}
+        cache: ${{ inputs.cache }}
+        cache_save: ${{ inputs.cache_save }}
+        install_args: ${{ inputs.install_args }}

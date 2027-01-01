@@ -28,7 +28,7 @@ func withLocalFilesServer<T>(
     let port = startup.url.port,
     let localPort = UInt16(exactly: port), localPort > 0
   else {
-    throw HarnessFailure("putemu did not announce a port; check putemu 0.10.1 or later is on PATH")
+    throw HarnessFailure("putemu did not announce a port; check putemu is on PATH")
   }
   output.readabilityHandler = { handle in
     if handle.availableData.isEmpty { handle.readabilityHandler = nil }
