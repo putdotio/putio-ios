@@ -210,10 +210,9 @@ jobs:
           (
             status=0
             docker run --rm --quiet -v "$PWD:/repo" -w /repo "$SWIFT_IMAGE" \
-              swift test -Xswiftc -gnone --scratch-path /tmp/build --package-path Packages/PutioCore \
-              > "$RUNNER_TEMP/domain.log" 2>&1 || status=$?
+              swift test --parallel -Xswiftc -gnone --scratch-path /tmp/build --package-path Packages/PutioCore || status=$?
             echo "$status" > "$RUNNER_TEMP/domain.status"
-          ) &
+          ) > "$RUNNER_TEMP/domain.log" 2>&1 &
 
       - name: Lint Swift
         run: ./scripts/test.sh lint
