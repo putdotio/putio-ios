@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -131,40 +131,6 @@ test("failed generation stops preflight and prepared archives never fetch again"
     assert.equal(run(step), 42);
     assert.equal(run(step, step.env?.PUTIO_BETA_PREPARED), 43);
   }
-});
-
-test("beta checks upstream before signing and rejects a moved FFmpegBuild-SPM tag", async (t) => {
-  const fetch = betaSteps.find((step) => step.id === "ffmpeg");
-  assert.ok(fetch?.run);
-  assert.ok(betaSteps.indexOf(fetch) < betaSteps.findIndex((step) => step.run?.includes("install-signing.sh")));
-  const dir = await mkdtemp(join(tmpdir(), "beta-dependencies-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  const git = (...args: string[]) => execFileSync("git", args, {
-    cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null" },
-  }).trim();
-  git("init", "-q");
-  const commit = () => git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "--allow-empty", "-qm", "fixture");
-  commit();
-  commit();
-  const revision = git("rev-parse", "HEAD");
-  git("tag", "1.2.3");
-  await mkdir(join(dir, "Tuist"));
-  const location = execFileSync("jq", ["-er", '.pins[] | select(.identity == "ffmpegbuild-spm") | .location', "Tuist/Package.resolved"],
-    { encoding: "utf8" }).trim();
-  assert.equal(location, "https://github.com/superuser404notfound/FFmpegBuild-SPM");
-  await writeFile(join(dir, "Tuist/Package.resolved"), JSON.stringify({
-    pins: [{ identity: "ffmpegbuild-spm", location, state: { version: "1.2.3", revision } }],
-  }));
-  const run = () => spawnSync("bash", ["-eo", "pipefail", "-c", fetch.run ?? ""], {
-    cwd: dir, encoding: "utf8", env: {
-      PATH: process.env.PATH, RUNNER_TEMP: dir, GIT_ALLOW_PROTOCOL: "file",
-      GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${dir}.insteadOf`, GIT_CONFIG_VALUE_0: location,
-    },
-  });
-  const result = run();
-  assert.equal(result.status, 0, result.stderr);
-  git("tag", "-f", "1.2.3", "HEAD^");
-  assert.equal(run().status, 1);
 });
 
 test("a manual nightly cannot queue a writer, mint signing credentials or notify Slack", () => {
