@@ -36,17 +36,17 @@ test("unscheduled planning and dry runs never access a journal, store or notifie
 });
 
 const run = { id: 7, head_sha: sha, head_branch: "main", event: "workflow_dispatch" };
-const pass = { name: "distribute / Validate ref / Full checks / CI result", conclusion: "success" };
+const pass = { name: "distribute / Validate ref / Full checks / verify", conclusion: "success" };
 
-test("a pass is a successful CI result from a full run of this SHA on main", () => {
+test("a pass is a successful verify from a full run of this SHA on main", () => {
   const check = (job: object, change: object = {}) => passed((path) => {
     if (path === `actions/runs?branch=main&event=workflow_dispatch&head_sha=${sha}&per_page=100`) return { workflow_runs: [{ ...run, ...change }] };
     assert.equal(path, "actions/runs/7/jobs?filter=all&per_page=100");
     return { jobs: [{ name: "iOS tests", conclusion: "success" }, job] };
   }, sha);
   assert.ok(check(pass));
-  assert.ok(check({ ...pass, name: "CI result" }), "a CI dispatch on main");
-  for (const job of [{ conclusion: "failure" }, { conclusion: "cancelled" }, { conclusion: null }, { name: "Not CI result" }]) {
+  assert.ok(check({ ...pass, name: "verify" }), "a CI dispatch on main");
+  for (const job of [{ conclusion: "failure" }, { conclusion: "cancelled" }, { conclusion: null }, { name: "Not verify" }]) {
     assert.equal(check({ ...pass, ...job }), false, JSON.stringify(job));
   }
   for (const change of [{ event: "pull_request" }, { event: "push" }, { head_branch: "other" }, { head_sha: baseline.sha }]) {
@@ -130,7 +130,7 @@ const path = process.argv.at(-1);
 const show = value => console.log(JSON.stringify(value));
 if (path.endsWith("branches/main")) show({commit: {sha}});
 else if (path.includes("actions/runs?")) show({workflow_runs: process.env.PASSED ? [{id:7,head_sha:sha,head_branch:"main",event:"workflow_dispatch"}] : []});
-else if (path.includes("actions/runs/7/jobs?")) show({jobs: [{name:"CI result",conclusion:"success"}]});
+else if (path.includes("actions/runs/7/jobs?")) show({jobs: [{name:"verify",conclusion:"success"}]});
 else if (path.endsWith("actions/variables/DELIVERY_STATE") && process.env.GH_TOKEN === "fixture") {
   show({name:"DELIVERY_STATE",value:fs.readFileSync(process.env.FILE,"utf8")});
 } else if (path === "-" && process.argv.includes("PATCH") && process.env.GH_TOKEN === "fixture") {

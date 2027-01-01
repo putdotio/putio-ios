@@ -173,8 +173,7 @@ jobs:
 
   # One job, so a pull request waits for one machine. Delivery reads its success
   # as the pass for the commit.
-  result:
-    name: CI result
+  verify:
     needs: [checks, tvos, ios, dead-code, build]
     if: always()
     runs-on: ubuntu-26.04-arm
