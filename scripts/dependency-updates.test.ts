@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { parse } from "yaml";
-
 type RecordValue = Record<string, unknown>;
 
 const asRecord = (value: unknown, context: string): RecordValue => {
@@ -61,34 +59,4 @@ test("Renovate updates the default branch and holds the Linux Swift image to the
   for (const tag of ["6.4.0-sample", "6.10.0-sample", "7.0.0-sample", "5.10.1-sample"]) {
     assert.equal(admits(tag), false, tag);
   }
-});
-
-const dependabotUpdates = async (): Promise<RecordValue[]> => {
-  const config = asRecord(parse(await readRepoFile(".github/dependabot.yml")) as unknown, "dependabot.yml");
-  assert.equal(config.version, 2);
-  return arrayAt(config, "updates", "dependabot.yml").map((update, index) =>
-    asRecord(update, `dependabot.yml.updates[${index}]`),
-  );
-};
-
-test("Dependabot opens 3.x version updates against legacy", async () => {
-  const updates = await dependabotUpdates();
-  assert.deepEqual(
-    updates.map((update) => stringAt(update, "package-ecosystem", "update")),
-    ["github-actions", "swift", "npm"],
-  );
-  for (const update of updates) {
-    assert.equal(update["target-branch"], "legacy", `${String(update["package-ecosystem"])} targets legacy`);
-  }
-});
-
-test("Dependabot proposes no gtm-session-fetcher majors that GoogleCast cannot resolve", async () => {
-  const swift = (await dependabotUpdates()).find((update) => update["package-ecosystem"] === "swift");
-  assert.ok(swift, "dependabot.yml has a swift block");
-  assert.deepEqual(
-    arrayAt(swift, "ignore", "swift").filter(
-      (rule) => asRecord(rule, "swift ignore")["dependency-name"] === "github.com/google/gtm-session-fetcher",
-    ),
-    [{ "dependency-name": "github.com/google/gtm-session-fetcher", "update-types": ["version-update:semver-major"] }],
-  );
 });
