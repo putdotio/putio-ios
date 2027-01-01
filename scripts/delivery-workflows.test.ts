@@ -73,8 +73,11 @@ test("Apple checks seed only the pinned mise and reject a corrupt mirror respons
   const seed = setup.findIndex((step) => step.run?.includes("seed-mise.sh"));
   assert.ok(seed >= 0 && setup[seed + 1]?.uses === "./.github/actions/setup-apple/toolchain");
   const installer = (await steps("toolchain/action.yml")).find((step) => step.uses?.startsWith("jdx/mise-action@"));
+  assert.ok(installer?.with?.version);
   const script = new URL("seed-mise.sh", root);
-  assert.ok((await readFile(script, "utf8")).includes(`version=${installer?.with?.version}\n`));
+  const seedText = await readFile(script, "utf8");
+  assert.ok(!seedText.includes(`version=${installer.with.version}`), "seed-mise must read the toolchain pin");
+  assert.match(seedText, /toolchain\/action\.yml/);
 
   const dir = await mkdtemp(join(tmpdir(), "mise-seed-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
