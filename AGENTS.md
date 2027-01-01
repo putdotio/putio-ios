@@ -53,6 +53,6 @@ in `Apps`; shared models, session, API, and feature logic belong in
 
 ## Verification and completion
 
-Follow the [checks for this change](./CONTRIBUTING.md#verification). Merge only when `CI result` is green on the final head.
+Follow the [checks for this change](./CONTRIBUTING.md#verification). Merge only when `verify` is green on the final head.
 
 [live-account]: .agents/skills/verify-putio-apple/references/live-account.md

@@ -415,7 +415,7 @@ test("the delivery ref gate admits main at its head and refuses every other ref"
       RUN_SHA: sha,
       FAKE_HEAD: head,
       FAKE_RUNS: JSON.stringify({ workflow_runs: [{ id: 7, head_sha: sha, head_branch: "main", event: "workflow_dispatch" }] }),
-      FAKE_JOBS: JSON.stringify({ jobs: [{ name: "Validate ref / Full checks / CI result", conclusion }] }),
+      FAKE_JOBS: JSON.stringify({ jobs: [{ name: "Validate ref / Full checks / verify", conclusion }] }),
     });
 
   const admitted = await validate("refs/heads/main");

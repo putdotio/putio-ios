@@ -35,7 +35,7 @@ export function atHead(api: Read, sha: string, reservedNightly = false) {
   return head.commit.sha === sha || (reservedNightly && onlyTestsOrDocs(api, sha, head.commit.sha));
 }
 
-// Delivery and CI dispatches on main run every check, and `CI result` passes only when all of them did.
+// Delivery and CI dispatches on main run every check, and `verify` passes only when all of them did.
 export function passed(api: Read, sha: string) {
   const response = api(`actions/runs?branch=main&event=workflow_dispatch&head_sha=${sha}&per_page=100`);
   if (!dictionary(response) || !Array.isArray(response.workflow_runs)) throw new Error("invalid CI response");
@@ -45,7 +45,7 @@ export function passed(api: Read, sha: string) {
     const page = api(`actions/runs/${run.id}/jobs?filter=all&per_page=100`);
     if (!dictionary(page) || !Array.isArray(page.jobs)) throw new Error("invalid CI jobs");
     return page.jobs.some((job: unknown) => dictionary(job) && typeof job.name === "string" &&
-      /(?:^| \/ )CI result$/.test(job.name) && job.conclusion === "success");
+      /(?:^| \/ )verify$/.test(job.name) && job.conclusion === "success");
   });
 }
 

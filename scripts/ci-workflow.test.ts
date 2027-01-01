@@ -8,7 +8,7 @@ import test from "node:test";
 import { parse } from "yaml";
 
 type Job = Readonly<{
-  name: string;
+  name?: string;
   if?: string;
   needs?: readonly string[];
   "runs-on": string;
@@ -20,16 +20,16 @@ const ci = parse(await readFile(new URL("../.github/workflows/ci.yml", import.me
   concurrency: Readonly<Record<string, string>>;
   jobs: Readonly<Record<string, Job>>;
 }>;
-const { result, ...macJobs } = ci.jobs;
+const { verify, ...macJobs } = ci.jobs;
 
 test("CI runs for pull requests into main, delivery and dispatches, never for a push", () => {
   assert.deepEqual(ci.on, { pull_request: { branches: ["main"] }, workflow_call: null, workflow_dispatch: null });
 });
 
-test("a pull request runs only CI result, and every other run adds the Mac jobs", () => {
+test("a pull request runs only verify, and every other run adds the Mac jobs", () => {
   assert.deepEqual(Object.keys(macJobs), ["checks", "tvos", "ios", "dead-code", "build"]);
   for (const [name, job] of Object.entries(macJobs)) assert.equal(job.if, "github.event_name != 'pull_request'", name);
-  assert.match(result?.["runs-on"] ?? "", /^ubuntu-/);
+  assert.match(verify?.["runs-on"] ?? "", /^ubuntu-/);
 });
 
 test("a new push cancels the stale pull request run and nothing else", () => {
@@ -37,12 +37,12 @@ test("a new push cancels the stale pull request run and nothing else", () => {
   assert.equal(ci.concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}");
 });
 
-test("outside a pull request CI result fails unless every Mac job passed", () => {
-  assert.equal(result?.name, "CI result");
-  assert.equal(result.if, "always()", "a skipped or failed Mac job must still report");
-  assert.deepEqual([...(result.needs ?? [])].sort(), Object.keys(macJobs).sort());
+test("outside a pull request verify fails unless every Mac job passed", () => {
+  assert.equal(verify?.name, undefined, "the job id is the check name");
+  assert.equal(verify.if, "always()", "a skipped or failed Mac job must still report");
+  assert.deepEqual([...(verify.needs ?? [])].sort(), Object.keys(macJobs).sort());
 
-  const step = result.steps[0];
+  const step = verify.steps[0];
   assert.equal(step?.if, "github.event_name != 'pull_request'");
   assert.equal(step.env?.NEEDS, "${{ toJSON(needs) }}");
   const gate = (ios: string) =>
@@ -53,11 +53,11 @@ test("outside a pull request CI result fails unless every Mac job passed", () =>
   for (const blocked of ["failure", "cancelled", "skipped"]) assert.equal(gate(blocked), 1, blocked);
 });
 
-test("CI result reports the PutioDomain verdict from the background run", async (t) => {
+test("verify reports the PutioDomain verdict from the background run", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "putio-domain-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const start = result?.steps.find((step) => step.id === "domain")?.run ?? "";
-  const finish = result?.steps.find((step) => step.name === "Test PutioDomain on Linux");
+  const start = verify?.steps.find((step) => step.id === "domain")?.run ?? "";
+  const finish = verify?.steps.find((step) => step.name === "Test PutioDomain on Linux");
   assert.equal(finish?.if, "${{ !cancelled() && steps.domain.outcome == 'success' }}");
   for (const status of [0, 1]) {
     await writeFile(join(dir, "docker"), `#!/bin/sh\necho tests ran\nexit ${status}\n`, { mode: 0o755 });
