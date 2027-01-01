@@ -111,10 +111,8 @@ first start decides. The app stops at launch when you start it the other way:
 delete it or use a fresh simulator. Release builds do not contain the setting;
 `mise run build` checks each app for it.
 
-For an offline Files journey, put `putemu` on `PATH`;
-[the harness](Tools/PutioHarness/Sources/PutioHarnessKit/LocalFilesServer.swift)
-checks the minimum in [.putemu-version](./.putemu-version). Run either command
-from a clean, committed checkout:
+For an offline Files journey, put [putemu](https://github.com/putdotio/putio-emulator)
+on `PATH`. Run either command from a clean, committed checkout:
 
 ```bash
 mise run harness -- journey --platform ios --scenario local-files

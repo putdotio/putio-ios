@@ -2,16 +2,6 @@ import Testing
 
 @testable import PutioHarnessKit
 
-@Test func putemuVersionAcceptsMinimumAndLater() {
-  #expect(putemuVersionSupported("putemu 1.2.3", minimum: "1.2.3"))
-  #expect(putemuVersionSupported("putemu 1.2.4", minimum: "1.2.3"))
-  #expect(putemuVersionSupported("putemu 1.3.0", minimum: "1.2.3"))
-  #expect(putemuVersionSupported("putemu 2.0.0", minimum: "1.2.3"))
-  #expect(!putemuVersionSupported("putemu 1.2.2", minimum: "1.2.3"))
-  #expect(!putemuVersionSupported("other 2.0.0", minimum: "1.2.3"))
-  #expect(!putemuVersionSupported("", minimum: "1.2.3"))
-}
-
 @Test(arguments: [true, false])
 func localFilesReportsJourneyAndLogFailures(unreadable: Bool) {
   let journey = Result<Void, Error>.failure(HarnessFailure("restore failed"))
