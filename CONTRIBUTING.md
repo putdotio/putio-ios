@@ -221,7 +221,7 @@ Upload reviewed screenshots or recordings with
 
 ## Pull requests
 
-CI runs only Linux jobs on a pull request: tooling, Swift lint and the
+CI runs one Linux job on a pull request: tooling, Swift lint and the
 `PutioDomain` tests. It compiles no app, `PutioCore` or harness code. Run the
 affected Mac lanes locally, or run all of them on your branch with
 `gh workflow run ci.yml --ref <branch>`. Beta, the nightly and Store listing run
