@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { allocate, application, asc, dictionary, ExpiredBuild, groupIDs, identity, type Identity, type Mode, type Store } from "./beta-delivery.ts";
 import { cancel, ledger, PendingTesting, reconcile, reject, release, requireCandidate, reserve, type Journal, type Ledger } from "./beta-state.ts";
-import { green, permission, permitted, read, testerNotes } from "./beta-nightly.ts";
+import { atHead, green, permission, permitted, read, testerNotes } from "./beta-nightly.ts";
 
 type Git = (method: "GET" | "POST" | "PATCH", path: string, body?: unknown) => unknown;
 const path = "actions/variables/DELIVERY_STATE";
@@ -120,7 +120,7 @@ async function main([command, arg, ...rest]: string[], env: NodeJS.ProcessEnv) {
     console.log(`build-number=${allocate(Date.now(), "1")}`);
     return;
   }
-  if (command === "plan" && (!permission(env, env.GITHUB_SHA ?? "") || !green(read, env.GITHUB_SHA ?? ""))) return;
+  if (command === "plan" && (!permission(env, env.GITHUB_SHA ?? "") || !atHead(read, env.GITHUB_SHA ?? ""))) return;
   if (command === "recover") {
     const [platform, groups, decision] = rest;
     const result = await recover(journal, asc, application(), arg, platform, groups, decision);

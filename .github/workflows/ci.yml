@@ -1,305 +1,26 @@
 name: CI
 run-name: CI for ${{ github.event_name }} on ${{ github.ref_name }}
 
+# A pull request runs only the Linux job. Delivery calls this workflow for the
+# exact commit it ships and gets every job; a dispatch does the same for any branch.
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
     branches:
       - main
-  push:
-    branches:
-      - main
+  workflow_call:
   workflow_dispatch:
-    inputs:
-      verify:
-        description: Run every macOS lane, as a push does. Off runs only links and the full-history scan.
-        required: false
-        default: false
-        type: boolean
 
-# Pull requests share a group per number so a new push cancels the stale run.
-# Closing a pull request starts no run, so a merge keeps its head's result.
-# Each push and each dispatch gets its own group, so every merged commit keeps
-# its own result.
 concurrency:
-  group: main-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  group: main-ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  changes:
-    name: Select affected lanes
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-      pull-requests: read
-    # A pull request or push skips a lane when every changed path is excluded
-    # from its filter; unlisted paths count for every lane. A push compares with
-    # the head of the last successful push run, so a push whose macOS jobs a
-    # later push replaced still reaches its lanes. A push also skips Checks and
-    # a test lane that passed on the same tree in a pull request run; Builds
-    # stays, because its shells follow the pushed range and it saves the shared
-    # caches. Tooling runs on every pull request and push. This job also checks
-    # Markdown links and scans each pushed range. A link or scan failure fails
-    # this job without skipping the lanes, which use `!cancelled()`. A dispatch
-    # runs only this job unless `verify` is set; only pushes save the
-    # compilation cache.
-    outputs:
-      tooling: ${{ github.event_name != 'workflow_dispatch' || inputs.verify }}
-      store: ${{ inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.store == 'true' }}
-      linux: ${{ inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.linux == 'true' }}
-      checks: ${{ steps.passed.outputs.checks != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.checks == 'true') }}
-      build: ${{ inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.build == 'true' }}
-      ios: ${{ steps.passed.outputs.ios != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.ios == 'true') }}
-      tvos: ${{ steps.passed.outputs.tvos != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.tvos == 'true') }}
-      dead-code: ${{ steps.passed.outputs.dead-code != 'true' && (inputs.verify || steps.base.outputs.all == 'true' || steps.filter.outputs.dead-code == 'true' || steps.filter.outputs.dead-code-config == 'true') }}
-      release-schemes: ${{ steps.release-schemes.outputs.schemes }}
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Without a successful push run to compare with, a push runs every lane.
-      - name: Find the last verified push
-        id: base
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          BRANCH: ${{ github.ref_name }}
-        run: |
-          sha="$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?branch=$BRANCH&event=push&status=success&per_page=1" \
-            --jq '.workflow_runs[0].head_sha // empty' || true)"
-          if [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          else
-            echo "all=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Find lanes that passed on this tree
-        id: passed
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          TREE: ${{ github.event.head_commit.tree_id }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          [[ "$TREE" =~ ^[0-9a-f]{40}$ && "$BEFORE" =~ ^[0-9a-f]{40}$ ]] || exit 0
-          gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&per_page=100" \
-            | jq -r --arg tree "$TREE" --arg repository "$REPOSITORY" '.workflow_runs[]
-                | select(.head_commit.tree_id == $tree and .head_repository.full_name == $repository)
-                | "\(.id) \(.head_sha)"' \
-            | while read -r run head; do
-                [[ "$run" =~ ^[0-9]+$ && "$head" =~ ^[0-9a-f]{40}$ ]] || continue
-                [[ "$(gh api "repos/$REPOSITORY/compare/$BEFORE...$head" --jq .behind_by || true)" == 0 ]] || continue
-                gh api "repos/$REPOSITORY/actions/runs/$run/jobs" --jq '.jobs[] | select(.conclusion == "success") | .name' || true
-              done \
-            | while read -r job; do
-                case "$job" in
-                  Checks) echo "checks=true" ;;
-                  "iOS tests") echo "ios=true" ;;
-                  "tvOS tests") echo "tvos=true" ;;
-                  "Dead code") echo "dead-code=true" ;;
-                esac
-              done >> "$GITHUB_OUTPUT" || true
-
-      - name: Classify changed paths
-        id: filter
-        if: github.event_name != 'workflow_dispatch'
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        with:
-          base: ${{ steps.base.outputs.sha || github.ref_name }}
-          predicate-quantifier: every
-          filters: |
-            apple: &apple
-              - '**'
-              - '!**/*.md'
-              - '!{docs,.agents,.claude,.github/ISSUE_TEMPLATE,Tests/Formal}/**'
-              - '!{LICENSE,skills-lock.json,renovate.json,.github/dependabot.yml,.periphery.yml,.oxfmtrc.json,tsconfig.json,mise-tasks.toml}'
-              - '!{.gitignore,.github/actionlint.yaml,.github/zizmor.yml,package.json,pnpm-lock.yaml,pnpm-workspace.yaml}'
-              - '!.github/workflows/!(ci.yml)'
-              - '!scripts/{dead-code,beta-archive,install-signing,upload-dsyms,tag-candidate}.sh'
-              - '!scripts/{app-store,string-catalog,generate-design-tokens,formal-session,beta}*.ts'
-              - '!scripts/design-token-coverage.json'
-              - '!scripts/!(check-signing-profile).test.ts'
-              - '!Config/{AndroidStrings,AppStore,AppStore.tvOS,StoreCaptions,StoreScreenshots,StoreImages.lock}.json'
-              - '!{screenshots,Tests/StoreCaptures,scripts/store-images}/**'
-              - '!scripts/store-images*.ts'
-              - '!metadata/**'
-            checks:
-              - *apple
-              - '!scripts/{build.sh,release-metadata.ts}'
-              - '!Tests/HarnessMedia/**'
-              - '!**/__Snapshots__/**'
-            build:
-              - *apple
-              - '!scripts/{doctor,test,test-harness-interruption}.sh'
-              - '!scripts/check-signing-profile*.ts'
-              - '!{Tools,Tests/{iOS,iOSUITests,tvOS,tvOSUITests,ComponentSnapshots,Shared}}/**'
-            ios:
-              - *apple
-              - '!scripts/{doctor,test,test-harness-interruption,build}.sh'
-              - '!scripts/{check-signing-profile*,release-metadata}.ts'
-              - '!Apps/tvOS/**'
-              - '!Tests/{tvOS,tvOSUITests}/**'
-              - '!**/__Snapshots__/**/*.tvos.png'
-            tvos:
-              - *apple
-              - '!scripts/{doctor,test,test-harness-interruption,build}.sh'
-              - '!scripts/{check-signing-profile*,release-metadata}.ts'
-              - '!Apps/{iOS,watchOS}/**'
-              - '!Tests/{iOS,iOSUITests}/**'
-              - '!**/__Snapshots__/**/*.ios.png'
-            dead-code:
-              - *apple
-              - '!scripts/{doctor,test,test-harness-interruption,build}.sh'
-              - '!scripts/{check-signing-profile*,release-metadata}.ts'
-              - '!Tests/HarnessMedia/**'
-              - '!**/__Snapshots__/**'
-            dead-code-config:
-              - '{.periphery.yml,scripts/dead-code.sh}'
-            # One pattern: predicate-quantifier every would require a file to
-            # match every entry in a list.
-            store:
-              - '{scripts/app-store*.ts,scripts/store-images*.ts,scripts/store-images/**,Config/{AppStore,Store}*.json,screenshots/**,Tests/StoreCaptures/**,metadata/**,mise.toml,mise.lock,.github/workflows/ci.yml}'
-            shells:
-              - 'scripts/{build.sh,release-metadata.ts}'
-            linux:
-              - '{Packages/PutioCore/**,.github/workflows/ci.yml}'
-            # PutioNightly compiles Putio's sources with Putio's flags; only its
-            # manifest, resources, and toolchain can break it alone.
-            nightly:
-              - '{Project.swift,Tuist.swift,Tuist/**,Apps/iOS/Resources/**,Config/**,Packages/GoogleCastSDK/**,Packages/SentrySDK/**,mise.toml,mise.lock,.xcode-version,scripts/build.sh,scripts/generate.sh,scripts/artwork.swift,.github/workflows/ci.yml,.github/actions/setup-apple/**}'
-
-      # The Release build compiles only the shells whose test lane runs. A change
-      # to a script every shell's build runs, such as scripts/build.sh, builds all four.
-      - name: Select Release shells
-        id: release-schemes
-        env:
-          VERIFY_ALL: ${{ github.event_name == 'workflow_dispatch' || steps.base.outputs.all == 'true' || steps.filter.outputs.shells == 'true' }}
-          IOS: ${{ steps.filter.outputs.ios }}
-          NIGHTLY: ${{ steps.filter.outputs.nightly }}
-          TVOS: ${{ steps.filter.outputs.tvos }}
-        run: |
-          schemes=()
-          if [[ "$VERIFY_ALL" != true ]]; then
-            [[ "$IOS" == true ]] && schemes+=(Putio:iOS PutioWatch:watchOS)
-            [[ "$IOS" == true && "$NIGHTLY" == true ]] && schemes+=(PutioNightly:iOS)
-            [[ "$TVOS" == true ]] && schemes+=(PutioTV:tvOS)
-          fi
-          [[ ${#schemes[@]} -eq 0 ]] && schemes=(Putio:iOS PutioWatch:watchOS PutioNightly:iOS PutioTV:tvOS)
-          echo "schemes=${schemes[*]}" >> "$GITHUB_OUTPUT"
-
-      - name: Check Markdown links
-        uses: putdotio/.github/.github/actions/links@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
-
-      - name: Scan secrets and workflows
-        if: ${{ !cancelled() }}
-        uses: putdotio/.github/.github/actions/scan@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
-
-  tooling:
-    name: Tooling
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.tooling == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Node.js and pnpm
-        uses: ./.github/actions/setup-apple/mise # zizmor: ignore[self-repository]
-        with:
-          cache_save: ${{ github.event_name == 'push' }}
-          install_args: node pnpm
-
-      - name: Verify tooling
-        run: ./scripts/verify.sh tooling
-
-  linux:
-    name: PutioDomain on Linux
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.linux == 'true' }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    container:
-      image: swift:6.3.3-bookworm@sha256:c9f794576de5de709a83bae11b5cc184e817a6fcbd326534520d0583b947f5cd
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Test PutioDomain
-        run: swift test --package-path Packages/PutioCore
-
-  # asc runs only here, on a fresh Linux runner: the locked, checksummed binary
-  # with telemetry off, then the store tool's tests against it, offline.
-  app-store:
-    name: App Store tooling
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.store == 'true' }}
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 10
-    env:
-      ASC_TELEMETRY_DISABLED: "1"
-      ASC_SKILLS_AUTO_CHECK: "0"
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Node.js, pnpm, and asc
-        uses: ./.github/actions/setup-apple/mise # zizmor: ignore[self-repository]
-        with:
-          cache_save: ${{ github.event_name == 'push' }}
-          install_args: node pnpm github:rorkai/App-Store-Connect-CLI
-
-      # The second status runs without the variable, so the check fails if
-      # telemetry was off for any other reason.
-      - name: Prove asc telemetry is off
-        run: |
-          asc telemetry status --output json | jq -e '.enabled == false and .reason == "ASC_TELEMETRY_DISABLED"'
-          env -u ASC_TELEMETRY_DISABLED asc telemetry status --output json | jq -e '.enabled == true'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Test the store tool against asc
-        env:
-          PUTIO_REQUIRE_ASC: "1"
-        run: |
-          node --test scripts/app-store.test.ts
-          node scripts/app-store.ts check
-          node scripts/app-store.ts check --config Config/AppStore.tvOS.json
-          node scripts/store-images-lock.ts verify
-          if [ -s "$HOME/.asc/telemetry-spool.jsonl" ]; then
-            echo "asc queued telemetry events" >&2
-            exit 1
-          fi
-
-  # macOS jobs share the organization's few macOS runners, so a run that
-  # overlaps another, a `verify` dispatch included, queues until slots free up.
-  # On pushes each macOS job queues behind the same job of the running push, and
-  # a newer push replaces a waiting one.
   checks:
     name: Checks
-    needs: changes
-    concurrency:
-      group: main-ci-checks-${{ github.event_name == 'push' && 'main' || github.run_id }}
-    if: ${{ !cancelled() && needs.changes.outputs.checks == 'true' }}
+    if: github.event_name != 'pull_request'
     runs-on: ${{ vars.CI_RUNNER_MACOS_SMALL || 'zci-macos-small' }}
     timeout-minutes: 30
 
@@ -325,10 +46,7 @@ jobs:
 
   tvos:
     name: tvOS tests
-    needs: changes
-    concurrency:
-      group: main-ci-tvos-${{ github.event_name == 'push' && 'main' || github.run_id }}
-    if: ${{ !cancelled() && needs.changes.outputs.tvos == 'true' }}
+    if: github.event_name != 'pull_request'
     runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     timeout-minutes: 30
 
@@ -356,10 +74,7 @@ jobs:
 
   ios:
     name: iOS tests
-    needs: changes
-    concurrency:
-      group: main-ci-ios-${{ github.event_name == 'push' && 'main' || github.run_id }}
-    if: ${{ !cancelled() && needs.changes.outputs.ios == 'true' }}
+    if: github.event_name != 'pull_request'
     runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     timeout-minutes: 30
 
@@ -391,10 +106,7 @@ jobs:
 
   dead-code:
     name: Dead code
-    needs: changes
-    concurrency:
-      group: main-ci-dead-code-${{ github.event_name == 'push' && 'main' || github.run_id }}
-    if: ${{ !cancelled() && needs.changes.outputs.dead-code == 'true' }}
+    if: github.event_name != 'pull_request'
     runs-on: ${{ vars.CI_RUNNER_MACOS_SMALL || 'zci-macos-small' }}
     timeout-minutes: 45
 
@@ -416,10 +128,7 @@ jobs:
 
   build:
     name: Builds
-    needs: changes
-    concurrency:
-      group: main-ci-build-${{ github.event_name == 'push' && 'main' || github.run_id }}
-    if: ${{ !cancelled() && needs.changes.outputs.build == 'true' }}
+    if: github.event_name != 'pull_request'
     runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     timeout-minutes: 30
 
@@ -437,10 +146,8 @@ jobs:
         uses: ./.github/actions/setup-apple # zizmor: ignore[self-repository]
 
       # Entries are keyed by inputs and absolute paths, so they survive fresh
-      # DerivedData on the fixed runner checkout path. Pushes build on this ISO
-      # week's cache and save it; the first push of a week builds cold, so stale
-      # entries stop accumulating. Pull requests restore the latest cache and
-      # save none.
+      # DerivedData on the fixed runner checkout path. The first run of an ISO
+      # week builds cold, so stale entries stop accumulating.
       - name: Enable Xcode compilation caching
         run: |
           printf 'COMPILATION_CACHE_ENABLE_CACHING = YES\n' > "$RUNNER_TEMP/compilation-cache.xcconfig"
@@ -453,35 +160,99 @@ jobs:
           path: build/DerivedData/CompilationCache.noindex
           key: ${{ runner.os }}-xcode-cas-build-${{ env.PUTIO_CAS_WEEK }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-xcode-cas-build-${{ github.event_name == 'push' && format('{0}-', env.PUTIO_CAS_WEEK) || '' }}
+            ${{ runner.os }}-xcode-cas-build-${{ env.PUTIO_CAS_WEEK }}-
 
-      - name: Build the affected app shells in Release
-        env:
-          PUTIO_BUILD_SCHEMES: ${{ needs.changes.outputs.release-schemes }}
+      - name: Build every app shell in Release
         run: ./scripts/verify.sh build
 
       - name: Save Xcode compilation cache
-        if: success() && github.event_name == 'push'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/DerivedData/CompilationCache.noindex
           key: ${{ runner.os }}-xcode-cas-build-${{ env.PUTIO_CAS_WEEK }}-${{ github.sha }}
 
+  # One job, so a pull request waits for one machine. Delivery reads its success
+  # as the pass for the commit.
   result:
     name: CI result
-    needs: [changes, tooling, linux, app-store, checks, tvos, ios, dead-code, build]
+    needs: [checks, tvos, ios, dead-code, build]
     if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 20
+    env:
+      SWIFT_IMAGE: swift:6.3.3-bookworm@sha256:c9f794576de5de709a83bae11b5cc184e817a6fcbd326534520d0583b947f5cd
+      ASC_TELEMETRY_DISABLED: "1"
+      ASC_SKILLS_AUTO_CHECK: "0"
+      PUTIO_REQUIRE_ASC: "1"
 
     steps:
-      - name: Require every lane to pass or skip
+      - name: Require every Mac job to pass
+        if: github.event_name != 'pull_request'
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
-          blocked="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped")
-            | "\(.key): \(.value.result)"' <<< "$NEEDS")"
-          if [[ -n "$blocked" ]]; then
-            while read -r lane; do echo "::error::$lane"; done <<< "$blocked"
+          jq 'map_values(.result)' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !__Snapshots__/
+
+      # The image takes half a minute to pull, so the tests run beside the steps below.
+      - name: Start the PutioDomain tests
+        id: domain
+        run: |
+          (
+            status=0
+            docker run --rm --quiet -v "$PWD:/repo" -w /repo "$SWIFT_IMAGE" \
+              swift test --parallel -Xswiftc -gnone --scratch-path /tmp/build --package-path Packages/PutioCore || status=$?
+            echo "$status" > "$RUNNER_TEMP/domain.status"
+          ) > "$RUNNER_TEMP/domain.log" 2>&1 &
+
+      - name: Lint Swift
+        run: ./scripts/test.sh lint
+
+      - name: Check Markdown links
+        uses: putdotio/.github/.github/actions/links@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+
+      - name: Install Node.js, pnpm, and asc
+        uses: ./.github/actions/setup-apple/mise # zizmor: ignore[self-repository]
+        with:
+          cache_save: ${{ github.event_name != 'pull_request' }}
+          install_args: node pnpm github:rorkai/App-Store-Connect-CLI
+
+      # The second status runs without the variable, so the check fails if
+      # telemetry was off for any other reason.
+      - name: Prove asc telemetry is off
+        run: |
+          asc telemetry status --output json | jq -e '.enabled == false and .reason == "ASC_TELEMETRY_DISABLED"'
+          env -u ASC_TELEMETRY_DISABLED asc telemetry status --output json | jq -e '.enabled == true'
+
+      - name: Verify tooling
+        run: ./scripts/verify.sh tooling
+
+      - name: Check the store listings
+        run: |
+          node scripts/app-store.ts check
+          node scripts/app-store.ts check --config Config/AppStore.tvOS.json
+          node scripts/store-images-lock.ts verify
+          if [ -s "$HOME/.asc/telemetry-spool.jsonl" ]; then
+            echo "asc queued telemetry events" >&2
             exit 1
           fi
+
+      - name: Scan secrets and workflows
+        if: ${{ !cancelled() }}
+        uses: putdotio/.github/.github/actions/scan@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+
+      - name: Test PutioDomain on Linux
+        if: ${{ !cancelled() && steps.domain.outcome == 'success' }}
+        run: |
+          until [[ -s "$RUNNER_TEMP/domain.status" ]]; do sleep 1; done
+          cat "$RUNNER_TEMP/domain.log"
+          exit "$(cat "$RUNNER_TEMP/domain.status")"

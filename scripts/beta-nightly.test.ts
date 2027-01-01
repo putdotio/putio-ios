@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { eligible, green, permission, permitted, relevant, testerNotes } from "./beta-nightly.ts";
+import { eligible, green, passed, permission, permitted, relevant, testerNotes } from "./beta-nightly.ts";
 import { ledger, reserve } from "./beta-state.ts";
 
 const sha = "e".repeat(40);
@@ -35,23 +35,28 @@ test("unscheduled planning and dry runs never access a journal, store or notifie
   }
 });
 
-test("the latest push verdict must be successful on this repository, branch and SHA", () => {
-  const pass = { head_sha: sha, head_branch: "main", head_repository: { full_name: "putdotio/putio-ios" },
-    status: "completed", conclusion: "success", event: "push" };
-  const check = (runs: unknown[]) => green((path) => {
-    if (path === "branches/main") return { commit: { sha } };
-    assert.match(path, /branch=main&event=push&head_sha=e{40}&per_page=1$/);
-    return { workflow_runs: runs };
+const run = { id: 7, head_sha: sha, head_branch: "main", event: "workflow_dispatch" };
+const pass = { name: "distribute / Validate ref / Full checks / CI result", conclusion: "success" };
+
+test("a pass is a successful CI result from a full run of this SHA on main", () => {
+  const check = (job: object, change: object = {}) => passed((path) => {
+    if (path === `actions/runs?branch=main&event=workflow_dispatch&head_sha=${sha}&per_page=100`) return { workflow_runs: [{ ...run, ...change }] };
+    assert.equal(path, "actions/runs/7/jobs?filter=all&per_page=100");
+    return { jobs: [{ name: "iOS tests", conclusion: "success" }, job] };
   }, sha);
-  assert.ok(check([pass]));
-  for (const change of [{ status: "queued" }, { status: "in_progress" }, { conclusion: "failure" }, { event: "pull_request" },
-    { head_branch: "other" }, { head_sha: baseline.sha }, { head_repository: { full_name: "fork/putio-ios" } }]) {
-    assert.equal(check([{ ...pass, ...change }, pass]), false);
+  assert.ok(check(pass));
+  assert.ok(check({ ...pass, name: "CI result" }), "a CI dispatch on main");
+  for (const job of [{ conclusion: "failure" }, { conclusion: "cancelled" }, { conclusion: null }, { name: "Not CI result" }]) {
+    assert.equal(check({ ...pass, ...job }), false, JSON.stringify(job));
   }
-  assert.equal(check([]), false);
+  for (const change of [{ event: "pull_request" }, { event: "push" }, { head_branch: "other" }, { head_sha: baseline.sha }]) {
+    assert.equal(check(pass, change), false, JSON.stringify(change));
+  }
+  assert.equal(passed(() => ({ workflow_runs: [] }), sha), false);
+  assert.throws(() => passed(() => ({}), sha), /CI response/);
+  assert.throws(() => passed(() => ({ workflow_runs: [{}] }), sha), /CI run/);
   assert.equal(green(() => ({ commit: { sha: baseline.sha } }), sha), false);
   assert.throws(() => green(() => { throw new Error("503"); }, sha), /503/);
-  assert.throws(() => check([{}]), /verdict/);
 });
 
 test("unknown inputs ship; docs, tests and CI alone do not", () => {
@@ -78,9 +83,8 @@ test("only reserved nightlies tolerate a descendant with exclusively test or doc
   const allowed = (files: unknown[], status = "ahead", conclusion = "success") => green((path) => {
     if (path === "branches/main") return { commit: { sha: after } };
     if (path === `compare/${sha}...${after}`) return { status, files };
-    assert.match(path, new RegExp(`head_sha=${sha}`));
-    return { workflow_runs: [{ head_sha: sha, head_branch: "main", head_repository: { full_name: "putdotio/putio-ios" },
-      status: "completed", conclusion, event: "push" }] };
+    if (path.startsWith("actions/runs?")) return { workflow_runs: [run] };
+    return { jobs: [{ ...pass, conclusion }] };
   }, sha, true);
   const tests = { filename: "Tests/iOS/Sources/Offline/OfflineDownloadsTests.swift" };
   assert.ok(allowed([tests, { filename: "CONTRIBUTING.md" }]));
@@ -125,8 +129,8 @@ const sha = process.env.GITHUB_SHA;
 const path = process.argv.at(-1);
 const show = value => console.log(JSON.stringify(value));
 if (path.endsWith("branches/main")) show({commit: {sha}});
-else if (path.includes("ci.yml/runs?")) show({workflow_runs: [{head_sha:sha,head_branch:"main",
-  head_repository:{full_name:"putdotio/putio-ios"},status:"completed",conclusion:"success",event:"push"}]});
+else if (path.includes("actions/runs?")) show({workflow_runs: process.env.PASSED ? [{id:7,head_sha:sha,head_branch:"main",event:"workflow_dispatch"}] : []});
+else if (path.includes("actions/runs/7/jobs?")) show({jobs: [{name:"CI result",conclusion:"success"}]});
 else if (path.endsWith("actions/variables/DELIVERY_STATE") && process.env.GH_TOKEN === "fixture") {
   show({name:"DELIVERY_STATE",value:fs.readFileSync(process.env.FILE,"utf8")});
 } else if (path === "-" && process.argv.includes("PATCH") && process.env.GH_TOKEN === "fixture") {
@@ -134,10 +138,11 @@ else if (path.endsWith("actions/variables/DELIVERY_STATE") && process.env.GH_TOK
   fs.writeFileSync(process.env.FILE,body.value);
 } else process.exit(2);
 `, { mode: 0o755 });
+  let passes = "";
   const invoke = (command: string, actor = scheduler.GITHUB_ACTOR, ...args: string[]) => {
     const result = spawnSync(process.execPath, [join(process.cwd(), "scripts/beta-journal.ts"), command, ...args], {
       cwd, encoding: "utf8", env: {
-        GIT_DIR: env.GIT_DIR, GIT_WORK_TREE: cwd, FILE: file, PATH: `${cwd}:/usr/bin:/bin`,
+        GIT_DIR: env.GIT_DIR, GIT_WORK_TREE: cwd, FILE: file, PASSED: passes, PATH: `${cwd}:/usr/bin:/bin`,
         GITHUB_SHA: head, SHA: head, GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_ACTOR: actor,
         GITHUB_REPOSITORY: "putdotio/putio-ios",
         GITHUB_ACTIONS: "true", CHECKPOINT_TOKEN: "fixture", DELIVERY_STATE: readFileSync(file, "utf8"),
@@ -150,7 +155,9 @@ else if (path.endsWith("actions/variables/DELIVERY_STATE") && process.env.GH_TOK
   };
   assert.equal(invoke("plan", "altaywtf"), "");
   assert.equal(invoke("begin", "altaywtf"), "");
-  assert.match(invoke("plan"), /version=5\.0\.0\neligible=true/);
+  assert.match(invoke("plan"), /version=5\.0\.0\neligible=true/, "planning needs no pass; the ref gate runs the checks");
+  assert.equal(invoke("begin"), "", "no build is reserved without a pass");
+  passes = "1";
   const build = invoke("begin");
   assert.match(build, /build-number=/);
   assert.equal(invoke("begin"), build);

@@ -27,19 +27,12 @@ const stringAt = (record: RecordValue, key: string, context: string): string => 
 
 const readRepoFile = (path: string): Promise<string> => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
-const linuxSwiftTag = async (): Promise<string> => {
-  const workflow = asRecord(parse(await readRepoFile(".github/workflows/ci.yml")) as unknown, "ci.yml");
-  const images = Object.entries(asRecord(workflow.jobs, "ci.yml.jobs")).flatMap(([name, job]) => {
-    const container = asRecord(job, name).container;
-    if (container === undefined) return [];
-    if (typeof container === "string") return [container];
-    return [stringAt(asRecord(container, `${name}.container`), "image", name)];
-  });
-  const swift = images.filter((image) => image.startsWith("swift:"));
-  assert.equal(swift.length, 1, "one job runs PutioDomain in the swift image");
-  const tag = /^swift:([^@]+)@sha256:[0-9a-f]{64}$/.exec(swift[0] ?? "")?.[1];
-  assert.ok(tag, "the swift image is pinned by tag and digest");
-  return tag;
+const linuxSwiftTag = async (renovate: RecordValue): Promise<string> => {
+  const manager = asRecord(arrayAt(renovate, "customManagers", "renovate.json")[0], "customManager");
+  const pattern = arrayAt(manager, "matchStrings", "customManager")[0];
+  const pin = new RegExp(String(pattern)).exec(await readRepoFile(".github/workflows/ci.yml"))?.groups;
+  assert.equal(pin?.depName, "swift", "Renovate finds the image that runs PutioDomain, pinned by tag and digest");
+  return pin.currentValue ?? "";
 };
 
 test("Renovate updates the default branch and holds the Linux Swift image to the allowed range", async () => {
@@ -60,7 +53,7 @@ test("Renovate updates the default branch and holds the Linux Swift image to the
   assert.ok(allowed, "allowedVersions is a regex");
   const admits = (tag: string) => new RegExp(allowed).test(tag);
 
-  const current = await linuxSwiftTag();
+  const current = await linuxSwiftTag(renovate);
   assert.equal(admits(current), true, `the pinned ${current} image stays allowed`);
   for (const tag of ["6.0.0-sample", "6.2.4-sample", "6.3.3-sample"]) {
     assert.equal(admits(tag), true, tag);

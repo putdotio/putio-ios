@@ -18,6 +18,5 @@ test("the warm-up saves dependency caches under the keys and paths that CI resto
   for (const name of ["SwiftPM repository cache", "Tuist dependency cache"]) {
     const saved = cache(warm.jobs.warm.steps, `Restore and save ${name}`);
     assert.deepEqual(saved, cache(setup.runs.steps, `Restore and save ${name}`), name);
-    assert.deepEqual(saved, cache(setup.runs.steps, `Restore ${name}`), name);
   }
 });

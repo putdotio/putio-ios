@@ -7,12 +7,10 @@ cd "$repo_root"
 # Debug shells compile in the iOS and tvOS test lanes. Compile
 # every shell's Release branches here; no app embeds the watch app, so it builds
 # as its own scheme. This checks that non-Debug code compiles, so one architecture
-# and no optimizer are enough; archives optimize. CI narrows PUTIO_BUILD_SCHEMES
-# to the affected shells.
-read -ra scheme_platforms <<<"${PUTIO_BUILD_SCHEMES:-Putio:iOS PutioWatch:watchOS PutioNightly:iOS PutioTV:tvOS}"
+# and no optimizer are enough; archives optimize.
 probe_version=9.9.9
 probe_build=42
-for scheme_platform in "${scheme_platforms[@]}"; do
+for scheme_platform in Putio:iOS PutioWatch:watchOS PutioNightly:iOS PutioTV:tvOS; do
   started=$SECONDS
   scheme="${scheme_platform%%:*}"
   case "${scheme_platform#*:}" in

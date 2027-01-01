@@ -28,6 +28,7 @@ jobs:
       contents: read
     outputs:
       sha: ${{ steps.validate.outputs.sha }}
+      passed: ${{ steps.validate.outputs.passed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.ref == 'refs/heads/main'
@@ -38,7 +39,7 @@ jobs:
         with:
           cache_save: false
           install_args: node
-      - name: Require main at the expected SHA with CI passed
+      - name: Require main at the expected SHA and look for its CI pass
         id: validate
         shell: bash
         env:
@@ -54,3 +55,12 @@ jobs:
           fi
 
           node scripts/beta-nightly.ts >> "$GITHUB_OUTPUT"
+
+  # A failure here fails the caller's ref job, so nothing that needs it starts.
+  checks:
+    name: Full checks
+    needs: validate
+    if: needs.validate.outputs.sha != '' && needs.validate.outputs.passed != 'true'
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read

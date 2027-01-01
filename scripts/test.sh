@@ -16,6 +16,7 @@ if git grep --untracked -nE '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*
   echo "test: import Intercom only in IntercomSupportClient.swift." >&2
   exit 1
 fi
-swift format lint --strict --recursive Apps Packages Tests Tools Project.swift Tuist.swift Tuist/Package.swift
+swift format lint --strict --parallel --recursive Apps Packages Tests Tools Project.swift Tuist.swift Tuist/Package.swift
+[[ "${1:-}" == lint ]] && exit 0
 swift test --package-path Packages/PutioCore
 swift test --package-path Tools/PutioHarness

@@ -253,6 +253,18 @@ test("the release Environment loads only after the ref gate, for the SHA it vali
   }
 });
 
+test("the ref gate runs every check on a commit with no pass, and a failure stops delivery", () => {
+  const { validate, checks } = deliveryRef.jobs;
+  assert.equal(validate?.outputs?.passed, "${{ steps.validate.outputs.passed }}");
+  assert.equal(checks?.uses, "./.github/workflows/ci.yml");
+  assert.equal(checks.needs, "validate");
+  assert.equal(checks.if, "needs.validate.outputs.sha != '' && needs.validate.outputs.passed != 'true'");
+  for (const job of [beta.jobs.archive, beta.jobs.tag, listing.jobs.listing]) {
+    assert.ok([job?.needs].flat().includes("ref"));
+    assert.doesNotMatch(job?.if ?? "", /always\(|cancelled\(|failure\(/, "a status function would let delivery start after a failed check");
+  }
+});
+
 test("the App Review demo account reaches only the step that applies the listing", () => {
   const reached: string[] = [];
   for (const [file, workflow] of [["beta.yml", beta], ["screenshots.yml", listing], ["submit.yml", submit]] as const) {
@@ -299,7 +311,8 @@ const fakeGh = `#!/bin/bash
 echo "$*" >> "$GH_LOG"
 case "$2" in
   */branches/*) printf '{"commit":{"sha":"%s"}}\\n' "$FAKE_HEAD" ;;
-  */actions/workflows/ci.yml/runs*) echo "$FAKE_PASSED" ;;
+  */actions/runs/*/jobs*) echo "$FAKE_JOBS" ;;
+  */actions/runs*) echo "$FAKE_RUNS" ;;
   *) exit 1 ;;
 esac
 `;
@@ -390,7 +403,7 @@ test("the delivery ref gate admits main at its head and refuses every other ref"
   assert.equal(gate?.env?.RUN_SHA, "${{ github.sha }}");
   const sha = "a".repeat(40);
   const execute = await stepRunner(t, gate?.run ?? "");
-  const validate = (ref: string, head = sha, actor = "altaywtf") =>
+  const validate = (ref: string, head = sha, actor = "altaywtf", conclusion = "success") =>
     execute({
       GH_TOKEN: "test-token",
       GITHUB_REPOSITORY: "putdotio/putio-ios",
@@ -401,14 +414,16 @@ test("the delivery ref gate admits main at its head and refuses every other ref"
       GITHUB_ACTOR: actor,
       RUN_SHA: sha,
       FAKE_HEAD: head,
-      FAKE_PASSED: JSON.stringify({ workflow_runs: [{ head_sha: sha, head_branch: "main", event: "push",
-        head_repository: { full_name: "putdotio/putio-ios" }, status: "completed", conclusion: "success" }] }),
+      FAKE_RUNS: JSON.stringify({ workflow_runs: [{ id: 7, head_sha: sha, head_branch: "main", event: "workflow_dispatch" }] }),
+      FAKE_JOBS: JSON.stringify({ jobs: [{ name: "Validate ref / Full checks / CI result", conclusion }] }),
     });
 
   const admitted = await validate("refs/heads/main");
   assert.equal(admitted.status, 0, admitted.stderr);
   assert.match(admitted.calls, /^api repos\/putdotio\/putio-ios\/branches\/main$/m);
-  assert.equal(admitted.output, `sha=${sha}\n`);
+  assert.equal(admitted.output, `sha=${sha}\npassed=true\n`);
+  const unchecked = await validate("refs/heads/main", sha, "altaywtf", "failure");
+  assert.equal(unchecked.output, `sha=${sha}\npassed=false\n`);
 
   const moved = await validate("refs/heads/main", "b".repeat(40));
   assert.equal(moved.status, 1);

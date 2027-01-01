@@ -162,8 +162,8 @@ newly installed one there. Repository-owned skills, such as `verify-putio-apple`
 are checked.
 
 `mise run dead-code` builds both app shells with their tests, PutioCore, and the
-harness, then runs [Periphery](.periphery.yml) over them. Any finding fails it,
-and CI runs it as the `dead-code` lane. Test callers count as uses, so delete a
+harness, then runs [Periphery](.periphery.yml) over them. Any finding fails it
+and blocks the next beta. Test callers count as uses, so delete a
 production API that only tests call, and move those tests onto the production
 path. Periphery reports a `@State` property used only through its `$` binding as
 unused; mark it `// periphery:ignore`.
@@ -220,6 +220,13 @@ Upload reviewed screenshots or recordings with
 [session-model]: .agents/skills/verify-session-lifecycle/SKILL.md
 
 ## Pull requests
+
+CI runs one Linux job on a pull request: tooling, Swift lint and the
+`PutioDomain` tests. It compiles no app, `PutioCore` or harness code. Run the
+affected Mac lanes locally, or run all of them on your branch with
+`gh workflow run ci.yml --ref <branch>`. Beta, the nightly and Store listing run
+every lane on their exact commit before they start, and reuse an earlier pass of
+that commit.
 
 Target `main` for the native rewrite. For changes to the shipping 3.x app,
 use `gh pr create --base legacy`.
