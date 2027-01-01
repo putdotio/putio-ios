@@ -7,7 +7,7 @@ func withLocalFilesServer<T>(
   let server = Process()
   server.executableURL = URL(filePath: "/usr/bin/env")
   server.arguments = [
-    "putemu", "start", "--port", "0", "--json", "--situation", "Tests/LocalFiles.json",
+    "putilator", "start", "--port", "0", "--json", "--situation", "Tests/LocalFiles.json",
   ]
   server.currentDirectoryURL = root
   let pipe = Pipe()
@@ -28,14 +28,15 @@ func withLocalFilesServer<T>(
     let port = startup.url.port,
     let localPort = UInt16(exactly: port), localPort > 0
   else {
-    throw HarnessFailure("putemu did not announce a port; check putemu is on PATH")
+    throw HarnessFailure("putilator did not announce a port; check putilator is on PATH")
   }
   output.readabilityHandler = { handle in
     if handle.availableData.isEmpty { handle.readabilityHandler = nil }
   }
   return try finishLocalFilesJourney(Result { try run(localPort) }) {
     try runner.checked(
-      "putemu", ["log", "--port", String(localPort), "--json"], context: "read local files traffic")
+      "putilator", ["log", "--port", String(localPort), "--json"],
+      context: "read local files traffic")
   }
 }
 
@@ -44,14 +45,14 @@ func finishLocalFilesJourney<T>(
 ) throws -> T {
   do {
     let log = try readLog()
-    guard log.stderr.isEmpty else { throw HarnessFailure("incomplete putemu log") }
+    guard log.stderr.isEmpty else { throw HarnessFailure("incomplete putilator log") }
     let requests = try log.stdout.split(separator: "\n").map {
       try JSONDecoder().decode(LocalFilesRequest.self, from: Data($0.utf8))
     }
     try LocalFilesRequest.check(requests)
   } catch {
     if case .failure(let failure) = result {
-      throw HarnessFailure("\(failure)\nputemu log: \(error)")
+      throw HarnessFailure("\(failure)\nputilator log: \(error)")
     }
     throw error
   }
@@ -98,7 +99,7 @@ struct LocalFilesRequest: Decodable {
     }
     guard unexpected.isEmpty else {
       let names = unexpected.map { "\($0.operation ?? "unknown operation") \($0.unknownOptions)" }
-      throw HarnessFailure("unknown putemu traffic: \(names)")
+      throw HarnessFailure("unknown putilator traffic: \(names)")
     }
     // Reads may repeat. Every write, refused or not, belongs to one step of the journey.
     let writes = requests.filter(\.isWrite).map(\.outcome)
