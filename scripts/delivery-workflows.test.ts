@@ -65,6 +65,34 @@ test("beta archives restore no verification caches", async () => {
   assert.equal(steps.find((step) => step.uses?.startsWith("jdx/mise-action@"))?.with?.cache, "${{ inputs.cache }}");
 });
 
+test("delivery jobs with rights restore no caches", async () => {
+  const confirmation = await load("confirm-delivery.yml");
+  const workflows = {
+    "beta.yml": beta,
+    "confirm-delivery.yml": confirmation,
+    "screenshots.yml": listing,
+    "submit.yml": submit,
+    "nightly.yml": nightly,
+  };
+  for (const [file, workflow] of Object.entries(workflows)) {
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      const rights = job.environment !== undefined ||
+        Object.entries(job.permissions ?? {}).some(([key, value]) => value === "write" || key === "id-token") ||
+        JSON.stringify(job).includes("secrets.");
+      if (!rights) continue;
+      for (const step of job.steps ?? []) {
+        assert.ok(!step.uses?.startsWith("actions/cache"), `${file} ${name}`);
+        if (step.uses === "./.github/actions/setup-apple/mise") {
+          assert.equal(step.with?.cache, false, `${file} ${name}`);
+        }
+        if (step.uses === "./.github/actions/setup-apple/toolchain") {
+          assert.equal(step.with?.cache ?? "false", "false", `${file} ${name}`);
+        }
+      }
+    }
+  }
+});
+
 test("Apple checks seed only the pinned mise and reject a corrupt mirror response", async (t) => {
   const root = new URL("../.github/actions/setup-apple/", import.meta.url);
   const steps = async (file: string) =>

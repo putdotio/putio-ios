@@ -77,7 +77,7 @@ jobs:
       - name: Install Node.js and asc
         uses: ./.github/actions/setup-apple/mise # zizmor: ignore[self-repository]
         with:
-          cache_save: false
+          cache: false
           install_args: node github:rorkai/App-Store-Connect-CLI
 
       - id: checkpoint
