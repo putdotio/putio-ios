@@ -427,6 +427,7 @@ test("no tracked path reaches a macOS lane unclassified", async () => {
     [
       ".github/actions",
       ".github/workflows/ci.yml",
+      ".putemu-version",
       ".xcode-version",
       "Apps",
       "Config",
