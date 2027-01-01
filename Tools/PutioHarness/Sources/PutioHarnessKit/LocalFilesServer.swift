@@ -19,12 +19,13 @@ func withLocalFilesServer<T>(
   runner: ProcessRunner, root: URL, run: (UInt16) throws -> T
 ) throws -> T {
   let version = try runner.run("putemu", ["--version"])
-  let found =
+  let found = version.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+  let detail =
     version.status == 0
-    ? version.stdout.trimmingCharacters(in: .whitespacesAndNewlines) : ""
-  guard putemuVersionSupported(found) else {
+    ? found : version.combinedOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+  guard version.status == 0 && putemuVersionSupported(found) else {
     throw HarnessFailure(
-      "putemu \(putemuMinimumVersion) or newer required; found \(found.isEmpty ? "putemu not found" : found)"
+      "putemu \(putemuMinimumVersion) or newer required; found \(detail.isEmpty ? "putemu not found" : detail)"
     )
   }
   let server = Process()
