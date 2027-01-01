@@ -33,7 +33,7 @@ public struct PutioPlayedRule: Equatable, Hashable, Sendable {
     guard (1...99).contains(thresholdPercent), let durationSeconds, durationSeconds.isFinite,
       durationSeconds > 0
     else { return false }
-    return Double(positionSeconds) >= durationSeconds * Double(thresholdPercent) / 100
+    return Double(positionSeconds) > durationSeconds * Double(thresholdPercent) / 100
   }
 
   /// The second a player starts at: played files, positions under 5 seconds
