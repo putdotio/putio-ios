@@ -35,7 +35,8 @@ func withLocalFilesServer<T>(
   }
   return try finishLocalFilesJourney(Result { try run(localPort) }) {
     try runner.checked(
-      "putilator", ["log", "--port", String(localPort), "--json"], context: "read local files traffic")
+      "putilator", ["log", "--port", String(localPort), "--json"],
+      context: "read local files traffic")
   }
 }
 
