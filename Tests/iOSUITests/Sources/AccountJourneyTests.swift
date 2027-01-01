@@ -1,5 +1,7 @@
 import XCTest
 
+func unusedDeadCodeProbe() {}
+
 final class AccountJourneyTests: XCTestCase {
   func testRatingAndContactLinksOpenOnlyAfterExplicitTaps() {
     continueAfterFailure = false
