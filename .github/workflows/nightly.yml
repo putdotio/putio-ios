@@ -58,7 +58,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: notes
-        uses: putdotio/.github/.github/actions/beta-notes@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+        uses: putdotio/.github/.github/actions/beta-notes@ef47aff02f62a024c8137af9c84062cd9db31ed8 # v8.0.0
         with:
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
           app: put.io for iPhone, iPad and Apple TV
@@ -100,7 +100,7 @@ jobs:
     timeout-minutes: 3
     permissions: {}
     steps:
-      - uses: putdotio/.github/.github/actions/notify@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+      - uses: putdotio/.github/.github/actions/notify@ef47aff02f62a024c8137af9c84062cd9db31ed8 # v8.0.0
         with:
           bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
           channel-id: ${{ vars.SLACK_RELEASES_CHANNEL_ID }}
@@ -118,7 +118,7 @@ jobs:
     timeout-minutes: 3
     permissions: {}
     steps:
-      - uses: putdotio/.github/.github/actions/notify@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+      - uses: putdotio/.github/.github/actions/notify@ef47aff02f62a024c8137af9c84062cd9db31ed8 # v8.0.0
         with:
           bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
           channel-id: ${{ vars.SLACK_ALERTS_CHANNEL_ID }}
