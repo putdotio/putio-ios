@@ -2176,6 +2176,10 @@ enum BrowserJourneyContract {
       "link-device-cancel", "AccountSecurityJourneyTests/testLeavingMidLinkCancelsCleanly",
       timeAllowance: 90),
     JourneyPreflight(
+      "link-device-prefill",
+      "AccountSecurityJourneyTests/testAWebLinkWithACodePrefillsWithoutSubmitting",
+      timeAllowance: 90),
+    JourneyPreflight(
       "sign-out-other-apps",
       "AccountSecurityJourneyTests/testSignOutOfAllOtherAppsAsksFirstAndKeepsFailedApps",
       attachmentNames: [

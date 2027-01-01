@@ -388,6 +388,19 @@ test("main registers the legacy-only delivery workflows but can only refuse to r
   }
 });
 
+test("delivery reads the public app IDs from the repository", async () => {
+  for (const name of ["beta.yml", "release.yml", "signing-check.yml", "nightly.yml", "submit.yml", "screenshots.yml"]) {
+    const workflow = await readFile(new URL(`../.github/workflows/${name}`, import.meta.url), "utf8");
+    assert.doesNotMatch(workflow, /secrets\.PUTIO_(?:APP_IDENTIFIER|OAUTH_CLIENT_ID)/, name);
+  }
+  const betaScript = await readFile(new URL("./beta.ts", import.meta.url), "utf8");
+  assert.match(betaScript, /bundleId = "io\.put\.putio"/);
+  assert.match(betaScript, /oauthClientId: "3001"/);
+  assert.match(betaScript, /oauthClientId: "2951"/);
+  const defaults = await readFile(new URL("../Config/Local.xcconfig.example", import.meta.url), "utf8");
+  assert.match(defaults, /^PUTIO_OAUTH_CLIENT_ID = 3001$/m);
+});
+
 const refusedRefs = [
   "refs/heads/next",
   "refs/heads/legacy",

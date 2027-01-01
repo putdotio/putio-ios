@@ -319,6 +319,22 @@ final class AccountSecurityJourneyTests: XCTestCase {
     assertRequests([Self.link("X7K2QM")], "reopening Link a device sent the code again")
   }
 
+  func testAWebLinkWithACodePrefillsWithoutSubmitting() throws {
+    app.launch()
+    signIn()
+    app.open(try XCTUnwrap(URL(string: "https://put.io/link?code=harn42")))
+    let linkCode = app.textFields["security.link-code"]
+    let linkSubmit = app.buttons["security.link-submit"]
+    XCTAssertTrue(linkCode.appears(within: 10))
+    XCTAssertEqual(linkCode.value as? String, "HARN42", "the link did not prefill its code")
+    XCTAssertTrue(linkSubmit.isEnabled, "Link stayed disabled with a prefilled code")
+    assertRequests([], "opening the link sent its code")
+    XCTAssertFalse(app.putioAlert("Connected").exists, "opening the link connected a device")
+    tap("security.link-submit")
+    XCTAssertTrue(app.putioAlert("Connected").appears(within: 10))
+    assertRequests([Self.link("HARN42")])
+  }
+
   private static let revokeTV = revoke(42)
 
   private static func revoke(_ grantID: Int) -> String {

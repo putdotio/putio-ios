@@ -71,6 +71,8 @@ stateDiagram-v2
 
 [DeepLinks.swift](../Apps/iOS/Sources/App/DeepLinks.swift) handles navigation. The [development app](../Project.swift) registers `putio-dev`; [TestFlight and App Store builds](../scripts/beta.ts) register `putio`. VLC returns to the originating app through `$(PRODUCT_BUNDLE_IDENTIFIER).vlc:///files/<id>`. Keep the `putio://auth` web sign-in callback separate from navigation.
 
+Only the `Putio` target declares `applinks:put.io` and `applinks:*.put.io` in [Project.swift](../Project.swift).
+
 ```mermaid
 flowchart LR
   URL["Incoming URL (app scheme, VLC return or HTTPS)"] --> Auth{"putio://auth?"}
