@@ -1,6 +1,6 @@
 <div align="center">
   <p>
-    <img src="assets/icon.png" width="72" alt="put.io boncuk">
+    <img src="docs/boncuk.png" width="72" alt="put.io boncuk">
   </p>
 
   <h1>putio-ios</h1>
